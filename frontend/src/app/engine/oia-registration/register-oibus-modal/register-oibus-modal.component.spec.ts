@@ -39,6 +39,7 @@ class RegisterOibusModalComponentTester {
   readonly updateVersion = this.root.getByRole('switch', { name: 'Update version' });
   readonly operate = this.root.getByRole('switch', { name: 'Operate' });
   readonly configureDataFlow = this.root.getByRole('switch', { name: 'Data flow' });
+  readonly manageCertificates = this.root.getByRole('switch', { name: 'Manage certificates' });
   readonly diagnostics = this.root.getByRole('switch', { name: 'Diagnostics' });
   readonly permissions = this.root.getByCss('[formgroupname="commandPermissions"] input[role="switch"]');
   readonly lifecycleGroup = this.root.getByRole('checkbox', { name: 'Lifecycle', exact: true });
@@ -455,7 +456,12 @@ describe('RegisterOibusModalComponent', () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(registration, 'register', false);
 
-    await expect.element(tester.permissions).toHaveLength(11);
+    await expect.element(tester.permissions).toHaveLength(12);
+    await expect
+      .element(tester.manageCertificates)
+      .toHaveAccessibleDescription(
+        'Create, import, update, revoke and delete the certificates of the store, which decide the servers OIBus trusts and the identity it presents'
+      );
     await expect
       .element(tester.diagnostics)
       .toHaveAccessibleDescription('Retrieve a memory dump, which may contain secrets in clear text, or the logs database');

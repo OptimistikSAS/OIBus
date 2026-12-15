@@ -167,4 +167,13 @@ describe('EngineController', () => {
     assert.strictEqual(spy.mock.calls.length, 1);
     assert.strictEqual(spy.mock.calls[0].arguments[0], mockRequest);
   });
+
+  it('should return engine metrics', async () => {
+    oIBusService.getEngineMetrics.mock.mockImplementation(() => testData.engine.metrics);
+
+    const result = controller.getEngineMetrics(mockRequest as CustomExpressRequest);
+
+    assert.strictEqual(oIBusService.getEngineMetrics.mock.calls.length, 1);
+    assert.deepStrictEqual(result, testData.engine.metrics);
+  });
 });

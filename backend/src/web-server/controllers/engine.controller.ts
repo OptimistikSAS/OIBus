@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Get, Post, Put, Request, Route, Security, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type {
   EngineGeneralCommandDTO,
@@ -11,9 +11,11 @@ import type {
   EngineWebServerCommandDTO,
   OIBusInfo
 } from '../../../shared/model/api/engine.model';
+import type { EngineMetrics } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import { toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 /** Adds the certificate a server presents to the certificate store, as trusted, with this name */
@@ -32,6 +34,7 @@ export class EngineController extends Controller {
    * @returns {EngineSettingsDTO} The engine settings
    */
   @Get('/engine')
+  @Security(SECURITY_SCHEME, ['read:config'])
   getEngineSettings(@Request() request: CustomExpressRequest): EngineSettingsDTO {
     const oIBusService = request.services.oIBusService;
     return toEngineSettingsDTO(
@@ -47,6 +50,7 @@ export class EngineController extends Controller {
    * @returns {EngineSettingsUpdateResultDTO} Information about whether a redirect is needed
    */
   @Put('/engine')
+  @Security(SECURITY_SCHEME, ['write:engine', 'write:access'])
   @SuccessResponse(200, 'Engine settings updated successfully')
   async updateEngineSettings(
     @Body() command: EngineSettingsCommandDTO,
@@ -62,6 +66,7 @@ export class EngineController extends Controller {
    * @param {EngineGeneralCommandDTO} command.body.required - Engine general settings to update
    */
   @Put('/engine/general')
+  @Security(SECURITY_SCHEME, ['write:engine'])
   @SuccessResponse(200, 'Engine general settings updated successfully')
   async updateEngineGeneral(@Body() command: EngineGeneralCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     return await request.services.oIBusService.updateEngineGeneral(command, request.user.id);
@@ -74,6 +79,7 @@ export class EngineController extends Controller {
    * @returns {EngineSettingsUpdateResultDTO} Information about whether a redirect is needed
    */
   @Put('/engine/web-server')
+  @Security(SECURITY_SCHEME, ['write:access'])
   @SuccessResponse(200, 'Engine web server settings updated successfully')
   async updateEngineWebServer(
     @Body() command: EngineWebServerCommandDTO,
@@ -89,6 +95,7 @@ export class EngineController extends Controller {
    * @param {EngineTransformationCommandDTO} command.body.required - Transformation settings to update
    */
   @Put('/engine/transformation')
+  @Security(SECURITY_SCHEME, ['write:engine'])
   @SuccessResponse(200, 'Engine transformation settings updated successfully')
   async updateEngineTransformation(
     @Body() command: EngineTransformationCommandDTO,
@@ -103,6 +110,7 @@ export class EngineController extends Controller {
    * @param {EngineProxyCommandDTO} command.body.required - Proxy settings to update
    */
   @Put('/engine/proxy')
+  @Security(SECURITY_SCHEME, ['write:engine'])
   @SuccessResponse(200, 'Engine proxy settings updated successfully')
   async updateEngineProxy(@Body() command: EngineProxyCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     // the certificate of the upstream proxy trusted in the form is removed from the store when the update fails
@@ -119,6 +127,7 @@ export class EngineController extends Controller {
    * @param {EngineLoggerCommandDTO} command.body.required - Logger settings to update
    */
   @Put('/engine/logger')
+  @Security(SECURITY_SCHEME, ['write:engine'])
   @SuccessResponse(200, 'Engine logger settings updated successfully')
   async updateEngineLogger(@Body() command: EngineLoggerCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     return await request.services.oIBusService.updateEngineLogger(command, request.user.id);
@@ -129,6 +138,7 @@ export class EngineController extends Controller {
    * @summary Restart OIBus process
    */
   @Post('/engine/restart')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'Engine restart initiated successfully')
   async restart(@Request() request: CustomExpressRequest): Promise<void> {
     const oIBusService = request.services.oIBusService;
@@ -141,6 +151,7 @@ export class EngineController extends Controller {
    * @returns {OIBusInfo} OIBus information including version, build, and system details
    */
   @Get('/engine/info')
+  @Security(SECURITY_SCHEME, [])
   getInfo(@Request() request: CustomExpressRequest): OIBusInfo {
     const oIBusService = request.services.oIBusService;
     return oIBusService.getInfo();
@@ -165,5 +176,16 @@ export class EngineController extends Controller {
   @Get('/status')
   getOIBusStatusLegacyAlias(@Request() request: CustomExpressRequest): void {
     return this.getOIBusStatus(request);
+  }
+
+  /**
+   * Returns the current metrics of the OIBus engine (CPU, memory, uptime), refreshed every second
+   * @summary Retrieve engine metrics
+   * @returns {EngineMetrics} The engine metrics
+   */
+  @Get('/engine/metrics')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
+  getEngineMetrics(@Request() request: CustomExpressRequest): EngineMetrics {
+    return request.services.oIBusService.getEngineMetrics();
   }
 }

@@ -304,6 +304,7 @@ const commandPermissionsSchema: Joi.ObjectSchema = Joi.object({
   operate: Joi.boolean().required(),
   configureEngine: Joi.boolean().required(),
   configureDataFlow: Joi.boolean().required(),
+  manageCertificates: Joi.boolean().required(),
   configureCustomCode: Joi.boolean().required(),
   manageAccess: Joi.boolean().required(),
   manageRegistration: Joi.boolean().required(),

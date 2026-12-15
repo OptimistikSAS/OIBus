@@ -202,7 +202,7 @@ describe('SouthConnectorService', () => {
       name: 'reset the South metrics',
       call: s => s.resetMetrics('id1'),
       method: 'POST',
-      url: '/api/south/id1/metrics/reset',
+      url: '/internal/api/south/id1/metrics/reset',
       body: null,
       response: null
     },

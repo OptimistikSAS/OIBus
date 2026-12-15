@@ -61,8 +61,10 @@ describe('ApiTokenListComponent', () => {
     const tester = new ApiTokenListComponentTester();
 
     await expect.element(tester.rows).toHaveLength(2);
-    await expect.element(tester.row(0)).toHaveTextContent('Export scriptoibus_AbCdEf…Read 1 Mar 2027 8 Dec 2026, 11:00');
-    await expect.element(tester.row(1)).toHaveTextContent('Supervision pushoibus_GhIjKl…ReadConfigurePush contentNeverNever used');
+    await expect.element(tester.row(0)).toHaveTextContent('Export scriptoibus_AbCdEf…read:config 1 Mar 2027 8 Dec 2026, 11:00');
+    await expect
+      .element(tester.row(1))
+      .toHaveTextContent('Supervision pushoibus_GhIjKl…read:configoperate:oibuspush:contentNeverNever used');
   });
 
   test('should show the expired tokens', async () => {

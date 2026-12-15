@@ -71,6 +71,7 @@ const COMMAND_PERMISSION_LABELS: Readonly<Record<CommandPermission, string>> = {
   operate: 'Operate',
   configureEngine: 'Engine settings',
   configureDataFlow: 'Data flow',
+  manageCertificates: 'Manage certificates',
   configureCustomCode: 'Custom code',
   manageAccess: 'Manage access',
   manageRegistration: 'Manage registration',

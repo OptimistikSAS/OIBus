@@ -21,6 +21,22 @@ import { ObservableState, SaveButtonComponent } from '../../shared/save-button/s
 export const API_TOKEN_EXPIRIES = ['30', '90', '365', 'custom', 'never'] as const;
 export type ApiTokenExpiry = (typeof API_TOKEN_EXPIRIES)[number];
 
+/** The scopes are grouped by their action: `read:config` is a read scope */
+const SCOPE_ACTIONS = ['read', 'operate', 'write', 'push'] as const;
+
+/** The scopes the usual tokens need, ticked in one click */
+export const API_TOKEN_PRESETS = {
+  'read-only': ['read:config', 'read:metrics', 'read:data', 'read:logs'],
+  monitoring: ['read:config', 'read:metrics', 'read:logs', 'operate:oibus'],
+  'full-configuration': API_TOKEN_SCOPES.filter(scope => !scope.startsWith('push:')),
+  'push-content': ['push:content']
+} satisfies Record<string, ReadonlyArray<ApiTokenScope>>;
+export type ApiTokenPreset = keyof typeof API_TOKEN_PRESETS;
+
+/** The scopes ticked, one control a scope */
+const scopeValues = (scopes: ReadonlyArray<ApiTokenScope>) =>
+  Object.fromEntries(API_TOKEN_SCOPES.map(scope => [scope, scopes.includes(scope)])) as Record<ApiTokenScope, boolean>;
+
 /** A token holds at least one scope */
 const atLeastOneScope = (group: AbstractControl): ValidationErrors | null =>
   Object.values(group.value as Record<ApiTokenScope, boolean>).some(Boolean) ? null : { noScope: true };
@@ -53,13 +69,15 @@ export class CreateApiTokenModalComponent {
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly scopes = API_TOKEN_SCOPES;
+  readonly scopeGroups = SCOPE_ACTIONS.map(action => ({
+    action,
+    scopes: API_TOKEN_SCOPES.filter(scope => scope.startsWith(`${action}:`))
+  }));
+  readonly presets = Object.keys(API_TOKEN_PRESETS) as Array<ApiTokenPreset>;
   readonly expiries = API_TOKEN_EXPIRIES;
   readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(API_TOKEN_NAME_MAX_LENGTH)]],
-    scopes: this.fb.group({ read: true, configure: false, content: false } satisfies Record<ApiTokenScope, boolean>, {
-      validators: atLeastOneScope
-    }),
+    scopes: this.fb.group(scopeValues(['read:config']), { validators: atLeastOneScope }),
     expiry: ['90' as ApiTokenExpiry],
     customExpiry: this.fb.control<Instant | null>({ value: null, disabled: true }, [Validators.required, inTheFuture])
   });
@@ -75,6 +93,12 @@ export class CreateApiTokenModalComponent {
         this.form.controls.customExpiry.disable();
       }
     });
+  }
+
+  /** Ticks the scopes of a preset, and only them */
+  applyPreset(preset: ApiTokenPreset) {
+    this.form.controls.scopes.setValue(scopeValues(API_TOKEN_PRESETS[preset]));
+    this.form.controls.scopes.markAsDirty();
   }
 
   create() {

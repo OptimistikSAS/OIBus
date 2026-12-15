@@ -551,6 +551,28 @@ describe('OIAnalytics Session Service', () => {
       );
     });
 
+    it('should not trust the identity of a server when OIAnalytics is not allowed to manage the certificates', async () => {
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('manageCertificates') };
+      respondWith(request('TRUST_SERVER_IDENTITY', { target: 'south', id: 'southId', fingerprint: 'SHA256:south' }, 'trust'));
+
+      await openSession();
+
+      assert.strictEqual(southService.trustServerIdentity.mock.calls.length, 0);
+      assert.deepStrictEqual(
+        completions().map(([, , id, completion]) => [id, completion]),
+        [
+          [
+            'trust',
+            {
+              status: 'ERRORED',
+              result:
+                'OIAnalytics is not allowed to request TRUST_SERVER_IDENTITY: it requires the command import-certificate (Manage certificates permission)'
+            }
+          ]
+        ]
+      );
+    });
+
     it('should refuse a request whose command is not allowed, keeping the session open', async () => {
       registration = { ...REGISTRATION, allowedCommands: REGISTRATION.allowedCommands.filter(type => type !== 'test-south-item') };
       southService.testSouth.mock.mockImplementation(async () => ({ items: [] }));

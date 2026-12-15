@@ -24,9 +24,9 @@ export type OIBusInteractiveSessionRequestType = (typeof OIBUS_INTERACTIVE_SESSI
 
 /**
  * The commands a request of an interactive session requires OIAnalytics to be allowed to send, all of them: a request does
- * what these commands do. Trusting the identity of a server also requires the command updating its target (see
- * `OIBUS_SERVER_TRUST_TARGET_COMMANDS`), as it changes which server receives the credentials and the data of a connector,
- * as changing its URL does.
+ * what these commands do. Trusting the identity of a server adds it to the certificate store, as importing a certificate
+ * does, and also requires the command updating its target (see `OIBUS_SERVER_TRUST_TARGET_COMMANDS`), as it changes which
+ * server receives the credentials and the data of a connector, as changing its URL does.
  */
 export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
   Record<OIBusInteractiveSessionRequestType, ReadonlyArray<OIBusCommandType>>
@@ -38,7 +38,7 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
   TEST_SOUTH_ITEM: ['open-interactive-session', 'test-south-item'],
   PREVIEW_WORKFLOW: ['open-interactive-session'],
   GET_SERVER_TRUST: ['open-interactive-session'],
-  TRUST_SERVER_IDENTITY: ['open-interactive-session']
+  TRUST_SERVER_IDENTITY: ['open-interactive-session', 'import-certificate']
 };
 
 /**

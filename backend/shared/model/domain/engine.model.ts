@@ -293,6 +293,7 @@ export const COMMAND_PERMISSIONS = [
   'operate',
   'configureEngine',
   'configureDataFlow',
+  'manageCertificates',
   'configureCustomCode',
   'manageAccess',
   'manageRegistration',
@@ -310,8 +311,8 @@ export type CommandPermission = (typeof COMMAND_PERMISSIONS)[number];
 
 /**
  * Permissions granted to OIAnalytics, scoped by risk. Importing a full configuration is not a permission of its own: it
- * requires every permission changing the configuration (configureEngine, configureDataFlow, configureCustomCode and
- * manageAccess), as it replaces all of it.
+ * requires every permission changing the configuration (configureEngine, configureDataFlow, manageCertificates,
+ * configureCustomCode and manageAccess), as it replaces all of it.
  */
 export interface RegistrationCommandPermissions {
   /**
@@ -333,12 +334,18 @@ export interface RegistrationCommandPermissions {
   configureEngine: boolean;
 
   /**
-   * Create, update and delete the South connectors, North connectors, history queries (and their items), scan modes and
-   * certificates. Updating a connector is as powerful as creating or deleting one: it can send the data anywhere, or stop
-   * collecting it.
+   * Create, update and delete the South connectors, North connectors, history queries (and their items) and scan modes.
+   * Updating a connector is as powerful as creating or deleting one: it can send the data anywhere, or stop collecting it.
    * @example true
    */
   configureDataFlow: boolean;
+
+  /**
+   * Create, import, update, delete, revoke and reinstate the certificates of the certificate store, which decide the
+   * servers OIBus trusts and the identity it presents.
+   * @example true
+   */
+  manageCertificates: boolean;
 
   /**
    * Create, update, delete and test custom transformers, which run code sent by OIAnalytics (in a sandbox).

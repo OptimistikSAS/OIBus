@@ -88,7 +88,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - 引擎有了[**描述**](./engine/engine-settings.mdx#description)。
 - [**审计跟踪**](./engine/audit-trail.mdx)记录谁修改了配置中的哪些内容，并可设置保留期限。
 - 脚本和集成使用 [**API 令牌**](./advanced/oibus-security.md#api-tokens)而不是用户的密码调用 OIBus API。令牌在**我的账户**
-  页面创建，以其用户的身份操作，仅限于其权限范围（读取、配置、推送内容），在选定的时间后过期或永不过期，并且可以随时撤销。
+  页面创建，以其用户的身份操作，仅限于其权限范围（读取配置、指标、数据或日志，操作 OIBus，修改配置的各个部分，推送内容），每个端点都在 OpenAPI 规范中列出其所需的权限范围；令牌在选定的时间后过期或永不过期，并且可以随时撤销。
   其密钥只显示一次并以哈希形式存储，其最后一次使用会被记录，审计追踪会显示使用它所做的更改。API 不再接受用户的登录名和
   密码（HTTP 基本身份验证）：只有 Web 界面的登录接受它们。
 - Web 界面的[**会话**](./advanced/oibus-security.md#sessions)由 OIBus 存储：注销会结束会话，此后其令牌会被拒绝，即使已被复制。**我的账户**页面（同时汇集用户设置和 API 令牌）列出用户或所有用户的活动会话，以及其浏览器、地址和最后使用时间，并且任何会话都可以被结束。结束会话会记录在审计追踪中。
@@ -99,7 +99,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - [**扫描模式**](./engine/scan-modes.mdx)可以按固定间隔运行，并且只在激活时间窗口内运行。
 - 新的 OIBus 在首次启动时由[**初始化文件**](./installation/init-file.mdx)进行配置：其引擎设置、管理员账户、要创建的扫描模式和连接器，以及到 OIAnalytics 的注册，注册信息会重复发送，直到 OIAnalytics 应答。安装程序通过 `-i` 接收该文件，[**自动化安装**](./installation/disk-image.mdx)也不再调用 API。
 - 通过 OIAnalytics，OIBus 还可以导入配置或证书，启动或停止南向或北向连接器，并上传其日志数据库或内存转储。
-- [**授予 OIAnalytics 的权限**](./installation/oianalytics.mdx#command-permissions)数量更少，并按其风险分组（数据流、连接数据源、缓存、诊断、设定值……），而不是每个命令一个权限。升级时，只有当某个权限所包含的所有旧权限都已授予时，该权限才会被授予。
+- [**授予 OIAnalytics 的权限**](./installation/oianalytics.mdx#command-permissions)数量更少，并按其风险分组（数据流、证书、连接数据源、缓存、诊断、设定值……），而不是每个命令一个权限。升级时，只有当某个权限所包含的所有旧权限都已授予时，该权限才会被授予。
 - 新安装的 OIBus 在[**专属账户**](./advanced/oibus-security.md#service-account)下运行：Linux 上每个实例一个系统用户，
   Windows 上为虚拟账户，Docker 中为非 root 用户（65532）。在 Linux 和 Windows 上，现有实例在重新安装或更新时保留其账户
   （root、LocalSystem），只有在明确要求时才会切换：Linux 上使用 `-user oibus`，Windows 安装程序中回答 **是** 或使用

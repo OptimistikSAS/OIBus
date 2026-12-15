@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, Security, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type { NorthConnectorCommandDTO, NorthConnectorDTO, NorthConnectorLightDTO } from '../../../shared/model/api/north-connector.model';
 import type { TransformerDTOWithOptions } from '../../../shared/model/api/transformer.model';
@@ -7,7 +7,7 @@ import type { NorthConnectorMetrics } from '../../../shared/model/domain/engine.
 import type { NorthTransformerWithOptions } from '../../model/transformer.model';
 import type NorthService from '../../service/north.service';
 import { toNorthConnectorDTO, toNorthConnectorLightDTO } from '../../service/north.service';
-import type OIBusService from '../../service/oibus.service';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 @Route('/api/north')
@@ -23,6 +23,7 @@ export class NorthConnectorController extends Controller {
    * @returns {Array<NorthConnectorLightDTO>} Array of north connector objects
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:config'])
   list(@Request() request: CustomExpressRequest): Array<NorthConnectorLightDTO> {
     const northService = request.services.northService as NorthService;
     const northConnectors = northService.list();
@@ -35,6 +36,7 @@ export class NorthConnectorController extends Controller {
    * @returns {NorthConnectorDTO} The north connector object
    */
   @Get('/{northId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findById(@Path() northId: string, @Request() request: CustomExpressRequest): NorthConnectorDTO {
     const northService = request.services.northService as NorthService;
     return toNorthConnectorDTO(
@@ -50,6 +52,7 @@ export class NorthConnectorController extends Controller {
    * @returns {Promise<NorthConnectorDTO>} The created north connector
    */
   @Post('/')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   async create(
     @Body() command: NorthConnectorCommandDTO,
@@ -69,6 +72,7 @@ export class NorthConnectorController extends Controller {
    * @summary Update north connector
    */
   @Put('/{northId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async update(
     @Path() northId: string,
@@ -84,6 +88,7 @@ export class NorthConnectorController extends Controller {
    * @summary Delete north connector
    */
   @Delete('/{northId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async delete(@Path() northId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const northService = request.services.northService as NorthService;
@@ -95,6 +100,7 @@ export class NorthConnectorController extends Controller {
    * @summary Start north connector
    */
   @Post('/{northId}/start')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async start(@Path() northId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const northService = request.services.northService as NorthService;
@@ -106,6 +112,7 @@ export class NorthConnectorController extends Controller {
    * @summary Stop north connector
    */
   @Post('/{northId}/stop')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async stop(@Path() northId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const northService = request.services.northService as NorthService;
@@ -118,20 +125,10 @@ export class NorthConnectorController extends Controller {
    * @returns {NorthConnectorMetrics} The north connector metrics
    */
   @Get('/{northId}/metrics')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getMetrics(@Path() northId: string, @Request() request: CustomExpressRequest): NorthConnectorMetrics {
     const northService = request.services.northService as NorthService;
     return northService.getNorthMetric(northId);
-  }
-
-  /**
-   * Resets all metrics for a north connector
-   * @summary Reset north connector metrics
-   */
-  @Post('/{northId}/metrics/reset')
-  @SuccessResponse(204, 'No Content')
-  async resetMetrics(@Path() northId: string, @Request() request: CustomExpressRequest): Promise<void> {
-    const oIBusService = request.services.oIBusService as OIBusService;
-    await oIBusService.resetNorthMetrics(northId);
   }
 
   /**
@@ -139,6 +136,7 @@ export class NorthConnectorController extends Controller {
    * @summary Add/edit transformer
    */
   @Post('/{northId}/transformers')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   addOrEditTransformer(
     @Path() northId: string,
@@ -154,6 +152,7 @@ export class NorthConnectorController extends Controller {
    * @summary Remove transformer
    */
   @Delete('/{northId}/transformers/{transformerId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   removeTransformer(@Path() northId: string, @Path() transformerId: string, @Request() request: CustomExpressRequest): void {
     const northService = request.services.northService as NorthService;

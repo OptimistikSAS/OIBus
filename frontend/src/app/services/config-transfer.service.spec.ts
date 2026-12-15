@@ -139,7 +139,7 @@ describe('ConfigTransferService', () => {
   test('should import a configuration', async () => {
     const result = firstValueFrom(service.import(configFile));
 
-    const request = http.expectOne({ url: '/api/config-transfer/import', method: 'POST' });
+    const request = http.expectOne({ url: '/internal/api/config-transfer/import', method: 'POST' });
     expect(formDataOf(request).get('file')).toBe(configFile);
     expect(request.request.headers.get('Content-Type')).toBeNull();
     expectBadRequestAndNotFoundIgnored(request);
@@ -152,7 +152,7 @@ describe('ConfigTransferService', () => {
     const result = firstValueFrom(service.import(configFile));
 
     http
-      .expectOne({ url: '/api/config-transfer/import', method: 'POST' })
+      .expectOne({ url: '/internal/api/config-transfer/import', method: 'POST' })
       .flush({ message: 'boom' }, { status: 400, statusText: 'Bad Request' });
 
     const error = await result.catch((err: unknown) => err);
@@ -163,12 +163,14 @@ describe('ConfigTransferService', () => {
   test('should fall back to the HTTP error description when the import error has no message', async () => {
     const result = firstValueFrom(service.import(configFile));
 
-    http.expectOne({ url: '/api/config-transfer/import', method: 'POST' }).flush(null, { status: 500, statusText: 'Server Error' });
+    http
+      .expectOne({ url: '/internal/api/config-transfer/import', method: 'POST' })
+      .flush(null, { status: 500, statusText: 'Server Error' });
 
     const error = await result.catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ConfigImportFailure);
     expect(error).toMatchObject({
-      message: '500 - Http failure response for /api/config-transfer/import: 500 Server Error',
+      message: '500 - Http failure response for /internal/api/config-transfer/import: 500 Server Error',
       validationErrors: []
     });
   });
@@ -180,7 +182,7 @@ describe('ConfigTransferService', () => {
     const result = firstValueFrom(service.import(configFile));
 
     http
-      .expectOne({ url: '/api/config-transfer/import', method: 'POST' })
+      .expectOne({ url: '/internal/api/config-transfer/import', method: 'POST' })
       .flush(
         { message: 'Imported configuration failed validation after applying settings upgrades; nothing was imported', validationErrors },
         { status: 400, statusText: 'Bad Request' }
@@ -197,7 +199,7 @@ describe('ConfigTransferService', () => {
   test('should preview a configuration file', async () => {
     const result = firstValueFrom(service.preview(configFile));
 
-    const request = http.expectOne({ url: '/api/config-transfer/preview', method: 'POST' });
+    const request = http.expectOne({ url: '/internal/api/config-transfer/preview', method: 'POST' });
     expect(formDataOf(request).get('file')).toBe(configFile);
     expectBadRequestAndNotFoundIgnored(request);
     request.flush(previewResponse);
@@ -212,7 +214,7 @@ describe('ConfigTransferService', () => {
     const result = firstValueFrom(service.preview(configFile));
 
     http
-      .expectOne({ url: '/api/config-transfer/preview', method: 'POST' })
+      .expectOne({ url: '/internal/api/config-transfer/preview', method: 'POST' })
       .flush(
         { message: 'Imported configuration failed validation; nothing was imported', validationErrors },
         { status: 400, statusText: 'Bad Request' }

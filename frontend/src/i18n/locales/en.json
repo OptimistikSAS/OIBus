@@ -517,9 +517,18 @@
       "system": "Same as the system"
     },
     "api-token-scopes": {
-      "read": "Read",
-      "configure": "Configure",
-      "content": "Push content"
+      "read:config": "Configuration",
+      "read:metrics": "Metrics",
+      "read:data": "Data",
+      "read:logs": "Logs",
+      "operate:oibus": "Operate OIBus",
+      "write:data-flow": "Data flow",
+      "write:custom-code": "Custom code",
+      "write:engine": "Engine settings",
+      "write:access": "Access",
+      "write:certificates": "Certificates",
+      "write:registration": "OIAnalytics registration",
+      "push:content": "Push content"
     }
   },
   "nav": {
@@ -581,10 +590,32 @@
       "none": "No API token yet",
       "name": "Name",
       "scopes": "Scopes",
+      "presets": "Presets:",
+      "preset-names": {
+        "read-only": "Read only",
+        "monitoring": "Monitoring",
+        "full-configuration": "Full configuration",
+        "push-content": "Push content"
+      },
+      "scope-groups": {
+        "read": "Read",
+        "operate": "Operate",
+        "write": "Configure",
+        "push": "Push"
+      },
       "scope-descriptions": {
-        "read": "Read the configuration, the status and the logs (GET requests)",
-        "configure": "Change the configuration, the connectors and the engine (other requests)",
-        "content": "Push data into the North connectors (content endpoints)"
+        "read:config": "Read the connectors, history queries, items, scan modes, transformers, certificates, engine settings and registration, and export the configuration",
+        "read:metrics": "Read the metrics of the engine, the connectors and the history queries, and their history",
+        "read:data": "Read the last values of the South items, which are process data",
+        "read:logs": "Search the logs",
+        "operate:oibus": "Start and stop the connectors and history queries, and restart OIBus",
+        "write:data-flow": "Create, update and delete the connectors, history queries, items and scan modes",
+        "write:custom-code": "Create, update and delete the custom transformers, which run code",
+        "write:engine": "Update the general, transformation, proxy and logger settings of the engine",
+        "write:access": "Update the web server settings, which control who can reach OIBus",
+        "write:certificates": "Change the certificate store and export the private keys of its certificates",
+        "write:registration": "Register OIBus to OIAnalytics, and update or remove its registration",
+        "push:content": "Push data into the North connectors (content endpoints)"
       },
       "no-scope": "Select at least one scope",
       "expiry": "Expiry",
@@ -780,7 +811,11 @@
           },
           "configureDataFlow": {
             "label": "Data flow",
-            "description": "Create, update and delete the connectors, history queries, scan modes and certificates, which can send the data anywhere or stop collecting it"
+            "description": "Create, update and delete the connectors, history queries and scan modes, which can send the data anywhere or stop collecting it"
+          },
+          "manageCertificates": {
+            "label": "Manage certificates",
+            "description": "Create, import, update, revoke and delete the certificates of the store, which decide the servers OIBus trusts and the identity it presents"
           },
           "configureCustomCode": {
             "label": "Custom code",

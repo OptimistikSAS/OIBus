@@ -1,5 +1,7 @@
 import type { Request } from 'express';
 
+import type { ApiTokenScope } from '../../shared/model/domain/api-token.model';
+
 import type ApiTokenService from '../service/api-token.service';
 import type AuditService from '../service/audit.service';
 import type { CertificateService } from '../service/certificate.service';
@@ -24,6 +26,8 @@ interface CustomExpressRequest extends Request {
   user: { id: string; login: string };
   /** The session of the web UI the request is authenticated with, null for a password or an API token */
   sessionId: string | null;
+  /** The scopes of the API token the request is authenticated with, null for a session (checked by `expressAuthentication`) */
+  apiTokenScopes: ReadonlyArray<ApiTokenScope> | null;
   services: {
     apiTokenService: ApiTokenService;
     auditService: AuditService;

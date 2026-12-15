@@ -12,6 +12,7 @@ import {
   Query,
   Request,
   Route,
+  Security,
   SuccessResponse,
   Tags,
   UploadedFile
@@ -36,6 +37,7 @@ import type HistoryQueryService from '../../service/history-query.service';
 import { toHistoryQueryDTO, toHistoryQueryItemDTO, toHistoryQueryLightDTO } from '../../service/history-query.service';
 import type SouthService from '../../service/south.service';
 import { itemToFlattenedCSV } from '../../service/utils';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 /**
@@ -61,6 +63,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<Array<HistoryQueryLightDTO>>} Array of history query objects
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:config'])
   list(@Request() request: CustomExpressRequest): Array<HistoryQueryLightDTO> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     const historyQueries = historyQueryService.list();
@@ -79,6 +82,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<HistoryQueryDTO>} The history query object
    */
   @Get('/{historyId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findById(@Path() historyId: string, @Request() request: CustomExpressRequest): HistoryQueryDTO {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     return toHistoryQueryDTO(
@@ -94,6 +98,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<HistoryQueryDTO>} The created history query
    */
   @Post('/')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   async create(
     @Body() command: HistoryQueryCommandBodyDTO,
@@ -123,6 +128,7 @@ export class HistoryQueryController extends Controller {
    * @summary Update history query
    */
   @Put('/{historyId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async update(
     @Path() historyId: string,
@@ -140,6 +146,7 @@ export class HistoryQueryController extends Controller {
    * @summary Delete history query
    */
   @Delete('/{historyId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async delete(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -151,6 +158,7 @@ export class HistoryQueryController extends Controller {
    * @summary Start history query
    */
   @Post('/{historyId}/start')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async start(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -162,6 +170,7 @@ export class HistoryQueryController extends Controller {
    * @summary Pause history query
    */
   @Post('/{historyId}/pause')
+  @Security(SECURITY_SCHEME, ['operate:oibus'])
   @SuccessResponse(204, 'No Content')
   async pause(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -174,6 +183,7 @@ export class HistoryQueryController extends Controller {
    * @returns {HistoryQueryMetrics} The history query metrics
    */
   @Get('/{historyId}/metrics')
+  @Security(SECURITY_SCHEME, ['read:metrics'])
   getMetrics(@Path() historyId: string, @Request() request: CustomExpressRequest): HistoryQueryMetrics {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     return historyQueryService.getHistoryMetric(historyId);
@@ -185,6 +195,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<Array<HistoryQueryItemDTO>>} List of items
    */
   @Get('/{historyId}/items/list')
+  @Security(SECURITY_SCHEME, ['read:config'])
   listItems(@Path() historyId: string, @Request() request: CustomExpressRequest): Array<HistoryQueryItemDTO> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     const historyQuery = historyQueryService.findById(historyId);
@@ -200,6 +211,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<Page<HistoryQueryItemDTO>>} Paginated list of items
    */
   @Get('/{historyId}/items/search')
+  @Security(SECURITY_SCHEME, ['read:config'])
   async searchItems(
     @Path() historyId: string,
     @Query() name: string | undefined,
@@ -233,6 +245,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<HistoryQueryItemDTO>} The history query item
    */
   @Get('/{historyId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findItemById(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): HistoryQueryItemDTO {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     const historyQuery = historyQueryService.findById(historyId);
@@ -248,6 +261,7 @@ export class HistoryQueryController extends Controller {
    * @returns {Promise<HistoryQueryItemDTO>} The created item
    */
   @Post('/{historyId}/items')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Created')
   async createItem(
     @Path() historyId: string,
@@ -265,6 +279,7 @@ export class HistoryQueryController extends Controller {
    * @summary Update history query item
    */
   @Put('/{historyId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async updateItem(
     @Path() historyId: string,
@@ -281,6 +296,7 @@ export class HistoryQueryController extends Controller {
    * @summary Enable history query item
    */
   @Post('/{historyId}/items/{itemId}/enable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async enableItem(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -292,6 +308,7 @@ export class HistoryQueryController extends Controller {
    * @summary Disable history query item
    */
   @Post('/{historyId}/items/{itemId}/disable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async disableItem(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -303,6 +320,7 @@ export class HistoryQueryController extends Controller {
    * @summary Enable history query items
    */
   @Post('/{historyId}/items/enable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async enableItems(
     @Path() historyId: string,
@@ -318,6 +336,7 @@ export class HistoryQueryController extends Controller {
    * @summary Disable history query items
    */
   @Post('/{historyId}/items/disable')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async disableItems(
     @Path() historyId: string,
@@ -333,6 +352,7 @@ export class HistoryQueryController extends Controller {
    * @summary Delete history query item
    */
   @Delete('/{historyId}/items/{itemId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteItem(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -344,6 +364,7 @@ export class HistoryQueryController extends Controller {
    * @summary Delete history query items
    */
   @Post('/{historyId}/items/delete')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteItems(
     @Path() historyId: string,
@@ -359,6 +380,7 @@ export class HistoryQueryController extends Controller {
    * @summary Delete all items
    */
   @Delete('/{historyId}/items')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async deleteAllItems(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
@@ -372,6 +394,7 @@ export class HistoryQueryController extends Controller {
    * @responseHeader Content-Disposition attachment; filename=items.csv
    */
   @Post('/{historyId}/items/export')
+  @Security(SECURITY_SCHEME, ['read:config'])
   exportItems(@Path() historyId: string, @Body() command: HistoryCsvDelimiterRequest, @Request() request: CustomExpressRequest): void {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
     const southService = request.services.southService as SouthService;
@@ -395,6 +418,7 @@ export class HistoryQueryController extends Controller {
    * @summary Import items from CSV
    */
   @Post('/{historyId}/items/import')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async importItems(
     @Path() historyId: string,
@@ -424,6 +448,7 @@ export class HistoryQueryController extends Controller {
    * @summary Add/edit transformer
    */
   @Post('/{historyId}/transformers')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async addOrEditTransformer(
     @Path() historyId: string,
@@ -439,6 +464,7 @@ export class HistoryQueryController extends Controller {
    * @summary Remove transformer
    */
   @Delete('/{historyId}/transformers/{transformerId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'No Content')
   async removeTransformer(
     @Path() historyId: string,

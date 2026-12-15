@@ -18,7 +18,7 @@ const user2 = testData.users.list[1].id;
 
 const command = (name: string, secretHash: string): ApiTokenCommand => ({
   name,
-  scopes: ['read', 'content'],
+  scopes: ['read:config', 'push:content'],
   expiresAt: '2027-01-01T00:00:00.000Z',
   prefix: 'oibus_abcdef',
   secretHash
@@ -54,7 +54,7 @@ describe('ApiTokenRepository', () => {
         name: 'script',
         userId: user1,
         prefix: 'oibus_abcdef',
-        scopes: ['read', 'content'],
+        scopes: ['read:config', 'push:content'],
         expiresAt: '2027-01-01T00:00:00.000Z',
         lastUsedAt: null,
         lastUsedAddress: null,
@@ -73,7 +73,13 @@ describe('ApiTokenRepository', () => {
           token.id,
           'CREATE',
           null,
-          { name: 'script', userId: user1, prefix: 'oibus_abcdef', scopes: ['read', 'content'], expiresAt: '2027-01-01T00:00:00.000Z' },
+          {
+            name: 'script',
+            userId: user1,
+            prefix: 'oibus_abcdef',
+            scopes: ['read:config', 'push:content'],
+            expiresAt: '2027-01-01T00:00:00.000Z'
+          },
           user1
         ]
       ]
@@ -134,7 +140,13 @@ describe('ApiTokenRepository', () => {
           'api_token',
           token.id,
           'DELETE',
-          { name: 'script', userId: user1, prefix: 'oibus_abcdef', scopes: ['read', 'content'], expiresAt: '2027-01-01T00:00:00.000Z' },
+          {
+            name: 'script',
+            userId: user1,
+            prefix: 'oibus_abcdef',
+            scopes: ['read:config', 'push:content'],
+            expiresAt: '2027-01-01T00:00:00.000Z'
+          },
           null,
           user1
         ]

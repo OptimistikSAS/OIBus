@@ -33,7 +33,7 @@ describe('ApiTokenService', () => {
   });
 
   test('should create a token', async () => {
-    const command: ApiTokenCommandDTO = { name: 'Export script', scopes: ['read'], expiresAt: null };
+    const command: ApiTokenCommandDTO = { name: 'Export script', scopes: ['read:config'], expiresAt: null };
     const created: CreatedApiTokenDTO = { token: testData.apiTokens.list[0], secret: 'oibus_secret' };
 
     const result = await expectHttp(

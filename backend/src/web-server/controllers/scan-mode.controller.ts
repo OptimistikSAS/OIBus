@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, SuccessResponse, Tags } from '@tsoa/runtime';
+import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from '@tsoa/runtime';
 
 import type { ScanModeCommandDTO, ScanModeDTO } from '../../../shared/model/api/scan-mode.model';
 
 import type ScanModeService from '../../service/scan-mode.service';
 import { toScanModeDTO } from '../../service/scan-mode.service';
+import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
 @Route('/api/scan-modes')
@@ -19,6 +20,7 @@ export class ScanModeController extends Controller {
    * @returns {Promise<Array<ScanModeDTO>>} Array of scan mode objects
    */
   @Get('/')
+  @Security(SECURITY_SCHEME, ['read:config'])
   list(@Request() request: CustomExpressRequest): Array<ScanModeDTO> {
     const scanModeService: ScanModeService = request.services.scanModeService;
     return scanModeService.list().map(scanMode => toScanModeDTO(scanMode, id => request.services.userService.getUserInfo(id)));
@@ -30,6 +32,7 @@ export class ScanModeController extends Controller {
    * @returns {Promise<ScanModeDTO>} The scan mode object
    */
   @Get('/{scanModeId}')
+  @Security(SECURITY_SCHEME, ['read:config'])
   findById(@Path() scanModeId: string, @Request() request: CustomExpressRequest): ScanModeDTO {
     const scanModeService: ScanModeService = request.services.scanModeService;
     return toScanModeDTO(scanModeService.findById(scanModeId), id => request.services.userService.getUserInfo(id));
@@ -41,6 +44,7 @@ export class ScanModeController extends Controller {
    * @returns {Promise<ScanModeDTO>} The created scan mode
    */
   @Post('/')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(201, 'Scan mode created successfully')
   async create(@Body() command: ScanModeCommandDTO, @Request() request: CustomExpressRequest): Promise<ScanModeDTO> {
     const scanModeService: ScanModeService = request.services.scanModeService;
@@ -52,6 +56,7 @@ export class ScanModeController extends Controller {
    * @summary Update scan mode
    */
   @Put('/{scanModeId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'Scan mode updated successfully')
   async update(@Path() scanModeId: string, @Body() command: ScanModeCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
     const scanModeService: ScanModeService = request.services.scanModeService;
@@ -63,6 +68,7 @@ export class ScanModeController extends Controller {
    * @summary Delete scan mode
    */
   @Delete('/{scanModeId}')
+  @Security(SECURITY_SCHEME, ['write:data-flow'])
   @SuccessResponse(204, 'Scan mode deleted successfully')
   delete(@Path() scanModeId: string, @Request() request: CustomExpressRequest): void {
     const scanModeService: ScanModeService = request.services.scanModeService;

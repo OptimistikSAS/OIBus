@@ -36,15 +36,26 @@ The API does not accept the login and the password of a user (`Authorization: Ba
 refused with `401`, like a request without credentials, and the response asks for a token
 (`WWW-Authenticate: Bearer realm="OIBus"`).
 
-The scopes of an API token decide the requests it may make:
+The scopes of an API token decide the requests it may make. Each endpoint lists the scopes it requires in its description
+and in the `x-required-scopes` field of the OpenAPI specification; an endpoint requiring several scopes needs all of them.
 
-| Scope       | Requests                                                          |
-| ----------- | ----------------------------------------------------------------- |
-| `read`      | `GET` requests, except the content endpoints                      |
-| `configure` | `POST`, `PUT` and `DELETE` requests, except the content endpoints |
-| `content`   | The content endpoints (`/api/content`)                            |
+| Scope                | Requests                                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read:config`        | Reading the configuration: connectors, history queries, items, scan modes, transformers, certificates, engine settings, registration, export |
+| `read:metrics`       | Reading the metrics (`/api/engine/metrics`, `/api/{south,north,history-queries}/{id}/metrics`) and their history (`/api/metrics-history`)    |
+| `read:data`          | Reading the last value of a South item                                                                                                       |
+| `read:logs`          | Searching the logs (`/api/logs`)                                                                                                             |
+| `operate:oibus`      | Starting and stopping the connectors and the history queries, restarting OIBus                                                               |
+| `write:data-flow`    | Creating, updating and deleting the connectors, history queries, items, groups and scan modes                                                |
+| `write:custom-code`  | Creating, updating and deleting the custom transformers (`/api/transformers`)                                                                |
+| `write:engine`       | Updating the general, transformation, proxy and logger settings of the engine                                                                |
+| `write:access`       | Updating the web server settings (`PUT /api/engine/web-server`). `PUT /api/engine` requires it with `write:engine`                           |
+| `write:certificates` | Changing the certificate store, exporting the private key of a certificate                                                                   |
+| `write:registration` | Registering OIBus with OIAnalytics, updating or removing its registration                                                                    |
+| `push:content`       | The content endpoints (`/api/content`)                                                                                                       |
 
-A request the token has no scope for is refused with `403`, and an unknown, revoked or expired token with `401`. API
+`GET /api/engine/info` accepts a token with any scope. A request the token has no scope for is refused with `403`, which
+names the missing scopes, and an unknown, revoked or expired token with `401`. API
 tokens are not accepted by the internal API of the web UI (`/internal/api`). See
 [API tokens](../guide/advanced/oibus-security.md#api-tokens) for how they are stored and audited.
 
