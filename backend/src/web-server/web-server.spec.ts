@@ -110,6 +110,18 @@ function tlsHandshake(port: number, options: tls.ConnectionOptions): Promise<str
   });
 }
 
+// The Strict-Transport-Security header of a GET, accepting the self-signed certificate of the test
+function getStrictTransportSecurity(url: string): Promise<string | undefined> {
+  return new Promise((resolve, reject) => {
+    (url.startsWith('https:') ? https : http)
+      .get(url, { rejectUnauthorized: false }, res => {
+        res.resume();
+        resolve(res.headers['strict-transport-security']);
+      })
+      .on('error', reject);
+  });
+}
+
 // A response whose status() can be chained (res.status(…).json(…))
 function buildResponse(): Mocked<express.Response> {
   const res = createMock<express.Response>();
@@ -213,9 +225,13 @@ describe('WebServer', () => {
   // cycle but must not share TEST_PORT with the shared `webServer`/other such tests - reusing the
   // same port across many sequential real listen/close cycles in one process is a known source of
   // bind races once close() is slowed down (e.g. under coverage instrumentation).
-  function buildWebServer(port: number, httpsSettings = testData.engine.settings.webServer.https): WebServerClass {
+  function buildWebServer(
+    port: number,
+    httpsSettings = testData.engine.settings.webServer.https,
+    strictTransportSecurity = false
+  ): WebServerClass {
     return new WebServer(
-      { ...testData.engine.settings.webServer, port, https: httpsSettings },
+      { ...testData.engine.settings.webServer, port, https: httpsSettings, strictTransportSecurity },
       createMock<AuditService>(),
       createMock<ScanModeService>(),
       createMock<CertificateService>(),
@@ -656,7 +672,10 @@ describe('WebServer', () => {
 
       // whatever the client offers, as Node.js options could lower the defaults of the server
       const legacy = 'DEFAULT:@SECLEVEL=0';
-      assert.equal(await tlsHandshake(localPort, { minVersion: 'TLSv1', maxVersion: 'TLSv1', ciphers: legacy }), 'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION');
+      assert.equal(
+        await tlsHandshake(localPort, { minVersion: 'TLSv1', maxVersion: 'TLSv1', ciphers: legacy }),
+        'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION'
+      );
       assert.equal(
         await tlsHandshake(localPort, { minVersion: 'TLSv1.1', maxVersion: 'TLSv1.1', ciphers: legacy }),
         'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION'
@@ -699,6 +718,66 @@ describe('WebServer', () => {
     }
     // a stopped web server serves nothing
     assert.deepStrictEqual(oIBusService.recordWebServerServed.mock.calls.at(-1)?.arguments, [null]);
+  });
+
+  describe('Strict-Transport-Security', () => {
+    const useAuthorityCertificate = async () => {
+      const authority = await createTestCertificate('Test CA', { ca: true });
+      const leaf = await createTestCertificate('localhost', { issuer: authority });
+      oIBusService.getWebServerCredentials.mock.mockImplementation(() => ({
+        cert: `${leaf.certificate}\n${authority.certificate}`,
+        key: leaf.privateKey
+      }));
+    };
+
+    it('should be sent once enabled, with a certificate issued by a certification authority, without restarting', async () => {
+      const localPort = TEST_PORT + 48;
+      await useAuthorityCertificate();
+      const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), undefined);
+
+        oIBusService.webServerChangeEvent.emit('access-updated', { ...localServer.settings, strictTransportSecurity: true });
+
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), 'max-age=31536000');
+        assert.strictEqual(loggerMock.warn.mock.calls.length, 0);
+      } finally {
+        await localServer.stop();
+      }
+    });
+
+    it('should not be sent with a self-signed certificate, which browsers would then refuse', async () => {
+      const localPort = TEST_PORT + 49;
+      const credentials = await buildSelfSignedCredentials();
+      oIBusService.getWebServerCredentials.mock.mockImplementation(() => credentials);
+      const localServer = buildWebServer(localPort, HTTPS_SETTINGS, true);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), undefined);
+        assert.deepStrictEqual(loggerMock.warn.mock.calls.at(-1)?.arguments, [
+          'Strict-Transport-Security is not sent while the web server serves a self-signed certificate'
+        ]);
+      } finally {
+        await localServer.stop();
+      }
+    });
+
+    it('should not be sent over HTTP', async () => {
+      const localPort = TEST_PORT + 50;
+      const localServer = buildWebServer(localPort, { enabled: false, certificateId: null }, true);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        assert.equal(await getStrictTransportSecurity(`http://localhost:${localPort}/api/engine`), undefined);
+      } finally {
+        await localServer.stop();
+      }
+    });
   });
 
   it('should warn when set up to serve HTTP', async () => {

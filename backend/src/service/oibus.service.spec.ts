@@ -1696,6 +1696,7 @@ describe('OIBus Service', () => {
           port: engineSettings.webServer.port,
           authTokenDuration: engineSettings.webServer.authTokenDuration,
           https: engineSettings.webServer.https,
+          strictTransportSecurity: engineSettings.webServer.strictTransportSecurity,
           allowedAddresses: engineSettings.webServer.allowedAddresses,
           contentEndpoint: engineSettings.webServer.contentEndpoint
         },

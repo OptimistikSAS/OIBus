@@ -223,6 +223,7 @@ const engineWebServerSchema: Joi.ObjectSchema = Joi.object({
     .required()
     .valid(...AUTH_TOKEN_DURATIONS),
   https: engineWebServerHttpsSchema.optional(),
+  strictTransportSecurity: Joi.boolean().optional(),
   allowedAddresses: allowedAddressesSchema.optional(),
   contentEndpoint: Joi.object({
     enabled: Joi.boolean().required(),

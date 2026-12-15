@@ -37,6 +37,7 @@ class EditEngineWebServerModalTester {
   readonly authTokenDuration = this.root.getByLabelText('Authentication duration');
   readonly httpsEnabled = this.root.getByLabelText('Serve HTTPS');
   readonly certificate = this.root.getByLabelText('Certificate', { exact: true });
+  readonly strictTransportSecurity = this.root.getByLabelText('Send Strict-Transport-Security (HSTS)');
   readonly enableContentEndpoint = this.root.getByLabelText('Enable the content endpoints');
   readonly maxFileSize = this.root.getByLabelText('Maximum file size');
   readonly maxContentSize = this.root.getByLabelText('Maximum JSON content size');
@@ -51,10 +52,13 @@ class EditEngineWebServerModalTester {
   initialize(
     https: EngineSettingsDTO['webServer']['https'] = HTTP,
     contentEndpoint: EngineSettingsDTO['webServer']['contentEndpoint'] = CONTENT_ENDPOINT,
-    allowedAddresses: EngineSettingsDTO['webServer']['allowedAddresses'] = []
+    allowedAddresses: EngineSettingsDTO['webServer']['allowedAddresses'] = [],
+    strictTransportSecurity = false
   ) {
     this.fixture.componentInstance.initialize(
-      buildEngineSettings({ webServer: { port: 2223, authTokenDuration: '1d', https, allowedAddresses, contentEndpoint } })
+      buildEngineSettings({
+        webServer: { port: 2223, authTokenDuration: '1d', https, strictTransportSecurity, allowedAddresses, contentEndpoint }
+      })
     );
   }
 }
@@ -136,6 +140,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '30d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
@@ -158,6 +163,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: {
         enabled: false,
@@ -186,6 +192,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: true, allowedAddresses: [], maxFileSize: 2048, maxContentSize: 100 }
     });
@@ -231,6 +238,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [
         { address: '192.168.1.0/24', description: 'Plant' },
         { address: 'fd00::/8', description: 'IPv6 network' }
@@ -277,6 +285,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: {
         enabled: true,
@@ -302,6 +311,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: {
         enabled: false,
@@ -335,6 +345,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 3333,
       authTokenDuration: '1d',
       https: HTTP,
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
@@ -365,10 +376,33 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: { ...HTTP, enabled: true, certificateId: testData.certificates.list[0].id },
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });
     expect(redirectComponent.initialize).toHaveBeenCalledWith(2223, 'https');
+  });
+
+  test('should send Strict-Transport-Security, set under HTTPS only', async () => {
+    engineService.updateEngineWebServer.mockReturnValue(of({ needsRedirect: false, newPort: null, newProtocol: null }));
+    const https = { enabled: true, certificateId: testData.certificates.list[1].id };
+    const tester = new EditEngineWebServerModalTester();
+    tester.initialize(HTTP);
+    await expect.element(tester.strictTransportSecurity).not.toBeInTheDocument();
+
+    tester.initialize(https);
+    await expect.element(tester.strictTransportSecurity).not.toBeChecked();
+    await tester.strictTransportSecurity.click();
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineWebServer).toHaveBeenCalledWith({
+      port: 2223,
+      authTokenDuration: '1d',
+      https,
+      strictTransportSecurity: true,
+      allowedAddresses: [],
+      contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
+    });
   });
 
   test('should tell when the store has no certificate', async () => {
@@ -394,6 +428,7 @@ describe('EditEngineWebServerModalComponent', () => {
       port: 2223,
       authTokenDuration: '1d',
       https: { ...https, enabled: false },
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     });

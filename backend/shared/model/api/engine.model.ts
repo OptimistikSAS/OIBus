@@ -86,6 +86,13 @@ export interface EngineSettingsDTO extends BaseEntity {
     https: WebServerHttpsSettings;
 
     /**
+     * Whether the web server sends the `Strict-Transport-Security` header, telling browsers to reach its host name only
+     * with HTTPS for a year. Only sent while the web server serves HTTPS with a certificate which is not self-signed.
+     * @example false
+     */
+    strictTransportSecurity: boolean;
+
+    /**
      * The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). Local
      * connections are always allowed.
      */
@@ -622,6 +629,14 @@ export interface EngineWebServerCommandDTO {
    * HTTPS settings. When omitted (callers predating HTTPS support), the current ones are kept.
    */
   https?: WebServerHttpsSettings;
+
+  /**
+   * Whether the web server sends the `Strict-Transport-Security` header, telling browsers to reach its host name only with
+   * HTTPS for a year. Only sent while the web server serves HTTPS with a certificate which is not self-signed. When omitted
+   * (callers predating this setting), the current value is kept.
+   * @example false
+   */
+  strictTransportSecurity?: boolean;
 
   /**
    * The remote addresses allowed to reach the web interface and the API (the content endpoints excepted). When omitted

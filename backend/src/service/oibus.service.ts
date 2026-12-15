@@ -918,6 +918,7 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
       port: engineSettings.webServer.port,
       authTokenDuration: engineSettings.webServer.authTokenDuration,
       https: { ...engineSettings.webServer.https },
+      strictTransportSecurity: engineSettings.webServer.strictTransportSecurity,
       allowedAddresses: engineSettings.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
       contentEndpoint: {
         enabled: engineSettings.webServer.contentEndpoint.enabled,

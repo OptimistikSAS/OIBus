@@ -27,6 +27,8 @@ export interface EngineSettings extends BaseEntity {
     port: number;
     authTokenDuration: AuthTokenDuration;
     https: WebServerHttpsSettings;
+    /** Whether the web server sends `Strict-Transport-Security`, while it serves HTTPS with a certificate not self-signed */
+    strictTransportSecurity: boolean;
     allowedAddresses: Array<AllowedAddress>;
     contentEndpoint: ContentEndpointSettings;
   };
