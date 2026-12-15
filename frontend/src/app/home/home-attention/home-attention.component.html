@@ -20,18 +20,19 @@
           </span>
         </li>
       }
-      @if (selfSignedWebServerCertificate(); as certificate) {
-        <li class="attention-item web-server-certificate">
+      @for (item of securityWarnings(); track item.warning.warning) {
+        <li class="attention-item security-warning">
           <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
           <span>
-            <a routerLink="/engine" translate="home.attention.web-server"></a>:
-            <span translate="home.attention.web-server-self-signed" [translateParams]="{ name: certificate.certificateName }"></span>.
-            <a
-              [href]="webServerCertificateHelpUrl"
-              target="_blank"
-              rel="noopener"
-              translate="home.attention.web-server-self-signed-help"
-            ></a>
+            <a routerLink="/engine" [translate]="item.display.serverKey"></a>:
+            <span [translate]="item.display.messageKey" [translateParams]="{ name: item.warning.certificateName }"></span>.
+            <a [href]="item.helpUrl" target="_blank" rel="noopener" [translate]="item.display.helpKey"></a>
+            <button
+              type="button"
+              class="btn btn-link btn-sm attention-action"
+              (click)="ignore(item.warning)"
+              translate="security-warnings.ignore"
+            ></button>
           </span>
         </li>
       }
@@ -59,5 +60,42 @@
         </li>
       }
     </ul>
+  </section>
+}
+@if (ignoredSecurityWarnings().length > 0) {
+  <section class="ignored-warnings">
+    <button
+      type="button"
+      class="btn btn-link btn-sm ignored-warnings-toggle"
+      [attr.aria-expanded]="ignoredShown()"
+      (click)="toggleIgnored()"
+    >
+      <span
+        class="fa-solid me-1"
+        [class.fa-chevron-down]="ignoredShown()"
+        [class.fa-chevron-right]="!ignoredShown()"
+        aria-hidden="true"
+      ></span>
+      <span translate="security-warnings.ignored-title" [translateParams]="{ count: ignoredSecurityWarnings().length }"></span>
+    </button>
+    @if (ignoredShown()) {
+      <ul class="attention-list ignored-warnings-list">
+        @for (item of ignoredSecurityWarnings(); track item.warning.warning) {
+          <li class="attention-item ignored-warning">
+            <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
+            <span>
+              <span [translate]="item.display.serverKey"></span>:
+              <span [translate]="item.display.messageKey" [translateParams]="{ name: item.warning.certificateName }"></span>.
+              <button
+                type="button"
+                class="btn btn-link btn-sm attention-action"
+                (click)="restore(item.warning)"
+                translate="security-warnings.restore"
+              ></button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
   </section>
 }

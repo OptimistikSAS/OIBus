@@ -41,6 +41,10 @@ otherwise. The web server then restarts and the page redirects to the new `https
 self-signed certificate until it is trusted: [replace it](#replacing-the-self-signed-certificate) with a certificate
 issued by a certification authority the browsers trust.
 
+While the web server serves HTTP, OIBus logs a warning at each start and the home page shows it (see
+[Security Warnings](../advanced/oibus-security.md#security-warnings)). When a reverse proxy serves OIBus over HTTPS
+instead, ignore the warning from the home page.
+
 :::note
 If the certificate can no longer be loaded when the web server starts (it was deleted, or its private key is
 missing), OIBus serves HTTP and logs an error, so that the web interface remains reachable to fix the settings. A
@@ -51,9 +55,10 @@ certificate of the store regenerated or re-imported while in use is only applied
 
 The self-signed certificate OIBus generates only encrypts the connection from its first start. No certification
 authority vouches for it: browsers warn about it, and a user who accepts the warning cannot tell this OIBus from another
-server presenting its own certificate. While the web server serves a self-signed certificate (the generated one or
-another), OIBus logs a warning each time the web server starts, and the **Needs attention** list of the home page shows
-it, with a link to this section.
+server presenting its own certificate. While the web server or the [proxy server](#proxy-server-https) serves a
+self-signed certificate (the generated one or another), OIBus logs a warning each time this server starts, and the
+**Needs attention** list of the home page shows it, with a link to this section (see
+[Security Warnings](../advanced/oibus-security.md#security-warnings)).
 
 Replace it with a certificate issued by a certification authority the browsers of your users trust (the PKI of your
 company, or a public one):
@@ -81,7 +86,9 @@ company, or a public one):
 
 3. **Select it** in the **Certificate** field of the web server settings, and save. OIBus checks that the certificate
    and its private key can be loaded and match, then restarts the web server, which presents the new certificate from
-   the next connection of the browsers. The warning leaves the home page.
+   the next connection of the browsers. The warning leaves the home page. For the proxy server, select it in the
+   **Certificate** field of its HTTPS settings: its clients then validate it against the certification authority they
+   trust.
 
 The selected certificate is saved in the settings: the web server presents it at each start, and OIBus no longer logs
 the warning. Once no longer used, the generated **OIBus web server** certificate can be deleted from the store. Renew
@@ -219,6 +226,9 @@ certificate, or the certification authority which issued it.
 When saving, OIBus checks that the certificate and its private key can be loaded and match, and rejects the settings
 otherwise. A certificate used by the proxy server cannot be revoked. If the certificate can no longer be loaded when the
 proxy server starts, the proxy server does not start, rather than serve plain HTTP, and logs an error.
+
+While the enabled proxy server serves HTTP, or HTTPS with a self-signed certificate, OIBus logs a warning at each start
+and the home page shows it (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
 
 ### Forward to an Upstream Proxy {#forward-to-an-upstream-proxy}
 

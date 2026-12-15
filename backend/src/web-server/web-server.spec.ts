@@ -603,6 +603,9 @@ describe('WebServer', () => {
       assert.equal(await httpsGetStatus(`https://localhost:${localPort}/api/engine`), 401);
       assert.deepStrictEqual(oIBusService.getWebServerCredentials.mock.calls[0].arguments, [HTTPS_SETTINGS]);
       assert.deepStrictEqual(loggerMock.info.mock.calls.at(-1)?.arguments, [`OIBus web server started on ${localPort} (HTTPS)`]);
+      assert.deepStrictEqual(oIBusService.recordWebServerServed.mock.calls.at(-1)?.arguments, [
+        { protocol: 'https', certificateId: HTTPS_SETTINGS.certificateId, selfSigned: true }
+      ]);
       assert.deepStrictEqual(
         loggerMock.warn.mock.calls.map(call => call.arguments),
         [
@@ -633,6 +636,34 @@ describe('WebServer', () => {
 
       assert.equal(await httpsGetStatus(`https://localhost:${localPort}/api/engine`), 401);
       assert.strictEqual(loggerMock.warn.mock.calls.length, 0);
+      assert.deepStrictEqual(oIBusService.recordWebServerServed.mock.calls.at(-1)?.arguments, [
+        { protocol: 'https', certificateId: HTTPS_SETTINGS.certificateId, selfSigned: false }
+      ]);
+    } finally {
+      await localServer.stop();
+    }
+    // a stopped web server serves nothing
+    assert.deepStrictEqual(oIBusService.recordWebServerServed.mock.calls.at(-1)?.arguments, [null]);
+  });
+
+  it('should warn when set up to serve HTTP', async () => {
+    const localPort = TEST_PORT + 27;
+    const localServer = buildWebServer(localPort, { enabled: false, certificateId: null });
+    try {
+      await localServer.init();
+
+      assert.equal((await fetch(`http://localhost:${localPort}/api/engine`)).status, 401);
+      assert.strictEqual(oIBusService.getWebServerCredentials.mock.calls.length, 0);
+      assert.deepStrictEqual(oIBusService.recordWebServerServed.mock.calls.at(-1)?.arguments, [{ protocol: 'http' }]);
+      assert.deepStrictEqual(
+        loggerMock.warn.mock.calls.map(call => call.arguments),
+        [
+          [
+            'The web server serves HTTP: passwords, tokens and data cross the network in clear. Enable HTTPS in the web server ' +
+              'settings, unless a reverse proxy serves OIBus over HTTPS'
+          ]
+        ]
+      );
     } finally {
       await localServer.stop();
     }
@@ -655,6 +686,15 @@ describe('WebServer', () => {
             call.arguments[0] ===
             'Could not load the HTTPS certificate, the web server falls back to HTTP: Certificate "certificateId" not found'
         )
+      );
+      assert.deepStrictEqual(
+        loggerMock.warn.mock.calls.map(call => call.arguments),
+        [
+          [
+            'The web server serves HTTP: passwords, tokens and data cross the network in clear. Enable HTTPS in the web server ' +
+              'settings, unless a reverse proxy serves OIBus over HTTPS'
+          ]
+        ]
       );
     } finally {
       await localServer.stop();

@@ -11424,12 +11424,27 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "WebServerCertificateDTO": {
+    "SecurityWarning": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SecurityWarningDTO": {
         "dataType": "refObject",
         "properties": {
-            "selfSigned": {"dataType":"boolean","required":true},
+            "warning": {"ref":"SecurityWarning","required":true},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "certificateName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "ignored": {"dataType":"boolean","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SecurityWarningCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "warning": {"ref":"SecurityWarning","required":true},
+            "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -17750,30 +17765,92 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        const argsEngineInternalController_getWebServerCertificate: Record<string, TsoaRoute.ParameterSchema> = {
+        const argsEngineInternalController_getSecurityWarnings: Record<string, TsoaRoute.ParameterSchema> = {
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
         };
-        app.get('/internal/api/engine/web-server-certificate',
+        app.get('/internal/api/engine/security-warnings',
             ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
-            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.getWebServerCertificate)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.getSecurityWarnings)),
 
-            async function EngineInternalController_getWebServerCertificate(request: ExRequest, response: ExResponse, next: any) {
+            async function EngineInternalController_getSecurityWarnings(request: ExRequest, response: ExResponse, next: any) {
 
             // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
             let validatedArgs: any[] = [];
             try {
-                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_getWebServerCertificate, request, response });
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_getSecurityWarnings, request, response });
 
                 const controller = new EngineInternalController();
 
               await templateService.apiHandler({
-                methodName: 'getWebServerCertificate',
+                methodName: 'getSecurityWarnings',
                 controller,
                 response,
                 next,
                 validatedArgs,
                 successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineInternalController_ignoreSecurityWarning: Record<string, TsoaRoute.ParameterSchema> = {
+                command: {"in":"body","name":"command","required":true,"ref":"SecurityWarningCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/engine/security-warnings/ignore',
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.ignoreSecurityWarning)),
+
+            async function EngineInternalController_ignoreSecurityWarning(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_ignoreSecurityWarning, request, response });
+
+                const controller = new EngineInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'ignoreSecurityWarning',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineInternalController_restoreSecurityWarning: Record<string, TsoaRoute.ParameterSchema> = {
+                command: {"in":"body","name":"command","required":true,"ref":"SecurityWarningCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/internal/api/engine/security-warnings/restore',
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.restoreSecurityWarning)),
+
+            async function EngineInternalController_restoreSecurityWarning(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_restoreSecurityWarning, request, response });
+
+                const controller = new EngineInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'restoreSecurityWarning',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
               });
             } catch (err) {
                 return next(err);

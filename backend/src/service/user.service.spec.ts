@@ -284,6 +284,20 @@ describe('User Service', () => {
     assert.strictEqual(userRepository.delete.mock.calls.length, 0);
   });
 
+  it('should find, ignore and restore the security warnings of a user', () => {
+    const ignored = [{ warning: 'web-server-http' as const, certificateId: null, ignoredAt: testData.constants.dates.DATE_1 }];
+    userRepository.findIgnoredWarnings.mock.mockImplementation(() => ignored);
+    const command = { warning: 'web-server-self-signed' as const, certificateId: 'certificateId' };
+
+    assert.deepStrictEqual(service.findIgnoredWarnings('userId'), ignored);
+    service.ignoreWarning('userId', command);
+    service.restoreWarning('userId', command);
+
+    assert.deepStrictEqual(userRepository.findIgnoredWarnings.mock.calls[0].arguments, ['userId']);
+    assert.deepStrictEqual(userRepository.ignoreWarning.mock.calls[0].arguments, ['userId', 'web-server-self-signed', 'certificateId']);
+    assert.deepStrictEqual(userRepository.restoreWarning.mock.calls[0].arguments, ['userId', 'web-server-self-signed', 'certificateId']);
+  });
+
   it('should properly convert to DTO', () => {
     const user = testData.users.list[0];
     assert.deepStrictEqual(toUserDTO(user, getUserInfo), expectedUserDTO(user, 'Admin'));

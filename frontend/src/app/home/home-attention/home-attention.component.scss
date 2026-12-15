@@ -24,3 +24,25 @@
   flex: 0 0 1rem;
   text-align: center;
 }
+
+// an action on an item, in the flow of its text
+.attention-action {
+  padding: 0;
+  margin-left: 0.5rem;
+  vertical-align: baseline;
+}
+
+// discreet: what the user chose to ignore no longer asks for attention
+.ignored-warnings {
+  margin-bottom: 1rem;
+  color: var(--bs-secondary-color);
+}
+
+.ignored-warnings-toggle {
+  padding: 0;
+  color: inherit;
+}
+
+.ignored-warnings-list {
+  margin-top: 0.375rem;
+}

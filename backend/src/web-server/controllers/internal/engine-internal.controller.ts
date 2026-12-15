@@ -6,7 +6,8 @@ import type {
   DataFlowLinkDTO,
   EngineMemoryDumpDTO,
   HomeMetrics,
-  WebServerCertificateDTO
+  SecurityWarningCommandDTO,
+  SecurityWarningDTO
 } from '../../../../shared/model/internal/engine.model';
 import type { ServerIdentityReviewDTO } from '../../../../shared/model/internal/server-identity.model';
 
@@ -87,14 +88,37 @@ export class EngineInternalController extends Controller {
   }
 
   /**
-   * Returns the certificate of the store the web server serves HTTPS with, and whether it is self-signed: the web UI warns
-   * about it until it is replaced with a certificate issued by a certification authority the browsers trust
-   * @summary Retrieve the certificate of the web server
-   * @returns {WebServerCertificateDTO} The certificate of the web server, and whether it is self-signed
+   * Returns the security warnings of the engine (the web server or the proxy server serving HTTP, or HTTPS with a
+   * self-signed certificate), each telling whether the user ignores it
+   * @summary Retrieve the security warnings
+   * @returns {Array<SecurityWarningDTO>} The security warnings of the engine
    */
-  @Get('/engine/web-server-certificate')
-  getWebServerCertificate(@Request() request: CustomExpressRequest): WebServerCertificateDTO {
-    return request.services.oIBusService.getWebServerCertificate();
+  @Get('/engine/security-warnings')
+  getSecurityWarnings(@Request() request: CustomExpressRequest): Array<SecurityWarningDTO> {
+    return request.services.oIBusService.getSecurityWarnings(request.user.id);
+  }
+
+  /**
+   * Hides a security warning from the user, for the certificate it is about: it shows again for another certificate. Only a
+   * current warning of the engine can be ignored
+   * @summary Ignore a security warning
+   * @param {SecurityWarningCommandDTO} command.body.required - The warning to ignore
+   */
+  @Post('/engine/security-warnings/ignore')
+  @SuccessResponse(204, 'Warning ignored')
+  ignoreSecurityWarning(@Body() command: SecurityWarningCommandDTO, @Request() request: CustomExpressRequest): void {
+    request.services.oIBusService.ignoreSecurityWarning(request.user.id, command);
+  }
+
+  /**
+   * Shows again to the user a security warning they ignored
+   * @summary Show a security warning again
+   * @param {SecurityWarningCommandDTO} command.body.required - The warning to show again
+   */
+  @Post('/engine/security-warnings/restore')
+  @SuccessResponse(204, 'Warning shown again')
+  restoreSecurityWarning(@Body() command: SecurityWarningCommandDTO, @Request() request: CustomExpressRequest): void {
+    request.services.userService.restoreWarning(request.user.id, command);
   }
 
   /**

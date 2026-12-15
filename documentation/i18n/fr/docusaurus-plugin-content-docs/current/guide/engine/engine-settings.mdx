@@ -45,6 +45,10 @@ navigateur avertit d'un certificat auto-signé tant qu'il n'est pas approuvé :
 [remplacez-le](#replacing-the-self-signed-certificate) par un certificat émis par une autorité de certification que
 reconnaissent les navigateurs.
 
+Tant que le serveur web sert en HTTP, OIBus journalise un avertissement à chaque démarrage et la page d'accueil le
+signale (voir [Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)). Lorsqu'un reverse proxy
+sert OIBus en HTTPS à sa place, ignorez l'avertissement depuis la page d'accueil.
+
 :::note
 Si le certificat ne peut plus être chargé au démarrage du serveur web (il a été supprimé, ou sa clé privée
 manque), OIBus sert en HTTP et journalise une erreur, afin que l'interface web reste accessible pour corriger les
@@ -57,8 +61,9 @@ serveur web.
 Le certificat auto-signé qu'OIBus génère ne sert qu'à chiffrer la connexion dès son premier démarrage. Aucune autorité
 de certification ne s'en porte garante : les navigateurs avertissent à son sujet, et un utilisateur qui accepte
 l'avertissement ne peut pas distinguer cet OIBus d'un autre serveur présentant son propre certificat. Tant que le
-serveur web sert un certificat auto-signé (celui généré ou un autre), OIBus journalise un avertissement à chaque
-démarrage du serveur web, et la liste **À traiter** de la page d'accueil le signale, avec un lien vers cette section.
+serveur web ou le [serveur proxy](#proxy-server-https) sert un certificat auto-signé (celui généré ou un autre), OIBus
+journalise un avertissement à chaque démarrage de ce serveur, et la liste **À traiter** de la page d'accueil le signale,
+avec un lien vers cette section (voir [Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
 
 Remplacez-le par un certificat émis par une autorité de certification que reconnaissent les navigateurs de vos
 utilisateurs (la PKI de votre entreprise, ou une autorité publique) :
@@ -87,7 +92,9 @@ utilisateurs (la PKI de votre entreprise, ou une autorité publique) :
 
 3. **Sélectionnez-le** dans le champ **Certificat** des paramètres du serveur web, et enregistrez. OIBus vérifie que le
    certificat et sa clé privée peuvent être chargés et correspondent, puis redémarre le serveur web, qui présente le
-   nouveau certificat dès la connexion suivante des navigateurs. L'avertissement quitte la page d'accueil.
+   nouveau certificat dès la connexion suivante des navigateurs. L'avertissement quitte la page d'accueil. Pour le
+   serveur proxy, sélectionnez-le dans le champ **Certificat** de ses paramètres HTTPS : ses clients le valident alors
+   avec l'autorité de certification qu'ils reconnaissent.
 
 Le certificat sélectionné est enregistré dans les paramètres : le serveur web le présente à chaque démarrage, et OIBus
 ne journalise plus l'avertissement. Une fois qu'il n'est plus utilisé, le certificat généré **OIBus web server** peut
@@ -241,6 +248,10 @@ confiance au certificat auto-signé, ou à l'autorité de certification qui l'a 
 les paramètres sinon. Un certificat utilisé par le serveur proxy ne peut pas être révoqué. Si le certificat ne peut plus
 être chargé au démarrage du serveur proxy, celui-ci ne démarre pas, plutôt que de servir en HTTP, et journalise une
 erreur.
+
+Tant que le serveur proxy activé sert en HTTP, ou en HTTPS avec un certificat auto-signé, OIBus journalise un
+avertissement à chaque démarrage et la page d'accueil le signale (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
 
 ### Transférer vers un proxy en amont {#forward-to-an-upstream-proxy}
 

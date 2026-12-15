@@ -205,6 +205,22 @@ describe('EngineService', () => {
     },
     { name: 'restart the engine', call: s => s.restart(), method: 'POST', url: '/api/engine/restart', body: null, response: null },
     {
+      name: 'ignore a security warning',
+      call: s => s.ignoreSecurityWarning({ warning: 'web-server-http', certificateId: null }),
+      method: 'POST',
+      url: '/internal/api/engine/security-warnings/ignore',
+      body: { warning: 'web-server-http', certificateId: null },
+      response: null
+    },
+    {
+      name: 'show a security warning again',
+      call: s => s.restoreSecurityWarning({ warning: 'web-server-self-signed', certificateId: 'certificateId' }),
+      method: 'POST',
+      url: '/internal/api/engine/security-warnings/restore',
+      body: { warning: 'web-server-self-signed', certificateId: 'certificateId' },
+      response: null
+    },
+    {
       name: 'dump the memory',
       call: s => s.dumpMemory(),
       method: 'POST',
@@ -318,10 +334,10 @@ describe('EngineService', () => {
       response: testData.serverTrust.reviews
     },
     {
-      name: 'certificate of the web server',
-      call: s => s.getWebServerCertificate(),
-      url: '/internal/api/engine/web-server-certificate',
-      response: testData.engine.selfSignedWebServerCertificate
+      name: 'security warnings',
+      call: s => s.getSecurityWarnings(),
+      url: '/internal/api/engine/security-warnings',
+      response: testData.engine.securityWarnings
     }
   ])('should get the $name and only notify an expired session', async ({ call, url, response }) => {
     const result = firstValueFrom(call(service));
