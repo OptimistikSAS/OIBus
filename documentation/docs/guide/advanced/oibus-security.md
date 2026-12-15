@@ -533,3 +533,9 @@ Apply the principle of least privilege for every system OIBus connects to:
   command fails and the logs tell why. Check an archive yourself with
   `gh attestation verify <archive> --repo OptimistikSAS/OIBus`. See
   [Version Upgrade Process](../installation/oianalytics.mdx#version-upgrade-process).
+
+## Reporting a Vulnerability {#reporting-a-vulnerability}
+
+Report a vulnerability privately, never in a public GitHub issue. See
+[Vulnerability Reporting and Security Updates](./vulnerability-disclosure.md) for how to report it, what happens next,
+and how you learn about security fixes.
