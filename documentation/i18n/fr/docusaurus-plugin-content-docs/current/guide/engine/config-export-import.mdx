@@ -46,8 +46,9 @@ doivent être ressaisis manuellement après un import — voir [Étapes manuelle
 Importer un fichier de configuration **efface toutes les sections concernées de la configuration locale de
 l'instance cible et les recrée à partir du fichier**, en conservant l'ID interne d'origine de chaque entité. Cette
 opération est destructrice et ne peut pas être annulée : chaque connecteur South, connecteur North, requête
-d'historique, synchronisation des points, mode de scan, transformateur, certificat et utilisateur actuellement présent sur
-l'instance est supprimé avant que les éléments importés ne soient créés, et les paramètres du moteur de l'instance
+d'historique, synchronisation des points, mode de scan, transformateur et certificat actuellement présent sur
+l'instance est supprimé avant que les éléments importés ne soient créés, les utilisateurs sont rapprochés des utilisateurs
+locaux (voir [Étapes manuelles après import](#manual-steps-after-import)), et les paramètres du moteur de l'instance
 (nom, serveur web, serveur proxy et journalisation, adresses autorisées comprises) sont remplacés par ceux importés. L'interface exige une confirmation
 explicite, rappelant ce point, avant qu'un import ne soit soumis.
 
@@ -115,8 +116,13 @@ quelle :
   celui du serveur proxy si l'utilisateur du serveur proxy est le même, et celui du proxy en amont si son URL et
   son utilisateur sont les mêmes. Sinon le mot de passe est effacé plutôt que réutilisé pour un autre serveur ou
   utilisateur, et un avertissement demande de le ressaisir dans les paramètres du moteur.
-- **Les utilisateurs sont recréés avec un mot de passe aléatoire**, puisque les mots de passe ne sont jamais
-  exportés. Chaque utilisateur importé doit réinitialiser son mot de passe avant de pouvoir se reconnecter.
+- **Les utilisateurs sont rapprochés des utilisateurs locaux, pas recréés.** Un utilisateur du fichier qui correspond à
+  un utilisateur local, par ID interne ou à défaut par login, conserve son mot de passe, ses jetons d'API et ses
+  [sessions](../advanced/oibus-security.md#sessions) : seuls son login, son nom, son e-mail, sa langue, son fuseau horaire et son thème sont mis à jour. Un utilisateur local
+  que le fichier ne décrit pas est supprimé, avec ses jetons d'API et ses sessions. Un utilisateur du fichier qui ne
+  correspond à aucun utilisateur local est créé avec un mot de passe aléatoire, puisque les mots de passe ne sont jamais
+  exportés, et doit faire réinitialiser son mot de passe avant de se connecter. Le compte qui lance l'import n'est
+  jamais modifié.
 - **Les synchronisations des points sont importées désactivées**, avec les éléments qu'elles ont créés toujours rattachés.
   Leur historique d'exécution n'est pas exporté. Réactivez chacune d'elles une fois son connecteur South configuré.
 - **Les transformateurs standards sont mis en correspondance par nom de fonction**, et non recréés — ils sont
