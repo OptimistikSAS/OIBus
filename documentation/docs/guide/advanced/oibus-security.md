@@ -309,6 +309,9 @@ For production environments where the interface is accessed remotely:
    direct access to port 2223 from outside the host.
 3. For external access, prefer a **VPN** over exposing OIBus or the reverse proxy to the public internet.
 
+The [TLS Inventory](./tls-inventory.md) lists every connection OIBus accepts or opens, with the TLS versions, the
+cipher suites and the certificate validation of each.
+
 ## Security Warnings {#security-warnings}
 
 OIBus warns while one of its servers lets credentials and data cross the network in clear, or presents a certificate no
