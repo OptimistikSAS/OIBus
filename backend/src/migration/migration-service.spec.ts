@@ -246,11 +246,17 @@ describe('migration-service', () => {
 
     it('runs the entity migrations in the order of their versions', async () => {
       const source = specFilteredMigrationSource(path.resolve(__dirname, 'entity-migrations'));
-      const files = (await source.getMigrations()).map(migration => migration.file);
+      const files = (await source.getMigrations([])).map(migration => migration.file);
 
       assert.deepStrictEqual(files, [...files].sort(compareMigrationFilenames));
-      assert.ok(files.indexOf('v3.3.7-add-oia-message.ts') < files.indexOf('v3.3.12-add-azure-blob-proxy.ts'));
-      assert.ok(files.indexOf('v3.7.9.ts') < files.indexOf('v3.7.11.ts'));
+      assert.deepStrictEqual(
+        files.filter(file => file.startsWith('v3.3.')),
+        ['v3.3.1-oia-registration.ts', 'v3.3.5-add-opcua-read-timeout.ts', 'v3.3.7-add-oia-message.ts', 'v3.3.12-add-azure-blob-proxy.ts']
+      );
+      assert.deepStrictEqual(
+        files.filter(file => file.startsWith('v3.7.')),
+        ['v3.7.0.ts', 'v3.7.1.ts', 'v3.7.2.ts', 'v3.7.4.ts', 'v3.7.8.ts', 'v3.7.9.ts', 'v3.7.11.ts']
+      );
     });
 
     it('exposes getMigration returning the required migration module', async () => {
