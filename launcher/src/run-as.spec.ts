@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { chownRecursive, parseRunAs, switchAccountIfAsked } from './run-as';
 
 // The account methods of process only exist on POSIX: stubbed elsewhere (Windows) so that they can be mocked
-const posixProcess = process as NodeJS.Process & Required<Pick<NodeJS.Process, 'getuid' | 'setuid' | 'setgid' | 'setgroups'>>;
-const ACCOUNT_METHODS = ['getuid', 'setuid', 'setgid', 'setgroups'] as const;
+const posixProcess = process as NodeJS.Process & Required<Pick<NodeJS.Process, 'getuid' | 'getgid' | 'setuid' | 'setgid' | 'setgroups'>>;
+const ACCOUNT_METHODS = ['getuid', 'getgid', 'setuid', 'setgid', 'setgroups'] as const;
 const stubbedMethods: Array<string> = [];
 const stubAccountMethods = () => {
   for (const name of ACCOUNT_METHODS) {
@@ -83,13 +83,14 @@ describe('switchAccountIfAsked', () => {
     assert.deepStrictEqual(setuid.mock.calls[0].arguments, [65532]);
   };
 
-  it('keeps the account when OIBUS_RUN_AS is not set or empty', async () => {
+  it('does nothing out of the image (OIBUS_RUN_AS not set)', async () => {
     assert.strictEqual(await switchAccountIfAsked(dataFolder, {}), null);
-    assert.strictEqual(await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: '' }), null);
     assert.strictEqual(setuid.mock.callCount(), 0);
+    assert.strictEqual(lchown.mock.callCount(), 0);
+    await assert.rejects(fs.stat(dataFolder));
   });
 
-  it('keeps the account where the process has no account methods (Windows)', async () => {
+  it('does nothing where the process has no account methods (Windows)', async () => {
     const getuid = Object.getOwnPropertyDescriptor(process, 'getuid')!;
     Object.defineProperty(process, 'getuid', { value: undefined, configurable: true, writable: true });
     try {
@@ -100,108 +101,142 @@ describe('switchAccountIfAsked', () => {
     assert.strictEqual(setuid.mock.callCount(), 0);
   });
 
-  it('keeps the account when not root', async () => {
-    mock.method(posixProcess, 'getuid', () => 65532);
-    assert.strictEqual(await switchAccountIfAsked(dataFolder, env), null);
-    assert.strictEqual(setuid.mock.callCount(), 0);
-    assert.strictEqual(lchown.mock.callCount(), 0);
-  });
-
-  it('gives a new data folder to the account and switches', async () => {
-    const message = await switchAccountIfAsked(dataFolder, env);
-
-    assert.strictEqual(message, `Running as 65532:65532, to which the new data folder ${dataFolder} was given`);
-    assert.deepStrictEqual(lchown.mock.calls[0].arguments, [dataFolder, 65532, 65532]);
-    assertSwitched();
-  });
-
-  it('takes a data folder without configuration for a new one', async () => {
-    await fs.mkdir(dataFolder);
-    await fs.writeFile(path.join(dataFolder, 'oibus.init.json'), '{}');
-
-    const message = await switchAccountIfAsked(dataFolder, env);
-
-    assert.match(message!, /new data folder/);
-    assert.deepStrictEqual(lchown.mock.calls.map(call => call.arguments[0]).sort(), [dataFolder, path.join(dataFolder, 'oibus.init.json')]);
-    assertSwitched();
-  });
-
-  it('uses the home of the account, or a folder of the temporary folder when it has no writable one', async () => {
-    await switchAccountIfAsked(dataFolder, env);
-    assert.strictEqual(process.env.HOME, folder);
-
-    mock.method(os, 'userInfo', () => {
-      throw new Error('no passwd entry');
-    });
-    await switchAccountIfAsked(path.join(folder, 'other'), env);
-    assert.strictEqual(process.env.HOME, path.join(os.tmpdir(), 'oibus-65532'));
-    await fs.rm(process.env.HOME, { recursive: true, force: true });
-  });
-
-  it('switches without changing a data folder that already belongs to the account', async () => {
-    await fs.mkdir(dataFolder);
-    await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
-
-    const message = await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: `${owner}:${group}` });
-
-    assert.strictEqual(message, `Running as ${owner}:${group}, the owner of the data folder ${dataFolder}`);
-    assert.strictEqual(lchown.mock.callCount(), 0);
-    assert.deepStrictEqual(setuid.mock.calls[0].arguments, [owner]);
-  });
-
-  it('gives back to the account what was written in its data folder as root', async () => {
-    await fs.mkdir(path.join(dataFolder, 'logs'), { recursive: true });
-    await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
-    await fs.writeFile(path.join(dataFolder, 'logs', 'journal.db'), '');
-    const lstat = fs.lstat.bind(fs);
-    mock.method(fs, 'lstat', async (entryPath: string) => {
-      const stats = await lstat(entryPath);
-      return entryPath.startsWith(path.join(dataFolder, 'logs')) ? Object.assign(stats, { uid: owner + 1, gid: group + 1 }) : stats;
+  describe('started as root', () => {
+    it('keeps root when OIBUS_RUN_AS is empty', async () => {
+      assert.strictEqual(await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: '' }), 'Running as root (OIBUS_RUN_AS is empty)');
+      assert.strictEqual(setuid.mock.callCount(), 0);
+      assert.strictEqual(lchown.mock.callCount(), 0);
     });
 
-    const message = await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: `${owner}:${group}` });
+    it('gives a new data folder to the account and switches', async () => {
+      const message = await switchAccountIfAsked(dataFolder, env);
 
-    assert.match(message!, /the owner of the data folder .* \(2 files and folders of other owners given back to it\)$/);
-    assert.deepStrictEqual(lchown.mock.calls.map(call => call.arguments[0]).sort(), [
-      path.join(dataFolder, 'logs'),
-      path.join(dataFolder, 'logs', 'journal.db')
-    ]);
-    assert.deepStrictEqual(setuid.mock.calls[0].arguments, [owner]);
+      assert.strictEqual(
+        message,
+        `Started as root, running as 65532:65532, to which the data folder ${dataFolder} was given (1 files and folders)`
+      );
+      assert.deepStrictEqual(lchown.mock.calls[0].arguments, [dataFolder, 65532, 65532]);
+      assertSwitched();
+    });
+
+    it('gives an existing data folder of another owner to the account and switches', async () => {
+      await fs.mkdir(path.join(dataFolder, 'cache'), { recursive: true });
+      await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
+      await fs.writeFile(path.join(dataFolder, 'cache', 'file'), '');
+
+      const message = await switchAccountIfAsked(dataFolder, env);
+
+      assert.match(message!, /was given \(4 files and folders\)$/);
+      assert.deepStrictEqual(lchown.mock.calls.map(call => call.arguments[0]).sort(), [
+        dataFolder,
+        path.join(dataFolder, 'cache'),
+        path.join(dataFolder, 'cache', 'file'),
+        path.join(dataFolder, 'oibus.db')
+      ]);
+      assertSwitched();
+    });
+
+    it('switches without changing a data folder that already belongs to the account', async () => {
+      await fs.mkdir(dataFolder);
+      await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
+
+      const message = await switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: `${owner}:${group}` });
+
+      assert.strictEqual(message, `Started as root, running as ${owner}:${group}`);
+      assert.strictEqual(lchown.mock.callCount(), 0);
+      assert.deepStrictEqual(setuid.mock.calls[0].arguments, [owner]);
+    });
+
+    it('uses the home of the account, or a folder of the temporary folder when it has no writable one', async () => {
+      await switchAccountIfAsked(dataFolder, env);
+      assert.strictEqual(process.env.HOME, folder);
+
+      mock.method(os, 'userInfo', () => {
+        throw new Error('no passwd entry');
+      });
+      await switchAccountIfAsked(path.join(folder, 'other'), env);
+      assert.strictEqual(process.env.HOME, path.join(os.tmpdir(), 'oibus-65532'));
+      await fs.rm(process.env.HOME, { recursive: true, force: true });
+    });
+
+    it('does not switch when the data folder cannot be given', async () => {
+      lchown.mock.mockImplementation(() => Promise.reject(new Error('EPERM')));
+
+      await assert.rejects(switchAccountIfAsked(dataFolder, env), /EPERM/);
+      assert.strictEqual(setuid.mock.callCount(), 0);
+    });
   });
 
-  it('stays root with an existing data folder of another owner, and says how to move', async () => {
-    await fs.mkdir(dataFolder);
-    await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
+  describe('not root', () => {
+    beforeEach(() => {
+      mock.method(posixProcess, 'getuid', () => 65532);
+      mock.method(posixProcess, 'getgid', () => 65532);
+    });
 
-    const message = await switchAccountIfAsked(dataFolder, env);
+    it('creates the data folder, checks it can write it and uses a writable home', async () => {
+      await fs.mkdir(dataFolder);
+      await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
 
-    assert.match(message!, /^Running as root: the data folder .* belongs to \d+\. Set OIBUS_RUN_AS_MIGRATE=true/);
-    assert.strictEqual(lchown.mock.callCount(), 0);
-    assert.strictEqual(setuid.mock.callCount(), 0);
-  });
+      assert.strictEqual(await switchAccountIfAsked(dataFolder, env), null);
+      assert.strictEqual(await switchAccountIfAsked(path.join(folder, 'new'), env), null);
 
-  it('gives an existing data folder to the account with OIBUS_RUN_AS_MIGRATE', async () => {
-    await fs.mkdir(path.join(dataFolder, 'cache'), { recursive: true });
-    await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
-    await fs.writeFile(path.join(dataFolder, 'cache', 'file'), '');
+      assert.ok((await fs.stat(path.join(folder, 'new'))).isDirectory());
+      assert.strictEqual(process.env.HOME, folder);
+      assert.strictEqual(setuid.mock.callCount(), 0);
+      assert.strictEqual(lchown.mock.callCount(), 0);
+    });
 
-    const message = await switchAccountIfAsked(dataFolder, { ...env, OIBUS_RUN_AS_MIGRATE: 'true' });
+    it('uses a folder of the temporary folder as home for a uid with no user (OpenShift)', async () => {
+      mock.method(os, 'userInfo', () => {
+        throw new Error('no passwd entry');
+      });
 
-    assert.match(message!, /was given \(OIBUS_RUN_AS_MIGRATE\)$/);
-    assert.deepStrictEqual(lchown.mock.calls.map(call => call.arguments[0]).sort(), [
-      dataFolder,
-      path.join(dataFolder, 'cache'),
-      path.join(dataFolder, 'cache', 'file'),
-      path.join(dataFolder, 'oibus.db')
-    ]);
-    assertSwitched();
-  });
+      await switchAccountIfAsked(dataFolder, env);
 
-  it('does not switch when the data folder cannot be given', async () => {
-    lchown.mock.mockImplementation(() => Promise.reject(new Error('EPERM')));
+      assert.strictEqual(process.env.HOME, path.join(os.tmpdir(), 'oibus-65532'));
+      await fs.rm(process.env.HOME, { recursive: true, force: true });
+    });
 
-    await assert.rejects(switchAccountIfAsked(dataFolder, env), /EPERM/);
-    assert.strictEqual(setuid.mock.callCount(), 0);
+    it('says how to give a data folder it cannot write', async () => {
+      await fs.mkdir(path.join(dataFolder, 'cache'), { recursive: true });
+      await fs.writeFile(path.join(dataFolder, 'oibus.db'), '');
+      const access = fs.access.bind(fs);
+      mock.method(fs, 'access', (entryPath: string, mode?: number) =>
+        [dataFolder, path.join(dataFolder, 'oibus.db')].includes(entryPath) ? Promise.reject(new Error('EACCES')) : access(entryPath, mode)
+      );
+
+      await assert.rejects(switchAccountIfAsked(dataFolder, env), {
+        message:
+          `OIBus runs as 65532:65532 and cannot write ${dataFolder}, ${path.join(dataFolder, 'oibus.db')} (the volume of an older ` +
+          `image, which ran as root, or a host folder of another owner). Start the container once with --user 0 to give the data ` +
+          `folder to 65532:65532, or give it yourself (chown -R 65532:65532 on the host folder).`
+      });
+    });
+
+    it('lists three of the entries it cannot write', async () => {
+      await fs.mkdir(dataFolder);
+      for (const name of ['a.db', 'b.db', 'c.db']) {
+        await fs.writeFile(path.join(dataFolder, name), '');
+      }
+      mock.method(fs, 'access', () => Promise.reject(new Error('EACCES')));
+
+      await assert.rejects(switchAccountIfAsked(dataFolder, env), (error: Error) =>
+        error.message.includes(
+          `cannot write ${dataFolder}, ${path.join(dataFolder, 'a.db')}, ${path.join(dataFolder, 'b.db')} and 1 more (`
+        )
+      );
+    });
+
+    it('says how to give a data folder it cannot create', async () => {
+      mock.method(fs, 'mkdir', () => Promise.reject(new Error('EACCES')));
+
+      await assert.rejects(switchAccountIfAsked(dataFolder, { OIBUS_RUN_AS: '' }), {
+        message:
+          `OIBus runs as 65532:65532 and cannot write ${dataFolder} (the volume of an older image, which ran as root, or a host ` +
+          `folder of another owner). Start the container once with --user 0 to give the data folder to 65532:65532, or give it ` +
+          `yourself (chown -R 65532:65532 on the host folder).`
+      });
+    });
   });
 });
 

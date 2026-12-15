@@ -146,10 +146,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   anciennes permissions qu'elle regroupe l'étaient.
 - Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :
   un utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
-  Docker. Une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée ou mise à jour, et n'en
-  change que sur demande : avec `-user oibus` sous Linux, en répondant **Oui** dans l'installeur Windows ou avec
-  `-account virtual`, et avec `OIBUS_RUN_AS_MIGRATE=true` dans Docker. La page **À propos** affiche le compte sous lequel
-  OIBus s'exécute.
+  Docker. Sous Linux et Windows, une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée
+  ou mise à jour, et n'en change que sur demande : avec `-user oibus` sous Linux, en répondant **Oui** dans l'installeur
+  Windows ou avec `-account virtual`. L'image Docker exécute OIBus sous son propre utilisateur. La page **À propos**
+  affiche le compte sous lequel OIBus s'exécute.
 - L'interface et la documentation sont disponibles en **français et en chinois**, et la documentation est intégrée à
   OIBus, avec sa propre recherche, pour être consultée hors ligne.
 - Interface revue : les connecteurs, requêtes d'historique et éléments se créent et se modifient par étapes, les pages
@@ -198,6 +198,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   (`docker exec ... sh`) ne fonctionnent plus, et une image ajoutant des paquets système (`FROM ghcr.io/optimistiksas/oibus`
   puis `RUN apt-get install ...`) doit désormais partir de sa propre base et y copier OIBus
   (`COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus`).
+- **Docker** : l'image exécute OIBus sous l'utilisateur `65532` au lieu de root, et le dossier de données d'une image
+  plus ancienne appartient à root. Démarrez une fois le conteneur avec `--user 0` : le launcher donne le dossier de
+  données à cet utilisateur, puis exécute OIBus sous celui-ci (sans cela, le launcher s'arrête et l'indique). Les dossiers
+  et fichiers montés pour les connecteurs (dossiers scannés ou écrits, certificats) doivent être lisibles, ou modifiables,
+  par cet utilisateur. Sous Kubernetes, `fsGroup: 65532` dans le `securityContext` du pod rend plutôt son volume
+  modifiable par cet utilisateur.
 - **Vérifiez les transformateurs de vos connecteurs North** : les données qu'un connecteur North recevait sans
   transformateur passent par un transformateur équivalent lors de la mise à niveau, mais désormais, les données sans
   transformateur sont abandonnées.

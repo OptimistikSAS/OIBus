@@ -7,19 +7,21 @@ import packageInfo from '../../../../../../package.json';
 
 ## 运行容器 {#run-the-container}
 
-容器以 root 启动，将新的数据文件夹交给镜像的 `nonroot` 用户（uid 和 gid 为 `65532`），并以该用户运行 OIBus。配置属于其他
-账户（root）的数据文件夹会保留该账户，直到将其交给 `65532`（参见[服务账户](../advanced/oibus-security.md#service-account)）。
+OIBus 以镜像的 `nonroot` 用户（uid 和 gid 为 `65532`）运行，该用户必须能够写入数据文件夹。命名卷（下文的
+`oibus-data`）从一开始就属于该用户。主机文件夹必须交给该用户（`sudo chown -R 65532:65532 ./OIBusData`），或使用
+`--user 0` 启动一次容器：启动器会先将数据文件夹交给该用户，再以该用户运行 OIBus（参见[服务账户](../advanced/oibus-security.md#service-account)）。
+否则，启动器会停止并说明如何交出该文件夹。
 
 :::tip Kubernetes
-由于镜像以 root 启动，设置了 `runAsNonRoot: true` 的 Pod 还必须指定用户：
-`securityContext: { runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }`。OIBus 随后从启动起即以该用户运行。
+镜像以非 root 用户运行：设置了 `runAsNonRoot: true` 的 Pod 可直接启动。在其 `securityContext` 中设置 `fsGroup: 65532`，
+使数据文件夹的卷可由该用户写入。
 :::
 
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>
@@ -50,16 +52,15 @@ import packageInfo from '../../../../../../package.json';
 
 以下变量在每次启动时生效：
 
-| 变量                   | 说明                                                                                                                                                     | 默认值        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `OIBUS_RUN_AS`         | 运行 OIBus 的账户（`uid` 或 `uid:gid`），新的数据文件夹会交给该账户；为空时以 root 运行（参见[服务账户](../advanced/oibus-security.md#service-account)） | `65532:65532` |
-| `OIBUS_RUN_AS_MIGRATE` | 设为 `true` 时，将属于其他账户（root）的数据文件夹交给 `OIBUS_RUN_AS` 的账户，并以该账户运行                                                             | 空            |
+| 变量           | 说明                                                                                                                                                                                     | 默认值        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `OIBUS_RUN_AS` | 容器以 root 启动（`--user 0`）时运行 OIBus 的账户（`uid` 或 `uid:gid`），数据文件夹随后会交给该账户；为空时以 root 运行（参见[服务账户](../advanced/oibus-security.md#service-account)） | `65532:65532` |
 
 <CodeBlock language="bash">
   {`docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   -e ENGINE_NAME=MyOIBus \\
   -e ADMIN_USERNAME=admin \\
   -e ADMIN_PASSWORD=changeme \\
@@ -85,7 +86,7 @@ import packageInfo from '../../../../../../package.json';
     ports:
       - '2223:2223'
     volumes:
-      - ./OIBusData:/app/OIBus/OIBusData
+      - oibus-data:/app/OIBus/OIBusData
     restart: unless-stopped
     environment:
       - TZ=UTC
@@ -95,6 +96,8 @@ import packageInfo from '../../../../../../package.json';
     #     limits:
     #       cpus: '2'
     #       memory: 2G
+volumes:
+  oibus-data:
 `}
 </CodeBlock>
 
@@ -112,7 +115,7 @@ import packageInfo from '../../../../../../package.json';
   --name oibus-container \\
   -p 2223:2223 \\
   -p 9000:9000 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>
@@ -128,7 +131,7 @@ docker rm oibus-container
 docker run -d \\
   --name oibus-container \\
   -p 2223:2223 \\
-  -v ./OIBusData:/app/OIBus/OIBusData \\
+  -v oibus-data:/app/OIBus/OIBusData \\
   --restart unless-stopped \\
   ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
 </CodeBlock>
