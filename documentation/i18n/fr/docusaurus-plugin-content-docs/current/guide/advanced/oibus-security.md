@@ -320,6 +320,9 @@ Pour les environnements de production où l'interface est accédée à distance 
    à OIBus, et empêchez l'accès direct au port 2223 depuis l'extérieur de l'hôte.
 3. Pour un accès externe, privilégiez un **VPN** plutôt que d'exposer OIBus ou le reverse proxy à l'internet public.
 
+L'[inventaire TLS](./tls-inventory.md) liste chaque connexion qu'OIBus accepte ou ouvre, avec les versions de TLS, les
+suites de chiffrement et la validation du certificat de chacune.
+
 ## Avertissements de sécurité {#security-warnings}
 
 OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
