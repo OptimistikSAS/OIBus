@@ -4,6 +4,7 @@ import os from 'node:os';
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import knexFactory, { Knex } from 'knex';
+import { compareMigrationFilenames } from '../../migration/migration-service';
 
 export interface MigrationFileRef {
   file: string;
@@ -25,40 +26,8 @@ export function collectMigrationFiles(root: string): Array<MigrationFileRef> {
 }
 
 /**
- * Parses the leading "vMAJOR.MINOR[.PATCH][_SEQ]" version prefix of a migration filename into a
- * fixed-shape numeric key, e.g. "v3.10.0_1.ts" -> [3, 10, 0, 1] and "v3.9.0.ts" -> [3, 9, 0, -1].
- * Comparing these numerically (see compareMigrationFilenames) instead of comparing the filenames
- * as plain strings is what makes "v3.10" sort after "v3.9" rather than right after "v3.1" — the
- * same class of bug fixed in migration-service.ts's compareVersionDirNames, applied here to
- * filenames instead of directory names.
- */
-export function migrationVersionKey(filename: string): Array<number> {
-  const match = filename.match(/^v(\d+(?:\.\d+)*)(?:_(\d+))?/);
-  if (!match) return [0, 0, 0, -1];
-  const dotted = match[1].split('.').map(Number);
-  while (dotted.length < 3) {
-    dotted.push(0);
-  }
-  const seq = match[2] !== undefined ? Number(match[2]) : -1;
-  return [...dotted, seq];
-}
-
-/** Compares two migration filenames by their numeric version key (see migrationVersionKey). */
-export function compareMigrationFilenames(a: string, b: string): number {
-  const ka = migrationVersionKey(a);
-  const kb = migrationVersionKey(b);
-  const length = Math.max(ka.length, kb.length);
-  for (let i = 0; i < length; i++) {
-    const av = ka[i] ?? 0;
-    const bv = kb[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-/**
  * Runs every migration file under `root` whose filename sorts strictly before `beforeFilename`
- * (per compareMigrationFilenames), in version order. Used by migration specs to build the real
+ * (per compareMigrationFilenames, the order production runs them in), in that order. Used by migration specs to build the real
  * schema as it exists just before the migration under test.
  */
 export async function buildSchemaBefore(root: string, beforeFilename: string, db: Knex): Promise<void> {
