@@ -5,6 +5,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { ValidateError } from '@tsoa/runtime';
@@ -94,6 +95,18 @@ function httpsGetStatus(url: string): Promise<number> {
         resolve(res.statusCode!);
       })
       .on('error', reject);
+  });
+}
+
+// The protocol and the cipher suite a TLS handshake with these options negotiates, or the code of its error
+function tlsHandshake(port: number, options: tls.ConnectionOptions): Promise<string> {
+  return new Promise(resolve => {
+    const socket = tls.connect({ host: 'localhost', port, rejectUnauthorized: false, ...options }, () => {
+      const negotiated = `${socket.getProtocol()} ${socket.getCipher().standardName}`;
+      socket.destroy();
+      resolve(negotiated);
+    });
+    socket.on('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message));
   });
 }
 
@@ -627,6 +640,37 @@ describe('WebServer', () => {
           ]
         ]
       );
+    } finally {
+      await localServer.stop();
+    }
+  });
+
+  it('should serve TLS 1.2 or 1.3 only, with forward secrecy and authenticated encryption', async () => {
+    const localPort = TEST_PORT + 47;
+    const credentials = await buildSelfSignedCredentials();
+    oIBusService.getWebServerCredentials.mock.mockImplementation(() => credentials);
+    const localServer = buildWebServer(localPort, HTTPS_SETTINGS);
+    try {
+      await localServer.init();
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      // whatever the client offers, as Node.js options could lower the defaults of the server
+      const legacy = 'DEFAULT:@SECLEVEL=0';
+      assert.equal(await tlsHandshake(localPort, { minVersion: 'TLSv1', maxVersion: 'TLSv1', ciphers: legacy }), 'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION');
+      assert.equal(
+        await tlsHandshake(localPort, { minVersion: 'TLSv1.1', maxVersion: 'TLSv1.1', ciphers: legacy }),
+        'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION'
+      );
+      // TLS 1.2: neither the RSA key exchange nor the CBC suites
+      for (const cipher of ['AES128-GCM-SHA256', 'ECDHE-RSA-AES128-SHA', 'ECDHE-RSA-AES256-SHA384']) {
+        // the alert names the handshake failure, as the version of OpenSSL spells it
+        assert.match(await tlsHandshake(localPort, { maxVersion: 'TLSv1.2', ciphers: cipher }), /HANDSHAKE_FAILURE$/, cipher);
+      }
+      assert.equal(
+        await tlsHandshake(localPort, { maxVersion: 'TLSv1.2', ciphers: 'ECDHE-RSA-AES128-GCM-SHA256' }),
+        'TLSv1.2 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256'
+      );
+      assert.equal(await tlsHandshake(localPort, {}), 'TLSv1.3 TLS_AES_256_GCM_SHA384');
     } finally {
       await localServer.stop();
     }
