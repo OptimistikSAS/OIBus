@@ -65,7 +65,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * The OPC UA connectors and history queries using a security policy OIBus cannot connect with switch to Basic256Sha256
  * (see `replaceUnsupportedOPCUASecurityPolicies`).
  *
- * The proxy server gains its allowed destinations (see `addProxyAllowedDestinations`).
+ * The proxy server gains its allowed destinations (see `addProxyAllowedDestinations`), and the web server its
+ * Strict-Transport-Security setting (see `addStrictTransportSecurity`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -96,6 +97,17 @@ export async function up(knex: Knex): Promise<void> {
   await addUserIgnoredWarnings(knex);
   await replaceUnsupportedOPCUASecurityPolicies(knex);
   await addProxyAllowedDestinations(knex);
+  await addStrictTransportSecurity(knex);
+}
+
+/**
+ * The web server sends the `Strict-Transport-Security` header only when `engines.strict_transport_security` is set: off for
+ * every OIBus, as browsers then refuse to reach its host name without HTTPS, on any port.
+ */
+export async function addStrictTransportSecurity(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.boolean('strict_transport_security').notNullable().defaultTo(false);
+  });
 }
 
 /**
@@ -266,6 +278,7 @@ export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);
   await knex.schema.dropTableIfExists(USER_SESSIONS_TABLE);
   await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.dropColumn('strict_transport_security');
     table.dropColumn('proxy_allowed_destinations');
   });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {

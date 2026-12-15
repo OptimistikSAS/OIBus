@@ -2332,6 +2332,8 @@
       "https-enabled": "启用 HTTPS",
       "certificate": "证书",
       "no-certificate": "证书存储中没有证书：请从列表中创建一个证书，或在本页的证书部分导入一个证书。",
+      "strict-transport-security": "发送 Strict-Transport-Security（HSTS）",
+      "strict-transport-security-hint": "浏览器随后在一年内只能通过 HTTPS 访问此主机名（所有端口），并且不再允许用户在无法验证证书时继续访问。仅在使用非自签名证书时发送。",
       "content-endpoint": "内容端点",
       "content-endpoint-enabled": "启用内容端点",
       "content-endpoint-hint": "允许外部系统通过 OIBus API（/api/content）向 North 推送文件和 JSON 内容。禁用后，这些调用将被拒绝，OIBus API 也不会作为转换器来源提供。",

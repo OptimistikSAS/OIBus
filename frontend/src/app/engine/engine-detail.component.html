@@ -281,6 +281,9 @@
                       @if (httpsCertificate(); as certificate) {
                         <span class="text-muted">({{ certificate }})</span>
                       }
+                      @if (settings.webServer.strictTransportSecurity) {
+                        <span id="web-server-hsts" class="text-muted ms-1">· HSTS</span>
+                      }
                     </dd>
                   } @else {
                     <dd id="web-server-protocol">HTTP</dd>

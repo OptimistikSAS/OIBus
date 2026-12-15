@@ -108,6 +108,7 @@ export const DEFAULT_ENGINE_SETTINGS: Omit<
       enabled: true,
       certificateId: null
     },
+    strictTransportSecurity: false,
     allowedAddresses: [],
     contentEndpoint: {
       enabled: false,
@@ -203,7 +204,7 @@ export default class EngineRepository {
 
   get(): EngineSettings | null {
     const query =
-      'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, ' +
+      'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, strict_transport_security, ' +
       'allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
       'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
       'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
@@ -229,7 +230,7 @@ export default class EngineRepository {
     const before = this.get();
     const query =
       `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
-      'https_certificate_id = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
+      'https_certificate_id = ?, strict_transport_security = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
       'content_endpoint_allowed_addresses = ?, content_endpoint_max_file_size = ?, content_endpoint_max_content_size = ?, ' +
       'transformation_large_file_size = ?, transformation_max_concurrent_large_files = ?, ' +
       'transformation_max_concurrent_custom_transformers = ?, transformation_custom_transformer_memory = ?, ' +
@@ -266,6 +267,7 @@ export default class EngineRepository {
         command.webServer.authTokenDuration,
         +command.webServer.https.enabled,
         command.webServer.https.certificateId,
+        +command.webServer.strictTransportSecurity,
         JSON.stringify(command.webServer.allowedAddresses),
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
@@ -323,7 +325,7 @@ export default class EngineRepository {
     const before = this.get();
     const query =
       `UPDATE ${ENGINES_TABLE} SET port = ?, auth_token_duration = ?, https_enabled = ?, https_certificate_id = ?, ` +
-      `allowed_addresses = ?, enable_content_endpoint = ?, content_endpoint_allowed_addresses = ?, ` +
+      `strict_transport_security = ?, allowed_addresses = ?, enable_content_endpoint = ?, content_endpoint_allowed_addresses = ?, ` +
       `content_endpoint_max_file_size = ?, content_endpoint_max_content_size = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
@@ -334,6 +336,7 @@ export default class EngineRepository {
         command.authTokenDuration,
         +command.https.enabled,
         command.https.certificateId,
+        +command.strictTransportSecurity,
         JSON.stringify(command.allowedAddresses),
         +command.contentEndpoint.enabled,
         JSON.stringify(command.contentEndpoint.allowedAddresses),
@@ -453,7 +456,7 @@ export default class EngineRepository {
 
     const query =
       `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
-      'https_certificate_id, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
+      'https_certificate_id, strict_transport_security, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
       'content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
       'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
       'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, proxy_enabled, proxy_port, proxy_https_enabled, proxy_https_certificate_id, ' +
@@ -464,7 +467,7 @@ export default class EngineRepository {
       'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -477,6 +480,7 @@ export default class EngineRepository {
         command.webServer.authTokenDuration,
         +command.webServer.https.enabled,
         command.webServer.https.certificateId,
+        +command.webServer.strictTransportSecurity,
         JSON.stringify(command.webServer.allowedAddresses),
         +command.webServer.contentEndpoint.enabled,
         JSON.stringify(command.webServer.contentEndpoint.allowedAddresses),
@@ -565,6 +569,7 @@ export default class EngineRepository {
           enabled: Boolean(result.https_enabled),
           certificateId: (result.https_certificate_id as string) || null
         },
+        strictTransportSecurity: Boolean(result.strict_transport_security),
         allowedAddresses: JSON.parse(result.allowed_addresses as string) as Array<AllowedAddress>,
         contentEndpoint: {
           enabled: Boolean(result.enable_content_endpoint),

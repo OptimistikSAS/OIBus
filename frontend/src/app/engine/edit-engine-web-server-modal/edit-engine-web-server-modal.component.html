@@ -40,6 +40,17 @@
           <div class="form-text" translate="engine.web-server-settings.no-certificate"></div>
         }
       </div>
+      <div class="form-group">
+        <div class="form-check form-switch">
+          <input formControlName="strictTransportSecurity" id="strict-transport-security" type="checkbox" class="form-check-input" />
+          <label
+            class="form-check-label"
+            for="strict-transport-security"
+            translate="engine.web-server-settings.strict-transport-security"
+          ></label>
+        </div>
+        <div class="form-text" translate="engine.web-server-settings.strict-transport-security-hint"></div>
+      </div>
     }
     <h5 class="oi-section-title" translate="engine.allowed-addresses.title"></h5>
     @if (ignoreAllowedAddresses()) {

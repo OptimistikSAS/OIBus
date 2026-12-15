@@ -74,6 +74,7 @@ export class EditEngineWebServerModalComponent {
     authTokenDuration: ['7d' as AuthTokenDuration, Validators.required],
     httpsEnabled: [false as boolean],
     certificateId: [null as string | null, Validators.required],
+    strictTransportSecurity: [false as boolean],
     allowedAddresses: allowedAddressesForm(this.fb),
     contentEndpointEnabled: [false as boolean],
     contentEndpointAllowedAddresses: allowedAddressesForm(this.fb),
@@ -110,6 +111,7 @@ export class EditEngineWebServerModalComponent {
       authTokenDuration: settings.webServer.authTokenDuration,
       httpsEnabled: https.enabled,
       certificateId: https.certificateId,
+      strictTransportSecurity: settings.webServer.strictTransportSecurity,
       contentEndpointEnabled: settings.webServer.contentEndpoint.enabled,
       contentEndpointMaxFileSize: settings.webServer.contentEndpoint.maxFileSize,
       contentEndpointMaxContentSize: settings.webServer.contentEndpoint.maxContentSize
@@ -152,6 +154,7 @@ export class EditEngineWebServerModalComponent {
       authTokenDuration,
       httpsEnabled,
       certificateId,
+      strictTransportSecurity,
       contentEndpointEnabled,
       contentEndpointMaxFileSize,
       contentEndpointMaxContentSize
@@ -161,6 +164,7 @@ export class EditEngineWebServerModalComponent {
         port: port!,
         authTokenDuration,
         https: { enabled: httpsEnabled, certificateId: certificateId || null },
+        strictTransportSecurity,
         allowedAddresses: toAllowedAddresses(this.form.controls.allowedAddresses),
         contentEndpoint: {
           enabled: contentEndpointEnabled,

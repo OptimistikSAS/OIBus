@@ -49,6 +49,9 @@ import { RegisterRoutes } from './routes';
 import { SERVER_TLS_OPTIONS } from './server-tls';
 import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
+/** Browsers reach the host name of OIBus only with HTTPS for a year (its subdomains are left out) */
+const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
+
 // The frontend build names its scripts, styles and fonts with a hash of their content (e.g. chunk-SWKI37E4.js): such a file
 // never changes, so the browser can keep it instead of revalidating it on each page load. The other files (index.html, which
 // references the hashed ones, and the images) keep the default revalidation, so that an upgrade is seen right away.
@@ -87,6 +90,8 @@ export default class WebServer {
   private webServer: Http.Server | Https.Server | null = null;
   // Bumped at each start and stop: the listen callback of a server stopped meanwhile records nothing
   private serverGeneration = 0;
+  /** Whether the web server serves HTTPS with a certificate which is not self-signed, since it started */
+  private servesTrustedHttps = false;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
   private readonly authenticationLimiter = new AuthenticationLimiter();
 
@@ -213,6 +218,14 @@ export default class WebServer {
         hsts: false
       })
     );
+    // Strict-Transport-Security, when enabled, only with a certificate browsers can validate: they refuse to go on despite a
+    // certificate they cannot validate (which a self-signed one never is) once they have received it
+    this.app.use((_req, res, next) => {
+      if (this._settings.strictTransportSecurity && this.servesTrustedHttps) {
+        res.setHeader('Strict-Transport-Security', STRICT_TRANSPORT_SECURITY);
+      }
+      next();
+    });
     this.app.disable('x-powered-by'); // Remove X-Powered-By header
 
     this.app.use(this.setupRequestLogging());
@@ -501,6 +514,7 @@ export default class WebServer {
     if (!this.app) return;
 
     const credentials = this.getHttpsCredentials();
+    const selfSigned = credentials !== null && isSelfSignedCertificate(credentials.cert);
     const protocol = credentials ? 'HTTPS' : 'HTTP';
     const server = credentials ? Https.createServer({ ...credentials, ...SERVER_TLS_OPTIONS }, this.app) : Http.createServer(this.app);
     server.once('error', (error: Error) => {
@@ -510,7 +524,7 @@ export default class WebServer {
     server.listen(this.port, () => {
       if (generation !== this.serverGeneration) return;
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
-      const selfSigned = credentials !== null && isSelfSignedCertificate(credentials.cert);
+      this.servesTrustedHttps = credentials !== null && !selfSigned;
       this.oIBusService.recordWebServerServed(
         credentials ? { protocol: 'https', certificateId: this._settings.https.certificateId!, selfSigned } : { protocol: 'http' }
       );
@@ -525,6 +539,9 @@ export default class WebServer {
             'another server. Import a certificate issued by a certification authority your browsers trust, with its private ' +
             'key, and select it in the web server settings'
         );
+        if (this._settings.strictTransportSecurity) {
+          this.logger.warn('Strict-Transport-Security is not sent while the web server serves a self-signed certificate');
+        }
       }
     });
     this.webServer = server;
@@ -549,6 +566,7 @@ export default class WebServer {
     if (!this.webServer) return;
     this.serverGeneration++;
     this.oIBusService.recordWebServerServed(null);
+    this.servesTrustedHttps = false;
 
     try {
       this.webServer.closeAllConnections();

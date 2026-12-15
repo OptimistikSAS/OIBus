@@ -131,6 +131,7 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
       port: 2223,
       authTokenDuration: '7d',
       https: { enabled: false, certificateId: null },
+      strictTransportSecurity: false,
       allowedAddresses: [],
       contentEndpoint: { enabled: false, allowedAddresses: [], maxFileSize: 1024, maxContentSize: 20 }
     },

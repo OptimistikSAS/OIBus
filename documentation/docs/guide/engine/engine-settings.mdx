@@ -51,6 +51,24 @@ missing), OIBus serves HTTP and logs an error, so that the web interface remains
 certificate of the store regenerated or re-imported while in use is only applied once the web server restarts.
 :::
 
+### Strict-Transport-Security {#strict-transport-security}
+
+**Send Strict-Transport-Security (HSTS)**, off by default, makes the web server send the `Strict-Transport-Security`
+header (`max-age=31536000`, without `includeSubDomains`) while it serves HTTPS. Browsers which received it reach the
+host name of OIBus only with HTTPS for a year, even when a user types an `http://` address, and no longer let users go
+on despite a certificate they cannot validate. It is sent only with a certificate that is not self-signed: browsers
+would otherwise refuse to open the page at all. When it is enabled but the web server serves a self-signed certificate,
+OIBus logs a warning each time the web server starts. Browsers ignore it on an IP address.
+
+:::warning
+Browsers keep it per host name, on every port: other services served on the same host name over plain HTTP become
+unreachable from these browsers for a year. Enable it once OIBus serves a certificate issued by a certification
+authority the browsers trust, at a host name of its own. Disabling it again does not clear the browsers which already
+received it.
+:::
+
+The setting is applied without restarting the web server.
+
 ### Replacing the Self-Signed Certificate {#replacing-the-self-signed-certificate}
 
 The self-signed certificate OIBus generates only encrypts the connection from its first start. No certification

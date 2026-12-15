@@ -202,6 +202,7 @@ export default class ConfigTransferBuilderService {
           port: engine.webServer.port,
           authTokenDuration: engine.webServer.authTokenDuration,
           https: { ...engine.webServer.https },
+          strictTransportSecurity: engine.webServer.strictTransportSecurity,
           allowedAddresses: engine.webServer.allowedAddresses.map(allowed => ({ ...allowed })),
           contentEndpoint: {
             enabled: engine.webServer.contentEndpoint.enabled,

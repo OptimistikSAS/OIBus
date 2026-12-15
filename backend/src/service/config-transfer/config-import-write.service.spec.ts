@@ -361,6 +361,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       port: beforeEngine.webServer.port + 1,
       authTokenDuration: '1d',
       https: beforeEngine.webServer.https,
+      strictTransportSecurity: beforeEngine.webServer.strictTransportSecurity,
       allowedAddresses: beforeEngine.webServer.allowedAddresses,
       contentEndpoint: beforeEngine.webServer.contentEndpoint
     });
