@@ -15,6 +15,7 @@ import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, flushPromises, mockModule, reloadModule } from '../tests/utils/test-utils';
 import { DestinationAllowList, LoopbackDestinationError } from './proxy-destinations';
 import type ProxyServerClass from './proxy-server';
+import { SERVER_TLS_OPTIONS } from './server-tls';
 
 const nodeRequire = require;
 
@@ -157,7 +158,7 @@ describe('ProxyServer', () => {
     proxyServer.start({ ...baseProxySettings, https: httpsSettings });
 
     assert.deepStrictEqual(getCredentials.mock.calls[0].arguments, [httpsSettings]);
-    assert.deepStrictEqual(createHttpsServer.mock.calls[0].arguments, [{ cert: 'cert', key: 'key' }]);
+    assert.deepStrictEqual(createHttpsServer.mock.calls[0].arguments, [{ cert: 'cert', key: 'key', ...SERVER_TLS_OPTIONS }]);
     assert.strictEqual(createServer.mock.calls.length, 0);
     assert.deepStrictEqual(logger.info.mock.calls[0].arguments, ['Start proxy server on port 9000 (HTTPS).']);
   });
