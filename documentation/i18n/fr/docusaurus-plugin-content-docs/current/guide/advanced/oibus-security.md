@@ -399,7 +399,7 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   l'identité présentée : **Vérifier et approuver** l'approuve et redémarre le connecteur. La page d'accueil liste les
   connecteurs, requêtes d'historique et l'enregistrement qui refusent leur serveur, chacun avec un lien vers sa page.
   OIBus n'approuve jamais une identité de lui-même.
-- **Connecteurs TLS** : les connecteurs REST, OIAnalytics et MQTT, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, et
+- **Connecteurs TLS** : les connecteurs REST, OIAnalytics et MQTT, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, le connecteur Oracle Database™ avec SSL (TCPS, en mode thin), et
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
   (les autorités de certification publiques), ou avec un **Certificat approuvé** du
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver

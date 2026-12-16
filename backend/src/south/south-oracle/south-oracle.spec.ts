@@ -9,14 +9,19 @@ import type {
   SouthOracleSettings,
   SouthOracleSettingsConnectionSettings
 } from '../../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
+import type { TlsTrust } from '../../service/utils-tls';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthOracleClass from './south-oracle';
 
 const nodeRequire = require;
@@ -27,6 +32,7 @@ const ERROR_CODES = {
   'NJS-503': 'Please check host and port.',
   'ORA-01017': 'Please check username and password.',
   'NJS-518': `Cannot connect to database "db". Service is not registered.`,
+  'NJS-506': 'Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off.',
   DEFAULT: 'Unexpected error.'
 } as const;
 type ErrorCodes = keyof typeof ERROR_CODES;
@@ -108,6 +114,7 @@ const buildConfiguration = (
       connectionTimeout: 1000,
       thickMode: false,
       idleTimeout: 30000,
+      sslMode: false,
       ...connectionSettings
     },
     maxParallelRun
@@ -144,6 +151,9 @@ describe('SouthOracle', () => {
     OUT_FORMAT_OBJECT: 4001
   };
   oracledbExports.default = oracledbExports;
+  const oracleTlsExports = {
+    withOracleTlsTrust: mock.fn(async (_trust: TlsTrust, _host: string, open: () => Promise<unknown>) => await open())
+  };
 
   const realUtils: typeof Utils = nodeRequire('../../service/utils');
   const createUtilsMocks = () => ({
@@ -158,6 +168,7 @@ describe('SouthOracle', () => {
   before(() => {
     mockModule(nodeRequire, '../../service/utils', utilsExports);
     mockModule(nodeRequire, 'oracledb', oracledbExports);
+    mockModule(nodeRequire, './oracle-tls', oracleTlsExports);
     mockModule(nodeRequire, '../../service/encryption.service', {
       __esModule: true,
       encryptionService: new EncryptionServiceMock()
@@ -178,7 +189,8 @@ describe('SouthOracle', () => {
     execute = mock.fn(async () => ({ rows: [{ timestamp: '2020-02-01T00:00:00.000Z' }, { timestamp: '2020-03-01T00:00:00.000Z' }] }));
     getConnection = mock.fn(async () => ({ ping, close, execute, callTimeout: 0 }));
     initOracleClient = mock.fn();
-    Object.assign(oracledbExports, { getConnection, initOracleClient, oracleClientVersion: undefined });
+    Object.assign(oracledbExports, { getConnection, initOracleClient, oracleClientVersion: undefined, thin: true });
+    oracleTlsExports.withOracleTlsTrust = mock.fn(async (_trust: TlsTrust, _host: string, open: () => Promise<unknown>) => await open());
     Object.assign(utilsExports, createUtilsMocks());
     mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
   });
@@ -196,7 +208,13 @@ describe('SouthOracle', () => {
     ]);
 
     beforeEach(() => {
-      south = new SouthOracle(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthOracle(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should analyze the time variables of the item query', () => {
@@ -498,7 +516,13 @@ describe('SouthOracle', () => {
     );
 
     beforeEach(() => {
-      south = new SouthOracle(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthOracle(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should call initOracleClient when thick mode is enabled and oracleClientVersion is not set', () => {
@@ -536,7 +560,8 @@ describe('SouthOracle', () => {
         buildConfiguration({ username: null, password: null, connectionTimeout: 0, thickMode: true, oracleClient: 'path' }, []),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       assert.ok(south);
       assert.ok(
@@ -554,7 +579,13 @@ describe('SouthOracle', () => {
     const configuration = buildConfiguration({}, []);
 
     beforeEach(() => {
-      south = new SouthOracle(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthOracle(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('Database is reachable and has tables', async () => {
@@ -632,7 +663,8 @@ describe('SouthOracle', () => {
         buildConfiguration({ username: '', password: '' }, []),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       const errorMessage = 'Error pinging database';
 
@@ -662,7 +694,8 @@ describe('SouthOracle', () => {
           buildConfiguration({}, items, maxParallelRun),
           addContentCallback,
           createMock<SouthCacheRepository>(),
-          'cacheFolder'
+          'cacheFolder',
+          createMock<CertificateService>()
         );
         assert.strictEqual(south['getMaxParallelRun'](), expected);
       }
@@ -673,7 +706,8 @@ describe('SouthOracle', () => {
         buildConfiguration({}, items, 2),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       const resolvers: Array<() => void> = [];
       execute.mock.mockImplementation(() => new Promise(resolve => resolvers.push(() => resolve({ rows: [{ value: 1 }] }))));
@@ -702,7 +736,8 @@ describe('SouthOracle', () => {
         buildConfiguration({}, items, 2),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       await south.connect();
 
@@ -734,7 +769,8 @@ describe('SouthOracle', () => {
         buildConfiguration({}, items, 2),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       await south.connect();
 
@@ -751,13 +787,148 @@ describe('SouthOracle', () => {
         buildConfiguration({}, items, 2),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       await south.connect();
 
       const query = south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW);
       await south.disconnect();
       await assert.rejects(query, { message: 'unreachable' });
+    });
+  });
+
+  describe('certificate of the server', () => {
+    const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+    // oracledb keeps the message of the TLS error, the error itself kept as its cause (see withOracleTlsTrust)
+    const tlsError = (code: string) =>
+      Object.assign(new Error('NJS-506: unable to initiate TLS connection', { cause: Object.assign(new Error('refused'), { code }) }), {
+        code: 'NJS-506'
+      });
+    let certificateService: Mocked<CertificateService>;
+    const build = (connectionSettings: Partial<SouthOracleSettingsConnectionSettings>) =>
+      new SouthOracle(
+        buildConfiguration(connectionSettings, items),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        certificateService
+      );
+    const refuseConnections = (error: Error) => {
+      oracledbExports.getConnection = mock.fn(async () => {
+        throw error;
+      });
+    };
+
+    beforeEach(() => {
+      certificateService = createMock<CertificateService>();
+    });
+
+    it('should connect without TLS, reading no certificate', async () => {
+      const south = build({ sslMode: false });
+
+      await south.testConnection().catch(() => undefined);
+
+      assert.strictEqual(
+        (getConnection.mock.calls[0].arguments[0] as { connectString: string }).connectString,
+        'localhost:1521/db?connect_timeout=1000ms'
+      );
+      assert.strictEqual(oracleTlsExports.withOracleTlsTrust.mock.calls.length, 0);
+      assert.strictEqual(await south.retrieveServerIdentity(), null);
+    });
+
+    it('should connect with TCPS, validating the certificate of the server with the standard validation', async () => {
+      const south = build({ sslMode: true });
+
+      await south.testConnection().catch(() => undefined);
+
+      assert.strictEqual(
+        (getConnection.mock.calls[0].arguments[0] as { connectString: string }).connectString,
+        'tcps://localhost:1521/db?connect_timeout=1000ms'
+      );
+      const [trust, host] = oracleTlsExports.withOracleTlsTrust.mock.calls[0].arguments;
+      assert.strictEqual(trust.ca, undefined);
+      assert.ok(trust.checkServerIdentity);
+      assert.strictEqual(host, 'localhost');
+    });
+
+    it('should validate the certificate of the server against the trusted certificate of the store', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
+
+      await south.queryData(items[1], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z');
+
+      assert.deepStrictEqual(oracleTlsExports.withOracleTlsTrust.mock.calls[0].arguments[0].ca, [pem]);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
+    });
+
+    it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
+      refuseConnections(tlsError('DEPTH_ZERO_SELF_SIGNED_CERT'));
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      assert.strictEqual(south.getServerIdentityTrustStatus(identity), 'unknown');
+    });
+
+    it('should report a certificate revoked in the store at a test', async () => {
+      const revoked = tlsError(SERVER_REVOKED_ERROR_CODE);
+      refuseConnections(revoked);
+      const south = build({ sslMode: true });
+
+      await assert.rejects(south.testConnection(), revoked);
+      assert.strictEqual(south.getPendingServerIdentity(), null);
+    });
+
+    it('should keep the certificate refused by a query as pending', async () => {
+      refuseConnections(tlsError('DEPTH_ZERO_SELF_SIGNED_CERT'));
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+    });
+
+    it('should open the connections of the pool with the trust of the connector', async () => {
+      const createPool = mock.fn(async () => ({
+        getConnection: async () => {
+          throw tlsError('DEPTH_ZERO_SELF_SIGNED_CERT');
+        },
+        close: mock.fn()
+      }));
+      oracledbExports.createPool = createPool;
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      await south.connect();
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      // the pool created in the trust of the connector, then each of its connections
+      assert.strictEqual(oracleTlsExports.withOracleTlsTrust.mock.calls.length, 2);
+      assert.strictEqual(createPool.mock.calls.length, 1);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      await south.disconnect();
+    });
+
+    it('should read the certificate of the server with TCPS, in thin mode only', () => {
+      assert.deepStrictEqual(build({ sslMode: true, host: '::1', port: 2484 })['tlsServerTrust']['getProbeTarget'](), {
+        url: 'tcps://[::1]:2484',
+        defaultPort: 2484,
+        proxy: null,
+        timeoutMs: 1000
+      });
+      assert.strictEqual(build({ sslMode: true, connectionTimeout: 0 })['tlsServerTrust']['getProbeTarget']()!.timeoutMs, 15_000);
+
+      // the Oracle Client validates the certificate in thick mode, with its own wallet
+      oracledbExports.thin = false;
+      assert.strictEqual(build({ sslMode: true })['tlsServerTrust']['getProbeTarget'](), null);
     });
   });
 });

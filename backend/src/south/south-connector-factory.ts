@@ -206,7 +206,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthOracleSettings, SouthOracleItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'osisoft-pi':
       return new SouthPI(

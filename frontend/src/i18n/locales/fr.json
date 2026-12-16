@@ -982,7 +982,14 @@
               "database": "Base de données",
               "username": "Nom d'utilisateur",
               "password": "Mot de passe",
-              "idle-timeout": "Délai d'inactivité des connexions"
+              "idle-timeout": "Délai d'inactivité des connexions",
+              "ssl-mode": "SSL (TCPS)",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé"
             },
             "max-parallel-run": "Requêtes parallèles max"
           },

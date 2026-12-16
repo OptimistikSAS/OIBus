@@ -4,6 +4,8 @@ import { SQL_TABLE_RECORD_FIELDS } from '../sql-table-discovery';
 
 const manifest: SouthConnectorManifest = {
   id: 'oracle',
+  serverIdentity: 'x509',
+  serverTrustSettingsKey: 'connectionSettings',
   category: 'database',
   modes: {
     subscription: false,
@@ -51,6 +53,16 @@ const manifest: SouthConnectorManifest = {
             referralPathFromRoot: 'thickMode',
             targetPathFromRoot: 'oracleClient',
             values: [true]
+          },
+          {
+            referralPathFromRoot: 'sslMode',
+            targetPathFromRoot: 'certificateValidation',
+            values: [true]
+          },
+          {
+            referralPathFromRoot: 'certificateValidation',
+            targetPathFromRoot: 'trustedCertificateId',
+            values: ['trusted']
           }
         ],
         validators: [
@@ -227,6 +239,53 @@ const manifest: SouthConnectorManifest = {
               row: 3,
               columns: 3,
               displayInViewMode: false
+            }
+          },
+          {
+            type: 'boolean',
+            key: 'sslMode',
+            translationKey: 'configuration.oibus.manifest.south.oracle.connection-settings.ssl-mode',
+            defaultValue: false,
+            validators: [
+              {
+                type: 'REQUIRED',
+                arguments: []
+              }
+            ],
+            displayProperties: {
+              row: 4,
+              columns: 3,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'string-select',
+            key: 'certificateValidation',
+            translationKey: 'configuration.oibus.manifest.south.oracle.connection-settings.certificate-validation',
+            defaultValue: 'standard',
+            selectableValues: ['standard', 'trusted'],
+            validators: [
+              {
+                type: 'REQUIRED',
+                arguments: []
+              }
+            ],
+            displayProperties: {
+              row: 4,
+              columns: 3,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'certificate',
+            key: 'trustedCertificateId',
+            translationKey: 'configuration.oibus.manifest.south.oracle.connection-settings.trusted-certificate-id',
+            purpose: 'trust',
+            validators: [],
+            displayProperties: {
+              row: 4,
+              columns: 6,
+              displayInViewMode: true
             }
           }
         ]

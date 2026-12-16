@@ -4818,7 +4818,15 @@ describe('Entity migration v4.0.0: addDatabaseConnectionSettings', () => {
     });
     // An already set value is kept
     assert.deepStrictEqual(await settingsOf('history_queries', 'south_settings', 'hq-oracle'), {
-      connectionSettings: { thickMode: false, host: 'h', idleTimeout: 30_000 },
+      // without TLS, as configured before
+      connectionSettings: {
+        thickMode: false,
+        host: 'h',
+        idleTimeout: 30_000,
+        sslMode: false,
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      },
       maxParallelRun: 3
     });
     assert.deepStrictEqual(await settingsOf('history_queries', 'south_settings', 'hq-sqlite'), { databasePath: 'p' });
