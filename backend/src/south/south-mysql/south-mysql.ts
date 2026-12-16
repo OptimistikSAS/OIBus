@@ -1,3 +1,5 @@
+import net from 'node:net';
+
 import { DateTime } from 'luxon';
 import mysql from 'mysql2/promise';
 
@@ -5,6 +7,7 @@ import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/con
 import type { Instant } from '../../../shared/model/common/types';
 import type { SouthItemSettings, SouthMySQLItemSettings, SouthMySQLSettings } from '../../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
@@ -13,7 +16,9 @@ import type {
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
@@ -25,10 +30,12 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
+import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { MYSQL_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
+import { toMySQLSslOptions } from './mysql-tls';
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
@@ -48,6 +55,8 @@ export default class SouthMySQL
   private pool: mysql.Pool | null = null;
   private poolEnabled = false;
 
+  private readonly certificateService: CertificateService;
+
   constructor(
     connector: SouthConnectorEntity<SouthMySQLSettings, SouthMySQLItemSettings>,
     engineAddContentCallback: (
@@ -57,9 +66,53 @@ export default class SouthMySQL
       items: Array<SouthConnectorItemEntity<SouthItemSettings>>
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
-    cacheFolderPath: string
+    cacheFolderPath: string,
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => ({
+        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
+        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
+      }),
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
+        if (!sslMode) {
+          return null;
+        }
+        return {
+          url: `mysql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
+          defaultPort: 3306,
+          proxy: null,
+          timeoutMs: connectionTimeout,
+          startTls: 'mysql'
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
+  }
+
+  /** The validation of the certificate of the server, with TLS (`sslMode`) (see `TlsServerTrust`) */
+  private readonly tlsServerTrust: TlsServerTrust;
+
+  override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
+    return await this.tlsServerTrust.retrieveServerIdentity();
+  }
+
+  /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
+  getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.tlsServerTrust.status(presented);
+  }
+
+  /**
+   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
+   * as pending, for a user to review and trust it, and the error tells how to
+   */
+  private async toConnectionError(error: unknown): Promise<unknown> {
+    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
   }
 
   createConnectionOptions(): mysql.ConnectionOptions {
@@ -71,7 +124,9 @@ export default class SouthMySQL
       password: settings.password ? encryptionService.decryptText(settings.password) : undefined,
       database: settings.database,
       connectTimeout: settings.connectionTimeout,
-      timezone: 'Z'
+      timezone: 'Z',
+      // validated with the trust of the connector, the standard validation without trusted certificate
+      ...(settings.sslMode ? { ssl: toMySQLSslOptions(this.tlsServerTrust.tls(), settings.host) } : {})
     };
   }
 
@@ -101,7 +156,12 @@ export default class SouthMySQL
    */
   private async withConnection<T>(fn: (connection: mysql.Connection) => Promise<T>): Promise<T> {
     if (!this.poolEnabled) {
-      const connection = await mysql.createConnection(this.createConnectionOptions());
+      let connection: mysql.Connection;
+      try {
+        connection = await mysql.createConnection(this.createConnectionOptions());
+      } catch (error: unknown) {
+        throw await this.toConnectionError(error);
+      }
       try {
         return await fn(connection);
       } finally {
@@ -109,7 +169,12 @@ export default class SouthMySQL
       }
     }
     this.pool ??= this.createPool();
-    const connection = await this.pool.getConnection();
+    let connection: mysql.PoolConnection;
+    try {
+      connection = await this.pool.getConnection();
+    } catch (error: unknown) {
+      throw await this.toConnectionError(error);
+    }
     try {
       return await fn(connection);
     } finally {
@@ -139,11 +204,28 @@ export default class SouthMySQL
       if (connection) {
         await connection.end();
       }
+      const connectionError = await this.toConnectionError(error);
+      if (connectionError !== error) {
+        throw connectionError;
+      }
 
       switch ((error as { code: string }).code) {
         case 'ETIMEDOUT':
         case 'ECONNREFUSED':
           throw new Error(`Please check host and port. ${getErrorMessage(error)}`);
+
+        case 'HANDSHAKE_NO_SSL_SUPPORT':
+          throw new Error(
+            `The server does not accept TLS connections: enable TLS on the server, or turn SSL off. ${getErrorMessage(error)}`
+          );
+
+        case 'ER_SECURE_TRANSPORT_REQUIRED':
+          throw new Error(`The server only accepts TLS connections: turn SSL on. ${getErrorMessage(error)}`);
+
+        // caching_sha2_password (the default of MySQL 8) sends the password encrypted with the key of the server, not
+        // retrieved without TLS
+        case 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED':
+          throw new Error(`The server authenticates this user with caching_sha2_password: turn SSL on. ${getErrorMessage(error)}`);
 
         case 'ER_ACCESS_DENIED_ERROR':
           throw new Error(`Please check username and password. ${getErrorMessage(error)}`);

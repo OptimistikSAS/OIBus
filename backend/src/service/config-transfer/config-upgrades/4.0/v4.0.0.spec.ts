@@ -18,6 +18,7 @@ import {
   toCertificatePurposes,
   toCertificateValidation,
   toCsvDelimiter,
+  toDatabaseSouthSettings,
   toFieldProcessOperations,
   toFileOutputTransformerOptions,
   toFileTransformerOptions,
@@ -1370,7 +1371,18 @@ describe('4.0.0 config upgrade', () => {
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
         [
-          { connectionSettings: { host: 'h', port: 3306, idleTimeout: 30_000 }, maxParallelRun: 1 },
+          // MySQL without TLS, as configured before
+          {
+            connectionSettings: {
+              host: 'h',
+              port: 3306,
+              idleTimeout: 30_000,
+              sslMode: false,
+              certificateValidation: 'standard',
+              trustedCertificateId: null
+            },
+            maxParallelRun: 1
+          },
           { connectionSettings: { host: 'h', idleTimeout: 30_000 }, maxParallelRun: 1 },
           { maxParallelRun: 4 },
           // Without the OIBus Agent (see toLocalOleDbSettings)
@@ -1391,6 +1403,21 @@ describe('4.0.0 config upgrade', () => {
       const once = upgrade.apply(buildConfig());
 
       assert.deepStrictEqual(upgrade.apply(structuredClone(once)), once);
+    });
+
+    it('keeps the TLS settings of the MySQL souths exported by a 4.0.0 pre-release', () => {
+      const connectionSettings = {
+        host: 'h',
+        idleTimeout: 30_000,
+        sslMode: true,
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'c'
+      };
+
+      assert.deepStrictEqual(toDatabaseSouthSettings('mysql', { connectionSettings, maxParallelRun: 2 }), {
+        connectionSettings,
+        maxParallelRun: 2
+      });
     });
   });
 
