@@ -719,6 +719,29 @@ export function toCertificateValidation(
 }
 
 /**
+ * The MSSQL South validates the certificate of its server as the TLS connectors do (`certificateValidation`, with the
+ * trusted certificate of the store it selects, none yet) instead of with the "Trust server certificate" switch, removed:
+ * a connector encrypting its connections with the switch on keeps accepting any certificate, with the `none` validation;
+ * the others validate it with the standard validation, as they did with encryption. Encryption stays as it was. `null`
+ * when the settings are converted already.
+ */
+export function toMSSQLCertificateValidation(settings: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  const connectionSettings = settings?.connectionSettings;
+  if (!connectionSettings || typeof connectionSettings !== 'object' || 'certificateValidation' in connectionSettings) {
+    return null;
+  }
+  const { trustServerCertificate, ...rest } = connectionSettings as Record<string, unknown>;
+  return {
+    ...settings,
+    connectionSettings: {
+      ...rest,
+      certificateValidation: rest.encryption && trustServerCertificate ? 'none' : 'standard',
+      trustedCertificateId: null
+    }
+  };
+}
+
+/**
  * The connectors whose proxy settings (`useProxy`, `proxyUrl`, `proxyUsername`, `proxyPassword`) become a `proxy` group, by
  * side and type, with the group of settings holding them (`null` for the root of the settings)
  */
@@ -2012,6 +2035,23 @@ function useTrustedCertificates(config: JsonObject): void {
   });
 }
 
+/**
+ * The MSSQL South validates the certificate of its server instead of trusting it with a switch (see
+ * `toMSSQLCertificateValidation`), for the connectors and the history queries. Can be applied again to a configuration it
+ * has upgraded (exported by a 4.0.0 pre-release).
+ */
+function useMSSQLCertificateValidation(config: JsonObject): void {
+  forEachSouth(config, 'mssql', south => {
+    const settings = south.settings as JsonObject;
+    const converted = toMSSQLCertificateValidation(settings.settings as JsonObject | undefined);
+    if (converted) settings.settings = converted as JsonObject;
+  });
+  forEachHistoryQuery(config, 'mssql', settings => {
+    const converted = toMSSQLCertificateValidation(settings.southSettings as JsonObject | undefined);
+    if (converted) settings.southSettings = converted as JsonObject;
+  });
+}
+
 /** The proxy settings of the connectors become a `proxy` group (see `toProxySettings`), for the connectors and the history queries */
 function groupProxySettings(config: JsonObject): void {
   const convert = (entry: JsonObject, type: string, side: 'south' | 'north', settingsKey: string): void => {
@@ -2487,6 +2527,7 @@ export const upgrade: ConfigUpgrade = {
     removePiAgentSettings(config);
     addTrustedServerEntries(config);
     useTrustedCertificates(config);
+    useMSSQLCertificateValidation(config);
     addCertificatePurposes(config);
     groupProxySettings(config);
     // the FTP souths keep plain FTP, with the standard validation once they switch to FTPS (mirrors `addFTPEncryption` in the

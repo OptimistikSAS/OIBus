@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 
+import { toMSSQLCertificateValidation } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
+
 const SOUTH_ITEMS_TABLE = 'south_items';
 const GROUP_ITEMS_TABLE = 'group_items';
 const SOUTH_ITEM_GROUPS_TABLE = 'south_item_groups';
@@ -71,6 +73,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * The South FTP connectors gain FTPS, the existing ones keeping plain FTP (see `addFTPEncryption`).
  * The MySQL connectors and history queries gain TLS, off for the existing ones (see `addMySQLTls`).
  * The Oracle connectors and history queries gain TLS, off (see `addOracleTls`).
+ * The MSSQL connectors and history queries validate the certificate of their server as the TLS connectors do (see
+ * `useMSSQLCertificateValidation`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -105,6 +109,7 @@ export async function up(knex: Knex): Promise<void> {
   await addFTPEncryption(knex);
   await addMySQLTls(knex);
   await addOracleTls(knex);
+  await useMSSQLCertificateValidation(knex);
 }
 
 /**
@@ -158,6 +163,28 @@ async function addTlsSettings(knex: Knex, southType: string, tlsSettings: Record
   };
   await add(SOUTH_CONNECTORS_TABLE, 'type', 'settings');
   await add(HISTORY_QUERIES_TABLE, 'south_type', 'south_settings');
+}
+
+/**
+ * The "Trust server certificate" switch of the MSSQL South is replaced by the `certificateValidation` of the TLS connectors
+ * (see `toMSSQLCertificateValidation`): the connectors and history queries encrypting their connections with the switch on
+ * keep accepting any certificate (`none`), the others keep the standard validation. Encryption stays as it was.
+ */
+export async function useMSSQLCertificateValidation(knex: Knex): Promise<void> {
+  for (const [table, typeColumn, settingsColumn] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'south_type', 'south_settings']
+  ] as const) {
+    const rows = await knex(table).select<Array<Record<string, string>>>('id', settingsColumn).where(typeColumn, 'mssql');
+    for (const row of rows) {
+      const converted = toMSSQLCertificateValidation(JSON.parse(row[settingsColumn]));
+      if (converted) {
+        await knex(table)
+          .where('id', row.id)
+          .update({ [settingsColumn]: JSON.stringify(converted) });
+      }
+    }
+  }
 }
 
 /**
@@ -332,7 +359,8 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 /**
  * The destinations of the proxy server, the warnings ignored, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
- * restored, and the MySQL and Oracle connectors keep their TLS settings.
+ * restored, the MySQL and Oracle connectors keep their TLS settings, and the "Trust server certificate" switch of the MSSQL
+ * connectors is not restored either.
  */
 export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);

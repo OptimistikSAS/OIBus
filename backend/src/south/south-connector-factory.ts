@@ -153,7 +153,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthMSSQLSettings, SouthMSSQLItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'mysql':
       return new SouthMySQL(

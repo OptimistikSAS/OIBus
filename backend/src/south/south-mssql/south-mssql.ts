@@ -1,3 +1,6 @@
+import net from 'node:net';
+import tls from 'node:tls';
+
 import { DateTime } from 'luxon';
 import type { config, ConnectionPool } from 'mssql';
 import mssql from 'mssql';
@@ -6,6 +9,7 @@ import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/con
 import type { Instant } from '../../../shared/model/common/types';
 import type { SouthItemSettings, SouthMSSQLItemSettings, SouthMSSQLSettings } from '../../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
@@ -15,7 +19,9 @@ import type {
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
@@ -26,11 +32,15 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
+import type { TlsTrust } from '../../service/utils-tls';
+import { TLS_NOT_ACCEPTED_ERROR_CODE, TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { MSSQL_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, splitSchemaTable, withTableSelect } from '../sql-table-discovery';
 
+// The codes of the errors of a server not reached: the host or the port to check
+const UNREACHABLE_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH'];
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
 // Timeout of the queries run outside an item (connection test, explore, discovery), in ms
@@ -52,6 +62,9 @@ export default class SouthMSSQL
   private pool: Promise<ConnectionPool> | null = null;
   private poolEnabled = false;
 
+  /** The validation of the certificate of the server, with encryption (see `TlsServerTrust`, and `createConnectionOptions`) */
+  private readonly tlsServerTrust: TlsServerTrust;
+
   constructor(
     connector: SouthConnectorEntity<SouthMSSQLSettings, SouthMSSQLItemSettings>,
     engineAddContentCallback: (
@@ -61,13 +74,79 @@ export default class SouthMSSQL
       items: Array<SouthConnectorItemEntity<SouthItemSettings>>
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
-    cacheFolderPath: string
+    cacheFolderPath: string,
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.tlsServerTrust = new TlsServerTrust(
+      () => ({
+        // `none` validates no certificate: its connections do not take these options
+        certificateValidation: this.connector.settings.connectionSettings.certificateValidation === 'trusted' ? 'trusted' : 'standard',
+        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
+      }),
+      () => this.formServerIdentity,
+      certificateService,
+      () => {
+        const { encryption, certificateValidation, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
+        // No certificate to review without encryption, nor when any is accepted. Nor for a named instance (`host\instance`),
+        // whose port the SQL Server Browser gives: its certificate is still validated at each connection.
+        if (!encryption || certificateValidation === 'none' || host.includes('\\')) {
+          return null;
+        }
+        return {
+          url: `mssql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
+          defaultPort: 1433,
+          proxy: null,
+          timeoutMs: connectionTimeout,
+          startTls: 'tds'
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
   }
 
+  /** The identity the server presents, read before connecting: its errors tell what to check, as the connection's do */
+  override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
+    try {
+      return await this.tlsServerTrust.retrieveServerIdentity();
+    } catch (error: unknown) {
+      const code = (error as { code?: unknown }).code;
+      if (typeof code === 'string' && UNREACHABLE_ERROR_CODES.includes(code)) {
+        throw new Error(`Please check host and port. ${getErrorMessage(error)}`, { cause: error });
+      }
+      if (code === TLS_NOT_ACCEPTED_ERROR_CODE) {
+        throw new Error(
+          `The server does not accept encrypted connections: configure encryption on the server, or turn encryption off. ${getErrorMessage(error)}`,
+          { cause: error }
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
+  getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.tlsServerTrust.status(presented);
+  }
+
+  /**
+   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
+   * as pending, for a user to review and trust it, and the error tells how to
+   */
+  private async toConnectionError(error: unknown): Promise<unknown> {
+    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
+  }
+
+  /**
+   * The options of the connections. With encryption, the certificate of the server is validated as `certificateValidation`
+   * tells: `standard` or `trusted` (see `TlsServerTrust`), or `none`, accepting any certificate (as the former "Trust server
+   * certificate"). tedious only gives the options of a secure context to Node.js (no `checkServerIdentity`, needed to
+   * trust a certificate whatever its host name and to refuse the ones revoked in the store): it accepts the certificate,
+   * checked as soon as the TLS handshake is done, before the login is sent (see `checkServerCertificate`).
+   */
   createConnectionOptions(): config {
     const settings = this.connector.settings.connectionSettings;
+    const trust = settings.encryption && settings.certificateValidation !== 'none' ? this.tlsServerTrust.tls() : null;
     const config: config = {
       user: settings.username || undefined,
       password: settings.password ? encryptionService.decryptText(settings.password) : undefined,
@@ -78,10 +157,23 @@ export default class SouthMSSQL
       requestTimeout: DEFAULT_REQUEST_TIMEOUT,
       options: {
         encrypt: settings.encryption,
-        trustServerCertificate: settings.trustServerCertificate,
+        trustServerCertificate: settings.encryption,
+        cryptoCredentialsDetails: trust
+          ? {
+              ...(trust.ca ? { ca: trust.ca } : {}),
+              ...(trust.allowPartialTrustChain ? { allowPartialTrustChain: true } : {})
+            }
+          : {},
         useUTC: true
       }
     };
+    if (trust) {
+      // the server name of a named instance (`host\instance`), as tedious connects to it
+      const hostname = settings.host.split('\\')[0];
+      config.beforeConnect = connection => {
+        connection.on('secure', (socket: tls.TLSSocket) => checkServerCertificate(socket, hostname, trust));
+      };
+    }
     if (settings.domain) {
       config.domain = settings.domain;
     }
@@ -118,7 +210,12 @@ export default class SouthMSSQL
    */
   private async withPool<T>(fn: (pool: ConnectionPool) => Promise<T>): Promise<T> {
     if (!this.poolEnabled) {
-      const pool = await new mssql.ConnectionPool(this.createConnectionOptions()).connect();
+      let pool: ConnectionPool;
+      try {
+        pool = await new mssql.ConnectionPool(this.createConnectionOptions()).connect();
+      } catch (error: unknown) {
+        throw await this.toConnectionError(error);
+      }
       try {
         return await fn(pool);
       } finally {
@@ -133,7 +230,13 @@ export default class SouthMSSQL
         if (this.pool === pool) this.pool = null;
       });
     }
-    return fn(await this.pool);
+    let pool: ConnectionPool;
+    try {
+      pool = await this.pool;
+    } catch (error: unknown) {
+      throw await this.toConnectionError(error);
+    }
+    return fn(pool);
   }
 
   private connectPool(): Promise<ConnectionPool> {
@@ -155,6 +258,10 @@ export default class SouthMSSQL
       pool = await new mssql.ConnectionPool(config).connect();
       request = pool.request();
     } catch (error: unknown) {
+      const connectionError = await this.toConnectionError(error);
+      if (connectionError !== error) {
+        throw connectionError;
+      }
       switch ((error as { code: string }).code) {
         case 'ETIMEOUT':
         case 'ESOCKET':
@@ -417,3 +524,27 @@ export default class SouthMSSQL
     });
   }
 }
+
+/**
+ * The error Node.js reports when only the host name does not match the certificate: the certificate itself validated (Node.js
+ * checks the host name only then)
+ */
+const HOSTNAME_MISMATCH_ERROR_CODE = 'ERR_TLS_CERT_ALTNAME_INVALID';
+
+/**
+ * Refuses the certificate the server presents once the TLS handshake is done, before the login is sent, as Node.js would with
+ * these options (see `createConnectionOptions`): it must validate against the trusted certificate or the public certification
+ * authorities, then pass `checkServerIdentity` (the host name, or the trusted certificate itself, and the certificates
+ * revoked in the store), in place of the host name check of Node.js. The connection is destroyed in a microtask: tedious
+ * still uses it once the `secure` event is emitted, and only sends the login in a later one.
+ */
+export const checkServerCertificate = (socket: tls.TLSSocket, hostname: string, trust: TlsTrust): void => {
+  const authorizationError = socket.authorizationError ? String(socket.authorizationError) : null;
+  const error =
+    !authorizationError || authorizationError === HOSTNAME_MISMATCH_ERROR_CODE
+      ? (trust.checkServerIdentity ?? tls.checkServerIdentity)(hostname, socket.getPeerCertificate(true))
+      : Object.assign(new Error(`The certificate of the server does not validate: ${authorizationError}`), { code: authorizationError });
+  if (error) {
+    queueMicrotask(() => socket.destroy(error));
+  }
+};

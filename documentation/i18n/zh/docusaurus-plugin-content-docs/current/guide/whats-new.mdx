@@ -93,6 +93,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
 - [**Oracle Database™ 连接器**](./south-connectors/oracle.mdx#specific-settings)使用 TLS 加密其连接（**SSL (TCPS)**，默认禁用），
   在 thin 模式下，在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
+- [**MSSQL 连接器**](./south-connectors/mssql.mdx#specific-settings)默认加密其连接，并使用标准验证或根据证书存储中的受信任的证书验证其服务器的证书，
+  取代**信任服务器证书**开关。**不验证（不安全）**接受任何证书。
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。
@@ -202,6 +204,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [允许的目标](./engine/engine-settings.mdx#allowed-destinations)缩小到其客户端需要的主机。除非明确列出，否则无法再通过它
   访问 `localhost` 和环回地址。在无身份验证情况下启用的代理服务器会继续接受所有客户端并显示警告，直到您设置用户名和
   密码，现在保存其设置时必须提供它们。导入的配置中如果代理服务器没有身份验证，则会以禁用状态导入。
+- **检查 MSSQL 连接器的加密**：MSSQL 连接器和历史查询保留其**使用加密**设置：不加密时，其登录信息和数据以明文形式在网络中传输，请启用加密。
+  信任其服务器证书的连接器（启用加密且启用了**信任服务器证书**）继续接受任何证书，使用**不验证（不安全）**证书验证：请在 SQL Server
+  中配置证书，然后选择**标准**或**受信任的证书**（测试连接以查看并信任服务器提供的证书）。其他连接器继续使用标准验证。
 - **检查 OIBus 的 TLS 客户端**：Web 服务器和代理服务器只接受 TLS 1.2 和 TLS 1.3，以及提供前向保密和认证加密的密码套件（ECDHE 搭配
   AES-GCM 或 ChaCha20-Poly1305），并且不再遵循降低这些要求的 Node.js 选项（`NODE_OPTIONS`）。只提供 CBC 套件或 RSA 密钥交换的客户端
   （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。

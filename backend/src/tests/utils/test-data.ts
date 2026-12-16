@@ -642,7 +642,8 @@ const southConnectors: Array<SouthConnectorEntity<SouthSettings, SouthItemSettin
         password: 'pass',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30_000
       },
       maxParallelRun: 1
@@ -1245,7 +1246,8 @@ const historyQueries: Array<HistoryQueryEntity<SouthSettings, NorthSettings, Sou
         password: 'pass',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30_000
       },
       maxParallelRun: 1
@@ -1361,7 +1363,8 @@ const historyQueries: Array<HistoryQueryEntity<SouthSettings, NorthSettings, Sou
         password: 'pass',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30_000
       },
       maxParallelRun: 1
@@ -1454,7 +1457,8 @@ const historyQueryCommand: HistoryQueryCommandDTO = {
       password: 'pass',
       domain: 'domain',
       encryption: true,
-      trustServerCertificate: true,
+      certificateValidation: 'none',
+      trustedCertificateId: null,
       idleTimeout: 30_000
     },
     maxParallelRun: 1

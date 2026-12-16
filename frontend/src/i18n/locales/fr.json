@@ -811,7 +811,13 @@
               "password": "Mot de passe",
               "domain": "Domaine",
               "encryption": "Utiliser le chiffrement",
-              "trust-server-certificate": "Faire confiance au certificat du serveur",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé",
+                "none": "Aucune validation (non sécurisé)"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
               "idle-timeout": "Délai d'inactivité des connexions"
             },
             "max-parallel-run": "Requêtes parallèles max",

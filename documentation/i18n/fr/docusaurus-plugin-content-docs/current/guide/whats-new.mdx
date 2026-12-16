@@ -134,6 +134,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - Le [**connecteur Oracle Database™**](./south-connectors/oracle.mdx#specific-settings) chiffre sa connexion avec TLS
   (**SSL (TCPS)**, désactivé par défaut), en validant le certificat de son serveur en mode thin avec la validation
   standard ou avec un certificat approuvé du magasin de certificats, avant d'envoyer ses identifiants.
+- Le [**connecteur MSSQL**](./south-connectors/mssql.mdx#specific-settings) chiffre ses connexions par défaut, et
+  valide le certificat de son serveur avec la validation standard, ou avec un certificat approuvé du magasin de
+  certificats, au lieu de l'option **Faire confiance au certificat du serveur**. **Aucune validation (non sécurisé)**
+  accepte tout certificat.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
@@ -326,6 +330,13 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   s'ils sont listés. Activé sans authentification, il continue d'accepter tous les clients, avec un avertissement,
   jusqu'à ce que vous définissiez un nom d'utilisateur et un mot de passe, désormais requis pour enregistrer ses
   paramètres. Une configuration importée dont le serveur proxy n'a pas d'authentification l'importe désactivé.
+- **Vérifiez le chiffrement de vos connecteurs MSSQL** : les connecteurs et requêtes d'historique MSSQL gardent leur
+  paramètre **Utiliser le chiffrement** : sans lui, leur authentification et leurs données traversent le réseau en
+  clair, activez-le donc. Ceux qui faisaient confiance au certificat de leur serveur (**Faire confiance au certificat du
+  serveur** activé, avec le chiffrement) continuent d'accepter tout certificat, avec la validation **Aucune validation
+  (non sécurisé)** : configurez un certificat dans SQL Server, puis sélectionnez **Standard** ou **Certificat approuvé**
+  (testez la connexion pour examiner et approuver le certificat présenté par le serveur). Les autres continuent de le
+  valider avec la validation standard.
 - **Vérifiez les clients TLS d'OIBus** : le serveur web et le serveur proxy n'acceptent que TLS 1.2 et TLS 1.3, avec
   des suites de chiffrement offrant la confidentialité persistante et le chiffrement authentifié (ECDHE avec AES-GCM
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne

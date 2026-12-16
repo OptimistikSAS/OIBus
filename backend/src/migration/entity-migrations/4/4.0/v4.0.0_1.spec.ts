@@ -414,6 +414,80 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
+  describe('MSSQL certificate validation', () => {
+    const mssqlSettings = (connectionSettings: Record<string, unknown>) =>
+      JSON.stringify({ maxParallelRun: 1, connectionSettings: { host: 'server', port: 1433, ...connectionSettings } });
+    const settingsOf = async (table: string, id: string, column = 'settings') =>
+      JSON.parse((await db(table).where('id', id).first())[column]);
+    const south = (id: string, connectionSettings: Record<string, unknown>) => ({
+      id,
+      name: id,
+      type: 'mssql',
+      description: '',
+      enabled: 1,
+      settings: mssqlSettings(connectionSettings),
+      ...AUDIT
+    });
+
+    beforeEach(async () => {
+      await db('south_connectors').insert([
+        south('mssql-trusting', { encryption: true, trustServerCertificate: true }),
+        south('mssql-validating', { encryption: true, trustServerCertificate: false }),
+        south('mssql-clear', { encryption: false, trustServerCertificate: true })
+      ]);
+      await db('history_queries').insert({
+        id: 'history-mssql',
+        name: 'history',
+        description: '',
+        status: 'PENDING',
+        start_time: '2026-01-01T00:00:00.000Z',
+        end_time: '2026-01-02T00:00:00.000Z',
+        south_type: 'mssql',
+        north_type: 'console',
+        south_settings: mssqlSettings({ encryption: true, trustServerCertificate: true }),
+        north_settings: '{}',
+        caching_trigger_schedule: 'sm-item',
+        caching_trigger_number_of_elements: 1000,
+        caching_trigger_number_of_files: 1,
+        caching_throttling_cache_max_size: 0,
+        caching_throttling_max_number_of_elements: 10000,
+        caching_error_retry_interval: 1000,
+        caching_error_retry_count: 3,
+        caching_archive_enabled: 0,
+        caching_archive_retention_duration: 72,
+        ...AUDIT
+      });
+    });
+
+    it('keeps accepting any certificate where the switch trusted it with encryption, and validates it elsewhere', async () => {
+      await up(db);
+
+      assert.deepEqual(await settingsOf('south_connectors', 'mssql-trusting'), {
+        maxParallelRun: 1,
+        connectionSettings: { host: 'server', port: 1433, encryption: true, certificateValidation: 'none', trustedCertificateId: null }
+      });
+      assert.deepEqual((await settingsOf('south_connectors', 'mssql-validating')).connectionSettings, {
+        host: 'server',
+        port: 1433,
+        encryption: true,
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      });
+      // without encryption, no certificate was validated: turning it on validates it
+      assert.deepEqual((await settingsOf('south_connectors', 'mssql-clear')).connectionSettings, {
+        host: 'server',
+        port: 1433,
+        encryption: false,
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      });
+      assert.equal(
+        (await settingsOf('history_queries', 'history-mssql', 'south_settings')).connectionSettings.certificateValidation,
+        'none'
+      );
+    });
+  });
+
   describe('API tokens', () => {
     const token = (id: string, name: string) => ({
       id,

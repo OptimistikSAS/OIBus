@@ -136,6 +136,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**Oracle Database™ connector**](./south-connectors/oracle.mdx#specific-settings) encrypts its connection with TLS
   (**SSL (TCPS)**, off by default), validating the certificate of its server in thin mode with the standard validation or
   against a trusted certificate of the certificate store, before sending its credentials.
+- The [**MSSQL connector**](./south-connectors/mssql.mdx#specific-settings) encrypts its connections by default, and
+  validates the certificate of its server with the standard validation, or against a trusted certificate of the
+  certificate store, instead of the **Trust server certificate** switch. **No validation (not secure)** accepts any
+  certificate.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
@@ -330,6 +334,12 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   authentication, it keeps accepting every client, with a warning, until you set a username and a password, which
   saving its settings now requires. An imported configuration whose proxy server has no authentication imports it
   disabled.
+- **Check the encryption of your MSSQL connectors**: the MSSQL connectors and history queries keep their **Use
+  encryption** setting: without it, their login and data cross the network in clear, so turn it on. Those trusting the
+  certificate of their server (**Trust server certificate** on, with encryption) keep accepting any certificate, with
+  the **No validation (not secure)** certificate validation: configure a certificate in SQL Server, then select
+  **Standard** or **Trusted certificate** (test the connection to review and trust the certificate the server presents).
+  The others keep validating it with the standard validation.
 - **Check the TLS clients of OIBus**: the web server and the proxy server only accept TLS 1.2 and TLS 1.3, with
   cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
   longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import { Duplex } from 'node:stream';
 import tls from 'node:tls';
 
 import type {
@@ -204,8 +205,10 @@ export interface TlsProbeProxy {
  * - `ftp`: once the server welcomed it, the client sends `AUTH TLS` (explicit FTPS, RFC 4217), which the server accepts with
  *   `234`
  * - `mysql`: the server greets the client first, telling whether it accepts TLS, and the client sends an SSL request
+ * - `tds`: the client of a Microsoft SQL Server sends a PRELOGIN message asking for encryption, and the TLS handshake then
+ *   travels in PRELOGIN messages (TDS 7.x)
  */
-export type TlsStartProtocol = 'postgresql' | 'ftp' | 'mysql';
+export type TlsStartProtocol = 'postgresql' | 'ftp' | 'mysql' | 'tds';
 
 /** The SSL request of the PostgreSQL protocol: its length, then its code */
 const POSTGRESQL_SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
@@ -248,13 +251,17 @@ export const probeTlsServer = async (
   // the whole probe (proxy tunnel, negotiation of TLS and handshake) is given the timeout
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(deadline - Date.now(), 0);
-  let socket = proxy ? await openProxyTunnel(proxy, host, port, remaining()) : null;
+  const tunnel = proxy ? await openProxyTunnel(proxy, host, port, remaining()) : null;
+  const connection = () => tunnel ?? net.connect({ host, port });
+  let socket: Duplex | null = tunnel;
   if (startTls === 'postgresql') {
-    socket = await requestPostgreSQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
+    socket = await requestPostgreSQLTls(connection(), host, port, remaining(), timeoutMs);
   } else if (startTls === 'ftp') {
-    socket = await requestFTPTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
+    socket = await requestFTPTls(connection(), host, port, remaining(), timeoutMs);
   } else if (startTls === 'mysql') {
-    socket = await requestMySQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
+    socket = await requestMySQLTls(connection(), host, port, remaining(), timeoutMs);
+  } else if (startTls === 'tds') {
+    socket = await requestTdsTls(connection(), host, port, remaining(), timeoutMs);
   }
   const handshakeTimeoutMs = remaining();
   return await new Promise((resolve, reject) => {
@@ -438,6 +445,146 @@ const readMySQLGreeting = (greeting: Buffer, host: string, port: number): Error 
   return null;
 };
 
+/** The type of the TDS packets of a PRELOGIN message (MS-TDS 2.2.3.1.1), in which the TLS handshake of TDS 7.x travels too */
+const TDS_PRELOGIN_PACKET = 0x12;
+/** The length of the header of a TDS packet: type, status, length (big-endian), SPID, packet id and window */
+const TDS_HEADER_LENGTH = 8;
+/** The status of the last packet of a message */
+const TDS_END_OF_MESSAGE = 0x01;
+/** The largest TDS packet before the login (4096 bytes, its header included) */
+const TDS_MAX_PACKET_LENGTH = 4096;
+/** The token of the ENCRYPTION option of a PRELOGIN message, and of the end of its options */
+const TDS_ENCRYPTION_OPTION = 0x01;
+const TDS_OPTIONS_END = 0xff;
+/** The encryption a server answers when it negotiates TLS: ON, or REQ (it requires it) */
+const TDS_ENCRYPTION_NEGOTIATED = [0x01, 0x03];
+/**
+ * The payload of the PRELOGIN message of the client: the VERSION option (6 bytes, at offset 11) and the ENCRYPTION option
+ * (1 byte, at offset 17), then their values: version 0, and ENCRYPT_ON
+ */
+const TDS_PRELOGIN_PAYLOAD = Buffer.from([0x00, 0x00, 0x0b, 0x00, 0x06, 0x01, 0x00, 0x11, 0x00, 0x01, 0xff, 0, 0, 0, 0, 0, 0, 0x01]);
+
+/** A message of TDS, split into packets of `type` (MS-TDS 2.2.3) */
+const toTdsPackets = (type: number, payload: Buffer, nextPacketId: () => number): Buffer => {
+  const packets: Array<Buffer> = [];
+  let offset = 0;
+  do {
+    const chunk = payload.subarray(offset, offset + TDS_MAX_PACKET_LENGTH - TDS_HEADER_LENGTH);
+    offset += chunk.length;
+    const header = Buffer.alloc(TDS_HEADER_LENGTH);
+    header.writeUInt8(type, 0);
+    header.writeUInt8(offset >= payload.length ? TDS_END_OF_MESSAGE : 0, 1);
+    header.writeUInt16BE(TDS_HEADER_LENGTH + chunk.length, 2);
+    header.writeUInt8(nextPacketId(), 6);
+    packets.push(header, chunk);
+  } while (offset < payload.length);
+  return Buffer.concat(packets);
+};
+
+/** The encryption a server answers in the payload of its PRELOGIN message, `null` without the ENCRYPTION option */
+const readTdsEncryption = (payload: Buffer): number | null => {
+  for (let offset = 0; offset + 5 <= payload.length && payload[offset] !== TDS_OPTIONS_END; offset += 5) {
+    if (payload[offset] === TDS_ENCRYPTION_OPTION) {
+      const valueOffset = payload.readUInt16BE(offset + 1);
+      return valueOffset < payload.length ? payload[valueOffset] : null;
+    }
+  }
+  return null;
+};
+
+/**
+ * Sends the PRELOGIN message of TDS 7.x asking for encryption, and returns the connection the TLS handshake then goes
+ * through: the TLS records are sent and received in the payload of PRELOGIN packets. It waits `waitMs` (what is left of the
+ * connection timeout), and reports the whole `timeoutMs` when the server does not answer.
+ */
+const requestTdsTls = (socket: net.Socket, host: string, port: number, waitMs: number, timeoutMs: number): Promise<Duplex> =>
+  new Promise((resolve, reject) => {
+    let packetId = 0;
+    const nextPacketId = () => (packetId = (packetId + 1) % 256);
+    let received = Buffer.alloc(0);
+    // the payloads of the packets of the PRELOGIN answer, until its last one
+    let answer = Buffer.alloc(0);
+    const timeout = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`Connection timeout: ${host}:${port} did not answer the PRELOGIN message after ${timeoutMs} ms`));
+    }, waitMs);
+    const fail = (error: Error) => {
+      clearTimeout(timeout);
+      socket.removeListener('data', readAnswer);
+      reject(error);
+    };
+    const readAnswer = (data: Buffer) => {
+      received = Buffer.concat([received, data]);
+      while (received.length >= TDS_HEADER_LENGTH && received.length >= received.readUInt16BE(2)) {
+        const length = received.readUInt16BE(2);
+        const lastPacket = (received[1] & TDS_END_OF_MESSAGE) !== 0;
+        answer = Buffer.concat([answer, received.subarray(TDS_HEADER_LENGTH, length)]);
+        received = received.subarray(length);
+        if (lastPacket) {
+          clearTimeout(timeout);
+          socket.removeListener('data', readAnswer);
+          socket.removeListener('error', fail);
+          const encryption = readTdsEncryption(answer);
+          if (encryption === null || !TDS_ENCRYPTION_NEGOTIATED.includes(encryption)) {
+            socket.destroy();
+            reject(
+              Object.assign(new Error(`The server ${host}:${port} does not accept TLS connections`), { code: TLS_NOT_ACCEPTED_ERROR_CODE })
+            );
+            return;
+          }
+          resolve(toTdsTlsTunnel(socket, received, nextPacketId));
+          return;
+        }
+      }
+    };
+    socket.on('data', readAnswer);
+    socket.once('error', fail);
+    const send = () => socket.write(toTdsPackets(TDS_PRELOGIN_PACKET, TDS_PRELOGIN_PAYLOAD, nextPacketId));
+    if (socket.connecting) {
+      socket.once('connect', send);
+    } else {
+      send();
+    }
+  });
+
+/**
+ * The connection the TLS handshake of TDS 7.x goes through: what TLS writes is sent in PRELOGIN packets, and the payloads of
+ * the packets received are what it reads (`received`: the bytes already received after the PRELOGIN answer)
+ */
+const toTdsTlsTunnel = (socket: net.Socket, received: Buffer, nextPacketId: () => number): Duplex => {
+  let buffered = received;
+  const tunnel = new Duplex({
+    write(chunk: Buffer, _encoding, callback) {
+      socket.write(toTdsPackets(TDS_PRELOGIN_PACKET, chunk, nextPacketId), callback);
+    },
+    read() {
+      socket.resume();
+    },
+    final(callback) {
+      socket.end(callback);
+    },
+    destroy(error, callback) {
+      socket.destroy();
+      callback(error);
+    }
+  });
+  const readPackets = (data: Buffer) => {
+    buffered = Buffer.concat([buffered, data]);
+    while (buffered.length >= TDS_HEADER_LENGTH && buffered.length >= buffered.readUInt16BE(2)) {
+      const length = buffered.readUInt16BE(2);
+      if (!tunnel.push(buffered.subarray(TDS_HEADER_LENGTH, length))) {
+        socket.pause();
+      }
+      buffered = buffered.subarray(length);
+    }
+  };
+  socket.on('data', readPackets);
+  socket.once('end', () => tunnel.push(null));
+  socket.once('error', error => tunnel.destroy(error));
+  readPackets(Buffer.alloc(0));
+  return tunnel;
+};
+
 /** Opens a tunnel to the server through an HTTP(S) proxy (`CONNECT`), the TLS connection to the server going through it */
 const openProxyTunnel = (proxy: TlsProbeProxy, host: string, port: number, timeoutMs: number): Promise<net.Socket> => {
   const proxyUrl = new URL(proxy.url);
@@ -512,7 +659,10 @@ const isOutOfValidity = (identity: ServerIdentity): boolean => {
   return now < new Date(validFrom).getTime() || now > new Date(validTo).getTime();
 };
 
-/** Whether a connection failed because the certificate of the server does not validate (the error or one of its causes) */
+/**
+ * Whether a connection failed because the certificate of the server does not validate (the error or one of its causes, or
+ * the `originalError` the mssql errors wrap)
+ */
 export const isCertificateError = (error: unknown): boolean => {
   let current: unknown = error;
   for (let depth = 0; current && typeof current === 'object' && depth < 5; depth++) {
@@ -520,7 +670,7 @@ export const isCertificateError = (error: unknown): boolean => {
     if (typeof code === 'string' && CERTIFICATE_ERROR_CODES.has(code)) {
       return true;
     }
-    current = (current as { cause?: unknown }).cause;
+    current = (current as { cause?: unknown }).cause ?? (current as { originalError?: unknown }).originalError;
   }
   return false;
 };
