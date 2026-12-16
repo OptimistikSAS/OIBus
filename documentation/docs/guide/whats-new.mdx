@@ -118,6 +118,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate of their server with the standard validation, or against a
   [**trusted certificate**](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store (a certification authority, or the
   certificate of the server itself), instead of accepting any certificate.
+- The [**FTP connector**](./south-connectors/ftp.mdx#encryption) offers FTPS, explicit (`AUTH TLS`) or implicit, its
+  file listings and transfers being encrypted too, and validates the certificate of its server like the other TLS
+  connectors. New FTP connectors use explicit FTPS.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
@@ -313,6 +316,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
   longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
   exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it.
+- **Switch your FTP connectors to FTPS**: the FTP connectors keep plain FTP on upgrade, their username, password and
+  files crossing the network in clear. Select [explicit or implicit FTPS](./south-connectors/ftp.mdx#encryption) in
+  those whose server offers it.
 - **Replace the passwords of your scripts with API tokens**: the OIBus API refuses HTTP Basic authentication (a login
   and a password, such as `curl --user`) with a `401` response. Create an
   [API token](./advanced/oibus-security.md#api-tokens) with the scopes each script needs from the **My account** page,
@@ -330,6 +336,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   alone with `PUT /api/engine/transformation`, a custom transformer (`POST /api/transformers` and
   `PUT /api/transformers/{transformerId}`) requires its `maxInputSize`, and a North connector (`POST /api/north` and
   `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.
+  A South FTP connector (`POST /api/south` and `PUT /api/south/{southId}`) requires its `encryption` (`none` for plain
+  FTP).
   The endpoints serving only the web UI move to the internal API (`/internal/api`): the connector types and manifests,
   the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
   the reset of the metrics of the connectors, the audit, the log suggestions, the OIAnalytics commands and the items

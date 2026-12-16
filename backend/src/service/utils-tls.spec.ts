@@ -213,6 +213,77 @@ describe('Service utils TLS', () => {
     }
   });
 
+  it('should read the certificate of an FTP server, after its welcome and the AUTH TLS command', async () => {
+    const commands: Array<string> = [];
+    // an FTP server welcoming the client over several packets, then accepting TLS (234) or not (502) on AUTH TLS
+    const startFTP = async (acceptsTls: boolean) => {
+      const server = net.createServer(socket => {
+        socket.write('220-Welcome\r\n');
+        setTimeout(() => socket.write('220 Ready\r\n'), 20);
+        socket.on('data', (data: Buffer) => {
+          commands.push(data.toString());
+          socket.removeAllListeners('data');
+          if (acceptsTls) {
+            socket.write('234 Using authentication type TLS\r\n');
+            const secure = new tls.TLSSocket(socket, {
+              isServer: true,
+              secureContext: tls.createSecureContext({ cert: selfSigned.certificate, key: selfSigned.privateKey })
+            });
+            secure.on('error', () => undefined);
+          } else {
+            socket.write('502 Explicit TLS authentication not allowed\r\n');
+          }
+        });
+        socket.on('error', () => undefined);
+      });
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      return { server, port: (server.address() as net.AddressInfo).port };
+    };
+    const accepting = await startFTP(true);
+    const refusing = await startFTP(false);
+    try {
+      const { identity, authorized } = await probeTlsServer(`ftp://127.0.0.1:${accepting.port}`, 21, {}, null, 5000, 'ftp');
+
+      assert.deepStrictEqual(commands, ['AUTH TLS\r\n']);
+      assert.strictEqual(identity.fingerprint, fingerprintOf(selfSigned.certificate));
+      assert.strictEqual(authorized, false);
+      await assert.rejects(probeTlsServer(`ftp://127.0.0.1:${refusing.port}`, 21, {}, null, 5000, 'ftp'), {
+        message: `The server 127.0.0.1:${refusing.port} does not accept TLS connections: 502 Explicit TLS authentication not allowed`
+      });
+    } finally {
+      accepting.server.close();
+      refusing.server.close();
+    }
+  });
+
+  it('should fail to read the certificate of an FTP server refusing the connection, closing it, or not answering', async () => {
+    const connections = new Set<net.Socket>();
+    const busy = net.createServer(socket => socket.end('421 Too many connections\r\n'));
+    const closing = net.createServer(socket => socket.end());
+    const silent = net.createServer(socket => connections.add(socket));
+    const listen = async (server: net.Server) => {
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      return (server.address() as net.AddressInfo).port;
+    };
+    const [busyPort, closingPort, silentPort] = [await listen(busy), await listen(closing), await listen(silent)];
+    try {
+      await assert.rejects(probeTlsServer(`ftp://127.0.0.1:${busyPort}`, 21, {}, null, 5000, 'ftp'), {
+        message: `The FTP server 127.0.0.1:${busyPort} refused the connection: 421 Too many connections`
+      });
+      await assert.rejects(probeTlsServer(`ftp://127.0.0.1:${closingPort}`, 21, {}, null, 5000, 'ftp'), {
+        message: `The FTP server 127.0.0.1:${closingPort} closed the connection before negotiating TLS`
+      });
+      await assert.rejects(probeTlsServer(`ftp://127.0.0.1:${silentPort}`, 21, {}, null, 100, 'ftp'), {
+        message: `Connection timeout: 127.0.0.1:${silentPort} did not answer the AUTH TLS command after 100 ms`
+      });
+    } finally {
+      connections.forEach(socket => socket.destroy());
+      busy.close();
+      closing.close();
+      silent.close();
+    }
+  });
+
   it('should give the whole probe of a PostgreSQL server the timeout, its SSL request included', async () => {
     // accepts TLS late, then never completes the handshake
     const connections = new Set<net.Socket>();

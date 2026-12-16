@@ -2,6 +2,7 @@ import type { SouthConnectorManifest } from '../../../shared/model/connector/sou
 
 const manifest: SouthConnectorManifest = {
   id: 'ftp',
+  serverIdentity: 'x509',
   category: 'file',
   modes: {
     subscription: false,
@@ -18,6 +19,16 @@ const manifest: SouthConnectorManifest = {
       wrapInBox: false
     },
     enablingConditions: [
+      {
+        referralPathFromRoot: 'encryption',
+        targetPathFromRoot: 'certificateValidation',
+        values: ['explicit', 'implicit']
+      },
+      {
+        referralPathFromRoot: 'certificateValidation',
+        targetPathFromRoot: 'trustedCertificateId',
+        values: ['trusted']
+      },
       {
         referralPathFromRoot: 'authentication',
         targetPathFromRoot: 'username',
@@ -76,6 +87,54 @@ const manifest: SouthConnectorManifest = {
       },
       {
         type: 'string-select',
+        key: 'encryption',
+        translationKey: 'configuration.oibus.manifest.south.ftp.encryption',
+        defaultValue: 'explicit',
+        selectableValues: ['none', 'explicit', 'implicit'],
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          }
+        ],
+        displayProperties: {
+          row: 1,
+          columns: 4,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'string-select',
+        key: 'certificateValidation',
+        translationKey: 'configuration.oibus.manifest.south.ftp.certificate-validation',
+        defaultValue: 'standard',
+        selectableValues: ['standard', 'trusted'],
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          }
+        ],
+        displayProperties: {
+          row: 1,
+          columns: 4,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'certificate',
+        key: 'trustedCertificateId',
+        translationKey: 'configuration.oibus.manifest.south.ftp.trusted-certificate-id',
+        purpose: 'trust',
+        validators: [],
+        displayProperties: {
+          row: 1,
+          columns: 4,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'string-select',
         key: 'authentication',
         translationKey: 'configuration.oibus.manifest.south.ftp.authentication',
         defaultValue: 'password',
@@ -87,7 +146,7 @@ const manifest: SouthConnectorManifest = {
           }
         ],
         displayProperties: {
-          row: 1,
+          row: 2,
           columns: 6,
           displayInViewMode: true
         }
@@ -99,7 +158,7 @@ const manifest: SouthConnectorManifest = {
         defaultValue: '',
         validators: [],
         displayProperties: {
-          row: 2,
+          row: 3,
           columns: 4,
           displayInViewMode: false
         }
@@ -110,7 +169,7 @@ const manifest: SouthConnectorManifest = {
         translationKey: 'configuration.oibus.manifest.south.ftp.password',
         validators: [],
         displayProperties: {
-          row: 2,
+          row: 3,
           columns: 4,
           displayInViewMode: false
         }
@@ -136,7 +195,7 @@ const manifest: SouthConnectorManifest = {
           }
         ],
         displayProperties: {
-          row: 3,
+          row: 4,
           columns: 4,
           displayInViewMode: true
         }

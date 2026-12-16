@@ -115,6 +115,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./engine/certificates.md#importing-a-trusted-certificate) du
   magasin de certificats (une autorité de certification, ou le certificat du serveur lui-même), au lieu d'accepter tout
   certificat.
+- Le [**connecteur FTP**](./south-connectors/ftp.mdx#encryption) propose le FTPS, explicite (`AUTH TLS`) ou implicite,
+  ses listes de fichiers et ses transferts étant chiffrés eux aussi, et valide le certificat de son serveur comme les
+  autres connecteurs TLS. Les nouveaux connecteurs FTP utilisent le FTPS explicite.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
@@ -309,6 +312,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
   proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
   à la négociation TLS : mettez-le à jour.
+- **Passez vos connecteurs FTP en FTPS** : les connecteurs FTP gardent le FTP en clair à la mise à jour, leur nom
+  d'utilisateur, leur mot de passe et leurs fichiers traversant le réseau en clair. Sélectionnez le
+  [FTPS explicite ou implicite](./south-connectors/ftp.mdx#encryption) dans ceux dont le serveur le propose.
 - **Remplacez les mots de passe de vos scripts par des jetons d'API** : l'API OIBus refuse l'authentification HTTP Basic
   (un identifiant et un mot de passe, comme `curl --user`) avec une réponse `401`. Créez depuis la page **Mon compte** un
   [jeton d'API](./advanced/oibus-security.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en
@@ -328,4 +334,5 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   `PUT /api/engine/transformation`, un transformateur personnalisé (`POST /api/transformers` et
   `PUT /api/transformers/{transformerId}`) exige sa taille maximale en entrée (`maxInputSize`), et un connecteur North
   (`POST /api/north` et `PUT /api/north/{northId}`) les champs `maxQueuedContents` et `maxQueuedContentSize` de ses
-  paramètres `caching.throttling`.
+  paramètres `caching.throttling`. Un connecteur South FTP (`POST /api/south` et `PUT /api/south/{southId}`) exige son
+  chiffrement (`encryption`, `none` pour le FTP en clair).

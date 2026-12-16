@@ -44,6 +44,12 @@ export const SOUTH_B_A_CNET_ITEM_SETTINGS_PROPERTY_IDENTIFIERS = [
 ] as const;
 export type SouthBACnetItemSettingsPropertyIdentifier = (typeof SOUTH_B_A_CNET_ITEM_SETTINGS_PROPERTY_IDENTIFIERS)[number];
 
+export const SOUTH_F_T_P_SETTINGS_ENCRYPTIONS = ['none', 'explicit', 'implicit'] as const;
+export type SouthFTPSettingsEncryption = (typeof SOUTH_F_T_P_SETTINGS_ENCRYPTIONS)[number];
+
+export const SOUTH_F_T_P_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type SouthFTPSettingsCertificateValidation = (typeof SOUTH_F_T_P_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const SOUTH_F_T_P_SETTINGS_AUTHENTICATIONS = ['none', 'password'] as const;
 export type SouthFTPSettingsAuthentication = (typeof SOUTH_F_T_P_SETTINGS_AUTHENTICATIONS)[number];
 
@@ -468,6 +474,9 @@ export interface SouthFolderScannerSettings {
 export interface SouthFTPSettings {
   host: string;
   port: number;
+  encryption: SouthFTPSettingsEncryption;
+  certificateValidation?: SouthFTPSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
   authentication: SouthFTPSettingsAuthentication;
   username?: string | null;
   password?: string | null;

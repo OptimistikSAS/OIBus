@@ -448,4 +448,53 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal(await db.schema.hasTable('user_ignored_warnings'), false);
     });
   });
+
+  describe('FTP encryption', () => {
+    const settingsOf = async (id: string) => JSON.parse((await db('south_connectors').where('id', id).first()).settings);
+    const ftp = (id: string, settings: object) => ({
+      id,
+      name: id,
+      type: 'ftp',
+      description: '',
+      enabled: 1,
+      settings: JSON.stringify(settings),
+      ...AUDIT
+    });
+
+    beforeEach(async () => {
+      await db('south_connectors').insert([
+        ftp('ftp-plain', { host: 'h', port: 21, authentication: 'password', username: 'u', password: 'p', retryInterval: 10000 }),
+        ftp('ftp-converted', { host: 'h', port: 990, encryption: 'implicit', certificateValidation: 'trusted', trustedCertificateId: 'c1' })
+      ]);
+    });
+
+    it('keeps plain FTP for the existing FTP connectors, with the standard validation once they switch to FTPS', async () => {
+      await up(db);
+
+      assert.deepEqual(await settingsOf('ftp-plain'), {
+        host: 'h',
+        port: 21,
+        authentication: 'password',
+        username: 'u',
+        password: 'p',
+        retryInterval: 10000,
+        encryption: 'none',
+        certificateValidation: 'standard',
+        trustedCertificateId: null
+      });
+    });
+
+    it('keeps the encryption of the FTP connectors which have one, and the other connectors', async () => {
+      await up(db);
+
+      assert.deepEqual(await settingsOf('ftp-converted'), {
+        host: 'h',
+        port: 990,
+        encryption: 'implicit',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'c1'
+      });
+      assert.deepEqual(await settingsOf('south1'), {});
+    });
+  });
 });
