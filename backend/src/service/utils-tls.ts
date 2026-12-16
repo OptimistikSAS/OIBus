@@ -181,8 +181,10 @@ export interface TlsProbeProxy {
 /**
  * A protocol negotiating TLS on its connection before the TLS handshake:
  * - `postgresql`: the client sends an SSL request, which the server accepts with `S`
+ * - `ftp`: once the server welcomed it, the client sends `AUTH TLS` (explicit FTPS, RFC 4217), which the server accepts with
+ *   `234`
  */
-export type TlsStartProtocol = 'postgresql';
+export type TlsStartProtocol = 'postgresql' | 'ftp';
 
 /** The SSL request of the PostgreSQL protocol: its length, then its code */
 const POSTGRESQL_SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
@@ -209,6 +211,8 @@ export const probeTlsServer = async (
   let socket = proxy ? await openProxyTunnel(proxy, host, port, remaining()) : null;
   if (startTls === 'postgresql') {
     socket = await requestPostgreSQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
+  } else if (startTls === 'ftp') {
+    socket = await requestFTPTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
   }
   const handshakeTimeoutMs = remaining();
   return await new Promise((resolve, reject) => {
@@ -271,6 +275,64 @@ const requestPostgreSQLTls = (socket: net.Socket, host: string, port: number, wa
     } else {
       send();
     }
+  });
+
+/**
+ * The last line of a complete FTP reply received (its code and text), `null` while it is incomplete: a reply ends with a line
+ * starting with its code and a space, the lines of a multi-line reply before it starting with its code and a dash
+ */
+const completeFTPReply = (received: string): string | null => {
+  const lines = received.split(/\r?\n/).slice(0, -1);
+  return lines.find(line => /^\d{3} /.test(line)) ?? null;
+};
+
+/**
+ * Asks an FTP server to negotiate TLS on the connection (`AUTH TLS`, explicit FTPS), once it welcomed the client: the TLS
+ * handshake follows when the server accepts it (`234`). It waits `waitMs` (what is left of the connection timeout), and reports
+ * the whole `timeoutMs` when the server does not answer.
+ */
+const requestFTPTls = (socket: net.Socket, host: string, port: number, waitMs: number, timeoutMs: number): Promise<net.Socket> =>
+  new Promise((resolve, reject) => {
+    let received = '';
+    let welcomed = false;
+    const timeout = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`Connection timeout: ${host}:${port} did not answer the AUTH TLS command after ${timeoutMs} ms`));
+    }, waitMs);
+    const settle = (error: Error | null) => {
+      clearTimeout(timeout);
+      socket.removeListener('data', read);
+      socket.removeListener('error', settle);
+      socket.removeListener('close', closed);
+      if (error) {
+        socket.destroy();
+        reject(error);
+      } else {
+        resolve(socket);
+      }
+    };
+    const read = (data: Buffer) => {
+      received += data.toString('latin1');
+      const reply = completeFTPReply(received);
+      if (!reply) {
+        return;
+      }
+      received = '';
+      if (!welcomed) {
+        if (!reply.startsWith('2')) {
+          settle(new Error(`The FTP server ${host}:${port} refused the connection: ${reply}`));
+          return;
+        }
+        welcomed = true;
+        socket.write('AUTH TLS\r\n');
+        return;
+      }
+      settle(reply.startsWith('234') ? null : new Error(`The server ${host}:${port} does not accept TLS connections: ${reply}`));
+    };
+    const closed = () => settle(new Error(`The FTP server ${host}:${port} closed the connection before negotiating TLS`));
+    socket.on('data', read);
+    socket.once('error', settle);
+    socket.once('close', closed);
   });
 
 /** Opens a tunnel to the server through an HTTP(S) proxy (`CONNECT`), the TLS connection to the server going through it */

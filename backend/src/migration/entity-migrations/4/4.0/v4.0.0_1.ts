@@ -67,6 +67,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  *
  * The proxy server gains its allowed destinations (see `addProxyAllowedDestinations`), and the web server its
  * Strict-Transport-Security setting (see `addStrictTransportSecurity`).
+ *
+ * The South FTP connectors gain FTPS, the existing ones keeping plain FTP (see `addFTPEncryption`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -98,6 +100,25 @@ export async function up(knex: Knex): Promise<void> {
   await replaceUnsupportedOPCUASecurityPolicies(knex);
   await addProxyAllowedDestinations(knex);
   await addStrictTransportSecurity(knex);
+  await addFTPEncryption(knex);
+}
+
+/**
+ * The South FTP connectors gain their encryption (`encryption`: `none`, or FTPS, `explicit` or `implicit`) and the validation
+ * of the certificate of their server with FTPS. The existing ones keep plain FTP (`none`), which their server may only
+ * offer, with the standard validation once they switch to FTPS. FTP has no history mode: no history query uses it.
+ */
+export async function addFTPEncryption(knex: Knex): Promise<void> {
+  const rows = await knex(SOUTH_CONNECTORS_TABLE).select<Array<{ id: string; settings: string }>>('id', 'settings').where('type', 'ftp');
+  for (const row of rows) {
+    const settings = JSON.parse(row.settings) as Record<string, unknown>;
+    if ('encryption' in settings) continue;
+    await knex(SOUTH_CONNECTORS_TABLE)
+      .where('id', row.id)
+      .update({
+        settings: JSON.stringify({ ...settings, encryption: 'none', certificateValidation: 'standard', trustedCertificateId: null })
+      });
+  }
 }
 
 /**

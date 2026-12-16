@@ -81,6 +81,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   历史查询和注册。
 - REST、OIAnalytics、MQTT 和 PostgreSQL 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证或根据证书存储中的
   [**受信任的证书**](./engine/certificates.md#importing-a-trusted-certificate)（证书颁发机构，或服务器本身的证书）验证其服务器的证书，不再接受任何证书。
+- [**FTP 连接器**](./south-connectors/ftp.mdx#encryption)支持显式（`AUTH TLS`）或隐式 FTPS，文件列表和传输同样被加密，
+  并像其他 TLS 连接器一样验证其服务器的证书。新的 FTP 连接器使用显式 FTPS。
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。
@@ -191,6 +193,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **检查 OIBus 的 TLS 客户端**：Web 服务器和代理服务器只接受 TLS 1.2 和 TLS 1.3，以及提供前向保密和认证加密的密码套件（ECDHE 搭配
   AES-GCM 或 ChaCha20-Poly1305），并且不再遵循降低这些要求的 Node.js 选项（`NODE_OPTIONS`）。只提供 CBC 套件或 RSA 密钥交换的客户端
   （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。
+- **将 FTP 连接器切换到 FTPS**：升级后 FTP 连接器保持明文 FTP，其用户名、密码和文件以明文形式在网络中传输。
+  对服务器支持 FTPS 的连接器，请选择[显式或隐式 FTPS](./south-connectors/ftp.mdx#encryption)。
 - **用 API 令牌替换脚本中的密码**：OIBus API 会以 `401` 响应拒绝 HTTP 基本身份验证（登录名和密码，例如 `curl --user`）。
   请在**我的账户**页面为每个脚本创建具有其所需权限范围的 [API 令牌](./advanced/oibus-security.md#api-tokens)，并以
   `Authorization: Bearer oibus_…` 的形式发送。这也包括其他 OIBus 中向本 OIBus 的内容端点推送数据的北向 REST 连接器：
@@ -205,3 +209,4 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   （`transformation`），转换设置也可以通过 `PUT /api/engine/transformation` 单独更新；自定义转换器（`POST /api/transformers` 和
   `PUT /api/transformers/{transformerId}`）需要包含其最大输入大小（`maxInputSize`）；North 连接器（`POST /api/north` 和
   `PUT /api/north/{northId}`）需要包含其 `caching.throttling` 设置中的 `maxQueuedContents` 和 `maxQueuedContentSize`。
+  South FTP 连接器（`POST /api/south` 和 `PUT /api/south/{southId}`）需要包含其加密方式（`encryption`，明文 FTP 为 `none`）。

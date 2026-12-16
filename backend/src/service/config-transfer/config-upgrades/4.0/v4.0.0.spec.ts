@@ -340,6 +340,23 @@ describe('4.0.0 config upgrade', () => {
     assert.deepStrictEqual(database({ level: 'warn', retention }), { level: 'warn', retention });
   });
 
+  it('keeps the plain FTP of the FTP souths, and the encryption they already have', () => {
+    const config: JsonObject = {
+      southConnectors: [
+        { type: 'ftp', settings: { settings: { host: 'h' }, items: [] } },
+        { type: 'ftp', settings: { settings: { host: 'h', encryption: 'explicit', certificateValidation: 'standard' }, items: [] } },
+        { type: 'sftp', settings: { settings: { host: 'h' }, items: [] } }
+      ]
+    };
+
+    upgrade.apply(config);
+
+    const [plain, explicit, sftp] = (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings);
+    assert.deepStrictEqual(plain, { host: 'h', encryption: 'none', certificateValidation: 'standard', trustedCertificateId: null });
+    assert.deepStrictEqual(explicit, { host: 'h', encryption: 'explicit', certificateValidation: 'standard' });
+    assert.strictEqual((sftp as JsonObject).encryption, undefined);
+  });
+
   it('adds an empty description to the south and history query items, keeping the existing ones', () => {
     const config: JsonObject = {
       southConnectors: [{ type: 'mqtt', settings: { items: [{ name: 'item1' }, { name: 'item2', description: 'Kept' }] } }],
@@ -838,7 +855,8 @@ describe('4.0.0 config upgrade', () => {
       );
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
-        [{ inputFolder: 'in' }, { host: 'h' }]
+        // the FTP south also keeps plain FTP
+        [{ inputFolder: 'in' }, { host: 'h', encryption: 'none', certificateValidation: 'standard', trustedCertificateId: null }]
       );
       const historyQuery = (config.historyQueries as Array<JsonObject>)[0].settings as JsonObject;
       // the SFTP south also gains the host key it trusts, none yet

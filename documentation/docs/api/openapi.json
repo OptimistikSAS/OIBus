@@ -3771,6 +3771,21 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"SouthFTPSettingsEncryption": {
+				"type": "string",
+				"enum": [
+					"none",
+					"explicit",
+					"implicit"
+				]
+			},
+			"SouthFTPSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
 			"SouthFTPSettingsAuthentication": {
 				"type": "string",
 				"enum": [
@@ -3786,6 +3801,16 @@
 					"port": {
 						"type": "number",
 						"format": "double"
+					},
+					"encryption": {
+						"$ref": "#/components/schemas/SouthFTPSettingsEncryption"
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/SouthFTPSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
 					},
 					"authentication": {
 						"$ref": "#/components/schemas/SouthFTPSettingsAuthentication"
@@ -3806,6 +3831,7 @@
 				"required": [
 					"host",
 					"port",
+					"encryption",
 					"authentication",
 					"retryInterval"
 				],
