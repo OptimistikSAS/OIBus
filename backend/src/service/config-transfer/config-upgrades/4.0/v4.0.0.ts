@@ -2314,7 +2314,8 @@ export const upgrade: ConfigUpgrade = {
     'validation, or against a certificate of the store, to select, for the ones which accepted any certificate; ' +
     'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
     'the certificate of an https:// proxy with the standard validation; ' +
-    'read the items of a group with its scan mode, history settings and caching strategy, whether they synced with it or not',
+    'read the items of a group with its scan mode, history settings and caching strategy, whether they synced with it or not; ' +
+    'keep the plain FTP of the FTP souths, which gain FTPS',
   apply: config => {
     const catalog = transformerCatalog(config);
 
@@ -2477,6 +2478,13 @@ export const upgrade: ConfigUpgrade = {
     useTrustedCertificates(config);
     addCertificatePurposes(config);
     groupProxySettings(config);
+    // the FTP souths keep plain FTP, with the standard validation once they switch to FTPS (mirrors `addFTPEncryption` in the
+    // entity migration)
+    forEachSouth(config, 'ftp', south => {
+      const settings = (south.settings as JsonObject).settings as JsonObject | undefined;
+      if (!settings || settings.encryption !== undefined) return;
+      Object.assign(settings, { encryption: 'none', certificateValidation: 'standard', trustedCertificateId: null });
+    });
     forEachNorth(config, null, north => addFolderMaxSizes((north.settings as JsonObject).caching as JsonObject | undefined));
     forEachHistoryQuery(config, null, settings => addFolderMaxSizes(settings.caching as JsonObject | undefined));
     // the users keep the light theme they had (mirrors `addUserTheme` in the entity migration)

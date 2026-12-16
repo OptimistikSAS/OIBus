@@ -2647,6 +2647,18 @@
           "ftp": {
             "host": "Host",
             "port": "Port",
+            "encryption": {
+              "title": "Encryption",
+              "none": "None (plain FTP)",
+              "explicit": "Explicit FTPS (AUTH TLS)",
+              "implicit": "Implicit FTPS"
+            },
+            "certificate-validation": {
+              "title": "Server certificate validation",
+              "standard": "Standard",
+              "trusted": "Trusted certificate"
+            },
+            "trusted-certificate-id": "Trusted certificate",
             "authentication": {
               "title": "Authentication",
               "none": "None",

@@ -1058,6 +1058,18 @@
           "ftp": {
             "host": "Hôte",
             "port": "Port",
+            "encryption": {
+              "title": "Chiffrement",
+              "none": "Aucun (FTP en clair)",
+              "explicit": "FTPS explicite (AUTH TLS)",
+              "implicit": "FTPS implicite"
+            },
+            "certificate-validation": {
+              "title": "Validation du certificat serveur",
+              "standard": "Standard",
+              "trusted": "Certificat approuvé"
+            },
+            "trusted-certificate-id": "Certificat approuvé",
             "authentication": {
               "title": "Authentification",
               "none": "Aucune",

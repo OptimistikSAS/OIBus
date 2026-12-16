@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Writable } from 'node:stream';
+import tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { type Client as FTPClient, FileInfo, FileType } from 'basic-ftp';
@@ -9,11 +10,15 @@ import { DateTime } from 'luxon';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { SouthFTPItemSettings, SouthFTPSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
+import type { TlsTrust } from '../../service/utils-tls';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthFtpClass from './south-ftp';
@@ -68,6 +73,7 @@ const buildConfiguration = (
   settings: {
     host: '127.0.0.1',
     port: 21,
+    encryption: 'none',
     authentication: 'password',
     username: 'user',
     password: 'pass',
@@ -109,6 +115,7 @@ describe('SouthFTP', () => {
     (southId: string, data: OIBusContent, queryTime: string, items: Array<SouthConnectorItemEntity<SouthItemSettings>>) => Promise<void>
   >;
   let southCacheRepository: Mocked<SouthCacheRepository>;
+  let certificateService: Mocked<CertificateService>;
   let ftpClient: Mocked<FTPClient>;
   let ftpClientConstructor: Mock<() => FTPClient>;
   let decryptText: Mock<(text?: string | null) => string>;
@@ -142,6 +149,7 @@ describe('SouthFTP', () => {
     logger = new PinoLogger();
     addContentCallback = mock.fn(async () => undefined);
     southCacheRepository = createMock<SouthCacheRepository>();
+    certificateService = createMock<CertificateService>({ getRevocationList: () => [] });
     ftpClient = createMock<FTPClient>({ list: async () => [], closed: false });
     ftpClientConstructor = mock.fn(function () {
       return ftpClient;
@@ -163,7 +171,7 @@ describe('SouthFTP', () => {
   });
 
   const createSouth = (southConfiguration: SouthConnectorEntity<SouthFTPSettings, SouthFTPItemSettings>) =>
-    new SouthFtp(southConfiguration, addContentCallback, southCacheRepository, 'cacheFolder');
+    new SouthFtp(southConfiguration, addContentCallback, southCacheRepository, 'cacheFolder', certificateService);
 
   // basic-ftp exposes `closed` as a read-only getter: the mock stores it as a plain property
   const setClientClosed = (closed: boolean) => Object.assign(ftpClient, { closed });
@@ -393,6 +401,7 @@ describe('SouthFTP', () => {
       assert.deepStrictEqual(testResult, {
         items: [
           { key: 'Host', value: `${configuration.settings.host}:${configuration.settings.port}` },
+          { key: 'Encryption', value: 'None' },
           { key: 'Username', value: configuration.settings.username }
         ]
       });
@@ -1099,6 +1108,102 @@ describe('SouthFTP', () => {
         filePath: path.resolve('cacheFolder', 'tmp', 'test.csv')
       });
       assert.ok(logIncludes(logger.error, `Error while removing file "${path.resolve('cacheFolder', 'tmp', 'test.csv')}": Unlink failed`));
+    });
+  });
+
+  describe('FTPS', () => {
+    const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+    const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
+    const accessOptions = () => ftpClient.access.mock.calls.at(-1)!.arguments[0]!;
+
+    it('should negotiate TLS on the connection with explicit FTPS, validating the certificate with the standard validation', async () => {
+      const ftps = createSouth(buildConfiguration({ encryption: 'explicit', certificateValidation: 'standard' }));
+
+      await ftps.connect();
+
+      const { secureOptions, ...options } = accessOptions();
+      assert.deepStrictEqual(options, { host: '127.0.0.1', port: 21, user: 'user', password: 'decrypted-password', secure: true });
+      assert.strictEqual((secureOptions as TlsTrust).ca, undefined);
+      assert.strictEqual(typeof (secureOptions as TlsTrust).checkServerIdentity, 'function');
+      assert.strictEqual(certificateService.getTrustedCertificate.mock.calls.length, 0);
+    });
+
+    it('should connect with TLS from the start with implicit FTPS, against the trusted certificate of the store', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      const ftps = createSouth(
+        buildConfiguration({ encryption: 'implicit', port: 990, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' })
+      );
+
+      await ftps.connect();
+
+      assert.strictEqual(accessOptions().secure, 'implicit');
+      assert.deepStrictEqual((accessOptions().secureOptions as TlsTrust).ca, [pem]);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
+    });
+
+    it('should give basic-ftp TLS options of its own at each connection, as it adds the host to them', () => {
+      const ftps = createSouth(buildConfiguration({ encryption: 'explicit' }));
+
+      assert.notStrictEqual(ftps.createConnectionOptions().secureOptions, ftps.createConnectionOptions().secureOptions);
+    });
+
+    it('should read the certificate of the server after AUTH TLS with explicit FTPS, from the start with implicit FTPS', async () => {
+      assert.deepStrictEqual(
+        createSouth(buildConfiguration({ encryption: 'explicit', host: '::1' }))['tlsServerTrust']['getProbeTarget'](),
+        {
+          url: 'ftp://[::1]:21',
+          defaultPort: 21,
+          proxy: null,
+          timeoutMs: 30_000,
+          startTls: 'ftp'
+        }
+      );
+      assert.deepStrictEqual(
+        createSouth(buildConfiguration({ encryption: 'implicit', host: 'ftp.example.com', port: 990 }))['tlsServerTrust'][
+          'getProbeTarget'
+        ](),
+        { url: 'ftps://ftp.example.com:990', defaultPort: 990, proxy: null, timeoutMs: 30_000 }
+      );
+      assert.strictEqual(await createSouth(buildConfiguration({ encryption: 'none' })).retrieveServerIdentity(), null);
+    });
+
+    it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
+      ftpClient.access.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const ftps = createSouth(buildConfiguration({ encryption: 'explicit' }));
+      mock.method(ftps['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(ftps.testConnection(), /which is not trusted: test the connection to review its identity/);
+      assert.deepStrictEqual(ftps.getPendingServerIdentity(), { identity, status: 'unknown' });
+      assert.strictEqual(ftps.getServerIdentityTrustStatus(identity), 'unknown');
+    });
+
+    it('should keep the certificate refused at a connection as pending, and retry later', async () => {
+      ftpClient.access.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const ftps = createSouth(buildConfiguration({ encryption: 'implicit' }));
+      mock.method(ftps['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await ftps.connect();
+
+      assert.deepStrictEqual(ftps.getPendingServerIdentity(), { identity, status: 'unknown' });
+      assert.ok(logIncludes(logger.error, 'which is not trusted: test the connection to review its identity'));
+      assert.notStrictEqual(ftps['reconnectTimeout'], null);
+      await ftps.disconnect();
+    });
+
+    it('should tell the version of TLS negotiated in the connection test', async () => {
+      const socket = Object.assign(Object.create(tls.TLSSocket.prototype) as tls.TLSSocket, { getProtocol: () => 'TLSv1.3' });
+      Object.assign(ftpClient, { ftp: { socket } });
+
+      const explicit = await createSouth(buildConfiguration({ encryption: 'explicit' })).testConnection();
+      const implicit = await createSouth(buildConfiguration({ encryption: 'implicit' })).testConnection();
+
+      assert.deepStrictEqual(explicit.items[1], { key: 'Encryption', value: 'Explicit FTPS (TLSv1.3)' });
+      assert.deepStrictEqual(implicit.items[1], { key: 'Encryption', value: 'Implicit FTPS (TLSv1.3)' });
     });
   });
 });

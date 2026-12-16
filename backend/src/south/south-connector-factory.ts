@@ -250,7 +250,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthFTPSettings, SouthFTPItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'influxdb':
       return new SouthInfluxDB(
