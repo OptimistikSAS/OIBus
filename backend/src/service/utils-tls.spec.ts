@@ -358,7 +358,8 @@ describe('Service utils TLS', () => {
           setTimeout(() => socket.write(errorPacket), 20);
         },
         (socket: net.Socket) => socket.write(Buffer.from([2, 0, 0, 0, 9, 0])),
-        (_socket: net.Socket) => undefined
+        (_socket: net.Socket) => undefined,
+        (socket: net.Socket) => socket.destroy()
       ].map(async greet => {
         const sockets = new Set<net.Socket>();
         const server = net.createServer(socket => {
@@ -375,7 +376,7 @@ describe('Service utils TLS', () => {
         };
       })
     );
-    const [refusing, notMySQL, silent] = servers;
+    const [refusing, notMySQL, silent, closing] = servers;
     try {
       await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${refusing.port}`, 3306, {}, null, 5000, 'mysql'), {
         message: `The server 127.0.0.1:${refusing.port} refused the connection: Host 'oibus' is not allowed to connect`
@@ -385,6 +386,10 @@ describe('Service utils TLS', () => {
       });
       await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${silent.port}`, 3306, {}, null, 100, 'mysql'), {
         message: `Connection timeout: 127.0.0.1:${silent.port} did not greet the client after 100 ms`
+      });
+      // without waiting for the timeout
+      await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${closing.port}`, 3306, {}, null, 60_000, 'mysql'), {
+        message: `The server 127.0.0.1:${closing.port} closed the connection before greeting the client`
       });
       await assert.rejects(probeTlsServer('mysql://127.0.0.1:1', 3306, {}, null, 1000, 'mysql'));
     } finally {
