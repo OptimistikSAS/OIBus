@@ -229,6 +229,12 @@ describe('North Service', () => {
     assert.strictEqual(northConnectorRepository.findAllNorth.mock.calls.length, 1);
   });
 
+  it('should get the settings of a north connector', () => {
+    northConnectorRepository.findNorthSettings.mock.mockImplementation(() => testData.north.list[0].settings);
+    assert.deepStrictEqual(service.findSettings(testData.north.list[0].id), testData.north.list[0].settings);
+    assert.deepStrictEqual(northConnectorRepository.findNorthSettings.mock.calls[0].arguments, [testData.north.list[0].id]);
+  });
+
   it('should get a north connector', () => {
     service.findById(testData.north.list[0].id);
 

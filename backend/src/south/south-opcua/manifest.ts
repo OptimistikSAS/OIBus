@@ -163,8 +163,10 @@ const manifest: SouthConnectorManifest = {
         type: 'string-select',
         key: 'securityMode',
         translationKey: 'configuration.oibus.manifest.south.opcua.security-mode',
-        defaultValue: 'none',
+        defaultValue: 'sign-and-encrypt',
         selectableValues: ['none', 'sign', 'sign-and-encrypt'],
+        // no signature, no encryption, and the server is not authenticated
+        warnedValues: ['none'],
         validators: [
           {
             type: 'REQUIRED',
@@ -181,8 +183,10 @@ const manifest: SouthConnectorManifest = {
         type: 'string-select',
         key: 'securityPolicy',
         translationKey: 'configuration.oibus.manifest.south.opcua.security-policy',
-        defaultValue: 'none',
+        defaultValue: 'basic256-sha256',
         selectableValues: ['none', 'basic256', 'basic128-rsa15', 'basic256-sha256', 'aes128-sha256-rsa-oaep', 'aes256-sha256-rsa-pss'],
+        // deprecated by the OPC Foundation: SHA-1, and RSA PKCS#1 v1.5 for Basic128Rsa15
+        warnedValues: ['basic256', 'basic128-rsa15'],
         validators: [
           {
             type: 'REQUIRED',

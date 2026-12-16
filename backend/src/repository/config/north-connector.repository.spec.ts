@@ -95,6 +95,17 @@ const isAudit =
     type === entityType && (action === undefined || act === action) && (entityId === undefined || id === entityId);
 
 let database: Database;
+
+const ignoreWarningOf = (reference: string) =>
+  database
+    .prepare(
+      `INSERT INTO user_ignored_warnings (user_id, warning, reference, ignored_at) VALUES (?, 'opcua-security-none', ?, '2026-01-01T00:00:00Z');`
+    )
+    .run(testData.users.list[0].id, reference);
+const ignoredWarningReferences = () =>
+  (database.prepare('SELECT reference FROM user_ignored_warnings ORDER BY reference;').all() as Array<{ reference: string }>).map(
+    row => row.reference
+  );
 describe('NorthConnectorRepository', () => {
   before(async () => {
     database = await initDatabase('config', true, TEST_DB_PATH);
@@ -175,6 +186,11 @@ describe('NorthConnectorRepository', () => {
       const found = result.find(r => r.id === expected.id);
       assert.deepStrictEqual(found, expected);
     }
+  });
+
+  it('should get the settings of a north connector', () => {
+    assert.deepStrictEqual(repository.findNorthSettings(testData.north.list[0].id), testData.north.list[0].settings);
+    assert.strictEqual(repository.findNorthSettings('badId'), null);
   });
 
   it('should properly get a north connector', () => {
@@ -426,8 +442,13 @@ describe('NorthConnectorRepository', () => {
     const transformerIds = beforeConnector.transformers.map(t => t.id);
     assert.ok(transformerIds.length > 0);
 
+    ignoreWarningOf(newNorthConnector.id);
+    ignoreWarningOf('another-connector');
     const calls = auditsDuring(() => repository.deleteNorth(newNorthConnector.id, 'deleteUser'));
     assert.strictEqual(repository.findNorthById(newNorthConnector.id), null);
+    // the warnings ignored for the connector go with it
+    assert.deepStrictEqual(ignoredWarningReferences(), ['another-connector']);
+    database.prepare('DELETE FROM user_ignored_warnings;').run();
 
     const transformerDeleteCalls = calls.filter(isAudit('north_transformer', 'DELETE'));
     assert.strictEqual(transformerDeleteCalls.length, transformerIds.length);

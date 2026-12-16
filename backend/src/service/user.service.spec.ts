@@ -285,7 +285,7 @@ describe('User Service', () => {
   });
 
   it('should find, ignore and restore the security warnings of a user', () => {
-    const ignored = [{ warning: 'web-server-http' as const, certificateId: null, ignoredAt: testData.constants.dates.DATE_1 }];
+    const ignored = [{ warning: 'web-server-http' as const, reference: null, ignoredAt: testData.constants.dates.DATE_1 }];
     userRepository.findIgnoredWarnings.mock.mockImplementation(() => ignored);
     const command = { warning: 'web-server-self-signed' as const, certificateId: 'certificateId' };
 
@@ -296,6 +296,28 @@ describe('User Service', () => {
     assert.deepStrictEqual(userRepository.findIgnoredWarnings.mock.calls[0].arguments, ['userId']);
     assert.deepStrictEqual(userRepository.ignoreWarning.mock.calls[0].arguments, ['userId', 'web-server-self-signed', 'certificateId']);
     assert.deepStrictEqual(userRepository.restoreWarning.mock.calls[0].arguments, ['userId', 'web-server-self-signed', 'certificateId']);
+  });
+
+  it('should ignore and restore a security warning for the connector it is about', () => {
+    const connector = { type: 'south' as const, id: 'southId', side: null };
+    service.ignoreWarning('userId', { warning: 'opcua-security-none', certificateId: null, connector });
+    service.restoreWarning('userId', { warning: 'opcua-security-none', certificateId: null, connector });
+    service.ignoreWarning('userId', {
+      warning: 'opcua-deprecated-policy',
+      certificateId: null,
+      connector: { type: 'history-query', id: 'historyId', side: 'north' }
+    });
+    service.ignoreWarning('userId', { warning: 'web-server-http', certificateId: null, connector: null });
+
+    assert.deepStrictEqual(
+      userRepository.ignoreWarning.mock.calls.map(call => call.arguments),
+      [
+        ['userId', 'opcua-security-none', 'southId'],
+        ['userId', 'opcua-deprecated-policy', 'historyId:north'],
+        ['userId', 'web-server-http', null]
+      ]
+    );
+    assert.deepStrictEqual(userRepository.restoreWarning.mock.calls[0].arguments, ['userId', 'opcua-security-none', 'southId']);
   });
 
   it('should properly convert to DTO', () => {

@@ -177,7 +177,8 @@
               "title": "安全模式",
               "none": "无",
               "sign": "签名",
-              "sign-and-encrypt": "签名并加密"
+              "sign-and-encrypt": "签名并加密",
+              "none-warning": "无签名、无加密，且服务器未经认证：网络上的任何人都能读取和篡改数据，并冒充服务器。如果服务器支持，请选择“签名并加密”。"
             },
             "security-policy": {
               "title": "安全策略",
@@ -186,7 +187,9 @@
               "basic128-rsa15": "Basic128-RSA15（已弃用）",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。",
+              "basic128-rsa15-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。"
             },
             "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",
@@ -928,7 +931,8 @@
               "title": "安全模式",
               "none": "无",
               "sign": "签名",
-              "sign-and-encrypt": "签名并加密"
+              "sign-and-encrypt": "签名并加密",
+              "none-warning": "无签名、无加密，且服务器未经认证：网络上的任何人都能读取和篡改数据，并冒充服务器。如果服务器支持，请选择“签名并加密”。"
             },
             "security-policy": {
               "title": "安全策略",
@@ -937,7 +941,9 @@
               "basic128-rsa15": "Basic128-RSA15（已弃用）",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。",
+              "basic128-rsa15-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。"
             },
             "certificate-id": "OIBus 客户端证书",
             "trusted-certificate-id": "受信任的服务器证书",
@@ -4098,9 +4104,12 @@
     "proxy-server-self-signed": "使用自签名证书 {{ name }} 提供 HTTPS，其客户端除非明确信任该证书，否则无法验证它：请将其替换为由客户端信任的证书颁发机构签发的证书",
     "oianalytics-http": "使用 http:// 主机，OIBus 的令牌、命令和数据以明文在网络上传输：请在 https:// 主机上重新注册，除非网络受信任",
     "loki-http": "日志通过带凭据的 http:// 地址导出，凭据和日志以明文在网络上传输：请使用 https:// 地址，除非网络受信任",
+    "opcua-security-none": "使用 OPC UA 安全模式“无”：无签名、无加密，且服务器未经认证。如果服务器支持，请选择“签名并加密”",
+    "opcua-deprecated-policy": "使用已弃用的 OPC UA 安全策略（Basic256 或 Basic128-RSA15：SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256 或更新的策略",
     "help-http": "如何启用",
     "help-self-signed": "如何替换",
     "help-clear-text": "如何修复",
+    "help-opcua": "如何加固",
     "ignore": "忽略",
     "ignored": "该警告已对您隐藏，可在“已忽略的安全警告”下找到",
     "ignored-title": "已忽略的安全警告（{{ count }}）",

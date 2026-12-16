@@ -103,6 +103,11 @@ export default class HistoryQueryService {
     return this.historyQueryRepository.findAllHistoriesLight();
   }
 
+  /** The settings of the South and of the North of a history query, without loading its items: null when there is no such query */
+  findSettings(historyId: string): { southSettings: SouthSettings; northSettings: NorthSettings } | null {
+    return this.historyQueryRepository.findHistorySettings(historyId);
+  }
+
   findById(historyId: string): HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings> {
     const historyQuery = this.historyQueryRepository.findHistoryById(historyId);
     if (!historyQuery) {

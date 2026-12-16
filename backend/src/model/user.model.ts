@@ -19,12 +19,15 @@ export interface User extends BaseEntity {
 export type UserCommand = Omit<User, keyof BaseEntity | 'mustChangePassword'>;
 
 /**
- * A security warning of the engine a user ignores, hidden from them in the web UI. A warning about a certificate is ignored
- * for that certificate only: it shows again for another one.
+ * A security warning a user ignores, hidden from them in the web UI. A warning about a certificate or a connector is
+ * ignored for that certificate or that connector only: it shows again for another one.
  */
 export interface IgnoredWarning {
   warning: SecurityWarning;
-  /** The certificate the warning is about, null for a warning about no certificate */
-  certificateId: string | null;
+  /**
+   * What the warning is about: the id of the certificate or of the connector, `<id>:<side>` for a side of a history
+   * query, null for a warning about none of them
+   */
+  reference: string | null;
   ignoredAt: Instant;
 }

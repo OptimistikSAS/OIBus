@@ -748,9 +748,12 @@
     "proxy-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which its clients can't validate unless they trust it explicitly: replace it with a certificate issued by a certification authority they trust",
     "oianalytics-http": "uses an http:// host, so the tokens of OIBus, the commands and the data cross the network in clear: register again on an https:// host, unless the network is trusted",
     "loki-http": "the logs are exported on an http:// address with credentials, which cross the network in clear with the logs: use an https:// address, unless the network is trusted",
+    "opcua-security-none": "uses the OPC UA security mode None: no signature, no encryption, and the server is not authenticated. Select Sign and encrypt if the server supports it",
+    "opcua-deprecated-policy": "uses a deprecated OPC UA security policy (Basic256 or Basic128-RSA15: SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256 or a more recent one if the server supports it",
     "help-http": "How to enable it",
     "help-self-signed": "How to replace it",
     "help-clear-text": "How to fix it",
+    "help-opcua": "How to secure it",
     "ignore": "Ignore",
     "ignored": "The warning is hidden from you, under \"Ignored security warnings\"",
     "ignored-title": "Ignored security warnings ({{ count }})",
@@ -1766,7 +1769,8 @@
               "title": "Security mode",
               "none": "None",
               "sign": "Sign",
-              "sign-and-encrypt": "Sign and encrypt"
+              "sign-and-encrypt": "Sign and encrypt",
+              "none-warning": "No signature, no encryption, and the server is not authenticated: anyone on the network can read and change the data, and impersonate the server. Select Sign and encrypt if the server supports it."
             },
             "security-policy": {
               "title": "Security policy",
@@ -1775,7 +1779,9 @@
               "basic128-rsa15": "Basic128-RSA15 (deprecated)",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "Deprecated by the OPC Foundation (SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256, AES128-SHA256-RSA-OAEP or AES256-SHA256-RSA-PSS if the server supports one.",
+              "basic128-rsa15-warning": "Deprecated by the OPC Foundation (SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256, AES128-SHA256-RSA-OAEP or AES256-SHA256-RSA-PSS if the server supports one."
             },
             "certificate-id": "OIBus client certificate",
             "trusted-certificate-id": "Trusted server certificate",
@@ -2517,7 +2523,8 @@
               "title": "Security mode",
               "none": "None",
               "sign": "Sign",
-              "sign-and-encrypt": "Sign and encrypt"
+              "sign-and-encrypt": "Sign and encrypt",
+              "none-warning": "No signature, no encryption, and the server is not authenticated: anyone on the network can read and change the data, and impersonate the server. Select Sign and encrypt if the server supports it."
             },
             "security-policy": {
               "title": "Security policy",
@@ -2526,7 +2533,9 @@
               "basic128-rsa15": "Basic128-RSA15 (deprecated)",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "Deprecated by the OPC Foundation (SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256, AES128-SHA256-RSA-OAEP or AES256-SHA256-RSA-PSS if the server supports one.",
+              "basic128-rsa15-warning": "Deprecated by the OPC Foundation (SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256, AES128-SHA256-RSA-OAEP or AES256-SHA256-RSA-PSS if the server supports one."
             },
             "certificate-id": "OIBus client certificate",
             "trusted-certificate-id": "Trusted server certificate",

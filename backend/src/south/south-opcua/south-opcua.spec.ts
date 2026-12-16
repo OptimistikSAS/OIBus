@@ -275,6 +275,7 @@ describe('SouthOPCUA', () => {
     getHistoryReadRequest: mock.fn(() => new HistoryReadRequest()),
     getTimestamp: mock.fn(() => testData.constants.dates.FAKE_NOW),
     logMessages: mock.fn(),
+    logOPCUASecurityWarnings: mock.fn(),
     parseOPCUAValue: mock.fn((): string | null => null)
   });
   const utilsOpcuaExports = createUtilsOpcuaMocks();
@@ -371,6 +372,8 @@ describe('SouthOPCUA', () => {
     assert.strictEqual(createSession.mock.calls.length, 1);
     assert.strictEqual(south['session'], session);
     assert.strictEqual(disconnect.mock.calls.length, 0);
+    // the security mode None or a deprecated policy is warned about once connected
+    assert.deepStrictEqual(utilsOpcuaExports.logOPCUASecurityWarnings.mock.calls[0].arguments, [south['connector'].settings, logger]);
   });
 
   it('should properly create a real OPCUA session', async () => {
@@ -395,6 +398,8 @@ describe('SouthOPCUA', () => {
         c => typeof c.arguments[0] === 'string' && c.arguments[0].startsWith(`Connected to OPC UA server ${configuration.settings.url}`)
       )
     );
+    // a session of explore logs no security warning, only the connection of the connector
+    assert.strictEqual(utilsOpcuaExports.logOPCUASecurityWarnings.mock.calls.length, 0);
   });
 
   it('should not reconnect if disconnecting', async () => {

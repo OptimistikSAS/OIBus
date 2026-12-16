@@ -12,7 +12,7 @@ import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { streamToString } from '../../service/utils';
-import { createOPCUASession, createSessionConfigs, OPCUAServerTrust } from '../../service/utils-opcua';
+import { createOPCUASession, createSessionConfigs, logOPCUASecurityWarnings, OPCUAServerTrust } from '../../service/utils-opcua';
 import type { OIBusOPCUAValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
@@ -169,6 +169,7 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
     try {
       this.client = await this.createSession();
       this.logger.info(`OPC UA North connector "${this.connector.name}" connected`);
+      logOPCUASecurityWarnings(this.connector.settings, this.logger);
       await super.connect();
     } catch (error: unknown) {
       this.logger.error(`Error while connecting to the OPC UA server: ${(error as Error).message}`);

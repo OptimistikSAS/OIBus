@@ -41,6 +41,7 @@ import type {
   SouthOPCUASettingsSecurityMode,
   SouthOPCUASettingsSecurityPolicy
 } from '../../shared/model/connector/south-settings.model';
+import type { SecurityWarning } from '../../shared/model/domain/engine.model';
 import type { ServerIdentity, ServerIdentityTrustStatus, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { type CertificateKeyPair, OPCUA_CERTIFICATE_KEY_TYPES } from '../model/certificate.model';
@@ -82,6 +83,42 @@ export const toOPCUASecurityPolicy = (
       return 'Aes256_Sha256_RsaPss';
     default:
       return undefined;
+  }
+};
+
+/** The security policies the OPC Foundation deprecated: SHA-1, and RSA PKCS#1 v1.5 for Basic128Rsa15 */
+const DEPRECATED_SECURITY_POLICIES: ReadonlyArray<string> = ['basic256', 'basic128-rsa15'];
+
+/**
+ * The security warnings of the settings of an OPC UA connector: the security mode None (no signature, no encryption, the
+ * server not authenticated), or a deprecated security policy. The policy is not used with the security mode None.
+ */
+export const getOPCUASecurityWarnings = (
+  settings: Pick<SouthOPCUASettings | NorthOPCUASettings, 'securityMode' | 'securityPolicy'>
+): Array<Extract<SecurityWarning, 'opcua-security-none' | 'opcua-deprecated-policy'>> => {
+  if (settings.securityMode === 'none') {
+    return ['opcua-security-none'];
+  }
+  return settings.securityPolicy && DEPRECATED_SECURITY_POLICIES.includes(settings.securityPolicy) ? ['opcua-deprecated-policy'] : [];
+};
+
+/** Logs the security warnings of the settings of an OPC UA connector (see `getOPCUASecurityWarnings`), once connected */
+export const logOPCUASecurityWarnings = (settings: SouthOPCUASettings | NorthOPCUASettings, logger: ILogger): void => {
+  for (const warning of getOPCUASecurityWarnings(settings)) {
+    switch (warning) {
+      case 'opcua-security-none':
+        logger.warn(
+          'Connected with the security mode None: the messages are neither signed nor encrypted, and the server is not ' +
+            'authenticated. Select the security mode "Sign and encrypt" if the server supports it'
+        );
+        break;
+      case 'opcua-deprecated-policy':
+        logger.warn(
+          `Connected with the deprecated security policy "${toOPCUASecurityPolicy(settings.securityPolicy)}" (SHA-1): select ` +
+            'Basic256Sha256, Aes128_Sha256_RsaOaep or Aes256_Sha256_RsaPss if the server supports it'
+        );
+        break;
+    }
   }
 };
 

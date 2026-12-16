@@ -153,6 +153,12 @@ export interface SecurityWarningDTO {
   certificateName: string | null;
 
   /**
+   * The connector, or the side of the history query, a warning about its settings is about, null for the warnings about
+   * the servers of the engine
+   */
+  connector: SecurityWarningConnectorDTO | null;
+
+  /**
    * Whether the user ignores the warning: the web UI hides it from them, until they show it again
    * @example false
    */
@@ -174,4 +180,44 @@ export interface SecurityWarningCommandDTO {
    * @example "certificateId"
    */
   certificateId: string | null;
+
+  /**
+   * The connector a warning about its settings is about (ignoring it for this connector only), absent or null for the
+   * other warnings
+   */
+  connector?: SecurityWarningConnectorReferenceDTO | null;
+}
+
+/**
+ * The connector, or the side of a history query, a security warning is about
+ */
+export interface SecurityWarningConnectorReferenceDTO {
+  /**
+   * A South or a North connector, or a history query
+   * @example "south"
+   */
+  type: 'south' | 'north' | 'history-query';
+
+  /**
+   * The id of the connector or of the history query
+   * @example "southId"
+   */
+  id: string;
+
+  /**
+   * The side of the history query, null for a connector
+   * @example null
+   */
+  side: 'south' | 'north' | null;
+}
+
+/**
+ * The connector, or the side of a history query, a security warning is about, with its name
+ */
+export interface SecurityWarningConnectorDTO extends SecurityWarningConnectorReferenceDTO {
+  /**
+   * The name of the connector or of the history query
+   * @example "OPC UA server"
+   */
+  name: string;
 }

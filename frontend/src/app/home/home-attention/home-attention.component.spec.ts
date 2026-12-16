@@ -128,9 +128,15 @@ describe('HomeAttentionComponent', () => {
 
   test('should list the security warnings the user does not ignore, linking to the settings and the doc', async () => {
     const warnings: Array<SecurityWarningDTO> = [
-      { warning: 'web-server-http', certificateId: null, certificateName: null, ignored: false },
-      { warning: 'proxy-server-self-signed', certificateId: 'proxy', certificateName: 'Proxy certificate', ignored: false },
-      { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: true }
+      { warning: 'web-server-http', certificateId: null, certificateName: null, connector: null, ignored: false },
+      {
+        warning: 'proxy-server-self-signed',
+        certificateId: 'proxy',
+        certificateName: 'Proxy certificate',
+        connector: null,
+        ignored: false
+      },
+      { warning: 'proxy-server-http', certificateId: null, certificateName: null, connector: null, ignored: true }
     ];
     engineService.getSecurityWarnings.mockReturnValue(of(warnings));
     const tester = new HomeAttentionComponentTester();
@@ -163,8 +169,8 @@ describe('HomeAttentionComponent', () => {
 
   test('should list the credentials sent in clear, linking to where they are set and to the doc', async () => {
     const warnings: Array<SecurityWarningDTO> = [
-      { warning: 'oianalytics-http', certificateId: null, certificateName: null, ignored: false },
-      { warning: 'loki-http', certificateId: null, certificateName: null, ignored: false }
+      { warning: 'oianalytics-http', certificateId: null, certificateName: null, connector: null, ignored: false },
+      { warning: 'loki-http', certificateId: null, certificateName: null, connector: null, ignored: false }
     ];
     engineService.getSecurityWarnings.mockReturnValue(of(warnings));
     const tester = new HomeAttentionComponentTester();
@@ -208,7 +214,8 @@ describe('HomeAttentionComponent', () => {
 
     expect(engineService.ignoreSecurityWarning).toHaveBeenCalledWith({
       warning: 'web-server-self-signed',
-      certificateId: 'web-server-certificate'
+      certificateId: 'web-server-certificate',
+      connector: null
     });
     expect(notificationService.success).toHaveBeenCalledWith('security-warnings.ignored');
     await expect.element(tester.attention).not.toBeInTheDocument();
@@ -237,10 +244,72 @@ describe('HomeAttentionComponent', () => {
     engineService.getSecurityWarnings.mockReturnValue(of([selfSigned, { ...ignoredProxy, ignored: false }]));
     await tester.ignoredWarnings.getByRole('button', { name: 'Show again' }).click();
 
-    expect(engineService.restoreSecurityWarning).toHaveBeenCalledWith({ warning: 'proxy-server-http', certificateId: null });
+    expect(engineService.restoreSecurityWarning).toHaveBeenCalledWith({
+      warning: 'proxy-server-http',
+      certificateId: null,
+      connector: null
+    });
     expect(notificationService.success).toHaveBeenCalledWith('security-warnings.restored');
     await expect.element(tester.title).toHaveTextContent('Needs attention (2)');
     await expect.element(tester.ignoredToggle).not.toBeInTheDocument();
+  });
+
+  test('should list the security warnings of the connectors, linking to their page, and ignore one for its connector', async () => {
+    const opcua = (
+      warning: SecurityWarningDTO['warning'],
+      connector: NonNullable<SecurityWarningDTO['connector']>,
+      ignored = false
+    ): SecurityWarningDTO => ({ warning, certificateId: null, certificateName: null, connector, ignored });
+    const southNone = opcua('opcua-security-none', { type: 'south', id: 'southId', name: 'Plant OPC UA', side: null });
+    const historyNone = opcua('opcua-security-none', { type: 'history-query', id: 'historyId', name: 'Backfill', side: 'south' });
+    const northDeprecated = opcua('opcua-deprecated-policy', { type: 'north', id: 'northId', name: 'Setpoints', side: null });
+    const ignoredHistoryNorth = opcua(
+      'opcua-deprecated-policy',
+      { type: 'history-query', id: 'historyId', name: 'Backfill', side: 'north' },
+      true
+    );
+    engineService.getSecurityWarnings.mockReturnValue(of([southNone, historyNone, northDeprecated, ignoredHistoryNorth]));
+    engineService.ignoreSecurityWarning.mockReturnValue(of(undefined));
+    const tester = new HomeAttentionComponentTester();
+
+    // the same warning, once per connector
+    await expect.element(tester.securityWarnings).toHaveLength(3);
+    const [south, history, north] = [tester.securityWarnings.nth(0), tester.securityWarnings.nth(1), tester.securityWarnings.nth(2)];
+    await expect
+      .element(south)
+      .toHaveTextContent(
+        'South Plant OPC UA: uses the OPC UA security mode None: no signature, no encryption, and the server is not authenticated. ' +
+          'Select Sign and encrypt if the server supports it. How to secure itIgnore'
+      );
+    await expect.element(south.getByRole('link', { name: 'South Plant OPC UA' })).toHaveAttribute('href', '/south/southId');
+    await expect
+      .element(south.getByRole('link', { name: 'How to secure it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/south-connectors/opcua#security-settings');
+    await expect
+      .element(history.getByRole('link', { name: 'History query Backfill (South)' }))
+      .toHaveAttribute('href', '/history-queries/historyId');
+    await expect
+      .element(north)
+      .toHaveTextContent(
+        'North Setpoints: uses a deprecated OPC UA security policy (Basic256 or Basic128-RSA15: SHA-1, RSA PKCS#1 v1.5): select ' +
+          'Basic256-SHA256 or a more recent one if the server supports it. How to secure itIgnore'
+      );
+    await expect.element(north.getByRole('link', { name: 'North Setpoints' })).toHaveAttribute('href', '/north/northId');
+
+    await tester.ignoredToggle.click();
+    await expect
+      .element(tester.ignoredWarnings.first())
+      .toHaveTextContent(
+        'History query Backfill (North): uses a deprecated OPC UA security policy (Basic256 or Basic128-RSA15: SHA-1, RSA ' +
+          'PKCS#1 v1.5): select Basic256-SHA256 or a more recent one if the server supports it. Show again'
+      );
+
+    await history.getByRole('button', { name: 'Ignore' }).click();
+    expect(engineService.ignoreSecurityWarning).toHaveBeenCalledWith({
+      warning: 'opcua-security-none',
+      certificateId: null,
+      connector: { type: 'history-query', id: 'historyId', side: 'south' }
+    });
   });
 
   test('should still list what needs attention when the security warnings cannot be read', async () => {

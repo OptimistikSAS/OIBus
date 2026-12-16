@@ -20,6 +20,7 @@ import { toSouthItemGroup } from './south-item-group.repository';
 import { toTransformer } from './transformer.repository';
 
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
+const USER_IGNORED_WARNINGS_TABLE = 'user_ignored_warnings';
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const SOUTH_ITEMS_TABLE = 'south_items';
 const TRANSFORMERS_TABLE = 'transformers';
@@ -59,6 +60,14 @@ export default class NorthConnectorRepository {
       .prepare(query)
       .all()
       .map(result => this.toNorthConnector(result as Record<string, string | number>));
+  }
+
+  /** The settings of a North connector, without loading its transformers: null when there is no such connector */
+  findNorthSettings(id: string): NorthSettings | null {
+    const result = this.database
+      .prepare<[string], { settings: string }>(`SELECT settings FROM ${NORTH_CONNECTORS_TABLE} WHERE id = ?;`)
+      .get(id);
+    return result ? (JSON.parse(result.settings) as NorthSettings) : null;
   }
 
   findNorthById(id: string): NorthConnectorEntity<NorthSettings> | null {
@@ -283,6 +292,9 @@ export default class NorthConnectorRepository {
 
       // 3. Delete the connector itself
       this.database.prepare(`DELETE FROM ${NORTH_CONNECTORS_TABLE} WHERE id = ?;`).run(id);
+
+      // 4. Delete the security warnings the users ignore for it (see `IgnoredWarning`)
+      this.database.prepare(`DELETE FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE reference = ?;`).run(id);
 
       if (before) {
         for (const transformer of before.transformers) {

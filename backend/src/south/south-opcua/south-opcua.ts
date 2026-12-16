@@ -49,6 +49,7 @@ import {
   getHistoryReadRequest,
   getTimestamp,
   logMessages,
+  logOPCUASecurityWarnings,
   OPCUAServerTrust,
   parseOPCUAValue
 } from '../../service/utils-opcua';
@@ -275,6 +276,8 @@ export default class SouthOPCUA
     }
     try {
       this.session = await this.createSession();
+      // the connection of the connector only, not the sessions of explore
+      logOPCUASecurityWarnings(this.connector.settings, this.logger);
       await super.connect();
     } catch (error: unknown) {
       this.logger.error(`Error while connecting to the OPC UA server: ${getErrorMessage(error)}`);

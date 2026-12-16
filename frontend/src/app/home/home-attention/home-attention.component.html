@@ -20,11 +20,11 @@
           </span>
         </li>
       }
-      @for (item of securityWarnings(); track item.warning.warning) {
+      @for (item of securityWarnings(); track item.key) {
         <li class="attention-item security-warning">
           <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
           <span>
-            <a [routerLink]="item.display.link" [translate]="item.display.serverKey"></a>:
+            <a [routerLink]="item.link" [translate]="item.labelKey" [translateParams]="item.labelParams"></a>:
             <span [translate]="item.display.messageKey" [translateParams]="{ name: item.warning.certificateName }"></span>.
             <a [href]="item.helpUrl" target="_blank" rel="noopener" [translate]="item.display.helpKey"></a>
             <button
@@ -80,11 +80,11 @@
     </button>
     @if (ignoredShown()) {
       <ul class="attention-list ignored-warnings-list">
-        @for (item of ignoredSecurityWarnings(); track item.warning.warning) {
+        @for (item of ignoredSecurityWarnings(); track item.key) {
           <li class="attention-item ignored-warning">
             <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
             <span>
-              <span [translate]="item.display.serverKey"></span>:
+              <span [translate]="item.labelKey" [translateParams]="item.labelParams"></span>:
               <span [translate]="item.display.messageKey" [translateParams]="{ name: item.warning.certificateName }"></span>.
               <button
                 type="button"

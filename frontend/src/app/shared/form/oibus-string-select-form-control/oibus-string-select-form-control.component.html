@@ -7,4 +7,10 @@
     }
   </select>
   <val-errors [controlName]="stringSelectAttribute().key" />
+  @if (warnedValue(); as value) {
+    <div class="alert alert-warning d-flex align-items-baseline gap-2 py-1 px-2 mt-1 mb-0 small warned-value" role="status">
+      <span class="fa-solid fa-triangle-exclamation" aria-hidden="true"></span>
+      <span [translate]="stringSelectAttribute().translationKey + '.' + value + '-warning'"></span>
+    </div>
+  }
 </div>

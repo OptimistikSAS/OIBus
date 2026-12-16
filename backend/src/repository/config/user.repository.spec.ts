@@ -153,19 +153,22 @@ describe('UserRepository', () => {
     ]);
   });
 
-  it('should ignore and restore security warnings per user, once per certificate, without auditing them', () => {
+  it('should ignore and restore security warnings per user, once per reference, without auditing them', () => {
     const userId = testData.users.list[0].id;
     const otherUserId = testData.users.list[1].id;
+    // ignored in the order of the ignore time, then of the warning
+    repository.ignoreWarning(userId, 'opcua-security-none', 'southId');
     repository.ignoreWarning(userId, 'web-server-http', null);
     repository.ignoreWarning(userId, 'web-server-self-signed', 'cert1');
     repository.ignoreWarning(userId, 'web-server-self-signed', 'cert1');
 
     const ignored = repository.findIgnoredWarnings(userId);
     assert.deepStrictEqual(
-      ignored.map(({ warning, certificateId }) => ({ warning, certificateId })),
+      ignored.map(({ warning, reference }) => ({ warning, reference })),
       [
-        { warning: 'web-server-http', certificateId: null },
-        { warning: 'web-server-self-signed', certificateId: 'cert1' }
+        { warning: 'opcua-security-none', reference: 'southId' },
+        { warning: 'web-server-http', reference: null },
+        { warning: 'web-server-self-signed', reference: 'cert1' }
       ]
     );
     assert.match(ignored[0].ignoredAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
@@ -173,9 +176,10 @@ describe('UserRepository', () => {
 
     repository.restoreWarning(userId, 'web-server-self-signed', 'cert2');
     repository.restoreWarning(userId, 'web-server-http', null);
+    repository.restoreWarning(userId, 'opcua-security-none', 'southId');
     assert.deepStrictEqual(
-      repository.findIgnoredWarnings(userId).map(({ warning, certificateId }) => ({ warning, certificateId })),
-      [{ warning: 'web-server-self-signed', certificateId: 'cert1' }]
+      repository.findIgnoredWarnings(userId).map(({ warning, reference }) => ({ warning, reference })),
+      [{ warning: 'web-server-self-signed', reference: 'cert1' }]
     );
     repository.restoreWarning(userId, 'web-server-self-signed', 'cert1');
     assert.deepStrictEqual(repository.findIgnoredWarnings(userId), []);

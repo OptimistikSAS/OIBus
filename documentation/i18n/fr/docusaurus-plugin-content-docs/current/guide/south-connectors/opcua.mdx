@@ -111,10 +111,22 @@ lecture** n'est pas utilisé pour les souscriptions.
 
 | Paramètre                       | Description                                                                                                                                                                                                                                                                            | Exemple de valeur                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Mode de sécurité**            | Mode de sécurité pour la connexion.                                                                                                                                                                                                                                                    | `None`, `Sign`, `Sign and encrypt`                  |
-| **Politique de sécurité**       | Politique de sécurité pour la connexion. Voir la note ci-dessous pour la liste complète.                                                                                                                                                                                               | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Mode de sécurité**            | Mode de sécurité pour la connexion, `Sign and encrypt` pour un nouveau connecteur.                                                                                                                                                                                                     | `None`, `Sign`, `Sign and encrypt`                  |
+| **Politique de sécurité**       | Politique de sécurité pour la connexion, `Basic256-SHA256` pour un nouveau connecteur. Voir la note ci-dessous pour la liste complète.                                                                                                                                                 | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
 | **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le magasin de certificats. Requis lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat de communication](#communication-certificate).                                                           | `OIBus OPC UA`                                      |
 | **Certificat serveur approuvé** | Certificat du magasin avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Utilisé uniquement lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat du serveur](#server-certificate). | `Serveur OPC UA`                                    |
+
+Gardez `Sign and encrypt` et une politique récente, sauf si le serveur ne les propose pas.
+
+:::warning Mode de sécurité None
+
+Avec le mode de sécurité `None`, les messages ne sont ni signés ni chiffrés, et OIBus n'authentifie pas le serveur :
+n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Un mot de passe envoyé
+par l'authentification **Basic** n'est protégé que si la politique de jeton utilisateur du serveur le chiffre. OIBus en
+avertit dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+
+:::
 
 :::note Valeurs de la politique de sécurité
 
@@ -126,6 +138,9 @@ lecture** n'est pas utilisé pour les souscriptions.
 | Basic256-SHA256        | Chiffrement AES-256, signature HMAC-SHA256, remplissage RSA-OAEP. **Recommandé** pour la plupart des déploiements.                                                                                          |
 | AES128-SHA256-RSA-OAEP | Chiffrement AES-128, signature SHA-256, remplissage RSA-OAEP. Norme moderne (OPC UA Part 2 rev. 1.05).                                                                                                      |
 | AES256-SHA256-RSA-PSS  | Chiffrement AES-256, signature HMAC-SHA256, signatures RSA-PSS, remplissage RSA-OAEP-SHA256. La politique RSA la plus robuste (OPC UA Part 7 rev. 1.04) : à utiliser lorsque le serveur la prend en charge. |
+
+OIBus avertit des politiques obsolètes comme du mode de sécurité `None` : n'en gardez une que pour un serveur qui n'en
+propose pas d'autre.
 
 :::
 

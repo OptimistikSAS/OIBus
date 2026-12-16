@@ -348,6 +348,12 @@ describe('South Service', () => {
     assert.strictEqual(southConnectorRepository.findAllSouth.mock.calls.length, 1);
   });
 
+  it('should get the settings of a south connector', () => {
+    southConnectorRepository.findSouthSettings.mock.mockImplementation(() => testData.south.list[0].settings);
+    assert.deepStrictEqual(service.findSettings(testData.south.list[0].id), testData.south.list[0].settings);
+    assert.deepStrictEqual(southConnectorRepository.findSouthSettings.mock.calls[0].arguments, [testData.south.list[0].id]);
+  });
+
   it('should get a south connector', () => {
     service.findById(testData.south.list[0].id);
     assert.strictEqual(southConnectorRepository.findSouthById.mock.calls.length, 1);

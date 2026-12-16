@@ -34,6 +34,7 @@ import { scanModeAliasedColumns, scanModeColumns, toScanMode, toScanModeFromPref
 import SouthItemGroupRepository from './south-item-group.repository';
 
 const SOUTH_CONNECTORS_TABLE = 'south_connectors';
+const USER_IGNORED_WARNINGS_TABLE = 'user_ignored_warnings';
 const SOUTH_ITEMS_TABLE = 'south_items';
 const NORTH_TRANSFORMERS_TABLE = 'north_transformers';
 const NORTH_TRANSFORMERS_ITEMS_TABLE = 'north_transformers_items';
@@ -170,6 +171,14 @@ export default class SouthConnectorRepository {
       .prepare(query)
       .all()
       .map(result => this.toSouthConnector(result as Record<string, string | number>));
+  }
+
+  /** The settings of a South connector, without loading its items: null when there is no such connector */
+  findSouthSettings(id: string): SouthSettings | null {
+    const result = this.database
+      .prepare<[string], { settings: string }>(`SELECT settings FROM ${SOUTH_CONNECTORS_TABLE} WHERE id = ?;`)
+      .get(id);
+    return result ? (JSON.parse(result.settings) as SouthSettings) : null;
   }
 
   findSouthById(id: string): SouthConnectorEntity<SouthSettings, SouthItemSettings> | null {
@@ -489,6 +498,8 @@ export default class SouthConnectorRepository {
       this.database.prepare(`DELETE FROM ${SOUTH_ITEMS_TABLE} WHERE connector_id = ?;`).run(id);
       this.database.prepare(`DELETE FROM ${NORTH_TRANSFORMERS_TABLE} WHERE source_south_south_id = ?;`).run(id);
       this.database.prepare(`DELETE FROM ${SOUTH_CONNECTORS_TABLE} WHERE id = ?;`).run(id);
+      // the security warnings the users ignore for this connector (see `IgnoredWarning`)
+      this.database.prepare(`DELETE FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE reference = ?;`).run(id);
       if (before) {
         for (const item of before.items) {
           this.auditService.record('south_item', item.id, 'DELETE', this.redactItem(item, before.type), null, deletedBy);
