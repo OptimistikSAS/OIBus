@@ -363,6 +363,39 @@ describe('Service utils TLS', () => {
     }
   });
 
+  it('should fail to read the certificate of a server closing the connection or not sending TDS packets', async () => {
+    // a MySQL server greets first: the length of its greeting (3 bytes, little-endian), then its sequence id, 0
+    const mysql = net.createServer(socket => socket.write(Buffer.from([0x4a, 0x00, 0x00, 0x00, 0x0a, 0x38, 0x2e, 0x30])));
+    const closing = net.createServer(socket => socket.end());
+    // answers the PRELOGIN message with ENCRYPT_ON, then sends a packet shorter than its header during the TLS handshake
+    const garbled = net.createServer(socket =>
+      socket.once('data', () => {
+        const answer = Buffer.from([0x01, 0x00, 0x06, 0x00, 0x01, 0xff, 0x01]);
+        socket.write(Buffer.concat([tdsPacket(0x04, 0x01, answer), Buffer.from([0x12, 0x01, 0x00, 0x00, 0, 0, 0, 0])]));
+      })
+    );
+    const listen = async (server: net.Server) => {
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      return (server.address() as net.AddressInfo).port;
+    };
+    const [mysqlPort, closingPort, garbledPort] = [await listen(mysql), await listen(closing), await listen(garbled)];
+    try {
+      await assert.rejects(probeTlsServer(`mssql://127.0.0.1:${mysqlPort}`, 1433, {}, null, 5000, 'tds'), {
+        message: `The server 127.0.0.1:${mysqlPort} is not a Microsoft SQL Server`
+      });
+      await assert.rejects(probeTlsServer(`mssql://127.0.0.1:${closingPort}`, 1433, {}, null, 5000, 'tds'), {
+        message: `The server 127.0.0.1:${closingPort} closed the connection before answering the PRELOGIN message`
+      });
+      await assert.rejects(probeTlsServer(`mssql://127.0.0.1:${garbledPort}`, 1433, {}, null, 5000, 'tds'), {
+        message: `The server 127.0.0.1:${garbledPort} is not a Microsoft SQL Server`
+      });
+    } finally {
+      mysql.close();
+      closing.close();
+      garbled.close();
+    }
+  });
+
   it('should time out when a Microsoft SQL Server does not answer the PRELOGIN message', async () => {
     const connections = new Set<net.Socket>();
     const silent = net.createServer(socket => connections.add(socket));
