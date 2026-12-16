@@ -570,7 +570,7 @@ export interface SouthOPCUASettings {
   securityMode: SouthOPCUASettingsSecurityMode;
   securityPolicy?: SouthOPCUASettingsSecurityPolicy;
   trustedCertificateId?: string | null;
-  certificateId?: string | null;
+  certificateId?: string;
   maxParallelRun: number;
   readTimeout: number;
   authentication: SouthOPCUASettingsAuthentication;

@@ -262,6 +262,10 @@ To authorise it, [download the certificate](../engine/certificates.md#downloadin
 store and import it into the server's trusted certificate store. Regenerating the certificate in the store replaces it:
 the server must then trust the new one.
 
+The **Certificate** setting is required in these modes: select **Create a new certificate...** in it to generate one
+without leaving the connector. The store generates certificates fit for OPC UA: an RSA key, the key usages of an OPC UA
+application, and the application URI `urn:<host name>:OIBus`, which OIBus announces to the server.
+
 When **Security Mode** is `None`, the server does not check the certificate of OIBus: without one selected, OIBus
 presents a certificate it generates in memory at startup.
 
