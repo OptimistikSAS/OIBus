@@ -85,6 +85,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - OIBus warns while the web server or the proxy server serves HTTP, or HTTPS with a self-signed certificate: in its logs
   when the server starts, and on the home page, where each user can ignore a warning which does not apply to them (see
   [**Security Warnings**](./advanced/oibus-security.md#security-warnings)).
+- OIBus also warns while it sends its credentials in clear: registered with OIAnalytics on an `http://` host, or exporting
+  its logs to Loki with credentials on an `http://` address. Both settings are still accepted, for a trusted network.
 - The proxy server can serve [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) too, and validates the
   certificate of an [**upstream proxy**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) reached over HTTPS
   with the standard validation or against a trusted certificate of the certificate store, which a test of the upstream

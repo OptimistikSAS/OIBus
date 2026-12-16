@@ -154,6 +154,21 @@ describe('RegisterOibusModalComponent', () => {
     );
   });
 
+  test('should warn while the tokens would cross the network in clear, without refusing the host', async () => {
+    const tester = new RegisterOibusModalComponentTester();
+    tester.fixture.componentInstance.prepare({ ...registration, host: 'https://oia' }, 'register', false);
+    const warning = tester.root.getByText('With an http:// host, the tokens of OIBus', { exact: false });
+    await expect.element(tester.host).toHaveValue('https://oia');
+    await expect.element(warning).not.toBeInTheDocument();
+
+    await tester.host.fill('http://oia');
+    await expect.element(warning).toBeInTheDocument();
+    await tester.saveButton.click();
+    expect(engineService.register).toHaveBeenCalledWith(
+      expectedCommand({ host: 'http://oia', certificateValidation: 'standard', trustedCertificateId: null })
+    );
+  });
+
   test('should require a trusted certificate with the trusted validation', async () => {
     const tester = new RegisterOibusModalComponentTester();
     tester.fixture.componentInstance.prepare(

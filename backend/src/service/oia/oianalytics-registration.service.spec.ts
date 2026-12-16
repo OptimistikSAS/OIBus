@@ -21,6 +21,7 @@ import { createMock, flushPromises, mockModule, reloadModule, seq } from '../../
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
 import { toStoredProxySettings } from '../proxy.utils';
 import { getErrorMessage } from '../utils';
+import { OIANALYTICS_IN_CLEAR_WARNING } from '../utils-clear-text';
 import { toAllowedCommands, toCommandPermissions } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import { OIAnalyticsInvalidGrantError, OIAnalyticsTokenRefreshUnsupportedError } from './oianalytics-client.service';
@@ -131,6 +132,25 @@ describe('OIAnalytics Registration Service', () => {
     assert.strictEqual(checkRegistrationMock.mock.calls.length, 1);
     assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
     assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 0);
+    // the test data register on an http:// host
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(call => call.arguments[0]),
+      [OIANALYTICS_IN_CLEAR_WARNING]
+    );
+  });
+
+  it('should only warn at start while it talks to OIAnalytics on an http:// host', () => {
+    mock.method(service, 'refreshTokenIfNeeded', async () => undefined);
+    for (const registration of [
+      { ...testData.oIAnalytics.registration.completed, host: 'https://oianalytics' },
+      { ...testData.oIAnalytics.registration.completed, status: 'NOT_REGISTERED' as const }
+    ]) {
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => registration);
+      service.start();
+    }
+    service.stop();
+
+    assert.strictEqual(logger.warn.mock.calls.length, 0);
   });
 
   it('should start with completed registration, renewing the tokens right away and then regularly', async () => {
@@ -208,6 +228,10 @@ describe('OIAnalytics Registration Service', () => {
 
     mock.timers.tick(10_000);
     assert.strictEqual(checkRegistrationMock.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(call => call.arguments[0]),
+      [OIANALYTICS_IN_CLEAR_WARNING]
+    );
 
     await service.register(testData.oIAnalytics.registration.command, testData.users.list[0].id, trustCertificate);
     mock.timers.tick(10_000);

@@ -60,6 +60,14 @@ simplifiées — le tout sans nécessiter d'accès entrant vers la machine OIBus
 | **Valeur secrète de l'en-tête**       | Valeur secrète de l'en-tête de la passerelle (stockée chiffrée). Requis lorsque **Utiliser une passerelle API** est activé.                                                                                                                                                                                                                                                                                                                                        | `••••••••`                              |
 | **Point de terminaison de base**      | Préfixe de chemin ajouté devant chaque chemin d'API OIAnalytics lors du routage via la passerelle. Requis lorsque **Utiliser une passerelle API** est activé.                                                                                                                                                                                                                                                                                                      | `/oianalytics`                          |
 
+:::caution
+Avec un hôte `http://`, les jetons d'OIBus, les commandes et les données circulent en clair sur le réseau. OIBus
+l'accepte, pour un OIAnalytics joint par un réseau de confiance, mais en avertit dans le formulaire d'enregistrement, sur
+la page de l'enregistrement, dans ses journaux et sur la page d'accueil (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)). L'hôte ne peut plus être modifié une
+fois OIBus enregistré : désenregistrez-le, puis enregistrez-le à nouveau sur un hôte `https://`.
+:::
+
 ### Configuration de la temporisation {#timing-configuration}
 
 | Paramètre                                                               | Description                                                                   | Défaut |

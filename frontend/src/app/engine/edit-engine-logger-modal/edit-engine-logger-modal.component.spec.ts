@@ -85,6 +85,28 @@ describe('EditEngineLoggerModalComponent', () => {
     await expect.element(tester.root.getByLabelText('Loki URL')).toHaveValue('http://loki:3100');
   });
 
+  test('should warn while the credentials of Loki would cross the network in clear', async () => {
+    const tester = new EditEngineLoggerModalTester();
+    const warning = tester.root.getByText('The username, the password and the logs cross the network in clear', { exact: false });
+    const address = tester.root.getByLabelText('Loki URL');
+    const username = tester.root.getByLabelText('Loki Username');
+    const password = tester.root.getByLabelText('Loki Password');
+
+    // an http:// URL with a username and a password
+    await expect.element(warning).toBeInTheDocument();
+
+    await address.fill('https://loki:3100');
+    await expect.element(warning).not.toBeInTheDocument();
+
+    await address.fill('HTTP://loki:3100');
+    await expect.element(warning).toBeInTheDocument();
+
+    await username.clear();
+    await expect.element(warning).toBeInTheDocument();
+    await password.clear();
+    await expect.element(warning).not.toBeInTheDocument();
+  });
+
   test('should show the local retention first, then a section per transport', async () => {
     const tester = new EditEngineLoggerModalTester();
 

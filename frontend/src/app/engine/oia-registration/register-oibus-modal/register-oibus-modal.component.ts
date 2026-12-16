@@ -11,7 +11,7 @@ import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { RegistrationSettingsCommandDTO, RegistrationSettingsDTO } from '@oibus/shared/api/engine.model';
 import { OIBusObjectAttribute } from '@oibus/shared/connector/form.model';
 import { ProxySettings } from '@oibus/shared/connector/proxy.model';
-import { CommandPermission, usesTls } from '@oibus/shared/domain/engine.model';
+import { CommandPermission, isClearTextUrl, usesTls } from '@oibus/shared/domain/engine.model';
 import {
   PresentedServerIdentity,
   SERVER_CERTIFICATE_VALIDATIONS,
@@ -164,6 +164,8 @@ export class RegisterOibusModalComponent {
   private readonly host$ = this.form.controls.host.valueChanges.pipe(map(() => this.form.controls.host.getRawValue()));
   /** Whether OIBus reaches OIAnalytics with TLS: its certificate is only validated then (not with an `http://` host) */
   readonly usesTls = toSignal(this.host$.pipe(map(host => usesTls(host))), { initialValue: false });
+  /** Whether OIBus would talk to OIAnalytics in clear, on an `http://` host: only a warning, the network may be trusted */
+  readonly clearText = toSignal(this.host$.pipe(map(host => isClearTextUrl(host))), { initialValue: false });
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {

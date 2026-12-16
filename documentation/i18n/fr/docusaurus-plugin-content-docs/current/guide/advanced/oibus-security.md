@@ -323,17 +323,25 @@ Pour les environnements de production où l'interface est accédée à distance 
 ## Avertissements de sécurité {#security-warnings}
 
 OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
-présente un certificat dont aucune autorité de certification ne se porte garante :
+présente un certificat dont aucune autorité de certification ne se porte garante, et tant qu'il envoie ses propres
+identifiants ou jetons sans TLS :
 
-| Avertissement                                  | Cause                                                                                                                                | Correction                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Le serveur web sert en HTTP                    | HTTPS est désactivé (comme dans un OIBus mis à jour depuis une version antérieure à 4.0), ou son certificat ne peut plus être chargé | [Activer HTTPS](../engine/engine-settings.mdx#https)                                |
-| Le serveur web sert un certificat auto-signé   | Son certificat est auto-signé, comme celui qu'OIBus génère à son premier démarrage                                                   | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
-| Le serveur proxy sert en HTTP                  | Le serveur proxy est activé sans HTTPS : ses clients envoient leurs identifiants en clair                                            | [Activer HTTPS](../engine/engine-settings.mdx#proxy-server-https)                   |
-| Le serveur proxy sert un certificat auto-signé | Ses clients ne peuvent pas valider le certificat sans lui faire explicitement confiance                                              | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+| Avertissement                                           | Cause                                                                                                                                | Correction                                                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Le serveur web sert en HTTP                             | HTTPS est désactivé (comme dans un OIBus mis à jour depuis une version antérieure à 4.0), ou son certificat ne peut plus être chargé | [Activer HTTPS](../engine/engine-settings.mdx#https)                                          |
+| Le serveur web sert un certificat auto-signé            | Son certificat est auto-signé, comme celui qu'OIBus génère à son premier démarrage                                                   | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)           |
+| Le serveur proxy sert en HTTP                           | Le serveur proxy est activé sans HTTPS : ses clients envoient leurs identifiants en clair                                            | [Activer HTTPS](../engine/engine-settings.mdx#proxy-server-https)                             |
+| Le serveur proxy sert un certificat auto-signé          | Ses clients ne peuvent pas valider le certificat sans lui faire explicitement confiance                                              | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)           |
+| Enregistrement OIAnalytics sur un hôte `http://`        | OIBus est enregistré, ou attend son enregistrement, sur un hôte `http://` : ses jetons et les commandes circulent en clair           | [S'enregistrer sur un hôte `https://`](../installation/oianalytics.mdx#network-configuration) |
+| Export des journaux vers Loki sur une adresse `http://` | Les journaux sont exportés vers Loki avec un nom d'utilisateur ou un mot de passe sur une adresse `http://`                          | [Utiliser une adresse `https://`](../engine/engine-settings.mdx#loki)                         |
 
-OIBus journalise chaque avertissement au démarrage de son serveur, et la liste **À traiter** de la page d'accueil le
-signale, avec un lien vers les paramètres et un vers la correction.
+OIBus journalise chaque avertissement au démarrage de son serveur, ou lorsqu'il commence à communiquer avec OIAnalytics
+ou à exporter ses journaux vers Loki, et la liste **À traiter** de la page d'accueil le signale, avec un lien vers les
+paramètres et un vers la correction. Le formulaire d'enregistrement et les paramètres des journaux avertissent aussi pendant
+leur saisie avec une URL `http://` et des identifiants.
+
+OIBus ne fait qu'avertir des identifiants envoyés en clair et accepte ces paramètres : OIAnalytics ou Loki peuvent être
+joints par un réseau de confiance, ou à travers un proxy qui chiffre la connexion.
 
 Un utilisateur peut **Ignorer** un avertissement qui ne s'applique pas, comme l'avertissement HTTP d'un serveur web
 joint uniquement à travers un reverse proxy servant HTTPS. L'avertissement n'est masqué que pour cet utilisateur : les

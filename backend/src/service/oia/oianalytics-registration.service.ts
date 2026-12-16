@@ -42,6 +42,7 @@ import {
   trustFormIdentityInStore
 } from '../server-trust.utils';
 import { getErrorMessage, getOIBusInfo } from '../utils';
+import { OIANALYTICS_IN_CLEAR_WARNING, talksToOIAnalyticsInClear } from '../utils-clear-text';
 import {
   applyRemoteCommandPermissions,
   getPartialCommandPermissions,
@@ -179,6 +180,9 @@ export default class OIAnalyticsRegistrationService {
 
   start() {
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get()!;
+    if (talksToOIAnalyticsInClear(registrationSettings)) {
+      this.logger.warn(OIANALYTICS_IN_CLEAR_WARNING);
+    }
     if (registrationSettings.checkUrl && registrationSettings.status === 'PENDING') {
       this.intervalCheckRegistration = setInterval(this.checkRegistration.bind(this), CHECK_REGISTRATION_INTERVAL);
     }
@@ -244,6 +248,9 @@ export default class OIAnalyticsRegistrationService {
       encryptionService.encryptText(privateKey),
       updatedBy
     );
+    if (talksToOIAnalyticsInClear({ status: 'PENDING', host: command.host })) {
+      this.logger.warn(OIANALYTICS_IN_CLEAR_WARNING);
+    }
     if (!this.intervalCheckRegistration) {
       this.intervalCheckRegistration = setInterval(this.checkRegistration.bind(this), CHECK_REGISTRATION_INTERVAL);
     }

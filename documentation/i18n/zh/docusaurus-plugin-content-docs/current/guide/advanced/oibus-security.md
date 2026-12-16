@@ -273,16 +273,22 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 
 ## 安全警告 {#security-warnings}
 
-只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，OIBus 就会发出警告：
+只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 在没有 TLS 的情况下
+发送自己的凭据或令牌，OIBus 就会发出警告：
 
-| 警告                         | 原因                                                                | 解决方法                                                                        |
-| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Web 服务器通过 HTTP 提供服务 | HTTPS 已禁用（例如从 4.0 之前版本升级的 OIBus），或其证书无法再加载 | [启用 HTTPS](../engine/engine-settings.mdx#https)                               |
-| Web 服务器使用自签名证书     | 其证书是自签名的，例如 OIBus 在首次启动时生成的证书                 | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
-| 代理服务器通过 HTTP 提供服务 | 代理服务器已启用但未启用 HTTPS：其客户端以明文发送凭据              | [启用 HTTPS](../engine/engine-settings.mdx#proxy-server-https)                  |
-| 代理服务器使用自签名证书     | 其客户端除非明确信任该证书，否则无法验证它                          | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate) |
+| 警告                                 | 原因                                                                  | 解决方法                                                                          |
+| ------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Web 服务器通过 HTTP 提供服务         | HTTPS 已禁用（例如从 4.0 之前版本升级的 OIBus），或其证书无法再加载   | [启用 HTTPS](../engine/engine-settings.mdx#https)                                 |
+| Web 服务器使用自签名证书             | 其证书是自签名的，例如 OIBus 在首次启动时生成的证书                   | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
+| 代理服务器通过 HTTP 提供服务         | 代理服务器已启用但未启用 HTTPS：其客户端以明文发送凭据                | [启用 HTTPS](../engine/engine-settings.mdx#proxy-server-https)                    |
+| 代理服务器使用自签名证书             | 其客户端除非明确信任该证书，否则无法验证它                            | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
+| 在 `http://` 主机上注册 OIAnalytics  | OIBus 已在 `http://` 主机上注册或正在等待注册：其令牌和命令以明文传输 | [在 `https://` 主机上注册](../installation/oianalytics.mdx#network-configuration) |
+| 通过 `http://` 地址将日志导出到 Loki | 日志通过 `http://` 地址带用户名或密码导出到 Loki                      | [使用 `https://` 地址](../engine/engine-settings.mdx#loki)                        |
 
-OIBus 会在相应服务器启动时记录每条警告，主页的**需要处理**列表也会显示该警告，并附有指向设置和解决方法的链接。
+OIBus 会在相应服务器启动时，或开始与 OIAnalytics 通信、开始将日志导出到 Loki 时记录每条警告，主页的**需要处理**列表也会
+显示该警告，并附有指向设置和解决方法的链接。注册表单和日志设置在以 `http://` URL 和凭据编辑时也会发出警告。
+
+对于以明文发送的凭据，OIBus 只发出警告并接受这些设置：OIAnalytics 或 Loki 可能通过受信任的网络访问，或通过加密连接的代理访问。
 
 用户可以**忽略**不适用的警告，例如仅通过以 HTTPS 提供服务的反向代理访问的 Web 服务器的 HTTP 警告。该警告仅对此用户隐藏：
 其他用户仍然可以看到它，OIBus 也仍会记录它。关于自签名证书的警告仅针对该证书被忽略，选择另一个自签名证书时会再次显示。
