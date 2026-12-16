@@ -31,3 +31,9 @@ The **MQTT North Connector** enables OIBus to **publish data to MQTT brokers**, 
 | **Password**       | Password for broker authentication. Used with Username/Password (leave blank when editing to keep the existing password). | `••••••••`                                 |
 | **Cert file path** | Path to the signed certificate file. Required for Certificate authentication.                                             | `/path/to/cert.pem`                        |
 | **Key file path**  | Path to the private key file. Required for Certificate authentication.                                                    | `/path/to/key.pem`                         |
+
+:::caution Credentials in clear
+On an `mqtt://`, `ws://` or `tcp://` URL, the username and the password cross the network in clear: use an `mqtts://`
+or `wss://` URL, unless the network between OIBus and the broker is trusted. OIBus warns about it, without refusing
+the settings (see [credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::

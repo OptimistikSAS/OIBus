@@ -312,8 +312,8 @@ For production environments where the interface is accessed remotely:
 ## Security Warnings {#security-warnings}
 
 OIBus warns while one of its servers lets credentials and data cross the network in clear, or presents a certificate no
-certification authority vouches for, while it sends its own credentials or tokens without TLS, and while an OPC UA®
-connector does not secure its connection:
+certification authority vouches for, while it or one of its connectors sends credentials or tokens without TLS, and while
+an OPC UA® connector does not secure its connection:
 
 | Warning                                           | Cause                                                                                                              | Fix                                                                                     |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -323,23 +323,38 @@ connector does not secure its connection:
 | The proxy server serves a self-signed certificate | Its clients can't validate the certificate unless they trust it explicitly                                         | [Replace it](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)       |
 | OIAnalytics registration on an `http://` host     | OIBus is registered, or waits for its registration, on an `http://` host: its tokens and the commands are in clear | [Register on an `https://` host](../installation/oianalytics.mdx#network-configuration) |
 | Loki log export on an `http://` address           | The logs are exported to Loki with a username or a password on an `http://` address                                | [Use an `https://` address](../engine/engine-settings.mdx#loki)                         |
+| A connector sends its credentials without TLS     | An MQTT, REST or InfluxDB connector authenticates on a URL without TLS                                             | [Use a URL with TLS](#credentials-sent-in-clear)                                        |
 | An OPC UA connector uses the security mode None   | No signature, no encryption, and the server is not authenticated                                                   | [Select Sign and encrypt](../south-connectors/opcua.mdx#security-settings)              |
 | An OPC UA connector uses a deprecated policy      | Basic256 or Basic128-RSA15, deprecated by the OPC Foundation (SHA-1, RSA PKCS#1 v1.5)                              | [Select a recent policy](../south-connectors/opcua.mdx#security-settings)               |
 
 OIBus logs each warning when its server starts, when it starts talking to OIAnalytics or exporting its logs to Loki, or
-when the OPC UA connector connects, and the **Needs attention** list of the home page shows it, with a link to the
+when the connector connects, and the **Needs attention** list of the home page shows it, with a link to the
 settings and one to the fix. The warnings about a connector are listed for the enabled South and North connectors, and
 the running history queries. The registration form and the logging settings also warn while they are edited with an
-`http://` URL and credentials.
+`http://` URL and credentials. The page of a connector or of a history query shows its warnings, and its form warns
+while its settings send credentials without TLS.
 
-OIBus only warns about credentials sent in clear and accepts these settings: OIAnalytics or Loki may be reached through
-a trusted network, or through a proxy which encrypts the connection.
+OIBus only warns about credentials sent in clear and accepts these settings: OIAnalytics, Loki or the server of a
+connector may be reached through a trusted network, or through a proxy or a tunnel which encrypts the connection.
 
 A user can **Ignore** a warning which does not apply, such as the HTTP warning of a web server only reached through a
 reverse proxy serving HTTPS. The warning is hidden from this user only: the other users still see it, and OIBus still
 logs it. A warning about a self-signed certificate is ignored for this certificate only, and shows again when another
 self-signed certificate is selected. A warning about a connector is ignored for this connector only. The warnings the user ignores stay listed under the list of the home page, behind
 **Ignored security warnings**, where **Show again** puts one back in the list.
+
+### Credentials Sent in Clear {#credentials-sent-in-clear}
+
+A connector sends its credentials in clear when it authenticates on a connection without TLS:
+
+| Connector                                                                                | Sends its credentials in clear with                                     | Fix                               |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------- |
+| [MQTT South](../south-connectors/mqtt.mdx) and [MQTT North](../north-connectors/mqtt.md) | A username or a password on an `mqtt://`, `ws://` or `tcp://` URL       | Use an `mqtts://` or `wss://` URL |
+| [REST South](../south-connectors/rest.mdx) and [REST North](../north-connectors/rest.md) | An authentication (basic, bearer token or API key) on an `http://` host | Use an `https://` host            |
+| [InfluxDB South](../south-connectors/influxdb.mdx), version 1                            | A username or a password over the `http` protocol, its default          | Select the `https` protocol       |
+| [InfluxDB South](../south-connectors/influxdb.mdx), versions 2 and 3                     | A token on an `http://` URL                                             | Use an `https://` URL             |
+
+The connector logs the warning each time it connects.
 
 ## Server Identity {#server-identity}
 

@@ -323,8 +323,9 @@ Pour les environnements de production où l'interface est accédée à distance 
 ## Avertissements de sécurité {#security-warnings}
 
 OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
-présente un certificat dont aucune autorité de certification ne se porte garante, tant qu'il envoie ses propres
-identifiants ou jetons sans TLS, et tant qu'un connecteur OPC UA® ne sécurise pas sa connexion :
+présente un certificat dont aucune autorité de certification ne se porte garante, tant que lui ou l'un de ses
+connecteurs envoie des identifiants ou des jetons sans TLS, et tant qu'un connecteur OPC UA® ne sécurise pas sa
+connexion :
 
 | Avertissement                                           | Cause                                                                                                                                | Correction                                                                                    |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -334,18 +335,21 @@ identifiants ou jetons sans TLS, et tant qu'un connecteur OPC UA® ne sécurise 
 | Le serveur proxy sert un certificat auto-signé          | Ses clients ne peuvent pas valider le certificat sans lui faire explicitement confiance                                              | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)           |
 | Enregistrement OIAnalytics sur un hôte `http://`        | OIBus est enregistré, ou attend son enregistrement, sur un hôte `http://` : ses jetons et les commandes circulent en clair           | [S'enregistrer sur un hôte `https://`](../installation/oianalytics.mdx#network-configuration) |
 | Export des journaux vers Loki sur une adresse `http://` | Les journaux sont exportés vers Loki avec un nom d'utilisateur ou un mot de passe sur une adresse `http://`                          | [Utiliser une adresse `https://`](../engine/engine-settings.mdx#loki)                         |
+| Un connecteur envoie ses identifiants sans TLS          | Un connecteur MQTT, REST ou InfluxDB s'authentifie sur une URL sans TLS                                                              | [Utiliser une URL avec TLS](#credentials-sent-in-clear)                                       |
 | Un connecteur OPC UA utilise le mode de sécurité Aucun  | Ni signature, ni chiffrement, et le serveur n'est pas authentifié                                                                    | [Sélectionner Signer et chiffrer](../south-connectors/opcua.mdx#security-settings)            |
 | Un connecteur OPC UA utilise une politique obsolète     | Basic256 ou Basic128-RSA15, rendues obsolètes par l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5)                                          | [Sélectionner une politique récente](../south-connectors/opcua.mdx#security-settings)         |
 
 OIBus journalise chaque avertissement au démarrage de son serveur, lorsqu'il commence à communiquer avec OIAnalytics ou
-à exporter ses journaux vers Loki, ou lorsque le connecteur OPC UA se connecte, et la liste **À traiter** de la page
+à exporter ses journaux vers Loki, ou lorsque le connecteur se connecte, et la liste **À traiter** de la page
 d'accueil le signale, avec un lien vers les paramètres et un vers la correction. Les avertissements sur un connecteur sont
 signalés pour les connecteurs South et North activés, et les requêtes d'historique en cours. Le formulaire
 d'enregistrement et les paramètres des journaux avertissent aussi pendant leur saisie avec une URL `http://` et des
-identifiants.
+identifiants. La page d'un connecteur ou d'une requête d'historique affiche ses avertissements, et son formulaire
+avertit tant que ses paramètres envoient des identifiants sans TLS.
 
-OIBus ne fait qu'avertir des identifiants envoyés en clair et accepte ces paramètres : OIAnalytics ou Loki peuvent être
-joints par un réseau de confiance, ou à travers un proxy qui chiffre la connexion.
+OIBus ne fait qu'avertir des identifiants envoyés en clair et accepte ces paramètres : OIAnalytics, Loki ou le serveur
+d'un connecteur peuvent être joints par un réseau de confiance, ou à travers un proxy ou un tunnel qui chiffre la
+connexion.
 
 Un utilisateur peut **Ignorer** un avertissement qui ne s'applique pas, comme l'avertissement HTTP d'un serveur web
 joint uniquement à travers un reverse proxy servant HTTPS. L'avertissement n'est masqué que pour cet utilisateur : les
@@ -354,6 +358,19 @@ n'est ignoré que pour ce certificat, et s'affiche à nouveau lorsqu'un autre ce
 avertissement sur un connecteur n'est ignoré que pour ce connecteur. Les
 avertissements que l'utilisateur ignore restent listés sous la liste de la page d'accueil, derrière **Avertissements de
 sécurité ignorés**, où **Afficher à nouveau** en remet un dans la liste.
+
+### Identifiants envoyés en clair {#credentials-sent-in-clear}
+
+Un connecteur envoie ses identifiants en clair lorsqu'il s'authentifie sur une connexion sans TLS :
+
+| Connecteur                                                                              | Envoie ses identifiants en clair avec                                              | Correction                              |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
+| [MQTT South](../south-connectors/mqtt.mdx) et [MQTT North](../north-connectors/mqtt.md) | Un nom d'utilisateur ou un mot de passe sur une URL `mqtt://`, `ws://` ou `tcp://` | Utiliser une URL `mqtts://` ou `wss://` |
+| [REST South](../south-connectors/rest.mdx) et [REST North](../north-connectors/rest.md) | Une authentification (basique, jeton bearer ou clé d'API) sur un hôte `http://`    | Utiliser un hôte `https://`             |
+| [InfluxDB South](../south-connectors/influxdb.mdx), version 1                           | Un nom d'utilisateur ou un mot de passe avec le protocole `http`, celui par défaut | Sélectionner le protocole `https`       |
+| [InfluxDB South](../south-connectors/influxdb.mdx), versions 2 et 3                     | Un jeton sur une URL `http://`                                                     | Utiliser une URL `https://`             |
+
+Le connecteur journalise l'avertissement à chacune de ses connexions.
 
 ## Identité des serveurs {#server-identity}
 

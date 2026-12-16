@@ -26,3 +26,8 @@ export const talksToOIAnalyticsInClear = (registration: Pick<OIAnalyticsRegistra
  */
 export const sendsLokiCredentialsInClear = (loki: Pick<EngineSettings['logger']['loki'], 'level' | 'address' | 'username' | 'password'>) =>
   !!loki.address && loki.level !== 'silent' && isClearTextUrl(loki.address) && (!!loki.username || !!loki.password);
+
+/** Logged when a connector connects while it sends its credentials without TLS (see `southSendsCredentialsInClear`) */
+export const CONNECTOR_IN_CLEAR_WARNING =
+  'Connected without TLS with credentials: they cross the network in clear. Use a URL with TLS (https://, mqtts://, ' +
+  'wss://, or the https protocol), unless the network between OIBus and the server is trusted';

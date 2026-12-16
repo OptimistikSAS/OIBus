@@ -30,6 +30,8 @@ import {
   SouthItemGroupCommandDTO
 } from '@oibus/shared/api/south-connector.model';
 import { OIBusSouthType, SouthConnectorManifest, SouthType } from '@oibus/shared/connector/south-manifest.model';
+import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
+import { southSendsCredentialsInClear } from '@oibus/shared/domain/clear-text-credentials.model';
 import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 import { CertificateService } from '../../services/certificate.service';
@@ -246,6 +248,17 @@ export class EditSouthComponent implements DismissibleEditor {
     this.formEvent,
     this.choosesConnector
   );
+  /**
+   * Whether the settings of the form send credentials without TLS (see `southSendsCredentialsInClear`): only a warning, the network may be
+   * trusted. A secret left empty while editing, which keeps the saved one, is not counted: the page of the connector
+   * tells it from the saved settings.
+   */
+  readonly sendsCredentialsInClear = computed(() => {
+    this.formEvent();
+    const manifest = this.manifest();
+    const form = this.form();
+    return !!manifest && !!form && southSendsCredentialsInClear(manifest.id, extractFormValue(form.value.settings) as SouthSettings);
+  });
   /** A new connector is saved from the last step, an edited one from any step */
   readonly canSave = computed(() => this.mode() === 'edit' || this.steps.isLast());
 

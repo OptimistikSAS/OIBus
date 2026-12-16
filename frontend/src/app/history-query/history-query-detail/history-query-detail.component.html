@@ -143,6 +143,11 @@
               (review)="reviewServerIdentity('south', $event)"
             />
           }
+          <oi-connector-security-warnings
+            class="d-block mt-3"
+            [connector]="{ type: 'history-query', id: historyQuery.id, side: 'south' }"
+            [active]="historyQuery.status === 'RUNNING'"
+          />
         </section>
         <!-- Items -->
         <section class="oi-panel oi-south-items" id="history-query-items" oiSectionAnchor="items">
@@ -264,6 +269,11 @@
               (review)="reviewServerIdentity('north', $event)"
             />
           }
+          <oi-connector-security-warnings
+            class="d-block mt-3"
+            [connector]="{ type: 'history-query', id: historyQuery.id, side: 'north' }"
+            [active]="historyQuery.status === 'RUNNING'"
+          />
         </section>
         <!-- Cache -->
         <section class="oi-panel">

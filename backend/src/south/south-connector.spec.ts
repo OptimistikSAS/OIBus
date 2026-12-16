@@ -9,6 +9,7 @@ import type {
   SouthFolderScannerItemSettings,
   SouthFolderScannerSettings,
   SouthItemSettings,
+  SouthMQTTSettings,
   SouthMSSQLItemSettings,
   SouthMSSQLSettings,
   SouthOPCUAItemSettings,
@@ -21,6 +22,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity, SouthItemGroupEnti
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type CertificateService from '../service/certificate.service';
 import type * as Utils from '../service/utils';
+import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
 import nodeOpcuaMock from '../tests/__mocks__/node-opcua.mock';
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
@@ -203,6 +205,26 @@ describe('SouthConnector', () => {
       south.trigger(testData.scanMode.list[1]);
       assert.strictEqual(runTaskMock.mock.calls.length, 1);
       assert.deepStrictEqual(south.connectorConfiguration, testData.south.list[0]);
+    });
+
+    it('should warn when it connects while it sends its credentials without TLS', async () => {
+      const mqtt: SouthMQTTSettings = {
+        url: 'mqtt://broker:1883',
+        qos: '1',
+        authentication: { type: 'basic', username: 'user', password: 'encrypted' },
+        certificateValidation: 'standard',
+        reconnectPeriod: 1000,
+        connectTimeout: 1000,
+        maxNumberOfMessages: 1000,
+        flushMessageTimeout: 1000
+      };
+      // the folder scanner sends no credential
+      const logged = () => logger.warn.mock.calls.some(call => call.arguments[0] === CONNECTOR_IN_CLEAR_WARNING);
+      assert.ok(!logged());
+      south['connector'] = { ...south['connector'], type: 'mqtt', settings: mqtt as unknown as SouthFolderScannerSettings };
+
+      await south.connect();
+      assert.ok(logged());
     });
 
     it('should queue and run a Configuration Workflow run, resolving with what run() returns', async () => {

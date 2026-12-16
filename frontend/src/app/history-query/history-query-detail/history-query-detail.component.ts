@@ -36,6 +36,7 @@ import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/aud
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
 import { ConnectorMetricsHistoryComponent } from '../../shared/chart/connector-metrics-history.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
+import { ConnectorSecurityWarningsComponent } from '../../shared/connector-security-warnings/connector-security-warnings.component';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
 import { ExploreButtonComponent } from '../../shared/explore-button/explore-button.component';
@@ -74,6 +75,7 @@ import { HistoryMetricsComponent } from './history-metrics/history-metrics.compo
 @Component({
   selector: 'oi-history-query-detail',
   imports: [
+    ConnectorSecurityWarningsComponent,
     CachingSummaryComponent,
     SectionAnchorDirective,
     SectionLinkComponent,

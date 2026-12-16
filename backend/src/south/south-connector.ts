@@ -8,6 +8,7 @@ import type { OIBusContent, OIBusFileContent, OIBusRecord, OIBusRecordListConten
 import type { Instant, Interval } from '../../shared/model/common/types';
 import { IOT_FAMILY_SOUTH_TYPES, SOUTH_SINGLE_ITEMS } from '../../shared/model/connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import { southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import type { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 import type {
@@ -112,6 +113,7 @@ import type SouthCacheRepository from '../repository/cache/south-cache.repositor
 import type { SouthCacheEntry } from '../repository/cache/south-cache.repository';
 import { loggerService } from '../service/logger/logger.service';
 import { getItemCachingSettings, shouldCacheValue } from '../service/south-caching-strategy.service';
+import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
 
 /**
  * Base class for every South connector.
@@ -376,6 +378,9 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * subscription bookkeeping and the `'connected'` event are kept in sync.
    */
   connect(): Promise<void> {
+    if (southSendsCredentialsInClear(this.connector.type, this.connector.settings)) {
+      this.logger.warn(CONNECTOR_IN_CLEAR_WARNING);
+    }
     this.subscribedItems = [];
     this.metricsEvent.emit('connect', {
       lastConnection: DateTime.now().toUTC().toISO()!

@@ -1145,6 +1145,8 @@ export interface OIBusConnectionTestResult {
  *   not authenticated
  * - `opcua-deprecated-policy`: an OPC UA connector uses a security policy deprecated by the OPC Foundation (Basic256 or
  *   Basic128Rsa15: SHA-1, RSA PKCS#1 v1.5)
+ * - `clear-text-credentials`: a connector sends its credentials without TLS (see `southSendsCredentialsInClear`), so they
+ *   cross the network in clear
  */
 export const SECURITY_WARNINGS = [
   'web-server-http',
@@ -1154,7 +1156,8 @@ export const SECURITY_WARNINGS = [
   'oianalytics-http',
   'loki-http',
   'opcua-security-none',
-  'opcua-deprecated-policy'
+  'opcua-deprecated-policy',
+  'clear-text-credentials'
 ] as const;
 /**
  * A security warning of the engine.

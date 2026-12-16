@@ -113,6 +113,11 @@
                 (review)="reviewServerIdentity($event)"
               />
             }
+            <oi-connector-security-warnings
+              class="d-block mt-3"
+              [connector]="{ type: 'north', id: northConnector.id, side: null }"
+              [active]="northConnector.enabled"
+            />
           </section>
           <!-- Cache -->
           <section class="oi-panel">

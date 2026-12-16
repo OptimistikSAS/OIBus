@@ -75,6 +75,13 @@ Créez un jeton ou un utilisateur dédié en lecture seule pour OIBus. Sur Influ
 privilège `READ` sur la base de données cible ; sur v2/v3, limitez la portée du jeton au bucket ou à la base de données spécifique.
 :::
 
+:::caution Identifiants en clair
+Le protocole `http` de la version 1, celui par défaut, et une URL `http://` en versions 2 et 3 laissent circuler en clair
+sur le réseau le nom d'utilisateur, le mot de passe ou le jeton : sélectionnez `https`, ou utilisez une URL `https://`,
+sauf si le réseau entre OIBus et InfluxDB est de confiance. OIBus en avertit, sans refuser les paramètres (voir
+[identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ## Paramètres des éléments {#item-settings}
 
 Chaque élément représente une requête exécutée contre le serveur InfluxDB à chaque cycle de scan. Les éléments ont

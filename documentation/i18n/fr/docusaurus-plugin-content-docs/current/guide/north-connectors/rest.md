@@ -54,6 +54,12 @@ OIBus peut transmettre :
 | **Valeur API**        | Valeur de la clé API, utilisée avec l'authentification par clé API (laissez vide lors de la modification pour conserver la valeur existante).                                  | `••••••••`                                                                      |
 | **Ajouter à**         | Où joindre la clé API : `En-tête` ou `Paramètres de requête`. Requis pour Clé API.                                                                                             | `En-tête`                                                                       |
 
+:::caution Identifiants en clair
+Sur un hôte `http://`, les identifiants, le jeton ou la clé d'API circulent en clair sur le réseau : utilisez un hôte
+`https://`, sauf si le réseau entre OIBus et le serveur est de confiance. OIBus en avertit, sans refuser les paramètres
+(voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ### Configuration du proxy {#proxy-configuration}
 
 Si votre infrastructure réseau exige que les requêtes passent par un serveur proxy pour atteindre l'API REST cible,

@@ -50,6 +50,12 @@ OIBus can transmit:
 | **API value**    | Value of the API key, used with API key authentication (leave blank when editing to keep the existing value).                                  | `••••••••`                                                     |
 | **Add to**       | Where to attach the API key: `Header` or `Query parameters`. Required for API key.                                                             | `Header`                                                       |
 
+:::caution Credentials in clear
+On an `http://` host, the credentials, the token or the API key cross the network in clear: use an `https://` host,
+unless the network between OIBus and the server is trusted. OIBus warns about it, without refusing the settings (see
+[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ### Proxy Configuration {#proxy-configuration}
 
 If your network infrastructure requires requests to pass through a proxy server to reach the target REST API, enable

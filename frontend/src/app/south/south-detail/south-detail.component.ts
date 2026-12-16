@@ -69,6 +69,7 @@ function sortValue(item: SouthConnectorItemDTO, column: string): string | number
 
 import { PresentedServerIdentity, ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
+import { ConnectorSecurityWarningsComponent } from '../../shared/connector-security-warnings/connector-security-warnings.component';
 import { builtInSortValue, ItemSelection, itemTableParams } from '../../shared/item-table/item-table';
 import { ItemTableComponent } from '../../shared/item-table/item-table.component';
 import { ITEM_TABLE_TEMPLATES } from '../../shared/item-table/item-table-templates';
@@ -91,6 +92,7 @@ const ITEM_PARAMS = {
 @Component({
   selector: 'oi-south-detail',
   imports: [
+    ConnectorSecurityWarningsComponent,
     SectionAnchorDirective,
     SectionLinkComponent,
     TranslateDirective,

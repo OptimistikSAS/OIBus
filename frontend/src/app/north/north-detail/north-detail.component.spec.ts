@@ -129,6 +129,17 @@ describe('NorthDetailComponent', () => {
       })
     );
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
+    engineService.getSecurityWarnings.mockReturnValue(
+      of([
+        {
+          warning: 'clear-text-credentials',
+          certificateId: null,
+          certificateName: null,
+          connector: { type: 'north', id: 'northId1', name: 'North 1', side: null },
+          ignored: true
+        }
+      ])
+    );
 
     northConnector = structuredClone(testData.north.list[0]);
     northConnectorService.findById.mockReturnValue(of(northConnector));
@@ -188,6 +199,10 @@ describe('NorthDetailComponent', () => {
     await expect.element(tester.dataSources).toHaveLength(1);
     await expect.element(tester.metrics).toBeInTheDocument();
     await expect.element(tester.stopButton).toBeInTheDocument();
+    // its security warnings, even ignored on the home page
+    await expect
+      .element(tester.root.getByCss('oi-connector-security-warnings'))
+      .toMatchTextContent(/^This connector sends its credentials without TLS/);
   });
 
   test('should poll the north connector metrics', async () => {
