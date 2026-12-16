@@ -206,7 +206,9 @@ const manifest: NorthConnectorManifest = {
         translationKey: 'configuration.oibus.manifest.north.opcua.certificate-id',
         purpose: 'client-authentication',
         keyTypes: ['rsa'],
-        validators: [],
+        // required with the security modes Sign and Sign and encrypt (its enabling condition): the certificate generated in
+        // memory without one changes at each start, and the server would no longer trust it
+        validators: [{ type: 'REQUIRED', arguments: [] }],
         displayProperties: {
           row: 2,
           columns: 3,
