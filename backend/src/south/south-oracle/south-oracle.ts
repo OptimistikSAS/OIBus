@@ -40,6 +40,10 @@ import { ORACLE_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
 import { withOracleTlsTrust } from './oracle-tls';
 
+// The codes of the errors of a server not reached: the host or the port to check
+const UNREACHABLE_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH'];
+// What to check when the TLS connection fails for another reason than the certificate of the server
+const TCPS_PORT_HINT = 'Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off.';
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
 // Seconds the connections still in use are left to finish when the pool closes
@@ -62,6 +66,8 @@ export default class SouthOracle
   // their own connection.
   private pool: Promise<oracledb.Pool> | null = null;
   private poolEnabled = false;
+  // Whether the logs tell that the validation of the connector does not apply in thick mode
+  private thickModeTlsWarned = false;
 
   private readonly certificateService: CertificateService;
   /** The validation of the certificate of the server, with TLS (`sslMode`) in thin mode (see `TlsServerTrust`) */
@@ -118,8 +124,21 @@ export default class SouthOracle
     }
   }
 
+  /** The identity the server presents, read before connecting: its errors tell what to check, as the connection's do */
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await this.tlsServerTrust.retrieveServerIdentity();
+    try {
+      return await this.tlsServerTrust.retrieveServerIdentity();
+    } catch (error: unknown) {
+      const code = (error as { code?: unknown }).code;
+      if (typeof code === 'string' && UNREACHABLE_ERROR_CODES.includes(code)) {
+        throw new Error(`Please check host and port. ${getErrorMessage(error)}`, { cause: error });
+      }
+      // the server did not complete the TLS handshake: a listener without TCPS on this port
+      if (code === 'ECONNRESET' || code === 'EPROTO' || (typeof code === 'string' && code.startsWith('ERR_SSL_'))) {
+        throw new Error(`${TCPS_PORT_HINT} ${getErrorMessage(error)}`, { cause: error });
+      }
+      throw error;
+    }
   }
 
   /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
@@ -141,7 +160,19 @@ export default class SouthOracle
    */
   private async openWithTrust<T>(open: () => Promise<T>): Promise<T> {
     const settings = this.connector.settings.connectionSettings;
-    return settings.sslMode ? await withOracleTlsTrust(this.tlsServerTrust.tls(), settings.host, open) : await open();
+    if (!settings.sslMode) {
+      return await open();
+    }
+    if (!oracledb.thin) {
+      if (!this.thickModeTlsWarned) {
+        this.thickModeTlsWarned = true;
+        this.logger.warn(
+          'In thick mode, the Oracle Client validates the certificate of the server with its own wallet: the server certificate validation of the connector does not apply'
+        );
+      }
+      return await open();
+    }
+    return await withOracleTlsTrust(this.tlsServerTrust.tls(), settings.host, open);
   }
 
   /** `openWithTrust`, its errors being the errors of a connection (see `toConnectionError`) */
@@ -254,9 +285,7 @@ export default class SouthOracle
 
         // the TLS connection failed for another reason than the certificate: the port of the listener does not accept TCPS
         case 'NJS-506':
-          throw new Error(
-            `Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off. ${getErrorMessage(error)}`
-          );
+          throw new Error(`${TCPS_PORT_HINT} ${getErrorMessage(error)}`);
 
         case 'ORA-01017':
           throw new Error(`Please check username and password. ${getErrorMessage(error)}`);
