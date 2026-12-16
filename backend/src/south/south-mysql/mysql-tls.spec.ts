@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 
+import { Connection } from 'mysql2';
 import mysql from 'mysql2/promise';
 
 import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
@@ -82,6 +83,39 @@ describe('MySQL TLS', () => {
   it('should refuse a certificate the public authorities did not issue with the standard validation', async () => {
     assert.strictEqual(await connect(toTlsTrust(null, NO_REVOCATION)), 'certificate refused');
     assert.strictEqual(await connect(REFUSE_EVERY_CERTIFICATE), 'certificate refused');
+  });
+
+  it('should validate the certificates of the connections of a pool', async () => {
+    const connectThroughPool = async (trust: TlsTrust): Promise<string> => {
+      server.state.securedData = null;
+      const pool = mysql.createPool({
+        host: '127.0.0.1',
+        port: server.port,
+        user: 'oibus',
+        password: 'secret',
+        connectTimeout: 2000,
+        ssl: toMySQLSslOptions(trust, '127.0.0.1')
+      });
+      try {
+        await pool.getConnection();
+        return 'connected';
+      } catch (error: unknown) {
+        return server.state.securedData ? 'credentials sent' : isCertificateError(error) ? 'certificate refused' : (error as Error).message;
+      } finally {
+        await pool.end();
+      }
+    };
+
+    assert.strictEqual(await connectThroughPool(toTlsTrust(issued.certificate, NO_REVOCATION)), 'credentials sent');
+    assert.strictEqual(await connectThroughPool(toTlsTrust(other.certificate, NO_REVOCATION)), 'certificate refused');
+  });
+
+  it('should refuse to connect when mysql2 no longer starts TLS through the completed startTLS', t => {
+    const completed: unknown = Reflect.get(Connection.prototype, 'startTLS');
+    t.after(() => Reflect.set(Connection.prototype, 'startTLS', completed));
+    Reflect.set(Connection.prototype, 'startTLS', () => undefined);
+
+    assert.throws(() => toMySQLSslOptions(toTlsTrust(null, NO_REVOCATION), 'h'), /mysql2 no longer starts TLS as OIBus expects/);
   });
 
   it('should give mysql2 the closest options of its own', () => {

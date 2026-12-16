@@ -14,7 +14,8 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
-import type { TlsTrust } from '../../service/utils-tls';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
+import { TLS_NOT_ACCEPTED_ERROR_CODE, type TlsTrust } from '../../service/utils-tls';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
@@ -843,6 +844,24 @@ describe('SouthMySQL', () => {
       );
       assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
       await south.disconnect();
+    });
+
+    it('should tell what to check when the certificate of the server cannot be read', async () => {
+      const south = build({ sslMode: true });
+      const failWith = (code: string, message: string) =>
+        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => {
+          throw Object.assign(new Error(message), { code });
+        });
+
+      failWith('ECONNREFUSED', 'connect ECONNREFUSED');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'Please check host and port. connect ECONNREFUSED' });
+      failWith(TLS_NOT_ACCEPTED_ERROR_CODE, 'The server h:3306 does not accept TLS connections');
+      await assert.rejects(south.retrieveServerIdentity(), {
+        message:
+          'The server does not accept TLS connections: enable TLS on the server, or turn SSL off. The server h:3306 does not accept TLS connections'
+      });
+      failWith(SERVER_REVOKED_ERROR_CODE, 'revoked');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'revoked', code: SERVER_REVOKED_ERROR_CODE });
     });
 
     it('should read the certificate of the server after its greeting', () => {

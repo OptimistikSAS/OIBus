@@ -210,6 +210,9 @@ export type TlsStartProtocol = 'postgresql' | 'ftp' | 'mysql';
 /** The SSL request of the PostgreSQL protocol: its length, then its code */
 const POSTGRESQL_SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
 
+/** The code of the error of a server which does not accept TLS connections, read before the TLS handshake */
+export const TLS_NOT_ACCEPTED_ERROR_CODE = 'ERR_OIBUS_TLS_NOT_ACCEPTED';
+
 /** The capability of a MySQL server or client to switch to TLS (`CLIENT_SSL`) */
 const MYSQL_CLIENT_SSL = 0x0800;
 
@@ -386,6 +389,7 @@ const requestMySQLTls = (socket: net.Socket, host: string, port: number, waitMs:
       clearTimeout(timeout);
       socket.removeListener('data', read);
       socket.removeListener('error', fail);
+      socket.removeListener('close', closed);
       if (error) {
         socket.destroy();
         reject(error);
@@ -408,8 +412,10 @@ const requestMySQLTls = (socket: net.Socket, host: string, port: number, waitMs:
       done(readMySQLGreeting(greeting, host, port));
     };
     const fail = (error: Error) => done(error);
+    const closed = () => done(new Error(`The server ${host}:${port} closed the connection before greeting the client`));
     socket.on('data', read);
     socket.once('error', fail);
+    socket.once('close', closed);
   });
 
 /** Whether the greeting of a MySQL server (the payload of its first packet) tells it accepts TLS: the error to report if not */
@@ -427,7 +433,7 @@ const readMySQLGreeting = (greeting: Buffer, host: string, port: number): Error 
     return new Error(`The server ${host}:${port} is not a MySQL or MariaDB server`);
   }
   if ((greeting.readUInt16LE(capabilitiesOffset) & MYSQL_CLIENT_SSL) === 0) {
-    return new Error(`The server ${host}:${port} does not accept TLS connections`);
+    return Object.assign(new Error(`The server ${host}:${port} does not accept TLS connections`), { code: TLS_NOT_ACCEPTED_ERROR_CODE });
   }
   return null;
 };
