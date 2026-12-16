@@ -28,6 +28,9 @@ import type { SouthDirectQuery } from '../south-interface';
 
 // The timeout of basic-ftp, given to the probe reading the certificate of the server, in ms
 const CONNECTION_TIMEOUT = 30_000;
+// The anonymous login of a connector without authentication (the defaults of basic-ftp)
+const ANONYMOUS_USER = 'anonymous';
+const ANONYMOUS_PASSWORD = 'guest';
 
 /**
  * Class SouthFTP - Retrieve files from a remote FTP instance, over plain FTP or FTPS: TLS negotiated on the connection
@@ -94,12 +97,23 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
   }
 
-  /** Opens the connection of this client to the server, the error telling how to trust a certificate refused */
+  /**
+   * Opens the connection of this client to the server, the error telling how to trust a certificate refused, or which port
+   * the encryption usually uses when the connection failed on the port of the other one
+   */
   private async access(client: FTPClient): Promise<void> {
     try {
       await client.access(this.createConnectionOptions());
     } catch (error: unknown) {
-      throw await this.toConnectionError(error);
+      const connectionError = await this.toConnectionError(error);
+      const { encryption, port } = this.connector.settings;
+      if (connectionError === error && encryption === 'implicit' && port === 21) {
+        throw new Error(`${getErrorMessage(error)}. Implicit FTPS servers usually listen on port 990, not 21`);
+      }
+      if (connectionError === error && encryption === 'explicit' && port === 990) {
+        throw new Error(`${getErrorMessage(error)}. Port 990 is usually the port of implicit FTPS, explicit FTPS using port 21`);
+      }
+      throw connectionError;
     }
   }
 
@@ -166,7 +180,10 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         items: [
           { key: 'Host', value: `${this.connector.settings.host}:${this.connector.settings.port}` },
           { key: 'Encryption', value: this.describeEncryption(client) },
-          { key: 'Username', value: this.connector.settings.username || '' }
+          {
+            key: 'Username',
+            value: this.connector.settings.authentication === 'none' ? ANONYMOUS_USER : this.connector.settings.username || ''
+          }
         ]
       };
     } catch (error: unknown) {
@@ -270,12 +287,36 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       if (fileInfo.isDirectory && item.settings.recursive) {
         const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
         files.push(...subFiles);
-      } else if (fileInfo.isFile && this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
-        fileInfo.name = entryRelative;
-        files.push(fileInfo);
+      } else if (fileInfo.isFile) {
+        await this.readModifiedAt(client, `${dirPath}/${fileInfo.name}`, fileInfo, item);
+        if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
+          fileInfo.name = entryRelative;
+          files.push(fileInfo);
+        }
       }
     }
     return files;
+  }
+
+  /**
+   * Asks the server the modification time of a file matching the regex of the item when its listing does not tell it:
+   * basic-ftp only reads it from an MLSD listing, which many servers (vsftpd...) do not offer, and the age of a file without
+   * one never reaches the minimum age. MDTM gives it in UTC, to the second. Left unknown when the server does not answer it.
+   */
+  private async readModifiedAt(
+    client: FTPClient,
+    filePath: string,
+    fileInfo: FileInfo,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>
+  ): Promise<void> {
+    if (fileInfo.modifiedAt || !fileInfo.name.match(item.settings.regex)) {
+      return;
+    }
+    try {
+      fileInfo.modifiedAt = await client.lastMod(filePath);
+    } catch (error: unknown) {
+      this.logger.debug(`Modification time of "${filePath}" unknown: ${getErrorMessage(error)}`);
+    }
   }
 
   /**
@@ -397,6 +438,11 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       return await this.listFilesRecursively(client, item.settings.remoteFolder, item, filesPreserved);
     }
     const fileList = await client.list(item.settings.remoteFolder);
+    for (const fileInfo of fileList) {
+      if (!fileInfo.isDirectory) {
+        await this.readModifiedAt(client, `${item.settings.remoteFolder}/${fileInfo.name}`, fileInfo, item);
+      }
+    }
     return fileList.filter(fileInfo => this.checkCondition(item, fileInfo, filesPreserved));
   }
 
@@ -456,13 +502,12 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
    * data connections, resuming the TLS session of the control connection.
    */
   createConnectionOptions(): AccessOptions {
-    const { host, port, username, password, encryption } = this.connector.settings;
-    const options: AccessOptions = {
-      host,
-      port,
-      user: username || '',
-      password: password ? encryptionService.decryptText(password) : ''
-    };
+    const { host, port, authentication, username, password, encryption } = this.connector.settings;
+    // without authentication, the anonymous login (basic-ftp only applies it when given no user at all)
+    const options: AccessOptions =
+      authentication === 'none'
+        ? { host, port, user: ANONYMOUS_USER, password: ANONYMOUS_PASSWORD }
+        : { host, port, user: username || '', password: password ? encryptionService.decryptText(password) : '' };
     switch (encryption) {
       case 'explicit':
         // a copy: basic-ftp adds the host to the options it is given

@@ -295,10 +295,10 @@ const requestFTPTls = (socket: net.Socket, host: string, port: number, waitMs: n
   new Promise((resolve, reject) => {
     let received = '';
     let welcomed = false;
-    const timeout = setTimeout(() => {
-      socket.destroy();
-      reject(new Error(`Connection timeout: ${host}:${port} did not answer the AUTH TLS command after ${timeoutMs} ms`));
-    }, waitMs);
+    const timeout = setTimeout(
+      () => settle(new Error(`Connection timeout: ${host}:${port} did not answer the AUTH TLS command after ${timeoutMs} ms`)),
+      waitMs
+    );
     const settle = (error: Error | null) => {
       clearTimeout(timeout);
       socket.removeListener('data', read);
