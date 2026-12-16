@@ -171,7 +171,21 @@ export default class SouthMSSQL
       // the server name of a named instance (`host\instance`), as tedious connects to it
       const hostname = settings.host.split('\\')[0];
       config.beforeConnect = connection => {
-        connection.on('secure', (socket: tls.TLSSocket) => checkServerCertificate(socket, hostname, trust));
+        let checked = false;
+        connection.on('secure', (socket: tls.TLSSocket) => {
+          checked = true;
+          checkServerCertificate(socket, connectedServerName(connection, hostname), trust);
+        });
+        // tedious accepts any certificate (`trustServerCertificate`): a version no longer reporting its TLS connection
+        // (`secure`) connects without the certificate checked, never used then
+        connection.once('connect', (error?: Error) => {
+          if (!error && !checked) {
+            this.logger.error(
+              'MSSQL connection closed: its TLS connection was not reported, the certificate of the server was not checked'
+            );
+            connection.close();
+          }
+        });
       };
     }
     if (settings.domain) {
@@ -218,25 +232,30 @@ export default class SouthMSSQL
       }
       try {
         return await fn(pool);
+      } catch (error: unknown) {
+        throw await this.toConnectionError(error);
       } finally {
         await pool.close();
       }
     }
     if (!this.pool) {
-      const pool = this.connectPool();
+      // The error of its connection is read once, whatever the queries waiting for it (see toConnectionError)
+      const pool = this.connectPool().catch(async (error: unknown) => {
+        throw await this.toConnectionError(error);
+      });
       this.pool = pool;
       // Connected again by the next query
       pool.catch(() => {
         if (this.pool === pool) this.pool = null;
       });
     }
-    let pool: ConnectionPool;
+    const pool = await this.pool;
     try {
-      pool = await this.pool;
+      return await fn(pool);
     } catch (error: unknown) {
+      // a connection the pool opens later fails as a query does
       throw await this.toConnectionError(error);
     }
-    return fn(pool);
   }
 
   private connectPool(): Promise<ConnectionPool> {
@@ -524,6 +543,16 @@ export default class SouthMSSQL
     });
   }
 }
+
+/**
+ * The server tedious connected to, whose certificate is checked: the one SQL Server routed the connection to (Azure SQL
+ * redirection, read-only routing of an availability group), as tedious validates it, or the host of the settings
+ */
+const connectedServerName = (connection: object, hostname: string): string => {
+  const routingData: unknown = Reflect.get(connection, 'routingData');
+  const server: unknown = routingData && typeof routingData === 'object' ? Reflect.get(routingData, 'server') : undefined;
+  return typeof server === 'string' && server ? server : hostname;
+};
 
 /**
  * The error Node.js reports when only the host name does not match the certificate: the certificate itself validated (Node.js
