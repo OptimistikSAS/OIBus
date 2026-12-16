@@ -825,6 +825,56 @@ describe('SouthFTP', () => {
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments[3], [item]);
     });
 
+    it('should ask the server the modification time of the files matching the regex when the listing does not tell it', async () => {
+      const modifiedAt = new Date(DateTime.now().minus({ days: 3 }).toMillis());
+      const withoutTime = createFileInfo('test.csv', { modifiedAt: undefined });
+      const withTime = createFileInfo('other.csv');
+      const notMatching = createFileInfo('test.xml', { modifiedAt: undefined });
+      const folder = createFileInfo('archive', { type: FileType.Directory, modifiedAt: undefined });
+      ftpClient.list.mock.mockImplementation(async () => [withoutTime, withTime, notMatching, folder]);
+      ftpClient.lastMod.mock.mockImplementation(async () => modifiedAt);
+
+      const files = await south.listFiles(configuration.items[0], []); // regex: '.*.csv'
+
+      assert.deepStrictEqual(
+        ftpClient.lastMod.mock.calls.map(call => call.arguments[0]),
+        ['input/test.csv']
+      );
+      assert.deepStrictEqual(files, [withoutTime, withTime]);
+      assert.strictEqual(withoutTime.modifiedAt, modifiedAt);
+      assert.strictEqual(utilsExports.checkAge.mock.calls[0].arguments[2], modifiedAt.getTime());
+    });
+
+    it('should keep the modification time unknown when the server does not answer MDTM', async () => {
+      const withoutTime = createFileInfo('test.csv', { modifiedAt: undefined });
+      ftpClient.list.mock.mockImplementation(async () => [withoutTime]);
+      ftpClient.lastMod.mock.mockImplementation(async () => {
+        throw new Error('502 Command not implemented');
+      });
+
+      await south.listFiles(configuration.items[0], []);
+
+      assert.strictEqual(withoutTime.modifiedAt, undefined);
+      assert.ok(logIncludes(logger.debug, 'Modification time of "input/test.csv" unknown: 502 Command not implemented'));
+    });
+
+    it('should ask the server the modification time of the files of the sub-folders', async () => {
+      const southRecursive = await startSouthWith({}, { recursive: true });
+      const modifiedAt = new Date(DateTime.now().minus({ days: 3 }).toMillis());
+      const dirEntry = createFileInfo('subdir', { type: FileType.Directory, modifiedAt: undefined });
+      const fileInSubdir = createFileInfo('file.csv', { modifiedAt: undefined });
+      ftpClient.list.mock.mockImplementation(async (remotePath?: string) => (remotePath === 'input' ? [dirEntry] : [fileInSubdir]));
+      ftpClient.lastMod.mock.mockImplementation(async () => modifiedAt);
+
+      const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], []);
+
+      assert.deepStrictEqual(
+        ftpClient.lastMod.mock.calls.map(call => call.arguments[0]),
+        ['input/subdir/file.csv']
+      );
+      assert.strictEqual(result[0].modifiedAt, modifiedAt);
+    });
+
     it('should list files recursively when recursive is true', async () => {
       const southRecursive = await startSouthWith({}, { recursive: true });
       const dirEntry = createFileInfo('subdir', { type: FileType.Directory });
@@ -1018,6 +1068,22 @@ describe('SouthFTP', () => {
       await assert.rejects(south.getFile(createFileInfo('test.csv'), configuration.items[0], []), new Error('Download failed'));
     });
 
+    it('should log in anonymously without authentication, whatever username is saved', async () => {
+      const anonymous = createSouth(buildConfiguration({ authentication: 'none', username: 'saved', password: 'secret' }));
+
+      const result = await anonymous.testConnection();
+
+      assert.deepStrictEqual(ftpClient.access.mock.calls.at(-1)!.arguments[0], {
+        host: '127.0.0.1',
+        port: 21,
+        user: 'anonymous',
+        password: 'guest',
+        secure: false
+      });
+      assert.deepStrictEqual(result.items.at(-1), { key: 'Username', value: 'anonymous' });
+      assert.ok(!decryptText.mock.calls.some(call => call.arguments[0] === 'secret'));
+    });
+
     it('should handle empty username and password', async () => {
       const southWithoutCredentials = createSouth(buildConfiguration({ username: '', password: '' }));
 
@@ -1193,6 +1259,27 @@ describe('SouthFTP', () => {
       assert.ok(logIncludes(logger.error, 'which is not trusted: test the connection to review its identity'));
       assert.notStrictEqual(ftps['reconnectTimeout'], null);
       await ftps.disconnect();
+    });
+
+    it('should tell the usual port of the encryption when the connection fails on the port of the other one', async () => {
+      ftpClient.access.mock.mockImplementation(async () => {
+        throw new Error('read ECONNRESET');
+      });
+
+      await assert.rejects(
+        createSouth(buildConfiguration({ encryption: 'implicit', port: 21 })).testConnection(),
+        new Error('Access error on "127.0.0.1:21": read ECONNRESET. Implicit FTPS servers usually listen on port 990, not 21')
+      );
+      await assert.rejects(
+        createSouth(buildConfiguration({ encryption: 'explicit', port: 990 })).testConnection(),
+        new Error(
+          'Access error on "127.0.0.1:990": read ECONNRESET. Port 990 is usually the port of implicit FTPS, explicit FTPS using port 21'
+        )
+      );
+      await assert.rejects(
+        createSouth(buildConfiguration({ encryption: 'implicit', port: 990 })).testConnection(),
+        new Error('Access error on "127.0.0.1:990": read ECONNRESET')
+      );
     });
 
     it('should tell the version of TLS negotiated in the connection test', async () => {

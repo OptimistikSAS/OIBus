@@ -192,6 +192,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **S7**: the connect and request timeouts are applied, with a new S7comm client.
 - **Files**: a file bigger than the maximum size no longer stalls the Folder Scanner, FTP and SFTP South connectors,
   and the preserved files of a recursive SFTP scan are tracked by their relative path.
+- **FTP**: the files of a server listing them without their modification time (no MLSD, such as vsftpd) are retrieved,
+  OIBus asking it to the server (MDTM) instead of waiting for them forever, and the connector without authentication
+  logs in anonymously.
 - **North cache**: content that cannot be read is kept in the error folder instead of being deleted.
 - **CSV**: a non-breaking space is no longer used as a delimiter, and a file using another delimiter is detected when
   importing items.
