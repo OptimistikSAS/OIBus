@@ -917,6 +917,42 @@ describe('SouthOracle', () => {
       await south.disconnect();
     });
 
+    it('should tell what to check when the certificate of the server cannot be read', async () => {
+      const south = build({ sslMode: true });
+      const failWith = (code: string, message: string) =>
+        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => {
+          throw Object.assign(new Error(message), { code });
+        });
+
+      failWith('ECONNREFUSED', 'connect ECONNREFUSED');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'Please check host and port. connect ECONNREFUSED' });
+      for (const code of ['ECONNRESET', 'EPROTO', 'ERR_SSL_WRONG_VERSION_NUMBER']) {
+        failWith(code, 'no handshake');
+        await assert.rejects(south.retrieveServerIdentity(), {
+          message: 'Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off. no handshake'
+        });
+      }
+      failWith(SERVER_REVOKED_ERROR_CODE, 'revoked');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'revoked', code: SERVER_REVOKED_ERROR_CODE });
+    });
+
+    it('should tell once that the validation of the connector does not apply in thick mode', async () => {
+      oracledbExports.thin = false;
+      const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
+
+      await south.queryData(items[1], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z');
+      await south.queryData(items[1], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z');
+
+      assert.strictEqual(oracleTlsExports.withOracleTlsTrust.mock.calls.length, 0);
+      assert.strictEqual(certificateService.getTrustedCertificate.mock.calls.length, 0);
+      assert.deepStrictEqual(
+        logger.warn.mock.calls.map(call => call.arguments[0]),
+        [
+          'In thick mode, the Oracle Client validates the certificate of the server with its own wallet: the server certificate validation of the connector does not apply'
+        ]
+      );
+    });
+
     it('should read the certificate of the server with TCPS, in thin mode only', () => {
       assert.deepStrictEqual(build({ sslMode: true, host: '::1', port: 2484 })['tlsServerTrust']['getProbeTarget'](), {
         url: 'tcps://[::1]:2484',

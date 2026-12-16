@@ -9,7 +9,9 @@ import oracledb from 'oracledb';
 import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
 import { isCertificateError, REFUSE_EVERY_CERTIFICATE, type TlsTrust, toTlsTrust } from '../../service/utils-tls';
 import { createTestCertificate, type TestCertificate } from '../../tests/utils/certificate-utils';
-import { withOracleTlsTrust } from './oracle-tls';
+import { toTransportTrust, withOracleTlsTrust } from './oracle-tls';
+
+const nodeRequire = require;
 
 /** The store revoking these certificates */
 const revoking = (...revoked: Array<TestCertificate>): RevocationSource => ({
@@ -123,6 +125,34 @@ describe('Oracle TLS', () => {
     } finally {
       await refusing.close(0);
     }
+  });
+
+  it('should validate the certificate of a server a listener redirected to with its host name or the one of the listener', () => {
+    const presented = new crypto.X509Certificate(issued.certificate).toLegacyObject();
+    const trust = toTlsTrust(ca.certificate, NO_REVOCATION);
+
+    // issued for localhost
+    assert.strictEqual(toTransportTrust(trust, ['node1.example.com', 'localhost']).checkServerIdentity!('', presented), undefined);
+    assert.strictEqual(toTransportTrust(trust, ['localhost', 'scan.example.com']).checkServerIdentity!('', presented), undefined);
+    const refused = toTransportTrust(trust, ['node1.example.com', 'scan.example.com']).checkServerIdentity!('', presented);
+    assert.match(refused!.message, /node1\.example\.com/);
+    // revoked whatever the host
+    const revoked = toTransportTrust(toTlsTrust(ca.certificate, revoking(issued)), ['node1.example.com', 'localhost']);
+    assert.strictEqual((revoked.checkServerIdentity!('', presented) as NodeJS.ErrnoException).code, SERVER_REVOKED_ERROR_CODE);
+    // a single host: the trust as is
+    assert.strictEqual(toTransportTrust(trust, ['localhost']), trust);
+    assert.strictEqual(toTransportTrust(REFUSE_EVERY_CERTIFICATE, ['a', 'b']), REFUSE_EVERY_CERTIFICATE);
+  });
+
+  it('should refuse to connect when oracledb no longer opens its TLS connections through the completed tlsConnect', async t => {
+    const transport = nodeRequire('oracledb/lib/thin/sqlnet/ntTcp.js') as { prototype: object };
+    const completed: unknown = Reflect.get(transport.prototype, 'tlsConnect');
+    t.after(() => Reflect.set(transport.prototype, 'tlsConnect', completed));
+    Reflect.set(transport.prototype, 'tlsConnect', async () => undefined);
+    const open = t.mock.fn(async () => 'opened');
+
+    await assert.rejects(withOracleTlsTrust(toTlsTrust(null, NO_REVOCATION), 'localhost', open), /oracledb no longer opens its TLS/);
+    assert.strictEqual(open.mock.callCount(), 0);
   });
 
   it('should leave the validation of oracledb to the connections opened without the trust of a connector', async () => {
