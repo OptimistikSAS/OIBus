@@ -1,6 +1,7 @@
 /**
- * Returns a description of every string-select attribute of a manifest (or of any part of it) whose default value is
- * not one of its selectable values: the form would show an empty select, and the API would reject the default.
+ * Returns a description of every string-select attribute of a manifest (or of any part of it) whose default value, or a
+ * value it warns about, is not one of its selectable values: the form would show an empty select, and the API would reject
+ * the default, or the warning would never show.
  */
 export function findInvalidSelectDefaults(node: unknown, path = ''): Array<string> {
   if (Array.isArray(node)) {
@@ -9,13 +10,16 @@ export function findInvalidSelectDefaults(node: unknown, path = ''): Array<strin
   if (node === null || typeof node !== 'object') {
     return [];
   }
-  const attribute = node as { type?: unknown; key?: unknown; defaultValue?: unknown; selectableValues?: unknown };
-  const invalid =
-    attribute.type === 'string-select' &&
-    attribute.defaultValue != null &&
-    Array.isArray(attribute.selectableValues) &&
-    !attribute.selectableValues.includes(attribute.defaultValue)
-      ? [`${path}.${attribute.key}: '${attribute.defaultValue}' not in ${JSON.stringify(attribute.selectableValues)}`]
-      : [];
+  const attribute = node as { type?: unknown; key?: unknown; defaultValue?: unknown; selectableValues?: unknown; warnedValues?: unknown };
+  const selectable = attribute.type === 'string-select' && Array.isArray(attribute.selectableValues) ? attribute.selectableValues : null;
+  const values = [
+    ...(attribute.defaultValue != null ? [attribute.defaultValue] : []),
+    ...(Array.isArray(attribute.warnedValues) ? attribute.warnedValues : [])
+  ];
+  const invalid = selectable
+    ? values
+        .filter(value => !selectable.includes(value))
+        .map(value => `${path}.${attribute.key}: '${value}' not in ${JSON.stringify(selectable)}`)
+    : [];
   return [...invalid, ...Object.entries(node).flatMap(([key, child]) => findInvalidSelectDefaults(child, `${path}.${key}`))];
 }

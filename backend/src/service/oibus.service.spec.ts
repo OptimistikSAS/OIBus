@@ -6,8 +6,8 @@ import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
-import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { NorthOPCUASettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthItemSettings, SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import type { CacheContentUpdateCommand } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
@@ -1344,6 +1344,9 @@ describe('OIBus Service', () => {
       certificateService.findEntry.mock.mockImplementation(id => testData.certificates.list.find(item => item.id === id) ?? null);
       // the test data export the logs to Loki with a password on an http:// address
       engineRepository.get.mock.mockImplementation(() => withLoki({ address: 'https://loki:3100' }));
+      southService.list.mock.mockImplementation(() => []);
+      northService.list.mock.mockImplementation(() => []);
+      historyQueryService.list.mock.mockImplementation(() => []);
     });
 
     it('should not warn while the servers do not listen, or serve HTTPS with certificates issued by a certification authority', () => {
@@ -1361,8 +1364,8 @@ describe('OIBus Service', () => {
       MockProxyServer.lastInstance.served = { protocol: 'http' };
 
       assert.deepStrictEqual(service.getSecurityWarnings('userId'), [
-        { warning: 'web-server-http', certificateId: null, certificateName: null, ignored: false },
-        { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: false }
+        { warning: 'web-server-http', certificateId: null, certificateName: null, connector: null, ignored: false },
+        { warning: 'proxy-server-http', certificateId: null, certificateName: null, connector: null, ignored: false }
       ]);
       assert.deepStrictEqual(userService.findIgnoredWarnings.mock.calls[0].arguments, ['userId']);
     });
@@ -1373,8 +1376,14 @@ describe('OIBus Service', () => {
       MockProxyServer.lastInstance.served = selfSignedHttps('deleted');
 
       assert.deepStrictEqual(service.getSecurityWarnings('userId'), [
-        { warning: 'web-server-self-signed', certificateId: certificate.id, certificateName: certificate.name, ignored: false },
-        { warning: 'proxy-server-self-signed', certificateId: 'deleted', certificateName: 'deleted', ignored: false }
+        {
+          warning: 'web-server-self-signed',
+          certificateId: certificate.id,
+          certificateName: certificate.name,
+          connector: null,
+          ignored: false
+        },
+        { warning: 'proxy-server-self-signed', certificateId: 'deleted', certificateName: 'deleted', connector: null, ignored: false }
       ]);
     });
 
@@ -1393,7 +1402,7 @@ describe('OIBus Service', () => {
 
         assert.deepStrictEqual(
           service.getSecurityWarnings('userId'),
-          warned ? [{ warning: 'oianalytics-http', certificateId: null, certificateName: null, ignored: false }] : [],
+          warned ? [{ warning: 'oianalytics-http', certificateId: null, certificateName: null, connector: null, ignored: false }] : [],
           `${status} on ${host}`
         );
       }
@@ -1412,7 +1421,7 @@ describe('OIBus Service', () => {
 
         assert.deepStrictEqual(
           service.getSecurityWarnings('userId'),
-          warned ? [{ warning: 'loki-http', certificateId: null, certificateName: null, ignored: false }] : [],
+          warned ? [{ warning: 'loki-http', certificateId: null, certificateName: null, connector: null, ignored: false }] : [],
           JSON.stringify(loki)
         );
       }
@@ -1429,9 +1438,9 @@ describe('OIBus Service', () => {
       service.recordWebServerServed(selfSignedHttps(certificate.id));
       MockProxyServer.lastInstance.served = selfSignedHttps(testData.certificates.list[1].id);
       userService.findIgnoredWarnings.mock.mockImplementation(() => [
-        { warning: 'web-server-self-signed', certificateId: certificate.id, ignoredAt: testData.constants.dates.DATE_1 },
-        { warning: 'proxy-server-self-signed', certificateId: 'previous', ignoredAt: testData.constants.dates.DATE_1 },
-        { warning: 'web-server-http', certificateId: null, ignoredAt: testData.constants.dates.DATE_1 }
+        { warning: 'web-server-self-signed', reference: certificate.id, ignoredAt: testData.constants.dates.DATE_1 },
+        { warning: 'proxy-server-self-signed', reference: 'previous', ignoredAt: testData.constants.dates.DATE_1 },
+        { warning: 'web-server-http', reference: null, ignoredAt: testData.constants.dates.DATE_1 }
       ]);
 
       assert.deepStrictEqual(
@@ -1461,6 +1470,126 @@ describe('OIBus Service', () => {
         );
       }
       assert.strictEqual(userService.ignoreWarning.mock.calls.length, 1);
+    });
+
+    describe('of the connectors', () => {
+      const [, , opcuaSouth] = testData.south.list;
+      const [north] = testData.north.list;
+      const [historyQuery, otherHistoryQuery] = testData.historyQueries.listLight;
+      const opcuaSettings = (
+        securityMode: NorthOPCUASettings['securityMode'],
+        securityPolicy: NorthOPCUASettings['securityPolicy']
+      ): NorthOPCUASettings => ({
+        url: 'opc.tcp://localhost:4840',
+        keepSessionAlive: false,
+        connectionTimeout: 15000,
+        writeTimeout: 15000,
+        retryInterval: 10000,
+        securityMode,
+        securityPolicy,
+        authentication: { type: 'none' }
+      });
+
+      beforeEach(() => {
+        southService.list.mock.mockImplementation(() =>
+          testData.south.list.map(entity => ({ ...entity, enabled: entity.id !== 'southId1', itemCount: 0, enabledItemCount: 0 }))
+        );
+        southService.findSettings.mock.mockImplementation(id => testData.south.list.find(entity => entity.id === id)!.settings);
+        northService.list.mock.mockImplementation(() => [
+          { ...north, type: 'opcua' as const, enabled: true },
+          { ...north, id: 'disabledNorth', type: 'opcua' as const, enabled: false }
+        ]);
+        northService.findSettings.mock.mockImplementation(() => opcuaSettings('sign-and-encrypt', 'basic128-rsa15'));
+        historyQueryService.list.mock.mockImplementation(() => [
+          { ...historyQuery, status: 'RUNNING' as const, southType: 'opcua' as const, northType: 'opcua' as const },
+          { ...otherHistoryQuery, status: 'PAUSED' as const, southType: 'opcua' as const }
+        ]);
+        historyQueryService.findSettings.mock.mockImplementation(() => ({
+          southSettings: { ...(opcuaSouth.settings as SouthOPCUASettings), securityMode: 'sign', securityPolicy: 'basic256-sha256' },
+          northSettings: opcuaSettings('sign', 'basic256')
+        }));
+      });
+
+      it('should warn about the OPC UA connectors in security mode None or with a deprecated policy, enabled or running', () => {
+        assert.deepStrictEqual(service.getSecurityWarnings('userId'), [
+          {
+            warning: 'opcua-security-none',
+            certificateId: null,
+            certificateName: null,
+            connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null },
+            ignored: false
+          },
+          {
+            warning: 'opcua-deprecated-policy',
+            certificateId: null,
+            certificateName: null,
+            connector: { type: 'north', id: north.id, name: north.name, side: null },
+            ignored: false
+          },
+          {
+            warning: 'opcua-deprecated-policy',
+            certificateId: null,
+            certificateName: null,
+            connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'north' },
+            ignored: false
+          }
+        ]);
+        // only the settings of the OPC UA connectors are read (not their items), and those of a history query once
+        assert.deepStrictEqual(
+          southService.findSettings.mock.calls.map(call => call.arguments[0]),
+          [opcuaSouth.id]
+        );
+        assert.deepStrictEqual(
+          northService.findSettings.mock.calls.map(call => call.arguments[0]),
+          [north.id]
+        );
+        assert.deepStrictEqual(
+          historyQueryService.findSettings.mock.calls.map(call => call.arguments[0]),
+          [historyQuery.id]
+        );
+        assert.strictEqual(southService.findById.mock.calls.length, 0);
+        assert.strictEqual(northService.findById.mock.calls.length, 0);
+        assert.strictEqual(historyQueryService.findById.mock.calls.length, 0);
+      });
+
+      it('should not warn about a connector deleted while the warnings are read', () => {
+        southService.findSettings.mock.mockImplementation(() => null);
+        northService.findSettings.mock.mockImplementation(() => null);
+        historyQueryService.findSettings.mock.mockImplementation(() => null);
+        assert.deepStrictEqual(service.getSecurityWarnings('userId'), []);
+        assert.strictEqual(historyQueryService.findSettings.mock.calls.length, 1);
+      });
+
+      it('should tell and ignore the warnings of a connector for this connector only', () => {
+        userService.findIgnoredWarnings.mock.mockImplementation(() => [
+          { warning: 'opcua-security-none', reference: opcuaSouth.id, ignoredAt: testData.constants.dates.DATE_1 },
+          {
+            warning: 'opcua-deprecated-policy',
+            reference: `${historyQuery.id}:south`,
+            ignoredAt: testData.constants.dates.DATE_1
+          }
+        ]);
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector, ignored }) => ({ warning, type: connector?.type, ignored })),
+          [
+            { warning: 'opcua-security-none', type: 'south', ignored: true },
+            { warning: 'opcua-deprecated-policy', type: 'north', ignored: false },
+            { warning: 'opcua-deprecated-policy', type: 'history-query', ignored: false }
+          ]
+        );
+
+        const command = {
+          warning: 'opcua-deprecated-policy' as const,
+          certificateId: null,
+          connector: { type: 'history-query' as const, id: historyQuery.id, side: 'north' as const }
+        };
+        service.ignoreSecurityWarning('userId', command);
+        assert.deepStrictEqual(userService.ignoreWarning.mock.calls[0].arguments, ['userId', command]);
+        assert.throws(
+          () => service.ignoreSecurityWarning('userId', { ...command, connector: { ...command.connector, side: 'south' } }),
+          new OIBusValidationError('No security warning "opcua-deprecated-policy" to ignore')
+        );
+      });
     });
   });
 

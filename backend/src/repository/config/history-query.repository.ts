@@ -25,6 +25,7 @@ import { scanModeColumns, toScanMode } from './scan-mode.repository';
 import { toTransformer } from './transformer.repository';
 
 const HISTORY_QUERIES_TABLE = 'history_queries';
+const USER_IGNORED_WARNINGS_TABLE = 'user_ignored_warnings';
 const HISTORY_ITEMS_TABLE = 'history_items';
 const HISTORY_TRANSFORMERS_TABLE = 'history_query_transformers';
 const HISTORY_QUERY_TRANSFORMERS_ITEMS_TABLE = 'history_query_transformers_items';
@@ -75,6 +76,21 @@ export default class HistoryQueryRepository {
     const result = this.database.prepare(query).all();
 
     return result.map(element => this.toHistoryQueryEntity(element as Record<string, string | number>));
+  }
+
+  /** The settings of the South and of the North of a history query, without loading its items: null when there is no such query */
+  findHistorySettings(id: string): { southSettings: SouthSettings; northSettings: NorthSettings } | null {
+    const result = this.database
+      .prepare<[string], { south_settings: string; north_settings: string }>(
+        `SELECT south_settings, north_settings FROM ${HISTORY_QUERIES_TABLE} WHERE id = ?;`
+      )
+      .get(id);
+    return result
+      ? {
+          southSettings: JSON.parse(result.south_settings) as SouthSettings,
+          northSettings: JSON.parse(result.north_settings) as NorthSettings
+        }
+      : null;
   }
 
   findHistoryById(id: string): HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings> | null {
@@ -443,6 +459,9 @@ export default class HistoryQueryRepository {
 
       // 4. Delete the history itself
       this.database.prepare(`DELETE FROM ${HISTORY_QUERIES_TABLE} WHERE id = ?;`).run(id);
+
+      // 5. Delete the security warnings the users ignore for its sides (see `IgnoredWarning`)
+      this.database.prepare(`DELETE FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE reference IN (?, ?);`).run(`${id}:south`, `${id}:north`);
 
       if (before) {
         for (const item of before.items) {

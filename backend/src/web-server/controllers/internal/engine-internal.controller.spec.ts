@@ -66,7 +66,13 @@ describe('EngineInternalController', () => {
 
   it('should return the security warnings of the engine for the user', () => {
     const warnings = [
-      { warning: 'web-server-self-signed' as const, certificateId: 'certificateId', certificateName: 'OIBus web server', ignored: false }
+      {
+        warning: 'web-server-self-signed' as const,
+        certificateId: 'certificateId',
+        certificateName: 'OIBus web server',
+        connector: null,
+        ignored: false
+      }
     ];
     oIBusService.getSecurityWarnings.mock.mockImplementation(() => warnings);
 

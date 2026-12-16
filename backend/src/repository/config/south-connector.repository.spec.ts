@@ -108,6 +108,17 @@ const isAudit =
     type === entityType && (action === undefined || act === action) && (entityId === undefined || id === entityId);
 
 let database: Database;
+
+const ignoreWarningOf = (reference: string) =>
+  database
+    .prepare(
+      `INSERT INTO user_ignored_warnings (user_id, warning, reference, ignored_at) VALUES (?, 'opcua-security-none', ?, '2026-01-01T00:00:00Z');`
+    )
+    .run(testData.users.list[0].id, reference);
+const ignoredWarningReferences = () =>
+  (database.prepare('SELECT reference FROM user_ignored_warnings ORDER BY reference;').all() as Array<{ reference: string }>).map(
+    row => row.reference
+  );
 describe('SouthConnectorRepository', () => {
   before(async () => {
     database = await initDatabase('config', true, TEST_DB_PATH);
@@ -216,6 +227,11 @@ describe('SouthConnectorRepository', () => {
   it('should properly get a south connector', () => {
     assert.deepStrictEqual(stripAuditFields(repository.findSouthById(testData.south.list[0].id)), stripAuditFields(testData.south.list[0]));
     assert.strictEqual(repository.findSouthById('badId'), null);
+  });
+
+  it('should get the settings of a south connector', () => {
+    assert.deepStrictEqual(repository.findSouthSettings(testData.south.list[0].id), testData.south.list[0].settings);
+    assert.strictEqual(repository.findSouthSettings('badId'), null);
   });
 
   it('should reject an update whose target id does not exist, instead of silently creating it', () => {
@@ -415,8 +431,13 @@ describe('SouthConnectorRepository', () => {
 
     assert.ok(repository.findSouthById(newSouthConnector.id));
     const before = repository.findSouthById(newSouthConnector.id);
+    ignoreWarningOf(newSouthConnector.id);
+    ignoreWarningOf('another-connector');
     const calls = auditsDuring(() => repository.deleteSouth(newSouthConnector.id, 'deleteUser'));
     assert.strictEqual(repository.findSouthById(newSouthConnector.id), null);
+    // the warnings ignored for the connector go with it
+    assert.deepStrictEqual(ignoredWarningReferences(), ['another-connector']);
+    database.prepare('DELETE FROM user_ignored_warnings;').run();
 
     const deleteCall = calls.find(isAudit('south_connector', 'DELETE', newSouthConnector.id));
     assert.ok(deleteCall);

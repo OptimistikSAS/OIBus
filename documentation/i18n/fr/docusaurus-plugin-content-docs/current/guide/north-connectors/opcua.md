@@ -26,10 +26,22 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 
 | Paramètre                       | Description                                                                                                                                                                                                                                                                                                                                           | Exemple de valeur                                     |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| **Mode de sécurité**            | Mode de sécurité de la connexion.                                                                                                                                                                                                                                                                                                                     | `Aucun`, `Signer`, `Signer et chiffrer`               |
-| **Politique de sécurité**       | Politique de sécurité de la connexion. Affichée uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer` — non utilisée lorsque Mode de sécurité est `Aucun`. Voir la remarque ci-dessous pour la liste complète.                                                                                                                 | `Aucune`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Mode de sécurité**            | Mode de sécurité de la connexion, `Signer et chiffrer` pour un nouveau connecteur.                                                                                                                                                                                                                                                                    | `Aucun`, `Signer`, `Signer et chiffrer`               |
+| **Politique de sécurité**       | Politique de sécurité de la connexion, `Basic256-SHA256` pour un nouveau connecteur. Affichée uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer` — non utilisée lorsque Mode de sécurité est `Aucun`. Voir la remarque ci-dessous pour la liste complète.                                                                   | `Aucune`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
 | **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Affiché, et requis, uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`. Le serveur doit lui faire confiance : voir [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                        |
 | **Certificat serveur approuvé** | Certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Affiché uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`.                                      | `Serveur OPC UA`                                      |
+
+Gardez `Signer et chiffrer` et une politique récente, sauf si le serveur ne les propose pas.
+
+:::warning Mode de sécurité Aucun
+
+Avec le mode de sécurité `Aucun`, les messages ne sont ni signés ni chiffrés, et OIBus n'authentifie pas le serveur :
+n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Un mot de passe envoyé
+par l'authentification **Basic** n'est protégé que si la politique de jeton utilisateur du serveur le chiffre. OIBus en
+avertit dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+
+:::
 
 :::note Valeurs de la politique de sécurité
 
@@ -41,6 +53,9 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 | Basic256-SHA256        | Chiffrement AES-256, signature HMAC-SHA256, remplissage RSA-OAEP. **Recommandé** pour la plupart des déploiements.                                                                                          |
 | AES128-SHA256-RSA-OAEP | Chiffrement AES-128, signature SHA-256, remplissage RSA-OAEP. Standard moderne (OPC UA Part 2 rev. 1.05).                                                                                                   |
 | AES256-SHA256-RSA-PSS  | Chiffrement AES-256, signature HMAC-SHA256, signatures RSA-PSS, remplissage RSA-OAEP-SHA256. La politique RSA la plus robuste (OPC UA Part 7 rev. 1.04) : à utiliser lorsque le serveur la prend en charge. |
+
+OIBus avertit des politiques obsolètes comme du mode de sécurité `Aucun` : n'en gardez une que pour un serveur qui n'en
+propose pas d'autre.
 
 :::
 

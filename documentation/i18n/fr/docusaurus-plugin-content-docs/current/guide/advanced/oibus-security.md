@@ -323,8 +323,8 @@ Pour les environnements de production où l'interface est accédée à distance 
 ## Avertissements de sécurité {#security-warnings}
 
 OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
-présente un certificat dont aucune autorité de certification ne se porte garante, et tant qu'il envoie ses propres
-identifiants ou jetons sans TLS :
+présente un certificat dont aucune autorité de certification ne se porte garante, tant qu'il envoie ses propres
+identifiants ou jetons sans TLS, et tant qu'un connecteur OPC UA® ne sécurise pas sa connexion :
 
 | Avertissement                                           | Cause                                                                                                                                | Correction                                                                                    |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -334,11 +334,15 @@ identifiants ou jetons sans TLS :
 | Le serveur proxy sert un certificat auto-signé          | Ses clients ne peuvent pas valider le certificat sans lui faire explicitement confiance                                              | [Le remplacer](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)           |
 | Enregistrement OIAnalytics sur un hôte `http://`        | OIBus est enregistré, ou attend son enregistrement, sur un hôte `http://` : ses jetons et les commandes circulent en clair           | [S'enregistrer sur un hôte `https://`](../installation/oianalytics.mdx#network-configuration) |
 | Export des journaux vers Loki sur une adresse `http://` | Les journaux sont exportés vers Loki avec un nom d'utilisateur ou un mot de passe sur une adresse `http://`                          | [Utiliser une adresse `https://`](../engine/engine-settings.mdx#loki)                         |
+| Un connecteur OPC UA utilise le mode de sécurité Aucun  | Ni signature, ni chiffrement, et le serveur n'est pas authentifié                                                                    | [Sélectionner Signer et chiffrer](../south-connectors/opcua.mdx#security-settings)            |
+| Un connecteur OPC UA utilise une politique obsolète     | Basic256 ou Basic128-RSA15, rendues obsolètes par l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5)                                          | [Sélectionner une politique récente](../south-connectors/opcua.mdx#security-settings)         |
 
-OIBus journalise chaque avertissement au démarrage de son serveur, ou lorsqu'il commence à communiquer avec OIAnalytics
-ou à exporter ses journaux vers Loki, et la liste **À traiter** de la page d'accueil le signale, avec un lien vers les
-paramètres et un vers la correction. Le formulaire d'enregistrement et les paramètres des journaux avertissent aussi pendant
-leur saisie avec une URL `http://` et des identifiants.
+OIBus journalise chaque avertissement au démarrage de son serveur, lorsqu'il commence à communiquer avec OIAnalytics ou
+à exporter ses journaux vers Loki, ou lorsque le connecteur OPC UA se connecte, et la liste **À traiter** de la page
+d'accueil le signale, avec un lien vers les paramètres et un vers la correction. Les avertissements sur un connecteur sont
+signalés pour les connecteurs South et North activés, et les requêtes d'historique en cours. Le formulaire
+d'enregistrement et les paramètres des journaux avertissent aussi pendant leur saisie avec une URL `http://` et des
+identifiants.
 
 OIBus ne fait qu'avertir des identifiants envoyés en clair et accepte ces paramètres : OIAnalytics ou Loki peuvent être
 joints par un réseau de confiance, ou à travers un proxy qui chiffre la connexion.
@@ -346,7 +350,8 @@ joints par un réseau de confiance, ou à travers un proxy qui chiffre la connex
 Un utilisateur peut **Ignorer** un avertissement qui ne s'applique pas, comme l'avertissement HTTP d'un serveur web
 joint uniquement à travers un reverse proxy servant HTTPS. L'avertissement n'est masqué que pour cet utilisateur : les
 autres utilisateurs le voient toujours, et OIBus le journalise toujours. Un avertissement sur un certificat auto-signé
-n'est ignoré que pour ce certificat, et s'affiche à nouveau lorsqu'un autre certificat auto-signé est sélectionné. Les
+n'est ignoré que pour ce certificat, et s'affiche à nouveau lorsqu'un autre certificat auto-signé est sélectionné. Un
+avertissement sur un connecteur n'est ignoré que pour ce connecteur. Les
 avertissements que l'utilisateur ignore restent listés sous la liste de la page d'accueil, derrière **Avertissements de
 sécurité ignorés**, où **Afficher à nouveau** en remet un dans la liste.
 

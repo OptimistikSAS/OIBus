@@ -168,6 +168,11 @@ export default class SouthService {
     return this.southConnectorRepository.findAllSouth();
   }
 
+  /** The settings of a South connector, without loading its items: null when there is no such connector */
+  findSettings(southId: string): SouthSettings | null {
+    return this.southConnectorRepository.findSouthSettings(southId);
+  }
+
   findById(southId: string): SouthConnectorEntity<SouthSettings, SouthItemSettings> {
     const south = this.southConnectorRepository.findSouthById(southId);
     if (!south) {

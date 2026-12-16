@@ -2422,8 +2422,14 @@ const engineTransformationCommand: EngineTransformationCommandDTO = {
  * first start, and the proxy server serving HTTP, a warning the user ignores
  */
 const securityWarnings: Array<SecurityWarningDTO> = [
-  { warning: 'web-server-self-signed', certificateId: 'web-server-certificate', certificateName: 'OIBus web server', ignored: false },
-  { warning: 'proxy-server-http', certificateId: null, certificateName: null, ignored: true }
+  {
+    warning: 'web-server-self-signed',
+    certificateId: 'web-server-certificate',
+    certificateName: 'OIBus web server',
+    connector: null,
+    ignored: false
+  },
+  { warning: 'proxy-server-http', certificateId: null, certificateName: null, connector: null, ignored: true }
 ];
 
 const engineWebServerCommand: EngineWebServerCommandDTO = {

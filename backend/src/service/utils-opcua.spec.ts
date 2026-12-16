@@ -36,9 +36,11 @@ import {
   createSessionConfigs,
   getHistoryReadRequest,
   getOPCUACertificate,
+  getOPCUASecurityWarnings,
   getResamplingValue,
   getTimestamp,
   logMessages,
+  logOPCUASecurityWarnings,
   MAX_NUMBER_OF_NODE_TO_LOG,
   OPCUAServerTrust,
   parseOPCUAValue,
@@ -483,6 +485,40 @@ describe('Service utils OPCUA', () => {
       assert.strictEqual(toOPCUASecurityPolicy('aes128-sha256-rsa-oaep'), 'Aes128_Sha256_RsaOaep');
       assert.strictEqual(toOPCUASecurityPolicy('aes256-sha256-rsa-pss'), 'Aes256_Sha256_RsaPss');
       assert.strictEqual(toOPCUASecurityPolicy(null), undefined);
+    });
+  });
+
+  describe('getOPCUASecurityWarnings', () => {
+    it('should warn about the security mode None, whatever the policy, and the deprecated policies', () => {
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'none' }), ['opcua-security-none']);
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'basic256' }), ['opcua-security-none']);
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign', securityPolicy: 'basic256' }), ['opcua-deprecated-policy']);
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy: 'basic128-rsa15' }), [
+        'opcua-deprecated-policy'
+      ]);
+      for (const securityPolicy of ['basic256-sha256', 'aes128-sha256-rsa-oaep', 'aes256-sha256-rsa-pss', undefined] as const) {
+        assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy }), []);
+      }
+    });
+
+    it('should log the warnings', () => {
+      const logger = new PinoLogger();
+      logOPCUASecurityWarnings({ ...testData.south.list[2].settings, securityMode: 'none' } as SouthOPCUASettings, logger);
+      logOPCUASecurityWarnings(
+        { ...testData.south.list[2].settings, securityMode: 'sign', securityPolicy: 'basic128-rsa15' } as SouthOPCUASettings,
+        logger
+      );
+      logOPCUASecurityWarnings(
+        { ...testData.south.list[2].settings, securityMode: 'sign', securityPolicy: 'aes256-sha256-rsa-pss' } as SouthOPCUASettings,
+        logger
+      );
+
+      assert.strictEqual(logger.warn.mock.calls.length, 2);
+      assert.match(
+        logger.warn.mock.calls[0].arguments[0] as string,
+        /^Connected with the security mode None: the messages are neither signed nor encrypted/
+      );
+      assert.match(logger.warn.mock.calls[1].arguments[0] as string, /^Connected with the deprecated security policy "Basic128Rsa15"/);
     });
   });
 

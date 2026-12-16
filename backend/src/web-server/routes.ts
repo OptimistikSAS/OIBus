@@ -177,6 +177,7 @@ const models: TsoaRoute.Models = {
             "displayProperties": {"ref":"OIBusAttributeDisplayProperties","required":true},
             "selectableValues": {"dataType":"array","array":{"dataType":"string"},"required":true},
             "defaultValue": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "warnedValues": {"dataType":"array","array":{"dataType":"string"}},
         },
         "additionalProperties": false,
     },
@@ -11259,7 +11260,18 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarning": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]},{"dataType":"enum","enums":["opcua-security-none"]},{"dataType":"enum","enums":["opcua-deprecated-policy"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SecurityWarningConnectorDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"required":true},
+            "id": {"dataType":"string","required":true},
+            "side": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":[null]}],"required":true},
+            "name": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarningDTO": {
@@ -11268,7 +11280,18 @@ const models: TsoaRoute.Models = {
             "warning": {"ref":"SecurityWarning","required":true},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "certificateName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "connector": {"dataType":"union","subSchemas":[{"ref":"SecurityWarningConnectorDTO"},{"dataType":"enum","enums":[null]}],"required":true},
             "ignored": {"dataType":"boolean","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SecurityWarningConnectorReferenceDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]}],"required":true},
+            "id": {"dataType":"string","required":true},
+            "side": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -11278,6 +11301,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "warning": {"ref":"SecurityWarning","required":true},
             "certificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "connector": {"dataType":"union","subSchemas":[{"ref":"SecurityWarningConnectorReferenceDTO"},{"dataType":"enum","enums":[null]}]},
         },
         "additionalProperties": false,
     },

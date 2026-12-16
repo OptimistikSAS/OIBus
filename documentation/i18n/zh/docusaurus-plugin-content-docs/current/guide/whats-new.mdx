@@ -75,6 +75,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [**吊销**](./engine/certificates.md#revoking-a-certificate)：吊销后不再被出示或信任，出示该证书的服务器会被拒绝。正在使用且
   将在 30 天内过期或已过期的证书会显示在主页上。
 - 证书存储除 RSA 证书外，还可生成和导入 EC（ECDSA P-256 和 P-384）证书，用于 HTTPS 和 TLS 连接，并显示每个证书的密钥。
+- 新的 [**OPC UA 连接器**](./south-connectors/opcua.mdx#security-settings)使用安全模式“签名并加密”和策略 Basic256-SHA256，
+  而不再是“无”。当 OPC UA 连接器使用安全模式“无”或已弃用的策略（Basic256、Basic128-RSA15）时，OIBus 会在其表单中、日志中
+  以及主页上发出警告（参见[**安全警告**](./advanced/oibus-security.md#security-warnings)）：现有连接器保留其设置。
 - OPC UA 和 SFTP 连接器只连接到提供[**其所信任身份**](./advanced/oibus-security.md#server-identity)的服务器：证书存储中的
   证书（证书颁发机构或服务器本身的证书）或主机密钥，在其设置中选择，或由用户在测试连接或保存连接器时信任，也可从
   OIAnalytics 信任。主页会列出拒绝其服务器身份的连接器、

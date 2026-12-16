@@ -337,6 +337,14 @@ export interface OIBusStringSelectAttribute extends BaseOIBusDisplayableAttribut
    * @example "MQTT"
    */
   defaultValue: string | null;
+
+  /**
+   * The selectable values the form warns about when one is selected (a security risk, a deprecated option): the warning
+   * is the translation `<translationKey>.<value>-warning`. Absent when no value is warned about.
+   *
+   * @example ["none"]
+   */
+  warnedValues?: Array<string>;
 }
 
 /**
