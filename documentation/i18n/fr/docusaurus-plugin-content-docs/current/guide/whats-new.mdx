@@ -84,6 +84,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - OIBus avertit aussi tant qu'il envoie ses identifiants en clair : enregistré auprès d'OIAnalytics sur un hôte
   `http://`, ou exportant ses journaux vers Loki avec des identifiants sur une adresse `http://`. Ces deux paramètres
   restent acceptés, pour un réseau de confiance.
+- OIBus avertit aussi tant qu'un connecteur MQTT, REST ou InfluxDB envoie ses identifiants sans TLS (voir
+  [**Identifiants envoyés en clair**](./advanced/oibus-security.md#credentials-sent-in-clear)) : à sa connexion, sur la
+  page d'accueil, sur la page du connecteur et dans son formulaire. Ces paramètres restent acceptés.
 - Le serveur proxy peut aussi servir en [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https), et valide le
   certificat d'un [**proxy en amont**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
   validation standard ou avec un certificat de confiance du magasin de certificats, qu'un test du proxy en amont peut

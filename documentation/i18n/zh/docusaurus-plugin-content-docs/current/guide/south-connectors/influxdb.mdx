@@ -74,6 +74,11 @@ InfluxDB 经历了三次主要的 API 修订，这些版本之间**互不向后�
 在 v2/v3 上，将令牌的作用范围限定在特定的存储桶或数据库。
 :::
 
+:::caution 明文凭据
+版本 1 的 `http` 协议（默认协议）以及版本 2 和 3 中的 `http://` URL 会让用户名、密码或令牌以明文在网络上传输：请选择 `https`
+或使用 `https://` URL，除非 OIBus 与 InfluxDB 之间的网络受信任。OIBus 会对此发出警告，但不会拒绝这些设置（参见[以明文发送的凭据](../advanced/oibus-security.md#credentials-sent-in-clear)）。
+:::
+
 ## 项目设置 {#item-settings}
 
 每个项目代表在每个扫描周期针对 InfluxDB 服务器执行的一次查询。项目拥有各自独立的扫描模式和

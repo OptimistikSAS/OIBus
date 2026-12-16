@@ -31,6 +31,12 @@ Query data from any HTTP/HTTPS REST API using configurable methods, query parame
 | API Value    | Secret value sent with the request (stored encrypted).            | `••••••••`                                |
 | Add to       | Where the API key/value pair is injected.                         | `header`, `query-params`                  |
 
+:::caution Credentials in clear
+On an `http://` host, the credentials, the token or the API key cross the network in clear: use an `https://` host,
+unless the network between OIBus and the server is trusted. OIBus warns about it, without refusing the settings (see
+[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ### Proxy Configuration {#proxy-configuration}
 
 If your network infrastructure requires requests to pass through a proxy server to reach the REST API, enable

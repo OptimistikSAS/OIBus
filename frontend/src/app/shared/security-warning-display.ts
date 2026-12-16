@@ -73,5 +73,12 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     messageKey: 'security-warnings.opcua-deprecated-policy',
     helpKey: 'security-warnings.help-opcua',
     helpPath: 'guide/south-connectors/opcua#security-settings'
+  },
+  'clear-text-credentials': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.clear-text-credentials',
+    helpKey: 'security-warnings.help-clear-text',
+    helpPath: 'guide/advanced/oibus-security#credentials-sent-in-clear'
   }
 };

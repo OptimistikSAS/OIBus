@@ -273,8 +273,8 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 
 ## 安全警告 {#security-warnings}
 
-只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 在没有 TLS 的情况下
-发送自己的凭据或令牌，或某个 OPC UA® 连接器未保护其连接，OIBus 就会发出警告：
+只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 或其某个连接器在没有 TLS 的情况下
+发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接，OIBus 就会发出警告：
 
 | 警告                                 | 原因                                                                      | 解决方法                                                                          |
 | ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -284,19 +284,35 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 | 代理服务器使用自签名证书             | 其客户端除非明确信任该证书，否则无法验证它                                | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
 | 在 `http://` 主机上注册 OIAnalytics  | OIBus 已在 `http://` 主机上注册或正在等待注册：其令牌和命令以明文传输     | [在 `https://` 主机上注册](../installation/oianalytics.mdx#network-configuration) |
 | 通过 `http://` 地址将日志导出到 Loki | 日志通过 `http://` 地址带用户名或密码导出到 Loki                          | [使用 `https://` 地址](../engine/engine-settings.mdx#loki)                        |
+| 连接器在没有 TLS 的情况下发送凭据    | MQTT、REST 或 InfluxDB 连接器在没有 TLS 的 URL 上进行认证                 | [使用带 TLS 的 URL](#credentials-sent-in-clear)                                   |
 | OPC UA 连接器使用安全模式 None       | 无签名、无加密，且服务器未经认证                                          | [选择 Sign and encrypt](../south-connectors/opcua.mdx#security-settings)          |
 | OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5） | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
 
-OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将日志导出到 Loki 时，或 OPC UA 连接器连接时记录每条警告，主页的
+OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将日志导出到 Loki 时，或连接器连接时记录每条警告，主页的
 **需要处理**列表也会显示该警告，并附有指向设置和解决方法的链接。关于连接器的警告针对已启用的南向和北向连接器以及正在运行的
-历史查询显示。注册表单和日志设置在以 `http://` URL 和凭据编辑时也会发出警告。
+历史查询显示。注册表单和日志设置在以 `http://` URL 和凭据编辑时也会发出警告。连接器或历史查询的页面会显示其警告，其表单在设置于没有 TLS
+的情况下发送凭据时也会发出警告。
 
-对于以明文发送的凭据，OIBus 只发出警告并接受这些设置：OIAnalytics 或 Loki 可能通过受信任的网络访问，或通过加密连接的代理访问。
+对于以明文发送的凭据，OIBus 只发出警告并接受这些设置：OIAnalytics、Loki 或连接器的服务器可能通过受信任的网络访问，或通过
+加密连接的代理或隧道访问。
 
 用户可以**忽略**不适用的警告，例如仅通过以 HTTPS 提供服务的反向代理访问的 Web 服务器的 HTTP 警告。该警告仅对此用户隐藏：
 其他用户仍然可以看到它，OIBus 也仍会记录它。关于自签名证书的警告仅针对该证书被忽略，选择另一个自签名证书时会再次显示。
 关于连接器的警告仅针对该连接器被忽略。
 用户忽略的警告仍列在主页列表下方的**已忽略的安全警告**中，点击**重新显示**即可将其放回列表。
+
+### 以明文发送的凭据 {#credentials-sent-in-clear}
+
+连接器在没有 TLS 的连接上进行认证时，会以明文发送其凭据：
+
+| 连接器                                                                               | 以明文发送凭据的情况                                         | 解决方法                        |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------- |
+| [MQTT 南向](../south-connectors/mqtt.mdx)和 [MQTT 北向](../north-connectors/mqtt.md) | 在 `mqtt://`、`ws://` 或 `tcp://` URL 上使用用户名或密码     | 使用 `mqtts://` 或 `wss://` URL |
+| [REST 南向](../south-connectors/rest.mdx)和 [REST 北向](../north-connectors/rest.md) | 在 `http://` 主机上进行认证（basic、bearer 令牌或 API 密钥） | 使用 `https://` 主机            |
+| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                 | 选择 `https` 协议               |
+| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                  | 使用 `https://` URL             |
+
+连接器每次连接时都会记录该警告。
 
 ## 服务器身份 {#server-identity}
 

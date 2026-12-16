@@ -158,6 +158,13 @@
               layout="sections"
             />
           </div>
+          @if (southSendsCredentialsInClear()) {
+            <div
+              class="alert alert-warning py-2 clear-text-credentials-hint"
+              role="status"
+              translate="security-warnings.clear-text-credentials-hint"
+            ></div>
+          }
         </section>
 
         <!-- 4. North settings, with the caching -->
@@ -186,6 +193,13 @@
               layout="sections"
             />
           </div>
+          @if (northSendsCredentialsInClear()) {
+            <div
+              class="alert alert-warning py-2 clear-text-credentials-hint"
+              role="status"
+              translate="security-warnings.clear-text-credentials-hint"
+            ></div>
+          }
           <div class="oi-section-title">
             <h5 translate="north.caching.title"></h5>
             <oi-help [url]="cachingHelpUrl" />

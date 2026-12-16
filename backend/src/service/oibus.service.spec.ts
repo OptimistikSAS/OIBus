@@ -6,8 +6,14 @@ import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
-import type { NorthOPCUASettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
-import type { SouthItemSettings, SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { NorthOPCUASettings, NorthRESTSettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type {
+  SouthInfluxDBSettings,
+  SouthItemSettings,
+  SouthMQTTSettings,
+  SouthOPCUASettings,
+  SouthSettings
+} from '../../shared/model/connector/south-settings.model';
 import type { CacheContentUpdateCommand } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 
@@ -1547,6 +1553,69 @@ describe('OIBus Service', () => {
         assert.strictEqual(southService.findById.mock.calls.length, 0);
         assert.strictEqual(northService.findById.mock.calls.length, 0);
         assert.strictEqual(historyQueryService.findById.mock.calls.length, 0);
+      });
+
+      it('should warn about the connectors sending their credentials without TLS, enabled or running', () => {
+        const mqtt: SouthMQTTSettings = {
+          url: 'mqtt://broker:1883',
+          qos: '1',
+          authentication: { type: 'basic', username: 'user', password: 'encrypted' },
+          certificateValidation: 'standard',
+          reconnectPeriod: 1000,
+          connectTimeout: 1000,
+          maxNumberOfMessages: 1000,
+          flushMessageTimeout: 1000
+        };
+        const rest: NorthRESTSettings = {
+          host: 'http://api',
+          certificateValidation: 'standard',
+          method: 'POST',
+          endpoint: '/data',
+          timeout: 30,
+          sendAs: 'body',
+          successCode: 200,
+          authentication: { type: 'bearer', token: 'encrypted' },
+          proxy: { enabled: false },
+          queryParams: [],
+          headers: [],
+          test: { testMethod: 'GET', testEndpoint: '/', testSuccessCode: 200 }
+        };
+        const influxDB: SouthInfluxDBSettings = {
+          connectionSettings: { version: '1', protocol: 'http', host: 'influx', port: 8086, username: 'user', password: '' },
+          maxParallelRun: 1
+        };
+        southService.list.mock.mockImplementation(() => [
+          { ...opcuaSouth, type: 'mqtt' as const, enabled: true, itemCount: 0, enabledItemCount: 0 },
+          { ...opcuaSouth, id: 'tlsSouth', type: 'mqtt' as const, enabled: true, itemCount: 0, enabledItemCount: 0 },
+          // never read: a type not checked
+          { ...opcuaSouth, id: 'modbusSouth', type: 'modbus' as const, enabled: true, itemCount: 0, enabledItemCount: 0 }
+        ]);
+        southService.findSettings.mock.mockImplementation(id => (id === 'tlsSouth' ? { ...mqtt, url: 'mqtts://broker:8883' } : mqtt));
+        northService.list.mock.mockImplementation(() => [{ ...north, type: 'rest' as const, enabled: true }]);
+        northService.findSettings.mock.mockImplementation(() => rest);
+        historyQueryService.list.mock.mockImplementation(() => [
+          { ...historyQuery, status: 'RUNNING' as const, southType: 'influxdb' as const, northType: 'rest' as const }
+        ]);
+        historyQueryService.findSettings.mock.mockImplementation(() => ({
+          southSettings: influxDB,
+          northSettings: { ...rest, host: 'https://api' }
+        }));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector }) => ({ warning, connector })),
+          [
+            { warning: 'clear-text-credentials', connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null } },
+            { warning: 'clear-text-credentials', connector: { type: 'north', id: north.id, name: north.name, side: null } },
+            {
+              warning: 'clear-text-credentials',
+              connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'south' }
+            }
+          ]
+        );
+        assert.deepStrictEqual(
+          southService.findSettings.mock.calls.map(call => call.arguments[0]),
+          [opcuaSouth.id, 'tlsSouth']
+        );
       });
 
       it('should not warn about a connector deleted while the warnings are read', () => {

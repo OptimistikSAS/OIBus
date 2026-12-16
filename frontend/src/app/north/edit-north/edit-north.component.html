@@ -71,6 +71,13 @@
               layout="sections"
             />
           </div>
+          @if (sendsCredentialsInClear()) {
+            <div
+              class="alert alert-warning py-2 clear-text-credentials-hint"
+              role="status"
+              translate="security-warnings.clear-text-credentials-hint"
+            ></div>
+          }
         </section>
         <!-- 2. Cache settings -->
         <section [hidden]="steps.current() !== 'caching'">

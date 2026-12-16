@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { NorthMQTTSettings, NorthRESTSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthInfluxDBSettings, SouthMQTTSettings, SouthRestSettings } from '../../shared/model/connector/south-settings.model';
+import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import { isClearTextUrl } from '../../shared/model/domain/engine.model';
 
 import testData from '../tests/utils/test-data';
@@ -33,5 +36,107 @@ describe('Clear text utils', () => {
     assert.strictEqual(sendsLokiCredentialsInClear({ ...loki, level: 'silent' }), false);
     assert.strictEqual(sendsLokiCredentialsInClear({ ...loki, address: 'https://loki:3100' }), false);
     assert.strictEqual(sendsLokiCredentialsInClear({ ...loki, address: '' }), false);
+  });
+
+  describe('connectors sending their credentials in clear', () => {
+    const mqtt: SouthMQTTSettings = {
+      url: 'mqtt://broker:1883',
+      qos: '1',
+      authentication: { type: 'basic', username: 'user', password: '' },
+      certificateValidation: 'standard',
+      reconnectPeriod: 1000,
+      connectTimeout: 1000,
+      maxNumberOfMessages: 1000,
+      flushMessageTimeout: 1000
+    };
+    const rest: SouthRestSettings = {
+      host: 'http://api',
+      certificateValidation: 'standard',
+      timeout: 30,
+      authentication: { type: 'api-key', apiKey: 'key', apiValue: 'encrypted', addTo: 'header' },
+      proxy: { enabled: false },
+      test: { method: 'GET', endpoint: '/', successCode: 200 }
+    };
+
+    it('should tell the MQTT connectors with a username or a password on a URL without TLS', () => {
+      for (const check of [southSendsCredentialsInClear, northSendsCredentialsInClear]) {
+        assert.strictEqual(check('mqtt', mqtt), true);
+        assert.strictEqual(check('mqtt', { ...mqtt, url: 'ws://broker:8080' }), true);
+        assert.strictEqual(check('mqtt', { ...mqtt, authentication: { type: 'basic', username: '', password: 'encrypted' } }), true);
+        assert.strictEqual(check('mqtt', { ...mqtt, url: 'mqtts://broker:8883' }), false);
+        assert.strictEqual(check('mqtt', { ...mqtt, url: 'wss://broker:443' }), false);
+        assert.strictEqual(check('mqtt', { ...mqtt, authentication: { type: 'none' } }), false);
+        assert.strictEqual(check('mqtt', { ...mqtt, authentication: { type: 'basic', username: '', password: '' } }), false);
+      }
+      const north: NorthMQTTSettings = {
+        url: mqtt.url,
+        qos: '1',
+        authentication: mqtt.authentication,
+        certificateValidation: 'standard',
+        reconnectPeriod: 1,
+        connectTimeout: 1
+      };
+      assert.strictEqual(northSendsCredentialsInClear('mqtt', north), true);
+    });
+
+    it('should tell the REST connectors with authentication on an http:// host', () => {
+      assert.strictEqual(southSendsCredentialsInClear('rest', rest), true);
+      assert.strictEqual(southSendsCredentialsInClear('rest', { ...rest, host: 'https://api' }), false);
+      assert.strictEqual(southSendsCredentialsInClear('rest', { ...rest, authentication: { type: 'none' } }), false);
+      const north = { ...rest, authentication: { type: 'basic', username: 'user', password: 'encrypted' } } as const;
+      const northRest: NorthRESTSettings = {
+        ...north,
+        method: 'POST',
+        endpoint: '/data',
+        sendAs: 'body',
+        successCode: 200,
+        queryParams: [],
+        headers: [],
+        test: { testMethod: 'GET', testEndpoint: '/', testSuccessCode: 200 }
+      };
+      assert.strictEqual(northSendsCredentialsInClear('rest', northRest), true);
+      assert.strictEqual(northSendsCredentialsInClear('rest', { ...northRest, host: 'HTTPS://api' }), false);
+    });
+
+    it('should tell the InfluxDB connectors with credentials over HTTP', () => {
+      const v1: SouthInfluxDBSettings = {
+        connectionSettings: { version: '1', host: 'influx', port: 8086, username: 'user', password: '' },
+        maxParallelRun: 1
+      };
+      const v2: SouthInfluxDBSettings = {
+        connectionSettings: { version: '2', url: 'http://influx:8086', token: 'encrypted', organisation: 'org', bucket: 'bucket' },
+        maxParallelRun: 1
+      };
+      // version 1 without protocol: http, its default
+      assert.strictEqual(southSendsCredentialsInClear('influxdb', v1), true);
+      assert.strictEqual(
+        southSendsCredentialsInClear('influxdb', { ...v1, connectionSettings: { ...v1.connectionSettings, protocol: 'https' } }),
+        false
+      );
+      assert.strictEqual(
+        southSendsCredentialsInClear('influxdb', { ...v1, connectionSettings: { ...v1.connectionSettings, username: '' } }),
+        false
+      );
+      assert.strictEqual(southSendsCredentialsInClear('influxdb', v2), true);
+      assert.strictEqual(
+        southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, version: '3' } }),
+        true
+      );
+      assert.strictEqual(
+        southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, url: 'https://influx:8086' } }),
+        false
+      );
+      assert.strictEqual(
+        southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, token: '' } }),
+        false
+      );
+    });
+
+    it('should not check the other types, nor missing settings', () => {
+      assert.strictEqual(southSendsCredentialsInClear('modbus', mqtt), false);
+      assert.strictEqual(northSendsCredentialsInClear('influxdb', mqtt), false);
+      assert.strictEqual(southSendsCredentialsInClear('mqtt', null), false);
+      assert.strictEqual(northSendsCredentialsInClear('rest', undefined), false);
+    });
   });
 });

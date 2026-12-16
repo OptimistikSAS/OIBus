@@ -129,6 +129,7 @@ describe('HistoryQueryDetailComponent', () => {
     const certificateService = createMock(CertificateService, { created: signal([]) });
     const transformerService = createMock(TransformerService);
     const engineService = createMock(EngineService, { info$: of(testData.engine.oIBusInfo) });
+    engineService.getSecurityWarnings.mockReturnValue(of([]));
     const logService = createMock(LogService);
     notificationService = createMock(NotificationService);
     confirmationService = createMock(ConfirmationService);

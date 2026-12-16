@@ -1,0 +1,9 @@
+@for (item of warnings(); track $index) {
+  <div class="alert alert-warning d-flex align-items-baseline gap-2 py-2 connector-security-warning" role="status">
+    <span class="fa-solid fa-lock-open" aria-hidden="true"></span>
+    <span>
+      <span [translate]="item.subjectKey"></span>&ngsp;<span [translate]="item.display.messageKey"></span>.
+      <a [href]="item.helpUrl" target="_blank" rel="noopener" [translate]="item.display.helpKey"></a>
+    </span>
+  </div>
+}

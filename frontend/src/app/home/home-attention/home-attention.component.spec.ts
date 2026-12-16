@@ -312,6 +312,32 @@ describe('HomeAttentionComponent', () => {
     });
   });
 
+  test('should list the connectors sending their credentials without TLS', async () => {
+    engineService.getSecurityWarnings.mockReturnValue(
+      of([
+        {
+          warning: 'clear-text-credentials',
+          certificateId: null,
+          certificateName: null,
+          connector: { type: 'north', id: 'northId', name: 'Broker', side: null },
+          ignored: false
+        }
+      ])
+    );
+    const tester = new HomeAttentionComponentTester();
+
+    await expect
+      .element(tester.securityWarnings)
+      .toHaveTextContent(
+        'North Broker: sends its credentials without TLS, so they cross the network in clear: use a URL with TLS (https://, ' +
+          'mqtts://, wss://), unless the network is trusted. How to fix itIgnore'
+      );
+    await expect.element(tester.securityWarnings.getByRole('link', { name: 'North Broker' })).toHaveAttribute('href', '/north/northId');
+    await expect
+      .element(tester.securityWarnings.getByRole('link', { name: 'How to fix it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#credentials-sent-in-clear');
+  });
+
   test('should still list what needs attention when the security warnings cannot be read', async () => {
     engineService.getSecurityWarnings.mockReturnValue(throwError(() => new Error('Internal Server Error')));
     certificateService.list.mockReturnValue(of([plantCa]));

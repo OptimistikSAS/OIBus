@@ -44,6 +44,11 @@ MQTT Broker 进行交互。
 | 用户名 | 用于 Broker 认证的用户名 | `mqtt_user` |
 | 密码   | 用于 Broker 认证的密码   | `••••••••`  |
 
+:::caution 明文凭据
+在 `mqtt://`、`ws://` 或 `tcp://` URL 上，用户名和密码以明文在网络上传输：请使用 `mqtts://` 或 `wss://` URL，除非 OIBus
+与代理服务器之间的网络受信任。OIBus 会对此发出警告，但不会拒绝这些设置（参见[以明文发送的凭据](../advanced/oibus-security.md#credentials-sent-in-clear)）。
+:::
+
 #### 证书认证 {#certificate-authentication}
 
 | 设置         | 描述                 | 示例值              |

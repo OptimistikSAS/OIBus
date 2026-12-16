@@ -31,6 +31,8 @@ import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { OIBusScanModeAttribute } from '@oibus/shared/connector/form.model';
 import { NorthConnectorManifest, NorthType, OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
+import { NorthSettings } from '@oibus/shared/connector/north-settings.model';
+import { northSendsCredentialsInClear } from '@oibus/shared/domain/clear-text-credentials.model';
 import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS, NORTH_CACHE_QUEUE_LIMITS_BOUNDS } from '@oibus/shared/domain/engine.model';
 
 import { CertificateService } from '../../services/certificate.service';
@@ -228,6 +230,17 @@ export class EditNorthComponent implements DismissibleEditor {
 
   /** The last change of the form (value, status, touched...) */
   private readonly formEvent = signal<unknown>(null);
+  /**
+   * Whether the settings of the form send credentials without TLS (see `northSendsCredentialsInClear`): only a warning, the network may be
+   * trusted. A secret left empty while editing, which keeps the saved one, is not counted: the page of the connector
+   * tells it from the saved settings.
+   */
+  readonly sendsCredentialsInClear = computed(() => {
+    this.formEvent();
+    const manifest = this.manifest();
+    const form = this.form();
+    return !!manifest && !!form && northSendsCredentialsInClear(manifest.id, extractFormValue(form.value.settings) as NorthSettings);
+  });
 
   readonly steps = new WizardSteps<NorthConnectorStep>(
     this.choosesConnector ? ['connector', ...NORTH_CONNECTOR_STEPS] : NORTH_CONNECTOR_STEPS,

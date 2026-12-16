@@ -111,6 +111,11 @@
                 (review)="reviewServerIdentity($event)"
               />
             }
+            <oi-connector-security-warnings
+              class="d-block mt-3"
+              [connector]="{ type: 'south', id: southConnector.id, side: null }"
+              [active]="southConnector.enabled"
+            />
           </section>
           <!-- Items -->
           <section class="oi-panel oi-south-items" id="south-items" oiSectionAnchor="items">
