@@ -70,6 +70,7 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  *
  * The South FTP connectors gain FTPS, the existing ones keeping plain FTP (see `addFTPEncryption`).
  * The MySQL connectors and history queries gain TLS, off for the existing ones (see `addMySQLTls`).
+ * The Oracle connectors and history queries gain TLS, off (see `addOracleTls`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -103,6 +104,7 @@ export async function up(knex: Knex): Promise<void> {
   await addStrictTransportSecurity(knex);
   await addFTPEncryption(knex);
   await addMySQLTls(knex);
+  await addOracleTls(knex);
 }
 
 /**
@@ -130,6 +132,15 @@ export async function addFTPEncryption(knex: Knex): Promise<void> {
  */
 export async function addMySQLTls(knex: Knex): Promise<void> {
   await addTlsSettings(knex, 'mysql', { sslMode: false, certificateValidation: 'standard', trustedCertificateId: null });
+}
+
+/**
+ * The Oracle South connectors and history queries connect to their database with TLS (`sslMode`, a `tcps://` connection),
+ * validating its certificate with the standard validation or against a trusted certificate of the store. The existing ones
+ * keep connecting without TLS, as TLS is off by default: an Oracle listener only accepts TLS once configured for it.
+ */
+export async function addOracleTls(knex: Knex): Promise<void> {
+  await addTlsSettings(knex, 'oracle', { sslMode: false, certificateValidation: 'standard', trustedCertificateId: null });
 }
 
 /** Adds these TLS settings to the connection settings of the South connectors and history queries of this type */
@@ -321,7 +332,7 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 /**
  * The destinations of the proxy server, the warnings ignored, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
- * restored, and the MySQL connectors keep their TLS settings.
+ * restored, and the MySQL and Oracle connectors keep their TLS settings.
  */
 export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);

@@ -366,7 +366,7 @@ data.
   to connect, and stops retrying. The page of the connector or history query shows the identity presented: **Review and
   trust** trusts it, and restarts the connector. The home page lists the connectors, history queries and the
   registration refusing their server, each with a link to its page. OIBus never trusts an identity by itself.
-- **TLS connectors**: the REST, OIAnalytics and MQTT connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, and the
+- **TLS connectors**: the REST, OIAnalytics and MQTT connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, the Oracle Database™ connector with SSL (TCPS, in thin mode), and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
   public certification authorities), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
   certification authority, or the certificate of the server itself. Trusting the identity a server presents after a

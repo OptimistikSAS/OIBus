@@ -220,6 +220,10 @@ export type SouthOPCUAItemSettingsMode = (typeof SOUTH_O_P_C_U_A_ITEM_SETTINGS_M
 export const SOUTH_O_P_C_U_A_ITEM_SETTINGS_TIMESTAMP_ORIGINS = ['oibus', 'point', 'server'] as const;
 export type SouthOPCUAItemSettingsTimestampOrigin = (typeof SOUTH_O_P_C_U_A_ITEM_SETTINGS_TIMESTAMP_ORIGINS)[number];
 
+export const SOUTH_ORACLE_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type SouthOracleSettingsConnectionSettingsCertificateValidation =
+  (typeof SOUTH_ORACLE_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const SOUTH_ORACLE_ITEM_SETTINGS_TRACKING_INSTANT_DATE_TIME_INPUT_TYPES = [
   'iso-string',
   'unix-epoch',
@@ -398,6 +402,9 @@ export interface SouthOracleSettingsConnectionSettings {
   username: string | null;
   password: string | null;
   idleTimeout: number;
+  sslMode: boolean;
+  certificateValidation?: SouthOracleSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
 }
 
 export interface SouthPostgreSQLSettingsConnectionSettings {

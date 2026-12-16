@@ -89,6 +89,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   并像其他 TLS 连接器一样验证其服务器的证书。新的 FTP 连接器使用显式 FTPS。
 - [**MySQL® / MariaDB™ 连接器**](./south-connectors/mysql.mdx#specific-settings)使用 TLS 加密其连接（**SSL**，新连接器默认启用），
   在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
+- [**Oracle Database™ 连接器**](./south-connectors/oracle.mdx#specific-settings)使用 TLS 加密其连接（**SSL (TCPS)**，默认禁用），
+  在 thin 模式下，在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。

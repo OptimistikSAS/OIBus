@@ -982,7 +982,14 @@
               "database": "数据库",
               "username": "用户名",
               "password": "密码",
-              "idle-timeout": "空闲连接超时"
+              "idle-timeout": "空闲连接超时",
+              "ssl-mode": "SSL (TCPS)",
+              "certificate-validation": {
+                "title": "服务器证书验证",
+                "standard": "标准",
+                "trusted": "受信任的证书"
+              },
+              "trusted-certificate-id": "受信任的证书"
             },
             "max-parallel-run": "最大并行查询数"
           },

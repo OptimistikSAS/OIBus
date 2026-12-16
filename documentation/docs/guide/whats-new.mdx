@@ -130,6 +130,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**MySQL® / MariaDB™ connector**](./south-connectors/mysql.mdx#specific-settings) encrypts its connection with TLS
   (**SSL**, on for new connectors), validating the certificate of its server with the standard validation or against a
   trusted certificate of the certificate store, before sending its credentials.
+- The [**Oracle Database™ connector**](./south-connectors/oracle.mdx#specific-settings) encrypts its connection with TLS
+  (**SSL (TCPS)**, off by default), validating the certificate of its server in thin mode with the standard validation or
+  against a trusted certificate of the certificate store, before sending its credentials.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the

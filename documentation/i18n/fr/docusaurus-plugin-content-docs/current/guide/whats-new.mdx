@@ -128,6 +128,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - Le [**connecteur MySQL® / MariaDB™**](./south-connectors/mysql.mdx#specific-settings) chiffre sa connexion avec TLS
   (**SSL**, activé pour les nouveaux connecteurs), en validant le certificat de son serveur avec la validation standard ou
   avec un certificat approuvé du magasin de certificats, avant d'envoyer ses identifiants.
+- Le [**connecteur Oracle Database™**](./south-connectors/oracle.mdx#specific-settings) chiffre sa connexion avec TLS
+  (**SSL (TCPS)**, désactivé par défaut), en validant le certificat de son serveur en mode thin avec la validation
+  standard ou avec un certificat approuvé du magasin de certificats, avant d'envoyer ses identifiants.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le

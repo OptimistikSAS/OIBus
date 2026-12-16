@@ -2574,7 +2574,14 @@
               "database": "Database",
               "username": "Username",
               "password": "Password",
-              "idle-timeout": "Idle connection timeout"
+              "idle-timeout": "Idle connection timeout",
+              "ssl-mode": "SSL (TCPS)",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate"
             },
             "max-parallel-run": "Max parallel queries"
           },

@@ -783,9 +783,9 @@ const CONNECTION_SETTINGS_KEYS: Record<string, Array<string>> = {
 
 /**
  * The database souths gaining TLS (`sslMode`), off for the connectors and history queries configured before: their servers
- * may not accept it. Mirrors `addMySQLTls` in the entity migration of the same version.
+ * may not accept it. Mirrors `addMySQLTls` and `addOracleTls` in the entity migration of the same version.
  */
-const TLS_OFF_SOUTH_TYPES = ['mysql'];
+const TLS_OFF_SOUTH_TYPES = ['mysql', 'oracle'];
 
 /** The default time an unused connection of the pool of the SQL souths stays open, in ms */
 const POOL_IDLE_TIMEOUT = 30_000;
@@ -807,7 +807,7 @@ export function withItemRequestTimeout(
 /**
  * The database South settings gain a `maxParallelRun`, 1 keeping the queries sequential as until now. Their connection
  * settings move into a `connectionSettings` group, with the idle timeout of the connection pool of the SQL souths, and the
- * TLS settings of the MySQL souths, TLS off (see `TLS_OFF_SOUTH_TYPES`).
+ * TLS settings of the MySQL and Oracle souths, TLS off (see `TLS_OFF_SOUTH_TYPES`).
  */
 export function toDatabaseSouthSettings(southType: string, settings: Record<string, unknown>): Record<string, unknown> {
   const keys = CONNECTION_SETTINGS_KEYS[southType];
@@ -2309,7 +2309,7 @@ export const upgrade: ConfigUpgrade = {
     'add the max parallel runs of the InfluxDB, MSSQL, MySQL, ODBC, Oracle and PostgreSQL souths, keeping their queries sequential, ' +
     'and group the connection settings of the InfluxDB, MSSQL, MySQL, Oracle and PostgreSQL souths, with the idle timeout of their connection pool; ' +
     'move the request timeout of the MSSQL and PostgreSQL souths to their items; ' +
-    'add the TLS settings of the MySQL souths, TLS off; ' +
+    'add the TLS settings of the MySQL and Oracle souths, TLS off; ' +
     'add the setting enabling the content endpoints of the web server, enabled when a North transformer applies to the OIBus API; ' +
     'replace the IP filters by the allowed addresses (IP addresses and CIDR ranges) of the web server, content endpoints and proxy ' +
     'server, each one allowing the former filters; ' +
