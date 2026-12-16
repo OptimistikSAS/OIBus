@@ -1419,6 +1419,36 @@ describe('4.0.0 config upgrade', () => {
         maxParallelRun: 2
       });
     });
+
+    it('keeps the Oracle souths connecting without TLS, as configured before', () => {
+      assert.deepStrictEqual(toDatabaseSouthSettings('oracle', { host: 'h', port: 1521, thickMode: false }), {
+        connectionSettings: {
+          host: 'h',
+          port: 1521,
+          thickMode: false,
+          idleTimeout: 30_000,
+          sslMode: false,
+          certificateValidation: 'standard',
+          trustedCertificateId: null
+        },
+        maxParallelRun: 1
+      });
+    });
+
+    it('keeps the TLS settings of the Oracle souths exported by a 4.0.0 pre-release', () => {
+      const connectionSettings = {
+        host: 'h',
+        idleTimeout: 30_000,
+        sslMode: true,
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'c'
+      };
+
+      assert.deepStrictEqual(toDatabaseSouthSettings('oracle', { connectionSettings, maxParallelRun: 2 }), {
+        connectionSettings,
+        maxParallelRun: 2
+      });
+    });
   });
 
   describe('ODBC agent settings', () => {

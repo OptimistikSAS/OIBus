@@ -330,7 +330,7 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 - **被拒绝的身份**：当服务器提供连接器不信任的身份，或与已信任身份不同的身份（其证书或主机密钥已更新，或有其他服务器
   冒充它）时，连接器会拒绝连接并停止重试。连接器或历史查询的页面会显示所提供的身份：**查看并信任**会信任该身份并
   重启连接器。主页会列出拒绝其服务器的连接器、历史查询和注册，并附有指向各自页面的链接。OIBus 从不自行信任任何身份。
-- **TLS 连接器**：REST、OIAnalytics 和 MQTT 连接器、启用 SSL 的 PostgreSQL 和 MySQL® / MariaDB™ 连接器，以及 OIBus 在 OIAnalytics 的注册，
+- **TLS 连接器**：REST、OIAnalytics 和 MQTT 连接器、启用 SSL 的 PostgreSQL 和 MySQL® / MariaDB™ 连接器、启用 SSL（TCPS，thin 模式）的 Oracle Database™ 连接器，以及 OIBus 在 OIAnalytics 的注册，
   使用**标准**验证（公共证书颁发机构）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
   验证其服务器的证书。在连接测试后信任服务器提供的身份会将其证书添加到存储并选中。OIAnalytics 的身份在注册页面中审核和信任。
 - **已吊销的身份**：在存储中被[吊销](../engine/certificates.md#revoking-a-certificate)的证书或主机密钥，无论采用何种验证方式

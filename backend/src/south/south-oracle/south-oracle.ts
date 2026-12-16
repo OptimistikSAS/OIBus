@@ -1,3 +1,4 @@
+import net from 'node:net';
 import path from 'node:path';
 
 import { DateTime } from 'luxon';
@@ -8,6 +9,7 @@ import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/con
 import type { Instant } from '../../../shared/model/common/types';
 import type { SouthItemSettings, SouthOracleItemSettings, SouthOracleSettings } from '../../../shared/model/connector/south-settings.model';
 import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import type {
   SouthConnectorExploreEntry,
   SouthConnectorItemQueryResult,
@@ -16,7 +18,9 @@ import type {
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
@@ -28,15 +32,20 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
+import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { ORACLE_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
+import { withOracleTlsTrust } from './oracle-tls';
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
 // Seconds the connections still in use are left to finish when the pool closes
 const POOL_DRAIN_TIME = 10;
+// The timeout of reading the certificate of the server without connection timeout, in ms
+const DEFAULT_CONNECTION_TIMEOUT = 15_000;
 
 /**
  * Class SouthOracle - Retrieve data from Oracle databases and send the resulting rows as record-list
@@ -54,6 +63,10 @@ export default class SouthOracle
   private pool: Promise<oracledb.Pool> | null = null;
   private poolEnabled = false;
 
+  private readonly certificateService: CertificateService;
+  /** The validation of the certificate of the server, with TLS (`sslMode`) in thin mode (see `TlsServerTrust`) */
+  private readonly tlsServerTrust: TlsServerTrust;
+
   constructor(
     connector: SouthConnectorEntity<SouthOracleSettings, SouthOracleItemSettings>,
     engineAddContentCallback: (
@@ -63,9 +76,33 @@ export default class SouthOracle
       items: Array<SouthConnectorItemEntity<SouthItemSettings>>
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
-    cacheFolderPath: string
+    cacheFolderPath: string,
+    certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
+    this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => ({
+        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
+        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
+      }),
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
+        // in thick mode, the Oracle Client validates the certificate with its own wallet
+        if (!sslMode || !oracledb.thin) {
+          return null;
+        }
+        return {
+          url: `tcps://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
+          defaultPort: 2484,
+          proxy: null,
+          timeoutMs: connectionTimeout || DEFAULT_CONNECTION_TIMEOUT
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
     const { thickMode, oracleClient } = this.connector.settings.connectionSettings;
     if (thickMode && oracleClient) {
       try {
@@ -78,6 +115,41 @@ export default class SouthOracle
           `FATAL: Failed to initialize Oracle Thick mode. Falling back to Thin mode. Error details: ${getErrorMessage(err)}`
         );
       }
+    }
+  }
+
+  override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
+    return await this.tlsServerTrust.retrieveServerIdentity();
+  }
+
+  /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
+  getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.tlsServerTrust.status(presented);
+  }
+
+  /**
+   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
+   * as pending, for a user to review and trust it, and the error tells how to
+   */
+  private async toConnectionError(error: unknown): Promise<unknown> {
+    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
+  }
+
+  /**
+   * Runs `open`, which opens connections to the database (a connection, or a pool opening them later on): with TLS, they
+   * validate the certificate of the server with the trust of the connector (see `withOracleTlsTrust`)
+   */
+  private async openWithTrust<T>(open: () => Promise<T>): Promise<T> {
+    const settings = this.connector.settings.connectionSettings;
+    return settings.sslMode ? await withOracleTlsTrust(this.tlsServerTrust.tls(), settings.host, open) : await open();
+  }
+
+  /** `openWithTrust`, its errors being the errors of a connection (see `toConnectionError`) */
+  private async open<T>(open: () => Promise<T>): Promise<T> {
+    try {
+      return await this.openWithTrust(open);
+    } catch (error: unknown) {
+      throw await this.toConnectionError(error);
     }
   }
 
@@ -114,7 +186,7 @@ export default class SouthOracle
     process.env.ORA_SDTZ = 'UTC';
     oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
     if (!this.poolEnabled) {
-      const connection = await oracledb.getConnection(this.createConnectionAttributes());
+      const connection = await this.open(() => oracledb.getConnection(this.createConnectionAttributes()));
       try {
         return await fn(connection);
       } finally {
@@ -129,7 +201,8 @@ export default class SouthOracle
         if (this.pool === pool) this.pool = null;
       });
     }
-    const connection = await (await this.pool).getConnection();
+    const pool = await this.pool;
+    const connection = await this.open(() => pool.getConnection());
     // A pooled connection keeps the call timeout set by its previous query
     connection.callTimeout = 0;
     try {
@@ -141,14 +214,17 @@ export default class SouthOracle
   }
 
   private createPool(): Promise<oracledb.Pool> {
-    return oracledb.createPool({
-      ...this.createConnectionAttributes(),
-      poolMin: 0,
-      poolMax: this.getMaxParallelRun(),
-      poolIncrement: 1,
-      // In seconds
-      poolTimeout: Math.ceil(this.connector.settings.connectionSettings.idleTimeout / 1000)
-    });
+    // the pool opens its connections later on in the context it is created in: with the trust of the connector
+    return this.open(() =>
+      oracledb.createPool({
+        ...this.createConnectionAttributes(),
+        poolMin: 0,
+        poolMax: this.getMaxParallelRun(),
+        poolIncrement: 1,
+        // In seconds
+        poolTimeout: Math.ceil(this.connector.settings.connectionSettings.idleTimeout / 1000)
+      })
+    );
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -156,17 +232,31 @@ export default class SouthOracle
 
     let connection;
     try {
-      connection = await oracledb.getConnection(config);
+      connection = await this.openWithTrust(() => oracledb.getConnection(config));
       await connection.ping();
     } catch (error: unknown) {
       if (connection) {
         await connection.close();
+      }
+      const connectionError = await this.toConnectionError(error);
+      if (connectionError !== error) {
+        throw connectionError;
+      }
+      // the server presents a certificate revoked in the store, which its message tells
+      if ((error as { cause?: { code?: unknown } }).cause?.code === SERVER_REVOKED_ERROR_CODE) {
+        throw error;
       }
 
       switch ((error as { code: string }).code) {
         case 'NJS-515':
         case 'NJS-503':
           throw new Error(`Please check host and port. ${getErrorMessage(error)}`);
+
+        // the TLS connection failed for another reason than the certificate: the port of the listener does not accept TCPS
+        case 'NJS-506':
+          throw new Error(
+            `Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off. ${getErrorMessage(error)}`
+          );
 
         case 'ORA-01017':
           throw new Error(`Please check username and password. ${getErrorMessage(error)}`);
@@ -307,7 +397,9 @@ export default class SouthOracle
   /** The connection to the database, as the connector settings describe it. */
   private createConnectionAttributes(): ConnectionAttributes {
     const settings = this.connector.settings.connectionSettings;
-    let connectString = `${settings.host}:${settings.port}/${settings.database}`;
+    // tcps: TLS from the start, validated with the trust of the connector in thin mode (see `open`), otherwise against the
+    // certification authorities of Node.js, or of the wallet of the Oracle Client in thick mode, with the host name
+    let connectString = `${settings.sslMode ? 'tcps://' : ''}${settings.host}:${settings.port}/${settings.database}`;
     if (settings.connectionTimeout) {
       connectString += `?connect_timeout=${settings.connectionTimeout}ms`;
     }

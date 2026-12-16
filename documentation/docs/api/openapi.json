@@ -8762,6 +8762,13 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"SouthOracleSettingsConnectionSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
 			"SouthOracleSettingsConnectionSettings": {
 				"properties": {
 					"thickMode": {
@@ -8795,6 +8802,16 @@
 					"idleTimeout": {
 						"type": "number",
 						"format": "double"
+					},
+					"sslMode": {
+						"type": "boolean"
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/SouthOracleSettingsConnectionSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
 					}
 				},
 				"required": [
@@ -8805,7 +8822,8 @@
 					"database",
 					"username",
 					"password",
-					"idleTimeout"
+					"idleTimeout",
+					"sslMode"
 				],
 				"type": "object",
 				"additionalProperties": false
