@@ -7,6 +7,7 @@ import { after, before, describe, it, mock } from 'node:test';
 import type { ServerIdentity, X509ServerIdentityDetails } from '../../shared/model/domain/server-identity.model';
 
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
+import { startFakeMySQLServer } from '../tests/utils/fake-mysql-server';
 import type { RevocationSource } from './utils-server-identity';
 import { SERVER_REVOKED_ERROR_CODE, toX509ServerIdentity } from './utils-server-identity';
 import {
@@ -318,6 +319,76 @@ describe('Service utils TLS', () => {
     } finally {
       connections.forEach(socket => socket.destroy());
       silent.close();
+    }
+  });
+
+  it('should read the certificate of a MySQL server, after its greeting and the SSL request', async () => {
+    const accepting = await startFakeMySQLServer(selfSigned);
+    const refusing = await startFakeMySQLServer(selfSigned, false);
+    try {
+      const { identity, authorized } = await probeTlsServer(`mysql://127.0.0.1:${accepting.port}`, 3306, {}, null, 5000, 'mysql');
+
+      assert.deepStrictEqual(
+        accepting.state.sslRequest,
+        Buffer.concat([Buffer.from([32, 0, 0, 1, 0x01, 0x8a, 0, 0, 0, 0, 0, 1, 0x21]), Buffer.alloc(23)])
+      );
+      assert.strictEqual(identity.fingerprint, fingerprintOf(selfSigned.certificate));
+      assert.strictEqual(authorized, false);
+      await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${refusing.port}`, 3306, {}, null, 5000, 'mysql'), {
+        message: `The server 127.0.0.1:${refusing.port} does not accept TLS connections`
+      });
+      assert.strictEqual(refusing.state.sslRequest, null);
+    } finally {
+      accepting.close();
+      refusing.close();
+    }
+  });
+
+  it('should report a MySQL server refusing the connection, or not greeting as MySQL does', async () => {
+    const errorPacket = Buffer.concat([
+      Buffer.from([0xff, 0x6a, 0x04, 0x23]),
+      Buffer.from('HY000'),
+      Buffer.from("Host 'oibus' is not allowed to connect")
+    ]);
+    const servers = await Promise.all(
+      [
+        // an error packet, in two parts
+        (socket: net.Socket) => {
+          socket.write(Buffer.from([errorPacket.length, 0, 0, 0]));
+          setTimeout(() => socket.write(errorPacket), 20);
+        },
+        (socket: net.Socket) => socket.write(Buffer.from([2, 0, 0, 0, 9, 0])),
+        (_socket: net.Socket) => undefined
+      ].map(async greet => {
+        const sockets = new Set<net.Socket>();
+        const server = net.createServer(socket => {
+          sockets.add(socket);
+          greet(socket);
+        });
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        return {
+          port: (server.address() as net.AddressInfo).port,
+          close: () => {
+            sockets.forEach(socket => socket.destroy());
+            server.close();
+          }
+        };
+      })
+    );
+    const [refusing, notMySQL, silent] = servers;
+    try {
+      await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${refusing.port}`, 3306, {}, null, 5000, 'mysql'), {
+        message: `The server 127.0.0.1:${refusing.port} refused the connection: Host 'oibus' is not allowed to connect`
+      });
+      await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${notMySQL.port}`, 3306, {}, null, 5000, 'mysql'), {
+        message: `The server 127.0.0.1:${notMySQL.port} is not a MySQL or MariaDB server`
+      });
+      await assert.rejects(probeTlsServer(`mysql://127.0.0.1:${silent.port}`, 3306, {}, null, 100, 'mysql'), {
+        message: `Connection timeout: 127.0.0.1:${silent.port} did not greet the client after 100 ms`
+      });
+      await assert.rejects(probeTlsServer('mysql://127.0.0.1:1', 3306, {}, null, 1000, 'mysql'));
+    } finally {
+      servers.forEach(server => server.close());
     }
   });
 

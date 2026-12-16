@@ -169,6 +169,26 @@ export const toTlsTrustStatus = (authorized: boolean, trustedCertificate: string
   return trustedCertificate ? 'changed' : 'unknown';
 };
 
+/**
+ * Runs `start`, a function of a database driver which opens the TLS connection to its server with `tls.connect` before it
+ * returns, this connection validating the certificate of the server with the trust of the connector (`trust`) instead of the
+ * secure context and the validation of the driver. For the drivers which pass neither `checkServerIdentity` nor
+ * `allowPartialTrustChain` on to Node.js (mysql2, the thin mode of oracledb): they could neither trust a server certificate as
+ * is, nor refuse the certificates revoked in the store. No TLS session is resumed, so that the certificate is validated at each
+ * connection; `host` is the host the certificate is validated for when the driver gives no server name (an IP address).
+ */
+export const connectWithTlsTrust = <T>(trust: TlsTrust, host: string, start: () => T): T => {
+  const connect = tls.connect;
+  const connectWithTrust = (options: tls.ConnectionOptions, callback?: () => void): tls.TLSSocket =>
+    connect({ ...options, secureContext: undefined, session: undefined, host, ...trust, rejectUnauthorized: true }, callback);
+  Object.assign(tls, { connect: connectWithTrust });
+  try {
+    return start();
+  } finally {
+    Object.assign(tls, { connect });
+  }
+};
+
 /** A proxy the connection to the server goes through, with its credentials */
 export interface TlsProbeProxy {
   url: string;
@@ -183,11 +203,28 @@ export interface TlsProbeProxy {
  * - `postgresql`: the client sends an SSL request, which the server accepts with `S`
  * - `ftp`: once the server welcomed it, the client sends `AUTH TLS` (explicit FTPS, RFC 4217), which the server accepts with
  *   `234`
+ * - `mysql`: the server greets the client first, telling whether it accepts TLS, and the client sends an SSL request
  */
-export type TlsStartProtocol = 'postgresql' | 'ftp';
+export type TlsStartProtocol = 'postgresql' | 'ftp' | 'mysql';
 
 /** The SSL request of the PostgreSQL protocol: its length, then its code */
 const POSTGRESQL_SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
+
+/** The capability of a MySQL server or client to switch to TLS (`CLIENT_SSL`) */
+const MYSQL_CLIENT_SSL = 0x0800;
+
+/**
+ * The SSL request of the MySQL protocol, the second packet of the connection (its sequence id is 1): the capabilities of the
+ * client (`CLIENT_LONG_PASSWORD`, `CLIENT_PROTOCOL_41`, `CLIENT_SSL` and `CLIENT_SECURE_CONNECTION`), the maximum packet
+ * size, the character set (utf8, known to every version) and 23 reserved bytes
+ */
+const MYSQL_SSL_REQUEST = Buffer.concat([
+  Buffer.from([32, 0, 0, 1]),
+  Buffer.from([0x01, 0x8a, 0x00, 0x00]),
+  Buffer.from([0x00, 0x00, 0x00, 0x01]),
+  Buffer.from([0x21]),
+  Buffer.alloc(23)
+]);
 
 /**
  * Connects to a TLS server without validating its certificate, only to read it and to tell whether it validates with these
@@ -213,6 +250,8 @@ export const probeTlsServer = async (
     socket = await requestPostgreSQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
   } else if (startTls === 'ftp') {
     socket = await requestFTPTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
+  } else if (startTls === 'mysql') {
+    socket = await requestMySQLTls(socket ?? net.connect({ host, port }), host, port, remaining(), timeoutMs);
   }
   const handshakeTimeoutMs = remaining();
   return await new Promise((resolve, reject) => {
@@ -334,6 +373,64 @@ const requestFTPTls = (socket: net.Socket, host: string, port: number, waitMs: n
     socket.once('error', settle);
     socket.once('close', closed);
   });
+
+/**
+ * Reads the greeting of a MySQL server, the first packet it sends, and sends the SSL request of the MySQL protocol when the
+ * server accepts TLS: the TLS handshake follows. It waits `waitMs` (what is left of the connection timeout), and reports the
+ * whole `timeoutMs` when the server does not greet.
+ */
+const requestMySQLTls = (socket: net.Socket, host: string, port: number, waitMs: number, timeoutMs: number): Promise<net.Socket> =>
+  new Promise((resolve, reject) => {
+    let received = Buffer.alloc(0);
+    const done = (error: Error | null) => {
+      clearTimeout(timeout);
+      socket.removeListener('data', read);
+      socket.removeListener('error', fail);
+      if (error) {
+        socket.destroy();
+        reject(error);
+      } else {
+        socket.write(MYSQL_SSL_REQUEST);
+        resolve(socket);
+      }
+    };
+    const timeout = setTimeout(
+      () => done(new Error(`Connection timeout: ${host}:${port} did not greet the client after ${timeoutMs} ms`)),
+      waitMs
+    );
+    const read = (data: Buffer) => {
+      received = Buffer.concat([received, data]);
+      // the header of a packet: the length of its payload (3 bytes), then its sequence id
+      if (received.length < 4 || received.length < 4 + received.readUIntLE(0, 3)) {
+        return;
+      }
+      const greeting = received.subarray(4, 4 + received.readUIntLE(0, 3));
+      done(readMySQLGreeting(greeting, host, port));
+    };
+    const fail = (error: Error) => done(error);
+    socket.on('data', read);
+    socket.once('error', fail);
+  });
+
+/** Whether the greeting of a MySQL server (the payload of its first packet) tells it accepts TLS: the error to report if not */
+const readMySQLGreeting = (greeting: Buffer, host: string, port: number): Error | null => {
+  if (greeting[0] === 0xff) {
+    // an error packet (e.g. a host not allowed to connect): its code (2 bytes), its SQL state (# and 5 bytes), then its message
+    const message = greeting.subarray(greeting[3] === 0x23 ? 9 : 3).toString('utf8');
+    return new Error(`The server ${host}:${port} refused the connection: ${message}`);
+  }
+  // protocol version 10: its version (a string ending with a null byte), the id of the connection (4 bytes), 8 bytes of the
+  // authentication data and a null byte, then the lower bytes of the capabilities of the server
+  const versionEnd = greeting.indexOf(0, 1);
+  const capabilitiesOffset = versionEnd + 1 + 4 + 8 + 1;
+  if (greeting[0] !== 10 || versionEnd === -1 || greeting.length < capabilitiesOffset + 2) {
+    return new Error(`The server ${host}:${port} is not a MySQL or MariaDB server`);
+  }
+  if ((greeting.readUInt16LE(capabilitiesOffset) & MYSQL_CLIENT_SSL) === 0) {
+    return new Error(`The server ${host}:${port} does not accept TLS connections`);
+  }
+  return null;
+};
 
 /** Opens a tunnel to the server through an HTTP(S) proxy (`CONNECT`), the TLS connection to the server going through it */
 const openProxyTunnel = (proxy: TlsProbeProxy, host: string, port: number, timeoutMs: number): Promise<net.Socket> => {

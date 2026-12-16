@@ -2422,6 +2422,13 @@
               "host": "Host",
               "port": "Port",
               "connection-timeout": "Connection timeout",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate",
               "database": "Database",
               "username": "Username",
               "password": "Password",

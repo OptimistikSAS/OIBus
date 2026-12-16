@@ -830,6 +830,13 @@
               "host": "Hôte",
               "port": "Port",
               "connection-timeout": "Délai de connexion",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
               "database": "Base de données",
               "username": "Nom d'utilisateur",
               "password": "Mot de passe",

@@ -8,14 +8,18 @@ import type {
   SouthMySQLSettings,
   SouthMySQLSettingsConnectionSettings
 } from '../../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
+import type { TlsTrust } from '../../service/utils-tls';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthMySQLClass from './south-mysql';
 
 const nodeRequire = require;
@@ -27,6 +31,9 @@ const ERROR_CODES = {
   ER_ACCESS_DENIED_ERROR: 'Please check username and password.',
   ER_DBACCESS_DENIED_ERROR: `User "username" does not have access to database "db".`,
   ER_BAD_DB_ERROR: `Database "db" does not exist.`,
+  HANDSHAKE_NO_SSL_SUPPORT: 'The server does not accept TLS connections: enable TLS on the server, or turn SSL off.',
+  ER_SECURE_TRANSPORT_REQUIRED: 'The server only accepts TLS connections: turn SSL on.',
+  PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED: 'The server authenticates this user with caching_sha2_password: turn SSL on.',
   DEFAULT: 'Unexpected error.'
 } as const;
 type ErrorCodes = keyof typeof ERROR_CODES;
@@ -103,6 +110,7 @@ const buildConfiguration = (
       host: 'localhost',
       port: 3306,
       database: 'db',
+      sslMode: false,
       username: 'username',
       password: 'password',
       connectionTimeout: 1000,
@@ -187,7 +195,13 @@ describe('SouthMySQL', () => {
     const configuration = buildConfiguration({}, items);
 
     beforeEach(() => {
-      south = new SouthMySQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMySQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should analyze the time variables of the item query', () => {
@@ -474,7 +488,13 @@ describe('SouthMySQL', () => {
     const configuration = buildConfiguration({ username: null, password: null }, items);
 
     beforeEach(() => {
-      south = new SouthMySQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMySQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should manage connection error', async () => {
@@ -505,7 +525,13 @@ describe('SouthMySQL', () => {
     const configuration = buildConfiguration({}, []);
 
     beforeEach(() => {
-      south = new SouthMySQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMySQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('Database is reachable and has tables', async () => {
@@ -602,7 +628,8 @@ describe('SouthMySQL', () => {
         buildConfiguration({ password: '' }, []),
         addContentCallback,
         createMock<SouthCacheRepository>(),
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       const errorMessage = 'Error pinging database';
 
@@ -638,14 +665,21 @@ describe('SouthMySQL', () => {
           buildConfiguration({}, items, maxParallelRun),
           addContentCallback,
           createMock<SouthCacheRepository>(),
-          'cacheFolder'
+          'cacheFolder',
+          createMock<CertificateService>()
         );
         assert.strictEqual(south['getMaxParallelRun'](), expected);
       }
     });
 
     it('should open its own connection for each query running at the same time when the connector is not running', async () => {
-      const south = new SouthMySQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMySQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       const resolvers: Array<() => void> = [];
       execute.mock.mockImplementation(() => new Promise(resolve => resolvers.push(() => resolve([[{ value: 1 }]]))));
 
@@ -669,7 +703,13 @@ describe('SouthMySQL', () => {
         end: poolEnd
       }));
       mysqlExports.createPool = createPool;
-      const south = new SouthMySQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMySQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       await south.connect();
 
       await south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW);
@@ -696,13 +736,125 @@ describe('SouthMySQL', () => {
       const release = mock.fn();
       mysqlExports.createPool = mock.fn(() => ({ getConnection: async () => ({ execute, release }), end: mock.fn() }));
       execute.mock.mockImplementationOnce(() => Promise.reject(new Error('query error')));
-      const south = new SouthMySQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMySQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       await south.connect();
 
       await assert.rejects(south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW), {
         message: 'query error'
       });
       assert.strictEqual(release.mock.calls.length, 1);
+    });
+  });
+  describe('certificate of the server', () => {
+    const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+    // mysql2 replaces the code of the TLS error, kept as its cause
+    const certificateError = () =>
+      Object.assign(
+        new Error('self-signed certificate', {
+          cause: Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' })
+        }),
+        {
+          code: 'HANDSHAKE_SSL_ERROR'
+        }
+      );
+    let certificateService: Mocked<CertificateService>;
+    const build = (connectionSettings: Partial<SouthMySQLSettingsConnectionSettings>) =>
+      new SouthMySQL(
+        buildConfiguration(connectionSettings, items),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        certificateService
+      );
+
+    beforeEach(() => {
+      certificateService = createMock<CertificateService>();
+    });
+
+    it('should connect without TLS, reading no certificate', async () => {
+      const south = build({ sslMode: false });
+
+      assert.strictEqual(south.createConnectionOptions().ssl, undefined);
+      assert.strictEqual(await south.retrieveServerIdentity(), null);
+    });
+
+    it('should validate the certificate of the server with the standard validation, its host name included', () => {
+      const ssl = build({ sslMode: true }).createConnectionOptions().ssl as TlsTrust & { verifyIdentity: boolean };
+
+      assert.strictEqual(ssl.ca, undefined);
+      assert.strictEqual(ssl.verifyIdentity, true);
+    });
+
+    it('should validate the certificate of the server against the trusted certificate of the store', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
+
+      assert.deepStrictEqual((south.createConnectionOptions().ssl as TlsTrust).ca, [pem]);
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
+    });
+
+    it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
+      createConnection.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      assert.strictEqual(south.getServerIdentityTrustStatus(identity), 'unknown');
+    });
+
+    it('should keep the certificate refused by a query as pending', async () => {
+      createConnection.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+    });
+
+    it('should keep the certificate refused by a connection of the pool as pending', async () => {
+      mysqlExports.createPool = mock.fn(() => ({
+        getConnection: async () => {
+          throw certificateError();
+        },
+        end: mock.fn()
+      }));
+      const south = build({ sslMode: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      await south.connect();
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      await south.disconnect();
+    });
+
+    it('should read the certificate of the server after its greeting', () => {
+      const south = build({ sslMode: true, host: '::1', port: 3307 });
+
+      assert.deepStrictEqual(south['tlsServerTrust']['getProbeTarget'](), {
+        url: 'mysql://[::1]:3307',
+        defaultPort: 3306,
+        proxy: null,
+        timeoutMs: 1000,
+        startTls: 'mysql'
+      });
     });
   });
 });
