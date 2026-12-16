@@ -188,6 +188,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - **S7** : les délais de connexion et de requête sont appliqués, avec un nouveau client S7comm.
 - **Fichiers** : un fichier plus gros que la taille maximale ne bloque plus les connecteurs South Folder Scanner, FTP
   et SFTP, et les fichiers conservés d'un parcours SFTP récursif sont suivis par leur chemin relatif.
+- **FTP** : les fichiers d'un serveur qui les liste sans leur date de modification (sans MLSD, comme vsftpd) sont
+  récupérés, OIBus la demandant au serveur (MDTM) au lieu de les attendre indéfiniment, et le connecteur sans
+  authentification se connecte en anonyme.
 - **Cache North** : un contenu qui ne peut pas être compacté n'est plus supprimé.
 - **CSV** : l'espace insécable n'est plus utilisé comme séparateur, et un fichier utilisant un autre séparateur est
   détecté lors de l'import d'éléments.
