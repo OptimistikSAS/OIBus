@@ -21,6 +21,7 @@ describe('serverEndpointOf', () => {
     'securityMode',
     'securityPolicy',
     'sslMode',
+    'encryption',
     'useOiaModule',
     'certificateValidation',
     'trustedCertificateId'

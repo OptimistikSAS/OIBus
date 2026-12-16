@@ -680,7 +680,8 @@ describe('Entity migration v3.9.0', () => {
             password: 'pass',
             domain: 'domain',
             encryption: true,
-            trustServerCertificate: true,
+            certificateValidation: 'none',
+            trustedCertificateId: null,
             idleTimeout: 30000
           },
           maxParallelRun: 1

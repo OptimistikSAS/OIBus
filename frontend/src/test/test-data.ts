@@ -364,7 +364,8 @@ const southList: Array<SouthConnectorDTO> = [
         password: '',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30000
       },
       maxParallelRun: 1
@@ -1349,7 +1350,8 @@ const historyQueryList: Array<HistoryQueryDTO> = [
         password: '',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30000
       },
       maxParallelRun: 1
@@ -1581,7 +1583,8 @@ const historyQueryList: Array<HistoryQueryDTO> = [
         password: '',
         domain: 'domain',
         encryption: true,
-        trustServerCertificate: true,
+        certificateValidation: 'none',
+        trustedCertificateId: null,
         idleTimeout: 30000
       },
       maxParallelRun: 1
@@ -1748,7 +1751,8 @@ const historyQueryCommand: HistoryQueryCommandDTO = {
       password: 'pass',
       domain: 'domain',
       encryption: true,
-      trustServerCertificate: true,
+      certificateValidation: 'none',
+      trustedCertificateId: null,
       idleTimeout: 30000
     },
     maxParallelRun: 1

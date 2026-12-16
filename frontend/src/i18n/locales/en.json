@@ -2408,7 +2408,13 @@
               "password": "Password",
               "domain": "Domain",
               "encryption": "Use encryption",
-              "trust-server-certificate": "Trust server certificate",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate",
+                "none": "No validation (not secure)"
+              },
+              "trusted-certificate-id": "Trusted certificate",
               "idle-timeout": "Idle connection timeout"
             },
             "max-parallel-run": "Max parallel queries",

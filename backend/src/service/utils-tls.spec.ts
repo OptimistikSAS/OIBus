@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import net from 'node:net';
+import { Duplex } from 'node:stream';
 import tls from 'node:tls';
 import { after, before, describe, it, mock } from 'node:test';
 
@@ -17,6 +18,7 @@ import {
   probeTlsServer,
   REFUSE_EVERY_CERTIFICATE,
   resolveTlsTrust,
+  TLS_NOT_ACCEPTED_ERROR_CODE,
   TlsServerTrust,
   toTlsTrust,
   toTlsTrustStatus
@@ -67,6 +69,56 @@ const connect = (port: number, trust: object): Promise<string> =>
       resolve(error.code === SERVER_REVOKED_ERROR_CODE ? 'revoked' : isCertificateError(error) ? 'certificate refused' : error.code!)
     );
   });
+
+/** A TDS packet of this type, with this status (MS-TDS 2.2.3) */
+const tdsPacket = (type: number, status: number, payload: Buffer): Buffer => {
+  const header = Buffer.from([type, status, 0, 0, 0, 0, 1, 0]);
+  header.writeUInt16BE(8 + payload.length, 2);
+  return Buffer.concat([header, payload]);
+};
+
+/**
+ * A Microsoft SQL Server answering the PRELOGIN message with this encryption (ON: 0x01, NOT_SUP: 0x02), in two packets, then
+ * running the TLS handshake in PRELOGIN packets (TDS 7.x)
+ */
+const startTdsServer = async (
+  keyPair: TestCertificate,
+  encryption: number
+): Promise<{ server: net.Server; port: number; requests: Array<Buffer> }> => {
+  const requests: Array<Buffer> = [];
+  const server = net.createServer(socket => {
+    socket.once('data', (request: Buffer) => {
+      requests.push(request);
+      // VERSION (6 bytes at offset 11), ENCRYPTION (1 byte at offset 17)
+      const answer = Buffer.from([0x00, 0x00, 0x0b, 0x00, 0x06, 0x01, 0x00, 0x11, 0x00, 0x01, 0xff, 15, 0, 0, 0, 0, 0, encryption]);
+      socket.write(Buffer.concat([tdsPacket(0x04, 0x00, answer.subarray(0, 5)), tdsPacket(0x04, 0x01, answer.subarray(5))]));
+      if (encryption !== 0x01) {
+        socket.end();
+        return;
+      }
+      let received = Buffer.alloc(0);
+      const tunnel = new Duplex({
+        read: () => undefined,
+        write: (chunk: Buffer, _encoding, callback) => socket.write(tdsPacket(0x12, 0x01, chunk), callback)
+      });
+      socket.on('data', (data: Buffer) => {
+        received = Buffer.concat([received, data]);
+        while (received.length >= 8 && received.length >= received.readUInt16BE(2)) {
+          tunnel.push(received.subarray(8, received.readUInt16BE(2)));
+          received = received.subarray(received.readUInt16BE(2));
+        }
+      });
+      socket.on('error', () => undefined);
+      const secure = new tls.TLSSocket(tunnel, {
+        isServer: true,
+        secureContext: tls.createSecureContext({ cert: keyPair.certificate, key: keyPair.privateKey })
+      });
+      secure.on('error', () => undefined);
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  return { server, port: (server.address() as net.AddressInfo).port, requests };
+};
 
 describe('Service utils TLS', () => {
   let ca: TestCertificate;
@@ -257,6 +309,32 @@ describe('Service utils TLS', () => {
     }
   });
 
+  it('should read the certificate of a Microsoft SQL Server, after its PRELOGIN message', async () => {
+    const accepting = await startTdsServer(selfSigned, 0x01);
+    const refusing = await startTdsServer(selfSigned, 0x02);
+    try {
+      const { identity, authorized } = await probeTlsServer(`mssql://127.0.0.1:${accepting.port}`, 1433, {}, null, 5000, 'tds');
+
+      // PRELOGIN, with VERSION 0 and ENCRYPT_ON
+      assert.deepStrictEqual(
+        accepting.requests[0],
+        Buffer.from([
+          0x12, 0x01, 0x00, 0x1a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x0b, 0x00, 0x06, 0x01, 0x00, 0x11, 0x00, 0x01, 0xff, 0, 0, 0, 0, 0,
+          0, 0x01
+        ])
+      );
+      assert.strictEqual(identity.fingerprint, fingerprintOf(selfSigned.certificate));
+      assert.strictEqual(authorized, false);
+      await assert.rejects(probeTlsServer(`mssql://127.0.0.1:${refusing.port}`, 1433, {}, null, 5000, 'tds'), {
+        message: `The server 127.0.0.1:${refusing.port} does not accept TLS connections`,
+        code: TLS_NOT_ACCEPTED_ERROR_CODE
+      });
+    } finally {
+      accepting.server.close();
+      refusing.server.close();
+    }
+  });
+
   it('should fail to read the certificate of an FTP server refusing the connection, closing it, or not answering', async () => {
     const connections = new Set<net.Socket>();
     const busy = net.createServer(socket => socket.end('421 Too many connections\r\n'));
@@ -281,6 +359,22 @@ describe('Service utils TLS', () => {
       connections.forEach(socket => socket.destroy());
       busy.close();
       closing.close();
+      silent.close();
+    }
+  });
+
+  it('should time out when a Microsoft SQL Server does not answer the PRELOGIN message', async () => {
+    const connections = new Set<net.Socket>();
+    const silent = net.createServer(socket => connections.add(socket));
+    await new Promise<void>(resolve => silent.listen(0, '127.0.0.1', resolve));
+    const port = (silent.address() as net.AddressInfo).port;
+    try {
+      await assert.rejects(probeTlsServer(`mssql://127.0.0.1:${port}`, 1433, {}, null, 100, 'tds'), {
+        message: `Connection timeout: 127.0.0.1:${port} did not answer the PRELOGIN message after 100 ms`
+      });
+      await assert.rejects(probeTlsServer('mssql://127.0.0.1:1', 1433, {}, null, 1000, 'tds'));
+    } finally {
+      connections.forEach(socket => socket.destroy());
       silent.close();
     }
   });
@@ -531,6 +625,9 @@ describe('Service utils TLS', () => {
     assert.ok(
       isCertificateError(new Error('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' }) }))
     );
+    // as mssql wraps them
+    const tediousError = new Error('Failed to connect', { cause: Object.assign(new Error('x'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }) });
+    assert.ok(isCertificateError(Object.assign(new Error('Failed to connect'), { originalError: tediousError })));
     assert.ok(!isCertificateError(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })));
     assert.ok(!isCertificateError('error'));
   });

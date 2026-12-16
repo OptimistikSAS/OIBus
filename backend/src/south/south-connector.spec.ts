@@ -618,7 +618,8 @@ describe('SouthConnector', () => {
         testData.south.list[1] as SouthConnectorEntity<SouthMSSQLSettings, SouthMSSQLItemSettings>,
         addContentCallback,
         southCacheRepository,
-        'cacheFolder'
+        'cacheFolder',
+        createMock<CertificateService>()
       );
       await south.start();
     });

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
+
+import type { Connection } from 'mssql';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type {
@@ -8,15 +12,22 @@ import type {
   SouthMSSQLSettings,
   SouthMSSQLSettingsConnectionSettings
 } from '../../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
+import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
+import { TLS_NOT_ACCEPTED_ERROR_CODE } from '../../service/utils-tls';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
-import type SouthMSSQLClass from './south-mssql';
+import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type * as SouthMSSQLModule from './south-mssql';
+
+type SouthMSSQLClass = SouthMSSQLModule.default;
 
 const nodeRequire = require;
 
@@ -105,8 +116,9 @@ const buildConfiguration = (
       password: 'password',
       domain: 'domain',
       encryption: false,
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       connectionTimeout: 1000,
-      trustServerCertificate: true,
       idleTimeout: 30000,
       ...connectionSettings
     },
@@ -127,7 +139,8 @@ const items = [
 ];
 
 describe('SouthMSSQL', () => {
-  let SouthMSSQL: typeof SouthMSSQLClass;
+  let SouthMSSQL: typeof SouthMSSQLModule.default;
+  let checkServerCertificate: typeof SouthMSSQLModule.checkServerCertificate;
 
   let logger: PinoLogger;
   let addContentCallback: Mock<
@@ -164,7 +177,7 @@ describe('SouthMSSQL', () => {
       default: class {}
     });
 
-    SouthMSSQL = reloadModule<{ default: typeof SouthMSSQLClass }>(nodeRequire, './south-mssql').default;
+    ({ default: SouthMSSQL, checkServerCertificate } = reloadModule<typeof SouthMSSQLModule>(nodeRequire, './south-mssql'));
   });
 
   beforeEach(() => {
@@ -195,7 +208,13 @@ describe('SouthMSSQL', () => {
     const configuration = buildConfiguration({}, items);
 
     beforeEach(() => {
-      south = new SouthMSSQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMSSQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should analyze the time variables of the item query', () => {
@@ -296,11 +315,8 @@ describe('SouthMSSQL', () => {
         database: configuration.settings.connectionSettings.database,
         connectionTimeout: configuration.settings.connectionSettings.connectionTimeout,
         requestTimeout: 15_000,
-        options: {
-          trustServerCertificate: configuration.settings.connectionSettings.trustServerCertificate,
-          encrypt: configuration.settings.connectionSettings.encryption,
-          useUTC: true
-        },
+        // without encryption, no certificate to validate
+        options: { encrypt: false, trustServerCertificate: false, cryptoCredentialsDetails: {}, useUTC: true },
         domain: configuration.settings.connectionSettings.domain
       });
       assert.ok(input.mock.calls.some(c => c.arguments[0] === 'StartTime' && c.arguments[1] === '2020-01-01 00:00:00.000'));
@@ -483,7 +499,13 @@ describe('SouthMSSQL', () => {
     const configuration = buildConfiguration({ username: null, password: null, domain: null }, items);
 
     beforeEach(() => {
-      south = new SouthMSSQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMSSQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('should manage query error', async () => {
@@ -503,11 +525,7 @@ describe('SouthMSSQL', () => {
         database: configuration.settings.connectionSettings.database,
         connectionTimeout: configuration.settings.connectionSettings.connectionTimeout,
         requestTimeout: 15_000,
-        options: {
-          encrypt: configuration.settings.connectionSettings.encryption,
-          trustServerCertificate: configuration.settings.connectionSettings.trustServerCertificate,
-          useUTC: true
-        }
+        options: { encrypt: false, trustServerCertificate: false, cryptoCredentialsDetails: {}, useUTC: true }
       });
       assert.ok(query.mock.calls.some(c => c.arguments[0] === configuration.items[1].settings.query));
       assert.strictEqual(input.mock.calls.length, 0);
@@ -520,7 +538,13 @@ describe('SouthMSSQL', () => {
     const configuration = buildConfiguration({}, []);
 
     beforeEach(() => {
-      south = new SouthMSSQL(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      south = new SouthMSSQL(
+        configuration,
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
     });
 
     it('Database is reachable and has tables', async () => {
@@ -617,14 +641,21 @@ describe('SouthMSSQL', () => {
           buildConfiguration({}, items, maxParallelRun),
           addContentCallback,
           createMock<SouthCacheRepository>(),
-          'cacheFolder'
+          'cacheFolder',
+          createMock<CertificateService>()
         );
         assert.strictEqual(south['getMaxParallelRun'](), expected);
       }
     });
 
     it('should open its own connection pool for each query running at the same time when the connector is not running', async () => {
-      const south = new SouthMSSQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMSSQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       const resolvers: Array<() => void> = [];
       query.mock.mockImplementation(() => new Promise(resolve => resolvers.push(() => resolve({ recordsets: [[{ value: 1 }]] }))));
 
@@ -645,7 +676,13 @@ describe('SouthMSSQL', () => {
       connectionPool.mock.mockImplementation(function () {
         return { connect, on };
       });
-      const south = new SouthMSSQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMSSQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       await south.connect();
 
       await south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW);
@@ -672,7 +709,13 @@ describe('SouthMSSQL', () => {
         return { connect, on: mock.fn() };
       });
       connect.mock.mockImplementationOnce(() => Promise.reject(new Error('unreachable')));
-      const south = new SouthMSSQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMSSQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       await south.connect();
 
       await assert.rejects(south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW), {
@@ -687,13 +730,240 @@ describe('SouthMSSQL', () => {
         return { connect, on: mock.fn() };
       });
       connect.mock.mockImplementationOnce(() => Promise.reject(new Error('unreachable')));
-      const south = new SouthMSSQL(buildConfiguration({}, items, 2), addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+      const south = new SouthMSSQL(
+        buildConfiguration({}, items, 2),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        createMock<CertificateService>()
+      );
       await south.connect();
 
       const query = south.queryData(items[0], testData.constants.dates.DATE_1, testData.constants.dates.FAKE_NOW);
       await south.disconnect();
       await assert.rejects(query, { message: 'unreachable' });
       assert.strictEqual(close.mock.calls.length, 0);
+    });
+  });
+
+  describe('certificate of the server', () => {
+    const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+    // as mssql wraps the error of tedious, which wraps the error of Node.js
+    const certificateError = () =>
+      Object.assign(new MSSQLError('Failed to connect to localhost:1433 - self-signed certificate', 'ESOCKET'), {
+        originalError: new Error('Failed to connect', {
+          cause: Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' })
+        })
+      });
+    let certificateService: Mocked<CertificateService>;
+    const build = (connectionSettings: Partial<SouthMSSQLSettingsConnectionSettings>) =>
+      new SouthMSSQL(
+        buildConfiguration(connectionSettings, items),
+        addContentCallback,
+        createMock<SouthCacheRepository>(),
+        'cacheFolder',
+        certificateService
+      );
+    /** The `secure` listener the connections get before they connect (see `checkServerCertificate`) */
+    const secureListenerOf = (south: SouthMSSQLClass): ((socket: tls.TLSSocket) => void) => {
+      const connection = createMock<Connection>();
+      south.createConnectionOptions().beforeConnect!(connection);
+      const [event, listener] = connection.on.mock.calls[0].arguments;
+      assert.strictEqual(event, 'secure');
+      return listener as (socket: tls.TLSSocket) => void;
+    };
+    /** A TLS socket once its handshake is done, the server presenting a certificate for this host name */
+    const tlsSocket = (authorizationError: string | null, fingerprint256 = 'AB:CD', hostname = 'other') => ({
+      authorized: !authorizationError,
+      authorizationError,
+      getPeerCertificate: mock.fn(() => ({ fingerprint256, subject: { CN: hostname }, subjectaltname: `DNS:${hostname}` })),
+      destroy: mock.fn((_error?: Error) => undefined)
+    });
+    const destroyError = (socket: ReturnType<typeof tlsSocket>) => socket.destroy.mock.calls[0].arguments[0] as NodeJS.ErrnoException;
+
+    beforeEach(() => {
+      certificateService = createMock<CertificateService>({ getRevocationList: () => ({ findRevoked: () => null }) });
+    });
+
+    it('should connect without encryption, reading no certificate', async () => {
+      const south = build({ encryption: false });
+
+      const options = south.createConnectionOptions();
+      assert.deepStrictEqual(options.options, {
+        encrypt: false,
+        trustServerCertificate: false,
+        cryptoCredentialsDetails: {},
+        useUTC: true
+      });
+      assert.strictEqual(options.beforeConnect, undefined);
+      assert.strictEqual(await south.retrieveServerIdentity(), null);
+    });
+
+    it('should accept any certificate without validation, reading none', async () => {
+      const south = build({ encryption: true, certificateValidation: 'none' });
+
+      const options = south.createConnectionOptions();
+      assert.deepStrictEqual(options.options, { encrypt: true, trustServerCertificate: true, cryptoCredentialsDetails: {}, useUTC: true });
+      assert.strictEqual(options.beforeConnect, undefined);
+      assert.strictEqual(await south.retrieveServerIdentity(), null);
+    });
+
+    it('should validate the certificate of the server with the standard validation, once the TLS handshake is done', async () => {
+      const south = build({ encryption: true, certificateValidation: 'standard' });
+
+      const options = south.createConnectionOptions();
+      // checked by the secure listener instead of tedious
+      assert.deepStrictEqual(options.options, { encrypt: true, trustServerCertificate: true, cryptoCredentialsDetails: {}, useUTC: true });
+      const listener = secureListenerOf(south);
+
+      const valid = tlsSocket(null, 'AB:CD', 'localhost');
+      listener(valid as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(valid.destroy.mock.calls.length, 0);
+
+      const otherHost = tlsSocket(null);
+      listener(otherHost as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(destroyError(otherHost).code, 'ERR_TLS_CERT_ALTNAME_INVALID');
+
+      const selfSigned = tlsSocket('DEPTH_ZERO_SELF_SIGNED_CERT');
+      listener(selfSigned as unknown as tls.TLSSocket);
+      // destroyed once tedious is done with the event
+      assert.strictEqual(selfSigned.destroy.mock.calls.length, 0);
+      await flushPromises();
+      assert.strictEqual(destroyError(selfSigned).code, 'DEPTH_ZERO_SELF_SIGNED_CERT');
+      assert.strictEqual(destroyError(selfSigned).message, 'The certificate of the server does not validate: DEPTH_ZERO_SELF_SIGNED_CERT');
+    });
+
+    it('should validate the certificate of the server against a trusted certification authority of the store', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      const south = build({ encryption: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
+
+      assert.deepStrictEqual(south.createConnectionOptions().options!.cryptoCredentialsDetails, { ca: [pem] });
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
+    });
+
+    it('should trust the certificate of the server itself whatever its host name', async () => {
+      const certificate = await createTestCertificate('server', { dnsNames: ['server.local'] });
+      const fingerprint = new crypto.X509Certificate(certificate.certificate).fingerprint256;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({
+        ...testData.certificates.list[0],
+        certificate: certificate.certificate
+      }));
+      const south = build({ encryption: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
+
+      assert.deepStrictEqual(south.createConnectionOptions().options!.cryptoCredentialsDetails, {
+        ca: [certificate.certificate],
+        allowPartialTrustChain: true
+      });
+      const listener = secureListenerOf(south);
+      // validated against the trusted certificate, but for another host name
+      const trusted = tlsSocket('ERR_TLS_CERT_ALTNAME_INVALID', fingerprint);
+      listener(trusted as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(trusted.destroy.mock.calls.length, 0);
+
+      const another = tlsSocket('ERR_TLS_CERT_ALTNAME_INVALID', 'EF:01');
+      listener(another as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(destroyError(another).code, 'ERR_OIBUS_CERTIFICATE_NOT_TRUSTED');
+    });
+
+    it('should refuse every certificate while no trusted certificate is selected', () => {
+      const south = build({ encryption: true, certificateValidation: 'trusted', trustedCertificateId: null });
+
+      assert.deepStrictEqual(south.createConnectionOptions().options!.cryptoCredentialsDetails, { ca: [] });
+    });
+
+    it('should check the host name with the server name of a named instance', async () => {
+      const listener = secureListenerOf(build({ encryption: true, host: 'server\\INSTANCE' }));
+      const named = tlsSocket(null, 'AB:CD', 'server');
+      listener(named as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(named.destroy.mock.calls.length, 0);
+    });
+
+    it('should check the certificate with the default host name check without checkServerIdentity', async () => {
+      const socket = tlsSocket(null);
+      checkServerCertificate(socket as unknown as tls.TLSSocket, 'localhost', {});
+      await flushPromises();
+      assert.strictEqual(destroyError(socket).code, 'ERR_TLS_CERT_ALTNAME_INVALID');
+    });
+
+    it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
+      connect.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const south = build({ encryption: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      assert.strictEqual(south.getServerIdentityTrustStatus(identity), 'unknown');
+    });
+
+    it('should keep the certificate refused by a query as pending', async () => {
+      connect.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const south = build({ encryption: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+    });
+
+    it('should keep the certificate refused by the pool of the running connector as pending', async () => {
+      connectionPool.mock.mockImplementation(function () {
+        return { connect, on: mock.fn() };
+      });
+      connect.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      const south = build({ encryption: true });
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      await south.connect();
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      await south.disconnect();
+    });
+
+    it('should tell what to check when the certificate of the server cannot be read', async () => {
+      const south = build({ encryption: true });
+      const failWith = (code: string, message: string) =>
+        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => {
+          throw Object.assign(new Error(message), { code });
+        });
+
+      failWith('ECONNREFUSED', 'connect ECONNREFUSED');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'Please check host and port. connect ECONNREFUSED' });
+      failWith(TLS_NOT_ACCEPTED_ERROR_CODE, 'The server h:1433 does not accept TLS connections');
+      await assert.rejects(south.retrieveServerIdentity(), {
+        message:
+          'The server does not accept encrypted connections: configure encryption on the server, or turn encryption off. The server h:1433 does not accept TLS connections'
+      });
+      failWith(SERVER_REVOKED_ERROR_CODE, 'revoked');
+      await assert.rejects(south.retrieveServerIdentity(), { message: 'revoked', code: SERVER_REVOKED_ERROR_CODE });
+    });
+
+    it('should read the certificate of the server after its PRELOGIN message', () => {
+      assert.deepStrictEqual(build({ encryption: true, host: '::1', port: 1434 })['tlsServerTrust']['getProbeTarget'](), {
+        url: 'mssql://[::1]:1434',
+        defaultPort: 1433,
+        proxy: null,
+        timeoutMs: 1000,
+        startTls: 'tds'
+      });
+      // the port of a named instance is the one the SQL Server Browser gives
+      assert.strictEqual(build({ encryption: true, host: 'server\\INSTANCE' })['tlsServerTrust']['getProbeTarget'](), null);
     });
   });
 });

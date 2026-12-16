@@ -5802,6 +5802,14 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"SouthMSSQLSettingsConnectionSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"none",
+					"standard",
+					"trusted"
+				]
+			},
 			"SouthMSSQLSettingsConnectionSettings": {
 				"properties": {
 					"host": {
@@ -5821,8 +5829,12 @@
 					"encryption": {
 						"type": "boolean"
 					},
-					"trustServerCertificate": {
-						"type": "boolean"
+					"certificateValidation": {
+						"$ref": "#/components/schemas/SouthMSSQLSettingsConnectionSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
 					},
 					"username": {
 						"type": "string",
@@ -5847,7 +5859,6 @@
 					"connectionTimeout",
 					"database",
 					"encryption",
-					"trustServerCertificate",
 					"username",
 					"password",
 					"domain",
