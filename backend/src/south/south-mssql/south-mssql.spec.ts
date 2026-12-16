@@ -936,6 +936,91 @@ describe('SouthMSSQL', () => {
       await south.disconnect();
     });
 
+    it('should keep the certificate refused by a later connection of the pool as pending, read once for the waiting queries', async () => {
+      connectionPool.mock.mockImplementation(function () {
+        return { connect, on: mock.fn() };
+      });
+      query.mock.mockImplementation(() => {
+        throw certificateError();
+      });
+      const south = build({ encryption: true });
+      const retrieve = mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      await south.connect();
+
+      await assert.rejects(
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        /which is not trusted: test the connection/
+      );
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+      await south.disconnect();
+
+      // the pool failing to connect: its error is read once for the queries waiting for it
+      connect.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      retrieve.mock.resetCalls();
+      await south.connect();
+      const results = await Promise.allSettled([
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
+        south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z')
+      ]);
+      assert.deepStrictEqual(
+        results.map(result => result.status),
+        ['rejected', 'rejected']
+      );
+      assert.strictEqual(retrieve.mock.calls.length, 1);
+      await south.disconnect();
+    });
+
+    it('should check the certificate of the server SQL Server routed the connection to', async () => {
+      const south = build({ encryption: true, certificateValidation: 'standard' });
+      const connection = Object.assign(createMock<Connection>(), { routingData: { server: 'worker.database.windows.net', port: 11000 } });
+      south.createConnectionOptions().beforeConnect!(connection);
+      const listener = connection.on.mock.calls[0].arguments[1] as (socket: tls.TLSSocket) => void;
+
+      const worker = tlsSocket(null, 'AB:CD', 'worker.database.windows.net');
+      listener(worker as unknown as tls.TLSSocket);
+      const gateway = tlsSocket(null, 'AB:CD', 'localhost');
+      listener(gateway as unknown as tls.TLSSocket);
+      await flushPromises();
+      assert.strictEqual(worker.destroy.mock.calls.length, 0);
+      assert.strictEqual(destroyError(gateway).code, 'ERR_TLS_CERT_ALTNAME_INVALID');
+    });
+
+    it('should close a connection whose TLS connection tedious did not report, its certificate not checked', () => {
+      const south = build({ encryption: true });
+      const listenersOf = () => {
+        const connection = createMock<Connection>();
+        south.createConnectionOptions().beforeConnect!(connection);
+        const [event, connected] = connection.once.mock.calls[0].arguments;
+        assert.strictEqual(event, 'connect');
+        return {
+          connection,
+          secure: connection.on.mock.calls[0].arguments[1] as (socket: tls.TLSSocket) => void,
+          connected: connected as (error?: Error) => void
+        };
+      };
+
+      const unchecked = listenersOf();
+      unchecked.connected();
+      assert.strictEqual(unchecked.connection.close.mock.calls.length, 1);
+      assert.ok(
+        logger.error.mock.calls.some(
+          call =>
+            call.arguments[0] ===
+            'MSSQL connection closed: its TLS connection was not reported, the certificate of the server was not checked'
+        )
+      );
+
+      const checked = listenersOf();
+      checked.secure(tlsSocket(null, 'AB:CD', 'localhost') as unknown as tls.TLSSocket);
+      checked.connected();
+      const failed = listenersOf();
+      failed.connected(new Error('Login failed'));
+      assert.strictEqual(checked.connection.close.mock.calls.length, 0);
+      assert.strictEqual(failed.connection.close.mock.calls.length, 0);
+    });
+
     it('should tell what to check when the certificate of the server cannot be read', async () => {
       const south = build({ encryption: true });
       const failWith = (code: string, message: string) =>

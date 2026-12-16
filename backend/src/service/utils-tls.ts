@@ -504,41 +504,53 @@ const requestTdsTls = (socket: net.Socket, host: string, port: number, waitMs: n
     let received = Buffer.alloc(0);
     // the payloads of the packets of the PRELOGIN answer, until its last one
     let answer = Buffer.alloc(0);
-    const timeout = setTimeout(() => {
-      socket.destroy();
-      reject(new Error(`Connection timeout: ${host}:${port} did not answer the PRELOGIN message after ${timeoutMs} ms`));
-    }, waitMs);
-    const fail = (error: Error) => {
+    const done = (error: Error | null) => {
       clearTimeout(timeout);
       socket.removeListener('data', readAnswer);
-      reject(error);
+      socket.removeListener('error', done);
+      socket.removeListener('close', closed);
+      if (error) {
+        socket.destroy();
+        reject(error);
+      } else {
+        resolve(toTdsTlsTunnel(socket, received, nextPacketId, host, port));
+      }
     };
+    const timeout = setTimeout(
+      () => done(new Error(`Connection timeout: ${host}:${port} did not answer the PRELOGIN message after ${timeoutMs} ms`)),
+      waitMs
+    );
     const readAnswer = (data: Buffer) => {
       received = Buffer.concat([received, data]);
-      while (received.length >= TDS_HEADER_LENGTH && received.length >= received.readUInt16BE(2)) {
+      while (received.length >= TDS_HEADER_LENGTH) {
         const length = received.readUInt16BE(2);
+        if (length < TDS_HEADER_LENGTH) {
+          done(notTdsServerError(host, port));
+          return;
+        }
+        if (received.length < length) {
+          return;
+        }
         const lastPacket = (received[1] & TDS_END_OF_MESSAGE) !== 0;
         answer = Buffer.concat([answer, received.subarray(TDS_HEADER_LENGTH, length)]);
         received = received.subarray(length);
         if (lastPacket) {
-          clearTimeout(timeout);
-          socket.removeListener('data', readAnswer);
-          socket.removeListener('error', fail);
           const encryption = readTdsEncryption(answer);
-          if (encryption === null || !TDS_ENCRYPTION_NEGOTIATED.includes(encryption)) {
-            socket.destroy();
-            reject(
-              Object.assign(new Error(`The server ${host}:${port} does not accept TLS connections`), { code: TLS_NOT_ACCEPTED_ERROR_CODE })
-            );
-            return;
-          }
-          resolve(toTdsTlsTunnel(socket, received, nextPacketId));
+          done(
+            encryption === null || !TDS_ENCRYPTION_NEGOTIATED.includes(encryption)
+              ? Object.assign(new Error(`The server ${host}:${port} does not accept TLS connections`), {
+                  code: TLS_NOT_ACCEPTED_ERROR_CODE
+                })
+              : null
+          );
           return;
         }
       }
     };
+    const closed = () => done(new Error(`The server ${host}:${port} closed the connection before answering the PRELOGIN message`));
     socket.on('data', readAnswer);
-    socket.once('error', fail);
+    socket.once('error', done);
+    socket.once('close', closed);
     const send = () => socket.write(toTdsPackets(TDS_PRELOGIN_PACKET, TDS_PRELOGIN_PAYLOAD, nextPacketId));
     if (socket.connecting) {
       socket.once('connect', send);
@@ -547,17 +559,27 @@ const requestTdsTls = (socket: net.Socket, host: string, port: number, waitMs: n
     }
   });
 
+/** The error of a server whose packets are not TDS packets: their length is shorter than their header */
+const notTdsServerError = (host: string, port: number): Error => new Error(`The server ${host}:${port} is not a Microsoft SQL Server`);
+
 /**
  * The connection the TLS handshake of TDS 7.x goes through: what TLS writes is sent in PRELOGIN packets, and the payloads of
  * the packets received are what it reads (`received`: the bytes already received after the PRELOGIN answer)
  */
-const toTdsTlsTunnel = (socket: net.Socket, received: Buffer, nextPacketId: () => number): Duplex => {
+const toTdsTlsTunnel = (socket: net.Socket, received: Buffer, nextPacketId: () => number, host: string, port: number): Duplex => {
   let buffered = received;
+  let reading = false;
   const tunnel = new Duplex({
     write(chunk: Buffer, _encoding, callback) {
       socket.write(toTdsPackets(TDS_PRELOGIN_PACKET, chunk, nextPacketId), callback);
     },
     read() {
+      if (!reading) {
+        // the packets are read once TLS reads (the socket is paused until then): an error then reaches it
+        reading = true;
+        socket.on('data', readPackets);
+        readPackets(Buffer.alloc(0));
+      }
       socket.resume();
     },
     final(callback) {
@@ -572,16 +594,20 @@ const toTdsTlsTunnel = (socket: net.Socket, received: Buffer, nextPacketId: () =
     buffered = Buffer.concat([buffered, data]);
     while (buffered.length >= TDS_HEADER_LENGTH && buffered.length >= buffered.readUInt16BE(2)) {
       const length = buffered.readUInt16BE(2);
+      if (length < TDS_HEADER_LENGTH) {
+        socket.removeListener('data', readPackets);
+        tunnel.destroy(notTdsServerError(host, port));
+        return;
+      }
       if (!tunnel.push(buffered.subarray(TDS_HEADER_LENGTH, length))) {
         socket.pause();
       }
       buffered = buffered.subarray(length);
     }
   };
-  socket.on('data', readPackets);
+  socket.pause();
   socket.once('end', () => tunnel.push(null));
   socket.once('error', error => tunnel.destroy(error));
-  readPackets(Buffer.alloc(0));
   return tunnel;
 };
 
