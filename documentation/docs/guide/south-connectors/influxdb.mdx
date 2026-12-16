@@ -75,6 +75,13 @@ Create a dedicated read-only token or user for OIBus. On InfluxDB v1, grant only
 the target database; on v2/v3, scope the token to the specific bucket or database.
 :::
 
+:::caution Credentials in clear
+The `http` protocol of version 1, its default, and an `http://` URL in versions 2 and 3 let the username, the password
+or the token cross the network in clear: select `https`, or use an `https://` URL, unless the network between OIBus
+and InfluxDB is trusted. OIBus warns about it, without refusing the settings (see
+[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ## Item Settings {#item-settings}
 
 Each item represents one query executed against the InfluxDB server on each scan cycle. Items have

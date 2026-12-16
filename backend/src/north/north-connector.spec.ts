@@ -9,7 +9,7 @@ import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'no
 import { DateTime } from 'luxon';
 
 import type { OIBusContent, OIBusFileContent } from '../../shared/model/common/content.model';
-import type { NorthFileWriterSettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { NorthFileWriterSettings, NorthMQTTSettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { TransformerFileToFileSettings } from '../../shared/model/connector/transformer-settings.model';
 import type { CacheContentUpdateCommand, CacheMetadata } from '../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../shared/model/domain/server-identity.model';
@@ -22,6 +22,7 @@ import type { SouthConnectorEntityLight, SouthConnectorItemEntityLight, SouthIte
 import type { NorthTransformerWithOptions, SourceOriginSouth } from '../model/transformer.model';
 import type CacheService from '../service/cache/cache.service';
 import type * as Utils from '../service/utils';
+import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
 import { createCacheServiceMock } from '../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import OIBusTransformerMock from '../tests/__mocks__/service/transformers/oibus-transformer.mock';
@@ -136,6 +137,24 @@ describe('NorthConnector', () => {
     assert.strictEqual(logger.error.mock.calls.length, 0);
     assert.ok(logged(logger.info, `North connector "${testData.north.list[0].name}" of type ${testData.north.list[0].type} started`));
     assert.deepStrictEqual(north.connectorConfiguration, testData.north.list[0]);
+  });
+
+  it('should warn when it connects while it sends its credentials without TLS', async () => {
+    const mqtt: NorthMQTTSettings = {
+      url: 'ws://broker:8080',
+      qos: '1',
+      authentication: { type: 'basic', username: 'user', password: 'encrypted' },
+      certificateValidation: 'standard',
+      reconnectPeriod: 1000,
+      connectTimeout: 1000
+    };
+    await north.start();
+    // the file writer sends no credential
+    assert.ok(!logged(logger.warn, CONNECTOR_IN_CLEAR_WARNING));
+    north['connector'] = { ...north['connector'], type: 'mqtt', settings: mqtt as unknown as NorthFileWriterSettings };
+
+    await north.connect();
+    assert.ok(logged(logger.warn, CONNECTOR_IN_CLEAR_WARNING));
   });
 
   it('should set and get connector configuration', async () => {

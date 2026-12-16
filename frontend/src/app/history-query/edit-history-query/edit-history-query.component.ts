@@ -43,7 +43,10 @@ import { SouthConnectorCommandDTO, SouthConnectorDTO } from '@oibus/shared/api/s
 import { HistoryTransformerDTOWithOptions, SourceOriginSouthDTO, TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { OIBusObjectAttribute, OIBusScanModeAttribute } from '@oibus/shared/connector/form.model';
 import { NorthConnectorManifest, OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
+import { NorthSettings } from '@oibus/shared/connector/north-settings.model';
 import { OIBusSouthType, SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
+import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
+import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '@oibus/shared/domain/clear-text-credentials.model';
 
 import { compareLists, summarizeCaching, transformerName } from '../../north/north-summary';
 import { CertificateService } from '../../services/certificate.service';
@@ -308,6 +311,24 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   readonly form = signal<HistoryQueryForm | null>(null);
   /** The last change of the form (value, status, touched...) */
   private readonly formEvent = signal<unknown>(null);
+  /**
+   * Whether the settings of the form send credentials without TLS (see `southSendsCredentialsInClear`): only a warning, the network may be
+   * trusted. A secret left empty while editing, which keeps the saved one, is not counted: the page of the connector
+   * tells it from the saved settings.
+   */
+  readonly southSendsCredentialsInClear = computed(() => {
+    this.formEvent();
+    const manifest = this.southManifest();
+    const form = this.form();
+    return !!manifest && !!form && southSendsCredentialsInClear(manifest.id, extractFormValue(form.value.southSettings) as SouthSettings);
+  });
+  /** Whether the North settings of the form send credentials without TLS (see `southSendsCredentialsInClear`) */
+  readonly northSendsCredentialsInClear = computed(() => {
+    this.formEvent();
+    const manifest = this.northManifest();
+    const form = this.form();
+    return !!manifest && !!form && northSendsCredentialsInClear(manifest.id, extractFormValue(form.value.northSettings) as NorthSettings);
+  });
 
   readonly choosesConnectors = choosesConnectors(this.edition);
   /** The connectors the form was built with, to rebuild it only when other ones are chosen */

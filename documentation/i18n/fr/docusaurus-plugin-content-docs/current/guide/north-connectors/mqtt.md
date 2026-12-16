@@ -32,3 +32,9 @@ intégration transparente avec les plateformes IoT, les files de messages et les
 | **Mot de passe**                    | Mot de passe pour l'authentification auprès du broker. Utilisé avec Nom d'utilisateur/Mot de passe (laissez vide lors de la modification pour conserver le mot de passe existant). | `••••••••`                                               |
 | **Chemin du fichier de certificat** | Chemin vers le fichier de certificat signé. Requis pour l'authentification par certificat.                                                                                         | `/path/to/cert.pem`                                      |
 | **Chemin du fichier de clé**        | Chemin vers le fichier de clé privée. Requis pour l'authentification par certificat.                                                                                               | `/path/to/key.pem`                                       |
+
+:::caution Identifiants en clair
+Sur une URL `mqtt://`, `ws://` ou `tcp://`, le nom d'utilisateur et le mot de passe circulent en clair sur le réseau :
+utilisez une URL `mqtts://` ou `wss://`, sauf si le réseau entre OIBus et le broker est de confiance. OIBus en avertit,
+sans refuser les paramètres (voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::

@@ -31,6 +31,12 @@ Interrogez des données depuis n'importe quelle API REST HTTP/HTTPS en utilisant
 | API Value         | Valeur secrète envoyée avec la requête (stockée chiffrée).                   | `••••••••`                                |
 | Ajouter à         | Emplacement où la paire clé/valeur de l'API est injectée.                    | `header`, `query-params`                  |
 
+:::caution Identifiants en clair
+Sur un hôte `http://`, les identifiants, le jeton ou la clé d'API circulent en clair sur le réseau : utilisez un hôte
+`https://`, sauf si le réseau entre OIBus et le serveur est de confiance. OIBus en avertit, sans refuser les paramètres
+(voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 ### Configuration du proxy {#proxy-configuration}
 
 Si votre infrastructure réseau exige que les requêtes passent par un serveur proxy pour atteindre l'API REST,

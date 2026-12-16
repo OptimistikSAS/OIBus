@@ -72,6 +72,38 @@ const sftpManifest: NorthConnectorManifest = {
   }
 };
 
+/** A manifest of a connector authenticating on its host: REST, with a bearer token by default */
+const restManifest: NorthConnectorManifest = {
+  ...sftpManifest,
+  id: 'rest',
+  serverIdentity: 'x509',
+  settings: {
+    ...sftpManifest.settings,
+    attributes: [
+      ...sftpManifest.settings.attributes,
+      {
+        type: 'object',
+        key: 'authentication',
+        translationKey: 'configuration.oibus.manifest.north.rest.authentication',
+        attributes: [
+          {
+            type: 'string-select',
+            key: 'type',
+            translationKey: 'configuration.oibus.manifest.north.rest.authentication.type',
+            selectableValues: ['none', 'bearer'],
+            defaultValue: 'bearer',
+            validators: [],
+            displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+          }
+        ],
+        enablingConditions: [],
+        validators: [],
+        displayProperties: { visible: true, wrapInBox: false }
+      }
+    ]
+  }
+};
+
 const identity = testData.serverTrust.identities.sshHostKey;
 const { presented } = testData.serverTrust;
 
@@ -666,6 +698,29 @@ describe('EditNorthComponent', () => {
       await tester.connectorCard('Console').click();
 
       await expect(tester.fixture.componentInstance.canDismiss()).resolves.toBe(false);
+    });
+  });
+
+  describe('credentials sent without TLS', () => {
+    beforeEach(() => {
+      northConnectorService.getNorthManifest.mockReturnValue(of(restManifest));
+      configure({ type: 'rest' });
+    });
+
+    test('should warn while the settings send the credentials over HTTP', async () => {
+      const tester = new EditNorthComponentTester();
+      const hint = tester.root.getByCss('.clear-text-credentials-hint');
+
+      await tester.host.fill('http://api.example.com');
+      await expect
+        .element(hint)
+        .toHaveTextContent(
+          'With this URL, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or the ' +
+            'https protocol), unless OIBus reaches the server through a trusted network.'
+        );
+
+      await tester.host.fill('https://api.example.com');
+      await expect.element(hint).not.toBeInTheDocument();
     });
   });
 

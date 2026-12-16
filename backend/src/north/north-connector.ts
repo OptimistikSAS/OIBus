@@ -11,6 +11,7 @@ import type { OIBusContent, OIBusFileContent, OIBusRecord } from '../../shared/m
 import type { Instant } from '../../shared/model/common/types';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { TransformerFileToFileSettings } from '../../shared/model/connector/transformer-settings.model';
+import { northSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import type {
   CacheContentUpdateCommand,
   CacheMetadata,
@@ -37,6 +38,7 @@ import ServerIdentityVerifier from '../service/server-identity-verifier';
 import { createTransformer, runTransformerOnContent } from '../service/transformer.service';
 import TypedEventEmitter from '../service/typed-event-emitter';
 import { createOIBusError } from '../service/utils';
+import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
 import FileToFileTransformer, { otherFileName } from '../transformers/file/file-to-file/file-to-file-transformer';
 
 // Id of the queued task that only waits between two sends, see NorthConnector.queueWaitTask
@@ -324,6 +326,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * trigger sweep runs.
    */
   connect(): Promise<void> {
+    if (northSendsCredentialsInClear(this.connector.type, this.connector.settings)) {
+      this.logger.warn(CONNECTOR_IN_CLEAR_WARNING);
+    }
     this.metricsEvent.emit('connect', {
       lastConnection: DateTime.now().toUTC().toISO()!
     });

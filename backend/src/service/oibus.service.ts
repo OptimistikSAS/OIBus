@@ -21,7 +21,9 @@ import type {
 } from '../../shared/model/api/engine.model';
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
-import type { SouthOPCUASettings } from '../../shared/model/connector/south-settings.model';
+import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
+import type { SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -91,6 +93,8 @@ import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-clear-text';
 import { getOPCUASecurityWarnings } from './utils-opcua';
+/** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
+const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb'];
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -790,35 +794,56 @@ export default class OIBusService {
   /**
    * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
    * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
-   * security mode None or a deprecated security policy. Only the settings are read, not the items, and a connector deleted
-   * meanwhile has no warning.
+   * security mode None or a deprecated security policy, a connector sending its credentials without TLS. Only the settings
+   * of the types checked are read, not the items, and a connector deleted meanwhile has no warning.
    */
   private toConnectorSecurityWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
     const warnings: Array<Omit<SecurityWarningDTO, 'ignored'>> = [];
-    const add = (connector: SecurityWarningConnectorDTO, type: string, getSettings: () => object | null | undefined) => {
-      if (type !== 'opcua') {
+    const add = (
+      connector: SecurityWarningConnectorDTO,
+      type: string,
+      getSettings: () => object | null | undefined,
+      sendsCredentialsInClear: (type: string, settings: object) => boolean
+    ) => {
+      if (!SECURITY_CHECKED_TYPES.includes(type)) {
         return;
       }
       const settings = getSettings();
       if (!settings) {
         return;
       }
-      for (const warning of getOPCUASecurityWarnings(settings as SouthOPCUASettings)) {
+      const found: Array<SecurityWarning> = type === 'opcua' ? getOPCUASecurityWarnings(settings as SouthOPCUASettings) : [];
+      if (sendsCredentialsInClear(type, settings)) {
+        found.push('clear-text-credentials');
+      }
+      for (const warning of found) {
         warnings.push({ warning, certificateId: null, certificateName: null, connector });
       }
     };
-    for (const south of this.southService.list().filter(south => south.enabled)) {
-      add({ type: 'south', id: south.id, name: south.name, side: null }, south.type, () => this.southService.findSettings(south.id));
+    const south = (type: string, settings: object) => southSendsCredentialsInClear(type, settings as SouthSettings);
+    const north = (type: string, settings: object) => northSendsCredentialsInClear(type, settings as NorthSettings);
+    for (const connector of this.southService.list().filter(connector => connector.enabled)) {
+      add(
+        { type: 'south', id: connector.id, name: connector.name, side: null },
+        connector.type,
+        () => this.southService.findSettings(connector.id),
+        south
+      );
     }
-    for (const north of this.northService.list().filter(north => north.enabled)) {
-      add({ type: 'north', id: north.id, name: north.name, side: null }, north.type, () => this.northService.findSettings(north.id));
+    for (const connector of this.northService.list().filter(connector => connector.enabled)) {
+      add(
+        { type: 'north', id: connector.id, name: connector.name, side: null },
+        connector.type,
+        () => this.northService.findSettings(connector.id),
+        north
+      );
     }
     for (const historyQuery of this.historyQueryService.list().filter(historyQuery => historyQuery.status === 'RUNNING')) {
       const connector = { type: 'history-query', id: historyQuery.id, name: historyQuery.name } as const;
       let settings: ReturnType<HistoryQueryService['findSettings']> | undefined;
       const find = () => (settings === undefined ? (settings = this.historyQueryService.findSettings(historyQuery.id)) : settings);
-      add({ ...connector, side: 'south' }, historyQuery.southType, () => find()?.southSettings);
-      add({ ...connector, side: 'north' }, historyQuery.northType, () => find()?.northSettings);
+      add({ ...connector, side: 'south' }, historyQuery.southType, () => find()?.southSettings, south);
+      add({ ...connector, side: 'north' }, historyQuery.northType, () => find()?.northSettings, north);
     }
     return warnings;
   }

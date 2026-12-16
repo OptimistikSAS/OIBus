@@ -44,6 +44,12 @@ interagir avec les courtiers MQTT.
 | Nom d'utilisateur | Nom d'utilisateur pour l'authentification au courtier | `mqtt_user`       |
 | Mot de passe      | Mot de passe pour l'authentification au courtier      | `••••••••`        |
 
+:::caution Identifiants en clair
+Sur une URL `mqtt://`, `ws://` ou `tcp://`, le nom d'utilisateur et le mot de passe circulent en clair sur le réseau :
+utilisez une URL `mqtts://` ou `wss://`, sauf si le réseau entre OIBus et le broker est de confiance. OIBus en avertit,
+sans refuser les paramètres (voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::
+
 #### Authentification par certificat {#certificate-authentication}
 
 | Paramètre                       | Description                                   | Exemple de valeur   |
