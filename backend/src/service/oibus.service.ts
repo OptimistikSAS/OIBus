@@ -21,6 +21,7 @@ import type {
 } from '../../shared/model/api/engine.model';
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
+import type { SouthOPCUASettings } from '../../shared/model/connector/south-settings.model';
 import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -40,6 +41,7 @@ import type {
   EngineMemoryDumpDTO,
   HomeMetrics,
   SecurityWarningCommandDTO,
+  SecurityWarningConnectorDTO,
   SecurityWarningDTO
 } from '../../shared/model/internal/engine.model';
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
@@ -84,9 +86,11 @@ import type SouthService from './south.service';
 import type TransformerService from './transformer.service';
 import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
+import { toSecurityWarningReference } from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-clear-text';
+import { getOPCUASecurityWarnings } from './utils-opcua';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -719,33 +723,35 @@ export default class OIBusService {
   }
 
   /**
-   * The security warnings of the engine, each telling whether the user ignores it: the web server or the proxy server
-   * serving HTTP, or HTTPS with a self-signed certificate, built from what each server serves since it started listening
-   * (the credentials it loaded then), not from the settings nor the store, which may have changed since: a server not
-   * listening has no warning. And OIBus sending credentials without TLS: talking to OIAnalytics on an `http://` host, or
-   * exporting its logs to Loki with credentials on an `http://` address, built from the settings, which these connections
-   * use as soon as they are saved.
+   * The security warnings, each telling whether the user ignores it: the web server or the proxy server serving HTTP, or
+   * HTTPS with a self-signed certificate, built from what each server serves since it started listening (the credentials
+   * it loaded then), not from the settings nor the store, which may have changed since: a server not listening has no
+   * warning. OIBus sending credentials without TLS: talking to OIAnalytics on an `http://` host, or exporting its logs to
+   * Loki with credentials on an `http://` address, built from the settings, which these connections use as soon as they
+   * are saved. And the connectors with insecure settings (see `toConnectorSecurityWarnings`).
    */
   getSecurityWarnings(userId: string): Array<SecurityWarningDTO> {
     const warnings = [
       ...this.toSecurityWarnings(this.webServerServed, 'web-server-http', 'web-server-self-signed'),
       ...this.toSecurityWarnings(this.proxyServer.served, 'proxy-server-http', 'proxy-server-self-signed'),
-      ...this.toClearTextWarnings()
+      ...this.toClearTextWarnings(),
+      ...this.toConnectorSecurityWarnings()
     ];
     const ignored = this.userService.findIgnoredWarnings(userId);
     return warnings.map(warning => ({
       ...warning,
-      ignored: ignored.some(item => item.warning === warning.warning && item.certificateId === warning.certificateId)
+      ignored: ignored.some(item => item.warning === warning.warning && item.reference === toSecurityWarningReference(warning))
     }));
   }
 
   /**
-   * Hides a security warning from a user, for the certificate it is about
-   * @throws OIBusValidationError when the engine has no such warning
+   * Hides a security warning from a user, for the certificate or the connector it is about
+   * @throws OIBusValidationError when there is no such warning
    */
   ignoreSecurityWarning(userId: string, command: SecurityWarningCommandDTO): void {
+    const reference = toSecurityWarningReference(command);
     const current = this.getSecurityWarnings(userId).some(
-      warning => warning.warning === command.warning && warning.certificateId === command.certificateId
+      warning => warning.warning === command.warning && toSecurityWarningReference(warning) === reference
     );
     if (!current) {
       throw new OIBusValidationError(`No security warning "${command.warning}" to ignore`);
@@ -759,12 +765,12 @@ export default class OIBusService {
     selfSigned: SecurityWarning
   ): Array<Omit<SecurityWarningDTO, 'ignored'>> {
     if (served?.protocol === 'http') {
-      return [{ warning: http, certificateId: null, certificateName: null }];
+      return [{ warning: http, certificateId: null, certificateName: null, connector: null }];
     }
     if (served?.protocol === 'https' && served.selfSigned) {
       // the certificate may have been deleted since the server loaded it
       const certificateName = this.certificateService.findEntry(served.certificateId)?.name ?? served.certificateId;
-      return [{ warning: selfSigned, certificateId: served.certificateId, certificateName }];
+      return [{ warning: selfSigned, certificateId: served.certificateId, certificateName, connector: null }];
     }
     return [];
   }
@@ -773,10 +779,46 @@ export default class OIBusService {
   private toClearTextWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
     const warnings: Array<Omit<SecurityWarningDTO, 'ignored'>> = [];
     if (talksToOIAnalyticsInClear(this.oIAnalyticsRegistrationService.getRegistrationSettings())) {
-      warnings.push({ warning: 'oianalytics-http', certificateId: null, certificateName: null });
+      warnings.push({ warning: 'oianalytics-http', certificateId: null, certificateName: null, connector: null });
     }
     if (sendsLokiCredentialsInClear(this.getEngineSettings().logger.loki)) {
-      warnings.push({ warning: 'loki-http', certificateId: null, certificateName: null });
+      warnings.push({ warning: 'loki-http', certificateId: null, certificateName: null, connector: null });
+    }
+    return warnings;
+  }
+
+  /**
+   * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
+   * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
+   * security mode None or a deprecated security policy. Only the settings are read, not the items, and a connector deleted
+   * meanwhile has no warning.
+   */
+  private toConnectorSecurityWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
+    const warnings: Array<Omit<SecurityWarningDTO, 'ignored'>> = [];
+    const add = (connector: SecurityWarningConnectorDTO, type: string, getSettings: () => object | null | undefined) => {
+      if (type !== 'opcua') {
+        return;
+      }
+      const settings = getSettings();
+      if (!settings) {
+        return;
+      }
+      for (const warning of getOPCUASecurityWarnings(settings as SouthOPCUASettings)) {
+        warnings.push({ warning, certificateId: null, certificateName: null, connector });
+      }
+    };
+    for (const south of this.southService.list().filter(south => south.enabled)) {
+      add({ type: 'south', id: south.id, name: south.name, side: null }, south.type, () => this.southService.findSettings(south.id));
+    }
+    for (const north of this.northService.list().filter(north => north.enabled)) {
+      add({ type: 'north', id: north.id, name: north.name, side: null }, north.type, () => this.northService.findSettings(north.id));
+    }
+    for (const historyQuery of this.historyQueryService.list().filter(historyQuery => historyQuery.status === 'RUNNING')) {
+      const connector = { type: 'history-query', id: historyQuery.id, name: historyQuery.name } as const;
+      let settings: ReturnType<HistoryQueryService['findSettings']> | undefined;
+      const find = () => (settings === undefined ? (settings = this.historyQueryService.findSettings(historyQuery.id)) : settings);
+      add({ ...connector, side: 'south' }, historyQuery.southType, () => find()?.southSettings);
+      add({ ...connector, side: 'north' }, historyQuery.northType, () => find()?.northSettings);
     }
     return warnings;
   }

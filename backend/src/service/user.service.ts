@@ -14,6 +14,21 @@ import type UserRepository from '../repository/config/user.repository';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { changePasswordSchema, userPasswordSchema, userSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 
+/**
+ * What a security warning is about, as an ignored warning stores it (see `IgnoredWarning`): the certificate, the connector
+ * or the side of a history query, null for none of them
+ */
+export const toSecurityWarningReference = (warning: Pick<SecurityWarningCommandDTO, 'certificateId' | 'connector'>): string | null => {
+  if (warning.certificateId) {
+    return warning.certificateId;
+  }
+  if (warning.connector) {
+    const { id, side } = warning.connector;
+    return side ? `${id}:${side}` : id;
+  }
+  return null;
+};
+
 export default class UserService {
   // Hash of a random password, verified for an unknown login: computed on first use, with the current hashing parameters
   private dummyHash: Promise<string> | null = null;
@@ -108,14 +123,14 @@ export default class UserService {
     return this.userRepository.findIgnoredWarnings(userId);
   }
 
-  /** Hides a security warning of the engine from a user, for the certificate it is about */
+  /** Hides a security warning from a user, for the certificate or the connector it is about */
   ignoreWarning(userId: string, command: SecurityWarningCommandDTO): void {
-    this.userRepository.ignoreWarning(userId, command.warning, command.certificateId);
+    this.userRepository.ignoreWarning(userId, command.warning, toSecurityWarningReference(command));
   }
 
-  /** Shows again to a user a security warning of the engine they ignored */
+  /** Shows again to a user a security warning they ignored */
   restoreWarning(userId: string, command: SecurityWarningCommandDTO): void {
-    this.userRepository.restoreWarning(userId, command.warning, command.certificateId);
+    this.userRepository.restoreWarning(userId, command.warning, toSecurityWarningReference(command));
   }
 
   getUserInfo(userId: string): UserInfo {

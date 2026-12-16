@@ -223,24 +223,24 @@ export default class UserRepository {
     return this.database
       .prepare<[string], { warning: SecurityWarning; reference: string; ignored_at: string }>(query)
       .all(userId)
-      .map(result => ({ warning: result.warning, certificateId: result.reference || null, ignoredAt: result.ignored_at }));
+      .map(result => ({ warning: result.warning, reference: result.reference || null, ignoredAt: result.ignored_at }));
   }
 
   /**
-   * Hides a security warning from a user, for the certificate it is about. Not audited, like the other preferences of a
-   * user: ignoring a warning changes neither the configuration nor what OIBus does
+   * Hides a security warning from a user, for the certificate or the connector it is about (see `IgnoredWarning`). Not
+   * audited, like the other preferences of a user: ignoring a warning changes neither the configuration nor what OIBus does
    */
-  ignoreWarning(userId: string, warning: SecurityWarning, certificateId: string | null): void {
+  ignoreWarning(userId: string, warning: SecurityWarning, reference: string | null): void {
     const query =
       `INSERT OR IGNORE INTO ${USER_IGNORED_WARNINGS_TABLE} (user_id, warning, reference, ignored_at) ` +
       `VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`;
-    this.database.prepare(query).run(userId, warning, certificateId ?? '');
+    this.database.prepare(query).run(userId, warning, reference ?? '');
   }
 
   /** Shows again to a user a security warning they ignored */
-  restoreWarning(userId: string, warning: SecurityWarning, certificateId: string | null): void {
+  restoreWarning(userId: string, warning: SecurityWarning, reference: string | null): void {
     const query = `DELETE FROM ${USER_IGNORED_WARNINGS_TABLE} WHERE user_id = ? AND warning = ? AND reference = ?;`;
-    this.database.prepare(query).run(userId, warning, certificateId ?? '');
+    this.database.prepare(query).run(userId, warning, reference ?? '');
   }
 
   protected createDefault(login: string, password: string): void {

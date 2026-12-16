@@ -320,7 +320,15 @@ describe('EngineDetailComponent', () => {
 
     test('should display that the web server does not send it with a self-signed certificate, even ignored', async () => {
       engineService.getSecurityWarnings.mockReturnValue(
-        of([{ warning: 'web-server-self-signed', certificateId: 'certificateId', certificateName: 'Certificate 1', ignored: true }])
+        of([
+          {
+            warning: 'web-server-self-signed',
+            certificateId: 'certificateId',
+            certificateName: 'Certificate 1',
+            connector: null,
+            ignored: true
+          }
+        ])
       );
       const tester = new EngineDetailComponentTester();
 

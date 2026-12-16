@@ -61,6 +61,17 @@ const isAudit =
     type === entityType && (action === undefined || act === action) && (entityId === undefined || id === entityId);
 
 let database: Database;
+
+const ignoreWarningOf = (reference: string) =>
+  database
+    .prepare(
+      `INSERT INTO user_ignored_warnings (user_id, warning, reference, ignored_at) VALUES (?, 'opcua-security-none', ?, '2026-01-01T00:00:00Z');`
+    )
+    .run(testData.users.list[0].id, reference);
+const ignoredWarningReferences = () =>
+  (database.prepare('SELECT reference FROM user_ignored_warnings ORDER BY reference;').all() as Array<{ reference: string }>).map(
+    row => row.reference
+  );
 describe('HistoryQueryRepository', () => {
   before(async () => {
     database = await initDatabase('config', true, TEST_DB_PATH);
@@ -127,6 +138,14 @@ describe('HistoryQueryRepository', () => {
       stripAuditFields(testData.historyQueries.list[0])
     );
     assert.strictEqual(repository.findHistoryById('badId'), null);
+  });
+
+  it('should get the settings of the sides of a history query', () => {
+    assert.deepStrictEqual(repository.findHistorySettings(testData.historyQueries.list[0].id), {
+      southSettings: testData.historyQueries.list[0].southSettings,
+      northSettings: testData.historyQueries.list[0].northSettings
+    });
+    assert.strictEqual(repository.findHistorySettings('badId'), null);
   });
 
   it('should reject an update whose target id does not exist, instead of silently creating it', () => {
@@ -333,8 +352,14 @@ describe('HistoryQueryRepository', () => {
     assert.ok(repository.findHistoryById(newHistoryId));
 
     const beforeHistory = repository.findHistoryById(newHistoryId)!;
+    ignoreWarningOf(`${newHistoryId}:south`);
+    ignoreWarningOf(`${newHistoryId}:north`);
+    ignoreWarningOf('another-history:south');
     const calls = auditsDuring(() => repository.deleteHistory(newHistoryId, 'deleteUser'));
     assert.strictEqual(repository.findHistoryById(newHistoryId), null);
+    // the warnings ignored for its sides go with it
+    assert.deepStrictEqual(ignoredWarningReferences(), ['another-history:south']);
+    database.prepare('DELETE FROM user_ignored_warnings;').run();
 
     const historyDeleteCall = calls.find(isAudit('history_query', 'DELETE', newHistoryId));
     assert.deepStrictEqual(historyDeleteCall, [

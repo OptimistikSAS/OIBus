@@ -117,6 +117,11 @@ export default class NorthService {
     return this.northConnectorRepository.findAllNorth();
   }
 
+  /** The settings of a North connector, without loading its transformers: null when there is no such connector */
+  findSettings(northId: string): NorthSettings | null {
+    return this.northConnectorRepository.findNorthSettings(northId);
+  }
+
   findById(northId: string): NorthConnectorEntity<NorthSettings> {
     const north = this.northConnectorRepository.findNorthById(northId);
     if (!north) {

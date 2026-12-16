@@ -177,7 +177,8 @@
               "title": "Mode de sécurité",
               "none": "Aucun",
               "sign": "Signer",
-              "sign-and-encrypt": "Signer et chiffrer"
+              "sign-and-encrypt": "Signer et chiffrer",
+              "none-warning": "Ni signature, ni chiffrement, et le serveur n'est pas authentifié : n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Sélectionnez Signer et chiffrer si le serveur le permet."
             },
             "security-policy": {
               "title": "Politique de sécurité",
@@ -186,7 +187,9 @@
               "basic128-rsa15": "Basic128-RSA15 (obsolète)",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une.",
+              "basic128-rsa15-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une."
             },
             "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",
@@ -928,7 +931,8 @@
               "title": "Mode de sécurité",
               "none": "Aucun",
               "sign": "Signer",
-              "sign-and-encrypt": "Signer et chiffrer"
+              "sign-and-encrypt": "Signer et chiffrer",
+              "none-warning": "Ni signature, ni chiffrement, et le serveur n'est pas authentifié : n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Sélectionnez Signer et chiffrer si le serveur le permet."
             },
             "security-policy": {
               "title": "Politique de sécurité",
@@ -937,7 +941,9 @@
               "basic128-rsa15": "Basic128-RSA15 (obsolète)",
               "basic256-sha256": "Basic256-SHA256",
               "aes128-sha256-rsa-oaep": "AES128-SHA256-RSA-OAEP",
-              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS"
+              "aes256-sha256-rsa-pss": "AES256-SHA256-RSA-PSS",
+              "basic256-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une.",
+              "basic128-rsa15-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une."
             },
             "certificate-id": "Certificat client d'OIBus",
             "trusted-certificate-id": "Certificat serveur approuvé",
@@ -4098,9 +4104,12 @@
     "proxy-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, que ses clients ne peuvent pas valider sans lui faire explicitement confiance : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
     "oianalytics-http": "utilise un hôte http://, donc les jetons d'OIBus, les commandes et les données circulent en clair sur le réseau : enregistrez-le à nouveau sur un hôte https://, sauf si le réseau est de confiance",
     "loki-http": "les logs sont exportés sur une adresse http:// avec des identifiants, qui circulent en clair sur le réseau avec les logs : utilisez une adresse https://, sauf si le réseau est de confiance",
+    "opcua-security-none": "utilise le mode de sécurité OPC UA Aucun : ni signature, ni chiffrement, et le serveur n'est pas authentifié. Sélectionnez Signer et chiffrer si le serveur le permet",
+    "opcua-deprecated-policy": "utilise une politique de sécurité OPC UA obsolète (Basic256 ou Basic128-RSA15 : SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256 ou une plus récente si le serveur en propose une",
     "help-http": "Comment l'activer",
     "help-self-signed": "Comment le remplacer",
     "help-clear-text": "Comment corriger",
+    "help-opcua": "Comment la sécuriser",
     "ignore": "Ignorer",
     "ignored": "L'avertissement vous est masqué, sous « Avertissements de sécurité ignorés »",
     "ignored-title": "Avertissements de sécurité ignorés ({{ count }})",

@@ -26,10 +26,21 @@ the [OPC UA South Connector](../south-connectors/opcua.mdx) which reads data fro
 
 | Setting                        | Description                                                                                                                                                                                                                                                                                                           | Example Value                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Security Mode**              | Security mode for the connection.                                                                                                                                                                                                                                                                                     | `None`, `Sign`, `Sign and encrypt`                  |
-| **Security Policy**            | Security policy for the connection. Only shown when **Security Mode** is `Sign` or `Sign and encrypt` — not used when Security Mode is `None`. See note below for full list.                                                                                                                                          | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
+| **Security Mode**              | Security mode for the connection, `Sign and encrypt` for a new connector.                                                                                                                                                                                                                                             | `None`, `Sign`, `Sign and encrypt`                  |
+| **Security Policy**            | Security policy for the connection, `Basic256-SHA256` for a new connector. Only shown when **Security Mode** is `Sign` or `Sign and encrypt` — not used when Security Mode is `None`. See note below for full list.                                                                                                   | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
 | **Certificate**                | Certificate of OIBus presented to the server, selected from the [certificate store](../engine/certificates.md). Only shown, and required, when **Security Mode** is `Sign` or `Sign and encrypt`. The server must trust it: see [Communication Certificate](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                      |
 | **Trusted server certificate** | Certificate of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate) OIBus validates the certificate of the server against: a certification authority, or the certificate of the server itself. Only shown when **Security Mode** is `Sign` or `Sign and encrypt`.                       | `OPC UA server`                                     |
+
+Keep `Sign and encrypt` and a recent policy unless the server does not offer them.
+
+:::warning Security mode None
+
+With the security mode `None`, the messages are neither signed nor encrypted, and OIBus does not authenticate the server:
+anyone on the network can read and change the data, and impersonate the server. A password sent by the **Basic**
+authentication is only protected if the user token policy of the server encrypts it. OIBus warns about it in the form,
+in its logs when the connector connects, and on the home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
+
+:::
 
 :::note Security Policy values
 
@@ -41,6 +52,9 @@ the [OPC UA South Connector](../south-connectors/opcua.mdx) which reads data fro
 | Basic256-SHA256        | AES-256 encryption, HMAC-SHA256 signing, RSA-OAEP padding. **Recommended** for most deployments.                                                                              |
 | AES128-SHA256-RSA-OAEP | AES-128 encryption, SHA-256 signing, RSA-OAEP padding. Modern standard (OPC UA Part 2 rev. 1.05).                                                                             |
 | AES256-SHA256-RSA-PSS  | AES-256 encryption, HMAC-SHA256 signing, RSA-PSS signatures, RSA-OAEP-SHA256 padding. The strongest RSA policy (OPC UA Part 7 rev. 1.04): use it when the server supports it. |
+
+OIBus warns about the deprecated policies like about the security mode `None`: keep one only for a server offering no
+other.
 
 :::
 

@@ -49,6 +49,7 @@ describe('NorthOPCUA', () => {
   let sessionWrite: AsyncMock;
   let createSessionConfigs: AsyncMock;
   let createOPCUASession: AsyncMock;
+  let logOPCUASecurityWarnings: Mock<(...args: Array<unknown>) => void>;
   // The validation of the certificate of the server (tested in utils-opcua.spec.ts): the connector delegates to it
   let opcuaServerTrust: {
     retrieveServerIdentity: Mock<() => Promise<ServerIdentity | null>>;
@@ -94,6 +95,7 @@ describe('NorthOPCUA', () => {
     session = createMock<ClientSession>({ close: sessionClose, read: sessionRead, write: sessionWrite });
     createSessionConfigs = mock.fn(async () => ({ options: {}, userIdentity: {} }));
     createOPCUASession = mock.fn(async () => session);
+    logOPCUASecurityWarnings = mock.fn();
     opcuaServerTrust = {
       retrieveServerIdentity: mock.fn(async (): Promise<ServerIdentity | null> => null),
       status: mock.fn((_presented: ServerIdentity): ServerIdentityTrustStatus => 'unknown'),
@@ -107,6 +109,7 @@ describe('NorthOPCUA', () => {
     Object.assign(utilsOpcuaExports, {
       createSessionConfigs,
       createOPCUASession,
+      logOPCUASecurityWarnings,
       OPCUAServerTrust: function (...args: Array<unknown>) {
         opcuaServerTrustArgs = args;
         return opcuaServerTrust;
@@ -169,6 +172,8 @@ describe('NorthOPCUA', () => {
     assert.strictEqual(createOPCUASession.mock.calls.length, 1);
     assert.strictEqual(createOPCUASession.mock.calls[0].arguments[3], north['connector'].settings.connectionTimeout);
     assert.ok(logger.info.mock.calls.some(c => (c.arguments[0] as string).includes('connected')));
+    // the security mode None or a deprecated policy is warned about once connected
+    assert.deepStrictEqual(logOPCUASecurityWarnings.mock.calls[0].arguments, [north['connector'].settings, logger]);
     // reconnectTimeout cleared — should be null after successful connect
     assert.strictEqual(north['reconnectTimeout'], null);
     assert.strictEqual(disconnectMock.mock.calls.length, 0);

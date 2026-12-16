@@ -161,6 +161,16 @@ describe('History Query service', () => {
     assert.deepStrictEqual(result, []);
   });
 
+  it('should get the settings of the sides of a history query', () => {
+    const settings = {
+      southSettings: testData.historyQueries.list[0].southSettings,
+      northSettings: testData.historyQueries.list[0].northSettings
+    };
+    historyQueryRepository.findHistorySettings.mock.mockImplementation(() => settings);
+    assert.deepStrictEqual(service.findSettings(testData.historyQueries.list[0].id), settings);
+    assert.deepStrictEqual(historyQueryRepository.findHistorySettings.mock.calls[0].arguments, [testData.historyQueries.list[0].id]);
+  });
+
   it('should get a History query', () => {
     const result = service.findById(testData.historyQueries.list[0].id);
     assert.strictEqual(historyQueryRepository.findHistoryById.mock.calls.length, 1);

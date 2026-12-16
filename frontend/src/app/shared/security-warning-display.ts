@@ -1,13 +1,14 @@
 import { SecurityWarning } from '@oibus/shared/domain/engine.model';
 
 /**
- * How the web UI shows a security warning of the engine: what it is about (a server, the registration, the log export) and
- * the page where it is set, what is wrong and where the doc explains it
+ * How the web UI shows a security warning: what it is about (a server, the registration, the log export) and the page
+ * where it is set, what is wrong and where the doc explains it. A warning about a connector is labelled with the connector
+ * and links to its page instead (`serverKey` and `link` null).
  */
 export interface SecurityWarningDisplay {
-  serverKey: string;
+  serverKey: string | null;
   /** The page of the web UI where what the warning is about is set */
-  link: Array<string>;
+  link: Array<string> | null;
   messageKey: string;
   helpKey: string;
   /** The page of the doc (and its section) explaining how to fix it */
@@ -57,5 +58,20 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     messageKey: 'security-warnings.loki-http',
     helpKey: 'security-warnings.help-clear-text',
     helpPath: 'guide/engine/engine-settings#loki'
+  },
+  // the security settings of the North OPC UA connector are those of the South one, which the doc details
+  'opcua-security-none': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.opcua-security-none',
+    helpKey: 'security-warnings.help-opcua',
+    helpPath: 'guide/south-connectors/opcua#security-settings'
+  },
+  'opcua-deprecated-policy': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.opcua-deprecated-policy',
+    helpKey: 'security-warnings.help-opcua',
+    helpPath: 'guide/south-connectors/opcua#security-settings'
   }
 };

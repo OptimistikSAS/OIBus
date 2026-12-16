@@ -1141,6 +1141,10 @@ export interface OIBusConnectionTestResult {
  * - `oianalytics-http`: OIBus is registered (or registering) with OIAnalytics on an `http://` host, so its tokens, the
  *   commands and the data cross the network in clear
  * - `loki-http`: the logs are exported to Loki on an `http://` address with a username or a password, sent in clear
+ * - `opcua-security-none`: an OPC UA connector uses the security mode None: no signature, no encryption, and the server is
+ *   not authenticated
+ * - `opcua-deprecated-policy`: an OPC UA connector uses a security policy deprecated by the OPC Foundation (Basic256 or
+ *   Basic128Rsa15: SHA-1, RSA PKCS#1 v1.5)
  */
 export const SECURITY_WARNINGS = [
   'web-server-http',
@@ -1148,7 +1152,9 @@ export const SECURITY_WARNINGS = [
   'proxy-server-http',
   'proxy-server-self-signed',
   'oianalytics-http',
-  'loki-http'
+  'loki-http',
+  'opcua-security-none',
+  'opcua-deprecated-policy'
 ] as const;
 /**
  * A security warning of the engine.

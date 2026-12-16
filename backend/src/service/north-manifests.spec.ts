@@ -52,7 +52,7 @@ describe('northManifestList', () => {
     }
   });
 
-  it('every string-select default value is one of its selectable values', () => {
+  it('every string-select default value and warned value is one of its selectable values', () => {
     assert.deepStrictEqual(
       northManifestList.flatMap(manifest => findInvalidSelectDefaults(manifest, manifest.id)),
       []

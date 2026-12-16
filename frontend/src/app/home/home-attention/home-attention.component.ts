@@ -7,7 +7,12 @@ import { catchError, of } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
-import { HomeMetrics, SecurityWarningDTO } from '@oibus/shared/internal/engine.model';
+import {
+  HomeMetrics,
+  SecurityWarningCommandDTO,
+  SecurityWarningConnectorDTO,
+  SecurityWarningDTO
+} from '@oibus/shared/internal/engine.model';
 import { ServerIdentityReviewDTO } from '@oibus/shared/internal/server-identity.model';
 
 import { needsRenewal } from '../../certificates/certificate-display';
@@ -20,8 +25,8 @@ import { NotificationService } from '../../shared/notification.service';
 import { pollMetrics } from '../../shared/polling';
 import { SECURITY_WARNING_DISPLAY } from '../../shared/security-warning-display';
 
-/** The page where a user reviews the identity of the server refused, and trusts it */
-function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
+/** The page where a user reviews the identity of the server refused, and trusts it, or fixes the settings of a connector */
+function toReviewLink(review: Pick<ServerIdentityReviewDTO, 'type' | 'id'>): Array<string> {
   switch (review.type) {
     case 'south':
       return ['/south', review.id!];
@@ -34,12 +39,28 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
   }
 }
 
+/** The label of a connector, or of a side of a history query, in the list */
+function toConnectorLabelKey(connector: SecurityWarningConnectorDTO): string {
+  return connector.type === 'history-query' ? `home.attention.history-query-${connector.side}` : `home.attention.${connector.type}`;
+}
+
+/** The command ignoring a warning, or showing it again, for the certificate or the connector it is about */
+function toSecurityWarningCommand(warning: SecurityWarningDTO): SecurityWarningCommandDTO {
+  const connector = warning.connector;
+  return {
+    warning: warning.warning,
+    certificateId: warning.certificateId,
+    connector: connector ? { type: connector.type, id: connector.id, side: connector.side } : null
+  };
+}
+
 /**
  * What needs a user on the home page, each with the page where to handle it: the certificates in use to renew, the security
- * warnings of the engine the user does not ignore (the web server or the proxy server serving HTTP, or HTTPS with a
- * self-signed certificate, OIAnalytics reached or the logs exported to Loki with credentials without TLS), what refuses its
- * server until a user reviews its identity, and the North connectors with data in error. The security warnings the user ignores are listed apart, under a toggle, each of which can be shown again. Nothing
- * shows when all is fine.
+ * warnings the user does not ignore (the web server or the proxy server serving HTTP, or HTTPS with a self-signed
+ * certificate, OIAnalytics reached or the logs exported to Loki with credentials without TLS, the OPC UA connectors with the
+ * security mode None or a deprecated security policy), what refuses its server until a user reviews its identity, and the
+ * North connectors with data in error. The security warnings the user ignores are listed apart, under a toggle, each of
+ * which can be shown again. Nothing shows when all is fine.
  */
 @Component({
   selector: 'oi-home-attention',
@@ -76,7 +97,18 @@ export class HomeAttentionComponent {
   private readonly displayedSecurityWarnings = computed(() =>
     this.allSecurityWarnings().map(warning => {
       const display = SECURITY_WARNING_DISPLAY[warning.warning];
-      return { warning, display, helpUrl: this.docsUrlService.resolve(display.helpPath) };
+      const connector = warning.connector;
+      return {
+        warning,
+        display,
+        // several connectors can have the same warning
+        key: `${warning.warning}:${warning.certificateId ?? ''}:${connector ? `${connector.type}:${connector.id}:${connector.side ?? ''}` : ''}`,
+        // a warning about a connector is labelled with it, and links to its page
+        labelKey: connector ? toConnectorLabelKey(connector) : display.serverKey!,
+        labelParams: { name: connector?.name ?? '' },
+        link: connector ? toReviewLink(connector) : display.link!,
+        helpUrl: this.docsUrlService.resolve(display.helpPath)
+      };
     })
   );
   /** The security warnings of the engine the user does not ignore */
@@ -115,7 +147,7 @@ export class HomeAttentionComponent {
 
   /** Hides the warning from the user, who can show it again from the ignored warnings, under the list */
   ignore(warning: SecurityWarningDTO) {
-    this.engineService.ignoreSecurityWarning({ warning: warning.warning, certificateId: warning.certificateId }).subscribe(() => {
+    this.engineService.ignoreSecurityWarning(toSecurityWarningCommand(warning)).subscribe(() => {
       this.notificationService.success('security-warnings.ignored');
       this.loadSecurityWarnings();
     });
@@ -123,7 +155,7 @@ export class HomeAttentionComponent {
 
   /** Shows again in the list a warning the user ignored */
   restore(warning: SecurityWarningDTO) {
-    this.engineService.restoreSecurityWarning({ warning: warning.warning, certificateId: warning.certificateId }).subscribe(() => {
+    this.engineService.restoreSecurityWarning(toSecurityWarningCommand(warning)).subscribe(() => {
       this.notificationService.success('security-warnings.restored');
       this.loadSecurityWarnings();
     });
