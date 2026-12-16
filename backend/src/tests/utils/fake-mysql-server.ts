@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { Duplex, PassThrough } from 'node:stream';
+import { Duplex } from 'node:stream';
 import tls from 'node:tls';
 
 import type { TestCertificate } from './certificate-utils';
@@ -59,9 +59,12 @@ export const startFakeMySQLServer = async (
         socket.end();
         return;
       }
-      // the TLS socket reads a stream of its own, given what the client sent after its SSL request
-      const stream = new PassThrough();
-      const secure = new tls.TLSSocket(Duplex.from({ readable: stream, writable: socket }), {
+      // the TLS socket reads a stream of its own, given what the client sent after its SSL request, and writes to the socket
+      const stream = new Duplex({
+        read: () => undefined,
+        write: (chunk: Buffer, _encoding, callback) => socket.write(chunk, callback)
+      });
+      const secure = new tls.TLSSocket(stream, {
         isServer: true,
         secureContext: tls.createSecureContext({ cert: keyPair.certificate, key: keyPair.privateKey })
       });
@@ -74,8 +77,8 @@ export const startFakeMySQLServer = async (
         socket.destroy();
       });
       secure.on('error', () => undefined);
-      stream.write(data.subarray(36));
-      socket.pipe(stream);
+      stream.push(data.subarray(36));
+      socket.on('data', (chunk: Buffer) => stream.push(chunk));
     });
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
