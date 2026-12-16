@@ -53,6 +53,12 @@ sidebar_position: 3
 | **密钥标头值**           | 网关请求头的密钥值（以加密方式存储）。启用**使用 API 网关**时为必填项。                                                                                                                                                                                                            | `••••••••`                              |
 | **基础端点**             | 通过网关路由时，添加到每个 OIAnalytics API 路径前面的路径前缀。启用**使用 API 网关**时为必填项。                                                                                                                                                                                   | `/oianalytics`                          |
 
+:::caution
+使用 `http://` 主机时，OIBus 的令牌、命令和数据以明文在网络上传输。OIBus 接受这种设置，以便通过受信任的网络访问
+OIAnalytics，但会在注册表单、注册页面、日志和主页中发出警告（参见[安全警告](../advanced/oibus-security.md#security-warnings)）。
+OIBus 注册后无法更改主机：请取消注册，然后在 `https://` 主机上重新注册。
+:::
+
 ### 时间配置 {#timing-configuration}
 
 | 设置                                 | 描述                                      | 默认值 |

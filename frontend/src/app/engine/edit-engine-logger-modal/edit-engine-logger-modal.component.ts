@@ -4,8 +4,10 @@ import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validator
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
+import { map } from 'rxjs';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
+import { isClearTextUrl } from '@oibus/shared/domain/engine.model';
 import { DEFAULT_LOG_RETENTION, LOG_LEVELS, LogLevel, LogRetention } from '@oibus/shared/domain/logs.model';
 
 import { EngineService } from '../../services/engine.service';
@@ -85,6 +87,20 @@ export class EditEngineLoggerModalComponent {
     oia: this.levelSignal('oia'),
     syslog: this.levelSignal('syslog')
   };
+
+  /**
+   * Whether the logs would be exported to Loki with credentials (a username or a password) without TLS, on an `http://`
+   * address: only a warning, Loki may be reached on a trusted network
+   */
+  readonly lokiSendsCredentialsInClear = toSignal(
+    this.form.controls.logParameters.controls.loki.valueChanges.pipe(
+      map(() => {
+        const loki = this.form.controls.logParameters.controls.loki.getRawValue();
+        return isClearTextUrl(loki.address) && (!!loki.username || !!loki.password);
+      })
+    ),
+    { initialValue: false }
+  );
 
   /** Settings only used (and validated) when the level of their output is not silent */
   private readonly levelDependentControls: Record<

@@ -237,8 +237,14 @@ describe('OIARegistrationComponent', () => {
       await expect.element(tester.settings.getByCss('#summary-api-gateway')).toHaveTextContent('Disabled');
       await expect.element(tester.settings.getByCss('#summary-permissions-configuration')).toHaveTextContent('Engine settingsData flow');
       await expect.element(tester.settings.getByCss('#summary-permissions-data')).toHaveTextContent('Connect to data sourcesManage cache');
-      // OIAnalytics is reached over HTTP: no certificate is validated
+      // OIAnalytics is reached over HTTP: no certificate is validated, and the tokens cross the network in clear
       await expect.element(tester.settings.getByCss('#summary-certificate-validation')).not.toBeInTheDocument();
+      await expect
+        .element(tester.settings.getByCss('#clear-text-warning'))
+        .toHaveTextContent(
+          'OIBus talks to OIAnalytics on an http:// host: its tokens, the commands and the data cross the network in clear. Unless ' +
+            'OIBus reaches OIAnalytics through a trusted network, unregister and register again on an https:// host.'
+        );
     });
 
     test('should sum up how the certificate of an https:// proxy is validated', async () => {
@@ -277,6 +283,7 @@ describe('OIARegistrationComponent', () => {
       const tester = new OIARegistrationComponentTester();
 
       await expect.element(tester.settings.getByCss('#summary-certificate-validation')).toHaveTextContent('Trusted certificate');
+      await expect.element(tester.settings.getByCss('#clear-text-warning')).not.toBeInTheDocument();
     });
 
     test('should show the history of the registration', async () => {

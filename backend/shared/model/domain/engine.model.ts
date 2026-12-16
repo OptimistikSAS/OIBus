@@ -1138,10 +1138,32 @@ export interface OIBusConnectionTestResult {
  * - `proxy-server-http`: the proxy server serves HTTP, so its clients send their credentials in clear
  * - `proxy-server-self-signed`: the proxy server serves HTTPS with a self-signed certificate, which its clients can't
  *   validate unless they trust it explicitly
+ * - `oianalytics-http`: OIBus is registered (or registering) with OIAnalytics on an `http://` host, so its tokens, the
+ *   commands and the data cross the network in clear
+ * - `loki-http`: the logs are exported to Loki on an `http://` address with a username or a password, sent in clear
  */
-export const SECURITY_WARNINGS = ['web-server-http', 'web-server-self-signed', 'proxy-server-http', 'proxy-server-self-signed'] as const;
+export const SECURITY_WARNINGS = [
+  'web-server-http',
+  'web-server-self-signed',
+  'proxy-server-http',
+  'proxy-server-self-signed',
+  'oianalytics-http',
+  'loki-http'
+] as const;
 /**
  * A security warning of the engine.
  * @example "web-server-http"
  */
 export type SecurityWarning = (typeof SECURITY_WARNINGS)[number];
+
+/** The URL schemes of the connections without TLS: what crosses them, credentials included, can be read on the network */
+export const CLEAR_TEXT_URL_SCHEMES = ['http', 'ws', 'mqtt', 'tcp'] as const;
+
+/**
+ * Whether a URL connects without TLS (see `CLEAR_TEXT_URL_SCHEMES`), whatever the case of its scheme. A URL without a scheme
+ * is not one: the clients refuse it, or add a scheme this function can't tell.
+ */
+export const isClearTextUrl = (url: string | null | undefined): boolean => {
+  const scheme = /^\s*([a-z][a-z0-9+.-]*):\/\//i.exec(url ?? '')?.[1].toLowerCase();
+  return (CLEAR_TEXT_URL_SCHEMES as ReadonlyArray<string>).includes(scheme ?? '');
+};

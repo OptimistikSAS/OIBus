@@ -2438,7 +2438,8 @@
         "hint": "Logs envoyés à un serveur Loki.",
         "address": "URL",
         "username": "Nom d'utilisateur",
-        "password": "Mot de passe"
+        "password": "Mot de passe",
+        "clear-text-warning": "Le nom d'utilisateur, le mot de passe et les logs circulent en clair sur le réseau avec une URL http:// : utilisez une URL https://, sauf si OIBus atteint Loki par un réseau de confiance."
       },
       "oia": {
         "title": "OIAnalytics",
@@ -3794,6 +3795,8 @@
         "intervals": "Intervalles"
       },
       "host": "Hôte",
+      "clear-text-warning": "Avec un hôte http://, les jetons d'OIBus, les commandes et les données circulent en clair sur le réseau : utilisez un hôte https://, sauf si OIBus atteint OIAnalytics par un réseau de confiance.",
+      "clear-text-registered": "OIBus communique avec OIAnalytics sur un hôte http:// : ses jetons, les commandes et les données circulent en clair sur le réseau. Sauf si OIBus atteint OIAnalytics par un réseau de confiance, désenregistrez-le puis enregistrez-le à nouveau sur un hôte https://.",
       "certificate-validation": {
         "title": "Validation du certificat serveur",
         "standard": "Standard",
@@ -4075,12 +4078,17 @@
   "security-warnings": {
     "web-server": "Serveur web",
     "proxy-server": "Serveur proxy",
+    "oianalytics": "Enregistrement OIAnalytics",
+    "loki": "Export des logs vers Loki",
     "web-server-http": "sert HTTP : les mots de passe, les jetons et les données circulent en clair sur le réseau. Activez HTTPS, sauf si un proxy inverse sert OIBus en HTTPS",
     "web-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, contre lequel les navigateurs mettent en garde : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
     "proxy-server-http": "sert HTTP : ses clients envoient leurs identifiants en clair. Activez HTTPS",
     "proxy-server-self-signed": "sert HTTPS avec le certificat auto-signé {{ name }}, que ses clients ne peuvent pas valider sans lui faire explicitement confiance : remplacez-le par un certificat émis par une autorité de certification qu'ils reconnaissent",
+    "oianalytics-http": "utilise un hôte http://, donc les jetons d'OIBus, les commandes et les données circulent en clair sur le réseau : enregistrez-le à nouveau sur un hôte https://, sauf si le réseau est de confiance",
+    "loki-http": "les logs sont exportés sur une adresse http:// avec des identifiants, qui circulent en clair sur le réseau avec les logs : utilisez une adresse https://, sauf si le réseau est de confiance",
     "help-http": "Comment l'activer",
     "help-self-signed": "Comment le remplacer",
+    "help-clear-text": "Comment corriger",
     "ignore": "Ignorer",
     "ignored": "L'avertissement vous est masqué, sous « Avertissements de sécurité ignorés »",
     "ignored-title": "Avertissements de sécurité ignorés ({{ count }})",

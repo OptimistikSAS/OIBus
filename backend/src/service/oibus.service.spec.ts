@@ -1335,8 +1335,15 @@ describe('OIBus Service', () => {
     const certificate = testData.certificates.list[0];
     const selfSignedHttps = (certificateId: string): ServedProtocol => ({ protocol: 'https', certificateId, selfSigned: true });
 
+    const withLoki = (loki: Partial<EngineSettings['logger']['loki']>): EngineSettings => ({
+      ...testData.engine.settings,
+      logger: { ...testData.engine.settings.logger, loki: { ...testData.engine.settings.logger.loki, ...loki } }
+    });
+
     beforeEach(() => {
       certificateService.findEntry.mock.mockImplementation(id => testData.certificates.list.find(item => item.id === id) ?? null);
+      // the test data export the logs to Loki with a password on an http:// address
+      engineRepository.get.mock.mockImplementation(() => withLoki({ address: 'https://loki:3100' }));
     });
 
     it('should not warn while the servers do not listen, or serve HTTPS with certificates issued by a certification authority', () => {
@@ -1369,6 +1376,46 @@ describe('OIBus Service', () => {
         { warning: 'web-server-self-signed', certificateId: certificate.id, certificateName: certificate.name, ignored: false },
         { warning: 'proxy-server-self-signed', certificateId: 'deleted', certificateName: 'deleted', ignored: false }
       ]);
+    });
+
+    it('should warn while OIBus talks to OIAnalytics on an http:// host, once it registers', () => {
+      for (const [status, host, warned] of [
+        ['NOT_REGISTERED', 'http://oianalytics', false],
+        ['PENDING', 'http://oianalytics', true],
+        ['REGISTERED', 'HTTP://oianalytics', true],
+        ['REGISTERED', 'https://oianalytics', false]
+      ] as const) {
+        oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => ({
+          ...testData.oIAnalytics.registration.completed,
+          status,
+          host
+        }));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId'),
+          warned ? [{ warning: 'oianalytics-http', certificateId: null, certificateName: null, ignored: false }] : [],
+          `${status} on ${host}`
+        );
+      }
+    });
+
+    it('should warn while the logs are exported to Loki with credentials on an http:// address', () => {
+      for (const [loki, warned] of [
+        [{ address: 'http://loki:3100', username: 'user', password: '' }, true],
+        [{ address: 'http://loki:3100', username: '', password: 'encrypted' }, true],
+        [{ address: 'http://loki:3100', username: '', password: '' }, false],
+        [{ address: 'http://loki:3100', username: 'user', level: 'silent' as const }, false],
+        [{ address: 'https://loki:3100', username: 'user' }, false],
+        [{ address: '', username: 'user' }, false]
+      ] as const) {
+        engineRepository.get.mock.mockImplementation(() => withLoki(loki));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId'),
+          warned ? [{ warning: 'loki-http', certificateId: null, certificateName: null, ignored: false }] : [],
+          JSON.stringify(loki)
+        );
+      }
     });
 
     it('should no longer warn once the web server stopped', () => {

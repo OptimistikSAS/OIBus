@@ -223,6 +223,14 @@
               </div>
             </div>
           </div>
+          @if (lokiSendsCredentialsInClear()) {
+            <div
+              class="alert alert-warning py-2"
+              id="loki-clear-text-warning"
+              role="status"
+              translate="engine.logger.loki.clear-text-warning"
+            ></div>
+          }
         }
       </ng-container>
 

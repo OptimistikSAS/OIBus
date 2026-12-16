@@ -422,6 +422,10 @@ Send logs to a remote **Loki** instance in batches. Configure:
 - **Batch interval** (default: 60 seconds)
 - **Basic Auth credentials** (username and password)
 
+With an `http://` URL, the username, the password and the logs cross the network in clear: use an `https://` URL,
+unless OIBus reaches Loki through a trusted network. OIBus warns about it in the logging settings, in its logs and on the
+home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
+
 :::caution
 Logs sent to Loki are identified by the **OIBus ID** and name. Ensure the name is correctly set to locate your logs, especially if you have multiple OIBus instances.
 :::

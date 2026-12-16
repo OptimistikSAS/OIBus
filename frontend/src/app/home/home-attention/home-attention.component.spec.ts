@@ -161,6 +161,41 @@ describe('HomeAttentionComponent', () => {
       .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#proxy-server-https');
   });
 
+  test('should list the credentials sent in clear, linking to where they are set and to the doc', async () => {
+    const warnings: Array<SecurityWarningDTO> = [
+      { warning: 'oianalytics-http', certificateId: null, certificateName: null, ignored: false },
+      { warning: 'loki-http', certificateId: null, certificateName: null, ignored: false }
+    ];
+    engineService.getSecurityWarnings.mockReturnValue(of(warnings));
+    const tester = new HomeAttentionComponentTester();
+
+    await expect.element(tester.attention).toHaveClass('alert-warning');
+    await expect.element(tester.securityWarnings).toHaveLength(2);
+    const [oianalytics, loki] = [tester.securityWarnings.first(), tester.securityWarnings.last()];
+    await expect
+      .element(oianalytics)
+      .toHaveTextContent(
+        'OIAnalytics registration: uses an http:// host, so the tokens of OIBus, the commands and the data cross the network in ' +
+          'clear: register again on an https:// host, unless the network is trusted. How to fix itIgnore'
+      );
+    await expect
+      .element(oianalytics.getByRole('link', { name: 'OIAnalytics registration' }))
+      .toHaveAttribute('href', '/engine/oianalytics');
+    await expect
+      .element(oianalytics.getByRole('link', { name: 'How to fix it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/installation/oianalytics#network-configuration');
+    await expect
+      .element(loki)
+      .toHaveTextContent(
+        'Loki log export: the logs are exported on an http:// address with credentials, which cross the network in clear with ' +
+          'the logs: use an https:// address, unless the network is trusted. How to fix itIgnore'
+      );
+    await expect.element(loki.getByRole('link', { name: 'Loki log export' })).toHaveAttribute('href', '/engine');
+    await expect
+      .element(loki.getByRole('link', { name: 'How to fix it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#loki');
+  });
+
   test('should ignore a security warning, which leaves the list', async () => {
     const [selfSigned] = testData.engine.securityWarnings;
     engineService.getSecurityWarnings.mockReturnValue(of([selfSigned]));

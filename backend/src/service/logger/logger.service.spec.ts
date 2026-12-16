@@ -9,6 +9,7 @@ import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-serv
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { LOKI_IN_CLEAR_WARNING } from '../utils-clear-text';
 import type FileCleanupServiceType from './file-cleanup.service';
 import type LoggerServiceType from './logger.service';
 
@@ -20,8 +21,10 @@ class FileCleanupServiceMock {
 }
 
 const isoTime = () => '';
-// Self-referential `child` so subsequent .child() calls (e.g. for node-opcua scope) work too.
-const pinoInstance: { child: () => unknown } = { child: () => pinoInstance };
+/** The pino instance: every logger of a scope (the internal one, node-opcua) is `internalLogger` */
+interface PinoInstance {
+  child: () => PinoLogger;
+}
 
 // Mocked module exports: the same objects for the whole file, their values are replaced before each test
 const pinoExports: { __esModule: true; default: unknown } = { __esModule: true, default: undefined };
@@ -49,7 +52,8 @@ describe('Logger', () => {
     on: Mock<(event: string, handler: (error: Error) => void) => void>;
   };
   let pinoTransport: Mock<(options: { targets: Array<{ target: string }> }) => typeof transport>;
-  let pino: Mock<(options: unknown) => typeof pinoInstance>;
+  let pino: Mock<(options: unknown) => PinoInstance>;
+  let internalLogger: PinoLogger;
 
   // Private state of the service, set directly by the proxy and stop tests
   const internals = () => service as unknown as { _rawLogger: ILogger | null; _transport: typeof transport };
@@ -77,7 +81,8 @@ describe('Logger', () => {
       on: mock.fn((_event: string, _handler: (error: Error) => void) => undefined)
     };
     pinoTransport = mock.fn((_options: { targets: Array<{ target: string }> }) => transport);
-    pino = mock.fn((_options: unknown) => pinoInstance);
+    internalLogger = new PinoLogger();
+    pino = mock.fn((_options: unknown): PinoInstance => ({ child: () => internalLogger }));
     pinoExports.default = Object.assign(pino, { transport: pinoTransport, stdTimeFunctions: { isoTime } });
     encryptionService = new EncryptionServiceMock();
     encryptionExports.encryptionService = encryptionService;
@@ -146,6 +151,22 @@ describe('Logger', () => {
     assert.strictEqual(pinoTransport.mock.calls.length, 1);
     assert.deepStrictEqual(pinoTransport.mock.calls[0].arguments[0], { targets: expectedTargets });
     assertPinoCreatedWithLevel('info');
+  });
+
+  it('should warn while it exports the logs to Loki with credentials on an http:// address', async () => {
+    // the test data export them with a password on an http:// address
+    await service.start(engineSettings, registration);
+    assert.deepStrictEqual(
+      internalLogger.warn.mock.calls.map(call => call.arguments[0]),
+      [LOKI_IN_CLEAR_WARNING]
+    );
+
+    await service.stop();
+    internalLogger.warn.mock.resetCalls();
+    const httpsSettings: EngineSettings = JSON.parse(JSON.stringify(engineSettings));
+    httpsSettings.logger.loki.address = 'https://loki:3100';
+    await service.start(httpsSettings, registration);
+    assert.strictEqual(internalLogger.warn.mock.calls.length, 0);
   });
 
   it('should be properly initialized with loki error and standard file names', async () => {

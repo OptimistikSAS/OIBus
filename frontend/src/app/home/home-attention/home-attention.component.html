@@ -24,7 +24,7 @@
         <li class="attention-item security-warning">
           <span class="fa-solid fa-lock-open attention-icon" aria-hidden="true"></span>
           <span>
-            <a routerLink="/engine" [translate]="item.display.serverKey"></a>:
+            <a [routerLink]="item.display.link" [translate]="item.display.serverKey"></a>:
             <span [translate]="item.display.messageKey" [translateParams]="{ name: item.warning.certificateName }"></span>.
             <a [href]="item.helpUrl" target="_blank" rel="noopener" [translate]="item.display.helpKey"></a>
             <button

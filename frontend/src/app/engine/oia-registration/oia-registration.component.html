@@ -129,6 +129,14 @@
                 </button>
               }
             </div>
+            @if (clearText()) {
+              <div
+                class="alert alert-warning py-2"
+                id="clear-text-warning"
+                role="status"
+                translate="oia-module.registration.clear-text-registered"
+              ></div>
+            }
             <dl class="oi-summary">
               <div class="oi-summary-entry">
                 <dt translate="oia-module.registration.host"></dt>

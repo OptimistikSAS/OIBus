@@ -37,8 +37,8 @@ function toReviewLink(review: ServerIdentityReviewDTO): Array<string> {
 /**
  * What needs a user on the home page, each with the page where to handle it: the certificates in use to renew, the security
  * warnings of the engine the user does not ignore (the web server or the proxy server serving HTTP, or HTTPS with a
- * self-signed certificate), what refuses its server until a user reviews its identity, and the North connectors with data in
- * error. The security warnings the user ignores are listed apart, under a toggle, each of which can be shown again. Nothing
+ * self-signed certificate, OIAnalytics reached or the logs exported to Loki with credentials without TLS), what refuses its
+ * server until a user reviews its identity, and the North connectors with data in error. The security warnings the user ignores are listed apart, under a toggle, each of which can be shown again. Nothing
  * shows when all is fine.
  */
 @Component({

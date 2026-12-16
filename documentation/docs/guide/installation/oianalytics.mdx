@@ -59,6 +59,13 @@ inbound access to the OIBus machine.
 | **API gateway header value**      | Secret value for the gateway header (stored encrypted). Required when **Use API gateway** is enabled.                                                                                                                                                                                                                                                                                                                                                                                | `••••••••`                              |
 | **API gateway base endpoint**     | Path prefix prepended to every OIAnalytics API path when routing through the gateway. Required when **Use API gateway** is enabled.                                                                                                                                                                                                                                                                                                                                                  | `/oianalytics`                          |
 
+:::caution
+With an `http://` host, the tokens of OIBus, the commands and the data cross the network in clear. OIBus accepts it,
+for an OIAnalytics reached through a trusted network, but warns about it in the registration form, on the registration
+page, in its logs and on the home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)). The
+host can't be changed once OIBus is registered: unregister, then register again on an `https://` host.
+:::
+
 ### Timing Configuration {#timing-configuration}
 
 | Setting                    | Description                                         | Default |
