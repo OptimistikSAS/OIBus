@@ -29,6 +29,14 @@
         </div>
       }
     </div>
+    @if (clearText()) {
+      <div
+        class="alert alert-warning py-2"
+        id="clear-text-warning"
+        role="status"
+        translate="oia-module.registration.clear-text-warning"
+      ></div>
+    }
 
     @if (usesTls() && certificateValidation() === 'trusted') {
       <div class="row">

@@ -11246,7 +11246,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarning": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarningDTO": {

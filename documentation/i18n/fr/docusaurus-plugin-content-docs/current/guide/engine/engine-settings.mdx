@@ -467,6 +467,11 @@ Envoie les journaux par lots vers une instance **Loki** distante. Configurez :
 - **Intervalle de lot** (par défaut : 60 secondes)
 - **Identifiants Basic Auth** (nom d'utilisateur et mot de passe)
 
+Avec une URL `http://`, le nom d'utilisateur, le mot de passe et les journaux circulent en clair sur le réseau :
+utilisez une URL `https://`, sauf si OIBus joint Loki par un réseau de confiance. OIBus en avertit dans les paramètres
+des journaux, dans ses journaux et sur la page d'accueil (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+
 :::caution
 Les journaux envoyés à Loki sont identifiés par l'**ID OIBus** et le nom. Assurez-vous que le nom est correctement
 défini pour retrouver vos journaux, en particulier si vous avez plusieurs instances OIBus.

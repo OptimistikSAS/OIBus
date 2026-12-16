@@ -11,6 +11,7 @@ import type { ILogger } from '../../model/logger.model';
 import type { LogCountsPeriod } from '../../model/metrics-history.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { encryptionService } from '../encryption.service';
+import { LOKI_IN_CLEAR_WARNING, sendsLokiCredentialsInClear } from '../utils-clear-text';
 import FileCleanupService from './file-cleanup.service';
 
 const LOG_DB_NAME = 'logs.db';
@@ -258,6 +259,10 @@ class LoggerService {
     );
 
     this.redirectNodeOpcuaLogs();
+
+    if (sendsLokiCredentialsInClear(engineSettings.logger.loki)) {
+      this.logger.warn(LOKI_IN_CLEAR_WARNING);
+    }
 
     this.fileCleanUpService = new FileCleanupService(this._folder, this.logger, LOG_FILE_NAME, engineSettings.logger.file.numberOfFiles);
     await this.fileCleanUpService.start();

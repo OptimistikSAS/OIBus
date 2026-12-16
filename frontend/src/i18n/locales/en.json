@@ -740,12 +740,17 @@
   "security-warnings": {
     "web-server": "Web server",
     "proxy-server": "Proxy server",
+    "oianalytics": "OIAnalytics registration",
+    "loki": "Loki log export",
     "web-server-http": "serves HTTP, so passwords, tokens and data cross the network in clear: enable HTTPS, unless a reverse proxy serves OIBus over HTTPS",
     "web-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which browsers warn about: replace it with a certificate issued by a certification authority they trust",
     "proxy-server-http": "serves HTTP, so its clients send their credentials in clear: enable HTTPS",
     "proxy-server-self-signed": "serves HTTPS with the self-signed certificate {{ name }}, which its clients can't validate unless they trust it explicitly: replace it with a certificate issued by a certification authority they trust",
+    "oianalytics-http": "uses an http:// host, so the tokens of OIBus, the commands and the data cross the network in clear: register again on an https:// host, unless the network is trusted",
+    "loki-http": "the logs are exported on an http:// address with credentials, which cross the network in clear with the logs: use an https:// address, unless the network is trusted",
     "help-http": "How to enable it",
     "help-self-signed": "How to replace it",
+    "help-clear-text": "How to fix it",
     "ignore": "Ignore",
     "ignored": "The warning is hidden from you, under \"Ignored security warnings\"",
     "ignored-title": "Ignored security warnings ({{ count }})",
@@ -761,6 +766,8 @@
         "intervals": "Intervals"
       },
       "host": "Host",
+      "clear-text-warning": "With an http:// host, the tokens of OIBus, the commands and the data cross the network in clear: use an https:// host, unless OIBus reaches OIAnalytics through a trusted network.",
+      "clear-text-registered": "OIBus talks to OIAnalytics on an http:// host: its tokens, the commands and the data cross the network in clear. Unless OIBus reaches OIAnalytics through a trusted network, unregister and register again on an https:// host.",
       "certificate-validation": {
         "title": "Server certificate validation",
         "standard": "Standard",
@@ -1129,7 +1136,8 @@
         "hint": "Logs pushed to a Loki server.",
         "address": "URL",
         "username": "Username",
-        "password": "Password"
+        "password": "Password",
+        "clear-text-warning": "The username, the password and the logs cross the network in clear with an http:// URL: use an https:// one, unless OIBus reaches Loki through a trusted network."
       },
       "oia": {
         "title": "OIAnalytics",

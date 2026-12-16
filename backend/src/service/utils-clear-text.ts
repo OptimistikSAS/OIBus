@@ -1,0 +1,28 @@
+import { isClearTextUrl } from '../../shared/model/domain/engine.model';
+
+import type { EngineSettings } from '../model/engine.model';
+import type { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
+
+/** Logged while OIBus talks to OIAnalytics on an `http://` host (see `talksToOIAnalyticsInClear`) */
+export const OIANALYTICS_IN_CLEAR_WARNING =
+  'OIBus talks to OIAnalytics on an http:// host: its tokens, the commands and the data cross the network in clear. Register ' +
+  'on an https:// host, unless the network between OIBus and OIAnalytics is trusted';
+
+/** Logged while the logs are exported to Loki with credentials on an `http://` address (see `sendsLokiCredentialsInClear`) */
+export const LOKI_IN_CLEAR_WARNING =
+  'The logs are exported to Loki on an http:// address with a username or a password: the credentials and the logs cross the ' +
+  'network in clear. Use an https:// address, unless the network between OIBus and Loki is trusted';
+
+/**
+ * Whether OIBus talks to OIAnalytics without TLS: registering (its activation code sent, waiting for its tokens) or registered
+ * on an `http://` host. A registration not started sends nothing, even with an `http://` host in its settings.
+ */
+export const talksToOIAnalyticsInClear = (registration: Pick<OIAnalyticsRegistration, 'status' | 'host'> | null): boolean =>
+  !!registration && registration.status !== 'NOT_REGISTERED' && isClearTextUrl(registration.host);
+
+/**
+ * Whether the logs are exported to Loki with credentials (a username or a password) without TLS, on an `http://` address.
+ * Without credentials the logs still cross the network in clear, but no secret: no warning.
+ */
+export const sendsLokiCredentialsInClear = (loki: Pick<EngineSettings['logger']['loki'], 'level' | 'address' | 'username' | 'password'>) =>
+  !!loki.address && loki.level !== 'silent' && isClearTextUrl(loki.address) && (!!loki.username || !!loki.password);

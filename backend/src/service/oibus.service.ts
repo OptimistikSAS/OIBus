@@ -86,6 +86,7 @@ import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
+import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-clear-text';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -719,14 +720,17 @@ export default class OIBusService {
 
   /**
    * The security warnings of the engine, each telling whether the user ignores it: the web server or the proxy server
-   * serving HTTP, or HTTPS with a self-signed certificate. Built from what each server serves since it started listening
+   * serving HTTP, or HTTPS with a self-signed certificate, built from what each server serves since it started listening
    * (the credentials it loaded then), not from the settings nor the store, which may have changed since: a server not
-   * listening has no warning.
+   * listening has no warning. And OIBus sending credentials without TLS: talking to OIAnalytics on an `http://` host, or
+   * exporting its logs to Loki with credentials on an `http://` address, built from the settings, which these connections
+   * use as soon as they are saved.
    */
   getSecurityWarnings(userId: string): Array<SecurityWarningDTO> {
     const warnings = [
       ...this.toSecurityWarnings(this.webServerServed, 'web-server-http', 'web-server-self-signed'),
-      ...this.toSecurityWarnings(this.proxyServer.served, 'proxy-server-http', 'proxy-server-self-signed')
+      ...this.toSecurityWarnings(this.proxyServer.served, 'proxy-server-http', 'proxy-server-self-signed'),
+      ...this.toClearTextWarnings()
     ];
     const ignored = this.userService.findIgnoredWarnings(userId);
     return warnings.map(warning => ({
@@ -763,6 +767,18 @@ export default class OIBusService {
       return [{ warning: selfSigned, certificateId: served.certificateId, certificateName }];
     }
     return [];
+  }
+
+  /** The warnings about the credentials the engine sends without TLS (see `SECURITY_WARNINGS`) */
+  private toClearTextWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
+    const warnings: Array<Omit<SecurityWarningDTO, 'ignored'>> = [];
+    if (talksToOIAnalyticsInClear(this.oIAnalyticsRegistrationService.getRegistrationSettings())) {
+      warnings.push({ warning: 'oianalytics-http', certificateId: null, certificateName: null });
+    }
+    if (sendsLokiCredentialsInClear(this.getEngineSettings().logger.loki)) {
+      warnings.push({ warning: 'loki-http', certificateId: null, certificateName: null });
+    }
+    return warnings;
   }
 
   /**

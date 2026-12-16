@@ -60,6 +60,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - Web 服务器可以使用证书库中的证书提供 [**HTTPS**](./engine/engine-settings.mdx#https) 服务，并在浏览器信任其证书后发送 [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security)。
 - 只要 Web 服务器或代理服务器通过 HTTP 提供服务，或使用自签名证书提供 HTTPS，OIBus 就会发出警告：在服务器启动时记录到日志中，
   并显示在主页上，每个用户都可以在主页上忽略与其无关的警告（请参阅[**安全警告**](./advanced/oibus-security.md#security-warnings)）。
+- 只要 OIBus 以明文发送其凭据，也会发出警告：在 `http://` 主机上注册 OIAnalytics，或通过 `http://` 地址带凭据将日志
+  导出到 Loki。这两种设置仍被接受，适用于受信任的网络。
 - 代理服务器同样可以提供 [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) 服务，并使用标准验证或证书存储中的
   受信任证书来验证通过 HTTPS 访问的[**上游代理**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy)的证书，
   该证书可通过测试上游代理来添加。
