@@ -125,6 +125,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - Le [**connecteur FTP**](./south-connectors/ftp.mdx#encryption) propose le FTPS, explicite (`AUTH TLS`) ou implicite,
   ses listes de fichiers et ses transferts étant chiffrés eux aussi, et valide le certificat de son serveur comme les
   autres connecteurs TLS. Les nouveaux connecteurs FTP utilisent le FTPS explicite.
+- Le [**connecteur MySQL® / MariaDB™**](./south-connectors/mysql.mdx#specific-settings) chiffre sa connexion avec TLS
+  (**SSL**, activé pour les nouveaux connecteurs), en validant le certificat de son serveur avec la validation standard ou
+  avec un certificat approuvé du magasin de certificats, avant d'envoyer ses identifiants.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
@@ -325,6 +328,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - **Passez vos connecteurs FTP en FTPS** : les connecteurs FTP gardent le FTP en clair à la mise à jour, leur nom
   d'utilisateur, leur mot de passe et leurs fichiers traversant le réseau en clair. Sélectionnez le
   [FTPS explicite ou implicite](./south-connectors/ftp.mdx#encryption) dans ceux dont le serveur le propose.
+- **Activez TLS pour vos connecteurs MySQL® / MariaDB™** : les connecteurs et requêtes d'historique MySQL configurés
+  avant la mise à jour continuent de se connecter sans TLS. Activez **SSL** dans leurs paramètres une fois que leur
+  serveur accepte TLS : un serveur MySQL 8 qui authentifie ses utilisateurs avec `caching_sha2_password` (son mode
+  par défaut) en a besoin.
 - **Remplacez les mots de passe de vos scripts par des jetons d'API** : l'API OIBus refuse l'authentification HTTP Basic
   (un identifiant et un mot de passe, comme `curl --user`) avec une réponse `401`. Créez depuis la page **Mon compte** un
   [jeton d'API](./advanced/oibus-security.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en

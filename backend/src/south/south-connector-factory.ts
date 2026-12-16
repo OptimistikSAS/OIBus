@@ -160,7 +160,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthMySQLSettings, SouthMySQLItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'odbc':
       return new SouthODBC(

@@ -69,6 +69,7 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * Strict-Transport-Security setting (see `addStrictTransportSecurity`).
  *
  * The South FTP connectors gain FTPS, the existing ones keeping plain FTP (see `addFTPEncryption`).
+ * The MySQL connectors and history queries gain TLS, off for the existing ones (see `addMySQLTls`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -101,6 +102,7 @@ export async function up(knex: Knex): Promise<void> {
   await addProxyAllowedDestinations(knex);
   await addStrictTransportSecurity(knex);
   await addFTPEncryption(knex);
+  await addMySQLTls(knex);
 }
 
 /**
@@ -119,6 +121,32 @@ export async function addFTPEncryption(knex: Knex): Promise<void> {
         settings: JSON.stringify({ ...settings, encryption: 'none', certificateValidation: 'standard', trustedCertificateId: null })
       });
   }
+}
+
+/**
+ * The MySQL South connectors and history queries connect to their server with TLS (`sslMode`), validating its certificate
+ * with the standard validation or against a trusted certificate of the store. The existing ones keep connecting without TLS,
+ * as their servers may not accept it: TLS is only on by default for the new ones.
+ */
+export async function addMySQLTls(knex: Knex): Promise<void> {
+  await addTlsSettings(knex, 'mysql', { sslMode: false, certificateValidation: 'standard', trustedCertificateId: null });
+}
+
+/** Adds these TLS settings to the connection settings of the South connectors and history queries of this type */
+async function addTlsSettings(knex: Knex, southType: string, tlsSettings: Record<string, unknown>): Promise<void> {
+  const add = async (table: string, typeColumn: string, settingsColumn: string) => {
+    const rows = await knex(table).select<Array<Record<string, string>>>('id', settingsColumn).where(typeColumn, southType);
+    for (const row of rows) {
+      const settings = JSON.parse(row[settingsColumn]) as { connectionSettings?: Record<string, unknown> };
+      if (!settings.connectionSettings || 'sslMode' in settings.connectionSettings) continue;
+      settings.connectionSettings = { ...settings.connectionSettings, ...tlsSettings };
+      await knex(table)
+        .where('id', row.id)
+        .update({ [settingsColumn]: JSON.stringify(settings) });
+    }
+  };
+  await add(SOUTH_CONNECTORS_TABLE, 'type', 'settings');
+  await add(HISTORY_QUERIES_TABLE, 'south_type', 'south_settings');
 }
 
 /**
@@ -293,7 +321,7 @@ function mostCommonValue(values: Array<string | number | null>): string | number
 /**
  * The destinations of the proxy server, the warnings ignored, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
- * restored.
+ * restored, and the MySQL connectors keep their TLS settings.
  */
 export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);

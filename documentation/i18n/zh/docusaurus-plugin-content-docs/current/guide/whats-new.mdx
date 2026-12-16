@@ -87,6 +87,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [**受信任的证书**](./engine/certificates.md#importing-a-trusted-certificate)（证书颁发机构，或服务器本身的证书）验证其服务器的证书，不再接受任何证书。
 - [**FTP 连接器**](./south-connectors/ftp.mdx#encryption)支持显式（`AUTH TLS`）或隐式 FTPS，文件列表和传输同样被加密，
   并像其他 TLS 连接器一样验证其服务器的证书。新的 FTP 连接器使用显式 FTPS。
+- [**MySQL® / MariaDB™ 连接器**](./south-connectors/mysql.mdx#specific-settings)使用 TLS 加密其连接（**SSL**，新连接器默认启用），
+  在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。
@@ -201,6 +203,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。
 - **将 FTP 连接器切换到 FTPS**：升级后 FTP 连接器保持明文 FTP，其用户名、密码和文件以明文形式在网络中传输。
   对服务器支持 FTPS 的连接器，请选择[显式或隐式 FTPS](./south-connectors/ftp.mdx#encryption)。
+- **为 MySQL® / MariaDB™ 连接器启用 TLS**：升级前配置的 MySQL 连接器和历史查询继续在不使用 TLS 的情况下连接。
+  在其服务器接受 TLS 后，请在其设置中启用 **SSL**：使用 `caching_sha2_password`（默认方式）验证用户的 MySQL 8 服务器需要 TLS。
 - **用 API 令牌替换脚本中的密码**：OIBus API 会以 `401` 响应拒绝 HTTP 基本身份验证（登录名和密码，例如 `curl --user`）。
   请在**我的账户**页面为每个脚本创建具有其所需权限范围的 [API 令牌](./advanced/oibus-security.md#api-tokens)，并以
   `Authorization: Bearer oibus_…` 的形式发送。这也包括其他 OIBus 中向本 OIBus 的内容端点推送数据的北向 REST 连接器：

@@ -6233,6 +6233,13 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"SouthMySQLSettingsConnectionSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
 			"SouthMySQLSettingsConnectionSettings": {
 				"properties": {
 					"host": {
@@ -6245,6 +6252,16 @@
 					"connectionTimeout": {
 						"type": "number",
 						"format": "double"
+					},
+					"sslMode": {
+						"type": "boolean"
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/SouthMySQLSettingsConnectionSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
 					},
 					"database": {
 						"type": "string"
@@ -6266,6 +6283,7 @@
 					"host",
 					"port",
 					"connectionTimeout",
+					"sslMode",
 					"database",
 					"username",
 					"password",

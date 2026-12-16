@@ -4,6 +4,8 @@ import { SQL_TABLE_RECORD_FIELDS } from '../sql-table-discovery';
 
 const manifest: SouthConnectorManifest = {
   id: 'mysql',
+  serverIdentity: 'x509',
+  serverTrustSettingsKey: 'connectionSettings',
   category: 'database',
   modes: {
     subscription: false,
@@ -46,7 +48,18 @@ const manifest: SouthConnectorManifest = {
           visible: true,
           wrapInBox: true
         },
-        enablingConditions: [],
+        enablingConditions: [
+          {
+            referralPathFromRoot: 'sslMode',
+            targetPathFromRoot: 'certificateValidation',
+            values: [true]
+          },
+          {
+            referralPathFromRoot: 'certificateValidation',
+            targetPathFromRoot: 'trustedCertificateId',
+            values: ['trusted']
+          }
+        ],
         validators: [
           {
             type: 'REQUIRED',
@@ -120,6 +133,53 @@ const manifest: SouthConnectorManifest = {
             displayProperties: {
               row: 0,
               columns: 3,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'boolean',
+            key: 'sslMode',
+            translationKey: 'configuration.oibus.manifest.south.mysql.connection-settings.ssl-mode',
+            defaultValue: true,
+            validators: [
+              {
+                type: 'REQUIRED',
+                arguments: []
+              }
+            ],
+            displayProperties: {
+              row: 3,
+              columns: 3,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'string-select',
+            key: 'certificateValidation',
+            translationKey: 'configuration.oibus.manifest.south.mysql.connection-settings.certificate-validation',
+            defaultValue: 'standard',
+            selectableValues: ['standard', 'trusted'],
+            validators: [
+              {
+                type: 'REQUIRED',
+                arguments: []
+              }
+            ],
+            displayProperties: {
+              row: 3,
+              columns: 3,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'certificate',
+            key: 'trustedCertificateId',
+            translationKey: 'configuration.oibus.manifest.south.mysql.connection-settings.trusted-certificate-id',
+            purpose: 'trust',
+            validators: [],
+            displayProperties: {
+              row: 3,
+              columns: 6,
               displayInViewMode: true
             }
           },

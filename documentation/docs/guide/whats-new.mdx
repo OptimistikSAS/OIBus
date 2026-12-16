@@ -127,6 +127,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**FTP connector**](./south-connectors/ftp.mdx#encryption) offers FTPS, explicit (`AUTH TLS`) or implicit, its
   file listings and transfers being encrypted too, and validates the certificate of its server like the other TLS
   connectors. New FTP connectors use explicit FTPS.
+- The [**MySQL® / MariaDB™ connector**](./south-connectors/mysql.mdx#specific-settings) encrypts its connection with TLS
+  (**SSL**, on for new connectors), validating the certificate of its server with the standard validation or against a
+  trusted certificate of the certificate store, before sending its credentials.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
@@ -328,6 +331,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Switch your FTP connectors to FTPS**: the FTP connectors keep plain FTP on upgrade, their username, password and
   files crossing the network in clear. Select [explicit or implicit FTPS](./south-connectors/ftp.mdx#encryption) in
   those whose server offers it.
+- **Turn TLS on for your MySQL® / MariaDB™ connectors**: the MySQL connectors and history queries configured before the
+  upgrade keep connecting without TLS. Turn **SSL** on in their settings once their server accepts TLS: a MySQL 8 server
+  authenticating its users with `caching_sha2_password` (its default) needs it.
 - **Replace the passwords of your scripts with API tokens**: the OIBus API refuses HTTP Basic authentication (a login
   and a password, such as `curl --user`) with a `401` response. Create an
   [API token](./advanced/oibus-security.md#api-tokens) with the scopes each script needs from the **My account** page,

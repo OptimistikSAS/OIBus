@@ -117,6 +117,10 @@ export const SOUTH_M_S_S_Q_L_ITEM_SETTINGS_TRACKING_INSTANT_DATE_TIME_INPUT_TYPE
 export type SouthMSSQLItemSettingsTrackingInstantDateTimeInputType =
   (typeof SOUTH_M_S_S_Q_L_ITEM_SETTINGS_TRACKING_INSTANT_DATE_TIME_INPUT_TYPES)[number];
 
+export const SOUTH_MY_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type SouthMySQLSettingsConnectionSettingsCertificateValidation =
+  (typeof SOUTH_MY_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const SOUTH_MY_S_Q_L_ITEM_SETTINGS_TRACKING_INSTANT_DATE_TIME_INPUT_TYPES = [
   'string',
   'iso-string',
@@ -346,6 +350,9 @@ export interface SouthMySQLSettingsConnectionSettings {
   host: string;
   port: number;
   connectionTimeout: number;
+  sslMode: boolean;
+  certificateValidation?: SouthMySQLSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
   database: string;
   username: string | null;
   password: string | null;

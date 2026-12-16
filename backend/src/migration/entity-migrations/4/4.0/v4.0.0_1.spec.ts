@@ -278,6 +278,74 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
+  describe('MySQL TLS', () => {
+    const settingsOf = async (table: string, id: string, column = 'settings') =>
+      JSON.parse((await db(table).where('id', id).first())[column]);
+
+    beforeEach(async () => {
+      await db('south_connectors').insert([
+        {
+          id: 'south-mysql',
+          name: 'mysql',
+          type: 'mysql',
+          description: '',
+          enabled: 1,
+          settings: JSON.stringify({ connectionSettings: { host: 'h', port: 3306 }, maxParallelRun: 1 }),
+          ...AUDIT
+        },
+        {
+          id: 'south-postgresql',
+          name: 'postgresql',
+          type: 'postgresql',
+          description: '',
+          enabled: 1,
+          settings: JSON.stringify({ connectionSettings: { host: 'h', sslMode: true }, maxParallelRun: 1 }),
+          ...AUDIT
+        }
+      ]);
+      await db('history_queries').insert({
+        id: 'history-mysql',
+        name: 'history',
+        description: '',
+        status: 'PENDING',
+        start_time: '2026-01-01T00:00:00.000Z',
+        end_time: '2026-01-02T00:00:00.000Z',
+        south_type: 'mysql',
+        north_type: 'console',
+        south_settings: JSON.stringify({ connectionSettings: { host: 'h' }, maxParallelRun: 1 }),
+        north_settings: '{}',
+        caching_trigger_schedule: 'sm-item',
+        caching_trigger_number_of_elements: 1000,
+        caching_trigger_number_of_files: 1,
+        caching_throttling_cache_max_size: 0,
+        caching_throttling_max_number_of_elements: 10000,
+        caching_error_retry_interval: 1000,
+        caching_error_retry_count: 3,
+        caching_archive_enabled: 0,
+        caching_archive_retention_duration: 72,
+        ...AUDIT
+      });
+    });
+
+    it('keeps the MySQL connectors and history queries connecting without TLS', async () => {
+      await up(db);
+
+      const tlsOff = { sslMode: false, certificateValidation: 'standard', trustedCertificateId: null };
+      assert.deepEqual(await settingsOf('south_connectors', 'south-mysql'), {
+        connectionSettings: { host: 'h', port: 3306, ...tlsOff },
+        maxParallelRun: 1
+      });
+      assert.deepEqual(await settingsOf('history_queries', 'history-mysql', 'south_settings'), {
+        connectionSettings: { host: 'h', ...tlsOff },
+        maxParallelRun: 1
+      });
+      assert.deepEqual(await settingsOf('south_connectors', 'south-postgresql'), {
+        connectionSettings: { host: 'h', sslMode: true },
+        maxParallelRun: 1
+      });
+    });
+  });
+
   describe('API tokens', () => {
     const token = (id: string, name: string) => ({
       id,
