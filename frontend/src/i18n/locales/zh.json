@@ -811,7 +811,13 @@
               "password": "密码",
               "domain": "域",
               "encryption": "使用加密",
-              "trust-server-certificate": "信任服务器证书",
+              "certificate-validation": {
+                "title": "服务器证书验证",
+                "standard": "标准",
+                "trusted": "受信任的证书",
+                "none": "不验证（不安全）"
+              },
+              "trusted-certificate-id": "受信任的证书",
               "idle-timeout": "空闲连接超时"
             },
             "max-parallel-run": "最大并行查询数",

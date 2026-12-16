@@ -5,6 +5,8 @@ import { WONDERWARE_HISTORIAN_TAGS } from './discovery-templates';
 
 const manifest: SouthConnectorManifest = {
   id: 'mssql',
+  serverIdentity: 'x509',
+  serverTrustSettingsKey: 'connectionSettings',
   category: 'database',
   modes: {
     subscription: false,
@@ -48,7 +50,18 @@ const manifest: SouthConnectorManifest = {
           visible: true,
           wrapInBox: true
         },
-        enablingConditions: [],
+        enablingConditions: [
+          {
+            referralPathFromRoot: 'encryption',
+            targetPathFromRoot: 'certificateValidation',
+            values: [true]
+          },
+          {
+            referralPathFromRoot: 'certificateValidation',
+            targetPathFromRoot: 'trustedCertificateId',
+            values: ['trusted']
+          }
+        ],
         validators: [
           {
             type: 'REQUIRED',
@@ -146,7 +159,7 @@ const manifest: SouthConnectorManifest = {
             type: 'boolean',
             key: 'encryption',
             translationKey: 'configuration.oibus.manifest.south.mssql.connection-settings.encryption',
-            defaultValue: false,
+            defaultValue: true,
             validators: [
               {
                 type: 'REQUIRED',
@@ -155,15 +168,16 @@ const manifest: SouthConnectorManifest = {
             ],
             displayProperties: {
               row: 1,
-              columns: 3,
+              columns: 6,
               displayInViewMode: true
             }
           },
           {
-            type: 'boolean',
-            key: 'trustServerCertificate',
-            translationKey: 'configuration.oibus.manifest.south.mssql.connection-settings.trust-server-certificate',
-            defaultValue: false,
+            type: 'string-select',
+            key: 'certificateValidation',
+            translationKey: 'configuration.oibus.manifest.south.mssql.connection-settings.certificate-validation',
+            defaultValue: 'standard',
+            selectableValues: ['standard', 'trusted', 'none'],
             validators: [
               {
                 type: 'REQUIRED',
@@ -171,9 +185,21 @@ const manifest: SouthConnectorManifest = {
               }
             ],
             displayProperties: {
-              row: 1,
-              columns: 3,
-              displayInViewMode: false
+              row: 2,
+              columns: 6,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'certificate',
+            key: 'trustedCertificateId',
+            translationKey: 'configuration.oibus.manifest.south.mssql.connection-settings.trusted-certificate-id',
+            purpose: 'trust',
+            validators: [],
+            displayProperties: {
+              row: 2,
+              columns: 6,
+              displayInViewMode: true
             }
           },
           {
@@ -183,7 +209,7 @@ const manifest: SouthConnectorManifest = {
             defaultValue: null,
             validators: [],
             displayProperties: {
-              row: 2,
+              row: 3,
               columns: 4,
               displayInViewMode: true
             }
@@ -194,7 +220,7 @@ const manifest: SouthConnectorManifest = {
             translationKey: 'configuration.oibus.manifest.south.mssql.connection-settings.password',
             validators: [],
             displayProperties: {
-              row: 2,
+              row: 3,
               columns: 4,
               displayInViewMode: false
             }
@@ -206,7 +232,7 @@ const manifest: SouthConnectorManifest = {
             defaultValue: null,
             validators: [],
             displayProperties: {
-              row: 2,
+              row: 3,
               columns: 4,
               displayInViewMode: false
             }
@@ -232,7 +258,7 @@ const manifest: SouthConnectorManifest = {
               }
             ],
             displayProperties: {
-              row: 3,
+              row: 4,
               columns: 4,
               displayInViewMode: false
             }

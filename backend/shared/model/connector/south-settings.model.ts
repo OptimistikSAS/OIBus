@@ -103,6 +103,10 @@ export type SouthMQTTSettingsQos = (typeof SOUTH_M_Q_T_T_SETTINGS_QOSS)[number];
 export const SOUTH_M_Q_T_T_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
 export type SouthMQTTSettingsCertificateValidation = (typeof SOUTH_M_Q_T_T_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
 
+export const SOUTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted', 'none'] as const;
+export type SouthMSSQLSettingsConnectionSettingsCertificateValidation =
+  (typeof SOUTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const SOUTH_M_S_S_Q_L_ITEM_SETTINGS_TRACKING_INSTANT_DATE_TIME_INPUT_TYPES = [
   'string',
   'date',
@@ -343,7 +347,8 @@ export interface SouthMSSQLSettingsConnectionSettings {
   connectionTimeout: number;
   database: string;
   encryption: boolean;
-  trustServerCertificate: boolean;
+  certificateValidation?: SouthMSSQLSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
   username: string | null;
   password: string | null;
   domain: string | null;

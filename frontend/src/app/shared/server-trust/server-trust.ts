@@ -12,6 +12,7 @@ const ENDPOINT_SETTINGS = [
   'securityMode',
   'securityPolicy',
   'sslMode',
+  'encryption',
   'useOiaModule',
   'certificateValidation',
   'trustedCertificateId',

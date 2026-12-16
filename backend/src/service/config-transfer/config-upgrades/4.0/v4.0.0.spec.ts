@@ -23,6 +23,7 @@ import {
   toFileOutputTransformerOptions,
   toFileTransformerOptions,
   toLocalOleDbSettings,
+  toMSSQLCertificateValidation,
   toNewSqlItemSettings,
   toNoneResamplingItemSettings,
   toOIAnalyticsItemFileOptions,
@@ -71,13 +72,24 @@ const jsonFileOptions = {
 };
 
 describe('4.0.0 config upgrade', () => {
-  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release, but the items of its groups', () => {
+  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release, but the items of its groups and the MSSQL certificate validation', () => {
     const config = fixtureConfig('4.0.0');
-    // 4.0.0-beta-0 exported whether the items of a group synced with it
+    // 4.0.0-beta-0 exported whether the items of a group synced with it, and the "Trust server certificate" switch of MSSQL
     const expected = structuredClone(config);
     for (const south of expected.southConnectors as Array<JsonObject>) {
       readItemsWithTheirGroup(south.settings as JsonObject);
+      if (south.type === 'mssql') {
+        const settings = south.settings as JsonObject;
+        settings.settings = toMSSQLCertificateValidation(settings.settings as JsonObject) as JsonObject;
+      }
     }
+    for (const historyQuery of expected.historyQueries as Array<JsonObject>) {
+      const settings = historyQuery.settings as JsonObject;
+      if (settings.southType === 'mssql') {
+        settings.southSettings = toMSSQLCertificateValidation(settings.southSettings as JsonObject) as JsonObject;
+      }
+    }
+    assert.ok(JSON.stringify(expected).includes('"certificateValidation":"none"'));
 
     assert.deepStrictEqual(upgrade.apply(structuredClone(config)), expected);
   });
@@ -1326,6 +1338,52 @@ describe('4.0.0 config upgrade', () => {
     });
   });
 
+  describe('certificate validation of the MSSQL souths', () => {
+    const settings = (connectionSettings: JsonObject): JsonObject => ({ maxParallelRun: 1, connectionSettings });
+
+    it('keeps accepting any certificate where the switch trusted it with encryption, and validates it elsewhere', () => {
+      assert.deepStrictEqual(toMSSQLCertificateValidation(settings({ host: 'h', encryption: true, trustServerCertificate: true })), {
+        maxParallelRun: 1,
+        connectionSettings: { host: 'h', encryption: true, certificateValidation: 'none', trustedCertificateId: null }
+      });
+      assert.deepStrictEqual(
+        toMSSQLCertificateValidation(settings({ encryption: true, trustServerCertificate: false }))!.connectionSettings,
+        { encryption: true, certificateValidation: 'standard', trustedCertificateId: null }
+      );
+      // without encryption, no certificate was validated: turning it on validates it
+      assert.deepStrictEqual(
+        toMSSQLCertificateValidation(settings({ encryption: false, trustServerCertificate: true }))!.connectionSettings,
+        { encryption: false, certificateValidation: 'standard', trustedCertificateId: null }
+      );
+    });
+
+    it('leaves the settings already converted, or without connection settings', () => {
+      assert.strictEqual(toMSSQLCertificateValidation(settings({ encryption: true, certificateValidation: 'none' })), null);
+      assert.strictEqual(toMSSQLCertificateValidation({ maxParallelRun: 1 }), null);
+      assert.strictEqual(toMSSQLCertificateValidation(null), null);
+    });
+
+    it('converts the connectors and history queries, again for a configuration exported by a 4.0.0 pre-release', () => {
+      const connectionSettings = { host: 'h', encryption: true, trustServerCertificate: true };
+      const config = upgrade.apply({
+        southConnectors: [{ type: 'mssql', settings: { name: 'MSSQL', settings: settings(connectionSettings) } }],
+        historyQueries: [
+          { settings: { southType: 'mssql', northType: 'console', southSettings: settings(connectionSettings), northSettings: {} } }
+        ]
+      });
+
+      const converted = { ...settings({ host: 'h', encryption: true, certificateValidation: 'none', trustedCertificateId: null }) };
+      assert.deepStrictEqual(((config.southConnectors as Array<JsonObject>)[0].settings as JsonObject).settings, {
+        ...converted,
+        connectionSettings: { ...(converted.connectionSettings as JsonObject), idleTimeout: 30_000 }
+      });
+      assert.deepStrictEqual(
+        (((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings as JsonObject).connectionSettings,
+        { host: 'h', encryption: true, certificateValidation: 'none', trustedCertificateId: null, idleTimeout: 30_000 }
+      );
+    });
+  });
+
   describe('connection settings of the database souths', () => {
     const buildConfig = (): JsonObject => ({
       southConnectors: [
@@ -1358,7 +1416,7 @@ describe('4.0.0 config upgrade', () => {
       const [, mssql] = config.southConnectors as Array<JsonObject>;
       assert.deepStrictEqual(((mssql.settings as JsonObject).items as Array<JsonObject>)[0].settings, { query: 'q', requestTimeout: 5000 });
       assert.deepStrictEqual((mssql.settings as JsonObject).settings, {
-        connectionSettings: { host: 'h', idleTimeout: 30_000 },
+        connectionSettings: { host: 'h', idleTimeout: 30_000, certificateValidation: 'standard', trustedCertificateId: null },
         maxParallelRun: 1
       });
       const postgresql = (config.historyQueries as Array<JsonObject>)[2].settings as JsonObject;
@@ -1383,7 +1441,10 @@ describe('4.0.0 config upgrade', () => {
             },
             maxParallelRun: 1
           },
-          { connectionSettings: { host: 'h', idleTimeout: 30_000 }, maxParallelRun: 1 },
+          {
+            connectionSettings: { host: 'h', idleTimeout: 30_000, certificateValidation: 'standard', trustedCertificateId: null },
+            maxParallelRun: 1
+          },
           { maxParallelRun: 4 },
           // Without the OIBus Agent (see toLocalOleDbSettings)
           { maxParallelRun: 1 }
