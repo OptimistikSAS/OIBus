@@ -239,6 +239,9 @@ The connection may have been rejected by the server
 要授权该证书，请从证书存储中[下载证书](../engine/certificates.md#downloading-a-certificate)，并将其导入服务器的
 可信证书存储中。在存储中重新生成证书会替换它：服务器随后必须信任新证书。
 
+在这些模式下，**证书**设置为必填：在其中选择**创建新证书……**，即可在不离开连接器的情况下生成证书。证书存储生成的证书适用于
+OPC UA：RSA 密钥、OPC UA 应用程序的密钥用法，以及 OIBus 向服务器声明的应用程序 URI `urn:<主机名>:OIBus`。
+
 当**安全模式**为 `None` 时，服务器不会检查 OIBus 的证书：若未选择证书，OIBus 会出示其启动时在内存中生成的证书。
 
 ![Prosys 证书示例](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)

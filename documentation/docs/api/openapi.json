@@ -8353,8 +8353,7 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string",
-						"nullable": true
+						"type": "string"
 					},
 					"maxParallelRun": {
 						"type": "number",
@@ -20244,8 +20243,7 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string",
-						"nullable": true
+						"type": "string"
 					},
 					"authentication": {
 						"$ref": "#/components/schemas/NorthOPCUASettingsAuthentication"

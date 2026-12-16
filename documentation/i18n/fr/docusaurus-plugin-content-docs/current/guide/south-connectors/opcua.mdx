@@ -267,6 +267,10 @@ Pour l'autoriser, [téléchargez le certificat](../engine/certificates.md#downlo
 certificats et importez-le dans le magasin de certificats de confiance du serveur. Régénérer le certificat dans le
 magasin le remplace : le serveur doit alors faire confiance au nouveau.
 
+Le paramètre **Certificat** est requis dans ces modes : choisissez-y **Créer un nouveau certificat...** pour en générer un
+sans quitter le connecteur. Le magasin génère des certificats adaptés à OPC UA : une clé RSA, les usages de clé d'une
+application OPC UA, et l'URI d'application `urn:<nom d'hôte>:OIBus`, qu'OIBus annonce au serveur.
+
 Lorsque le **Mode de sécurité** est `None`, le serveur ne vérifie pas le certificat d'OIBus : si aucun n'est sélectionné,
 OIBus présente un certificat qu'il génère en mémoire au démarrage.
 

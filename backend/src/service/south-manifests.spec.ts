@@ -28,7 +28,9 @@ import SouthS7 from '../south/south-s7/south-s7';
 import SouthSFTP from '../south/south-sftp/south-sftp';
 import SouthSQLite from '../south/south-sqlite/south-sqlite';
 import { findInvalidSelectDefaults } from '../tests/utils/manifest-test-utils';
+import testData from '../tests/utils/test-data';
 import { mockModule, reloadModule } from '../tests/utils/test-utils';
+import JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { southManifestList } from './south-manifests';
 
 const nodeRequire = require;
@@ -198,6 +200,23 @@ describe('southManifestList', () => {
       southManifestList.flatMap(manifest => findInvalidSelectDefaults(manifest, manifest.id)),
       []
     );
+  });
+
+  it('opcua requires the certificate of OIBus with the security modes Sign and Sign and encrypt only', async () => {
+    const manifest = southManifestList.find(element => element.id === 'opcua')!;
+    const settings = testData.south.list.find(element => element.type === 'opcua')!.settings;
+    const validate = (securityMode: string, certificateId: string | null) =>
+      new JoiValidator().validateSettings(manifest.settings, {
+        ...settings,
+        securityMode,
+        securityPolicy: 'basic256-sha256',
+        certificateId,
+        trustedCertificateId: null
+      });
+    await assert.doesNotReject(validate('none', null));
+    await assert.doesNotReject(validate('sign-and-encrypt', 'certificateId'));
+    await assert.rejects(validate('sign-and-encrypt', null), /"certificateId" must be a string/);
+    await assert.rejects(validate('sign', ''), /"certificateId" is not allowed to be empty/);
   });
 
   it('oianalytics shows the scope for both AAD authentications', () => {

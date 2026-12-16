@@ -219,7 +219,7 @@ export interface NorthOPCUASettings {
   securityMode: NorthOPCUASettingsSecurityMode;
   securityPolicy?: NorthOPCUASettingsSecurityPolicy;
   trustedCertificateId?: string | null;
-  certificateId?: string | null;
+  certificateId?: string;
   authentication: NorthOPCUASettingsAuthentication;
 }
 
