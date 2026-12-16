@@ -44,10 +44,14 @@ completeStartTls();
 /**
  * The SSL options of mysql2 validating the certificate of the server with the trust of the connector (see `completeStartTls`).
  * The options of mysql2 itself are the closest it supports (the trusted certificate as the certification authority, and the
- * host name checked unless a server certificate is trusted as is): should mysql2 no longer start TLS through `startTLS`, the
- * connections would still be refused rather than accepted without validation.
+ * host name checked unless a server certificate is trusted as is), should mysql2 open a TLS connection otherwise. Fails when
+ * the `startTLS` of mysql2 is not completed (a version of mysql2 starting TLS otherwise): the certificates revoked in the store
+ * would not be refused.
  */
 export const toMySQLSslOptions = (trust: TlsTrust, host: string): SslOptions => {
+  if (!Reflect.get(Reflect.get(Connection.prototype, 'startTLS') ?? {}, COMPLETED)) {
+    throw new Error('mysql2 no longer starts TLS as OIBus expects: the certificate of the server cannot be validated with the store');
+  }
   const options: TrustedSslOptions = {
     rejectUnauthorized: true,
     verifyIdentity: !trust.allowPartialTrustChain,

@@ -30,13 +30,15 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
-import { TlsServerTrust } from '../../service/utils-tls';
+import { TLS_NOT_ACCEPTED_ERROR_CODE, TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { MYSQL_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
 import { toMySQLSslOptions } from './mysql-tls';
 
+// The codes of the errors of a server not reached: the host or the port to check
+const UNREACHABLE_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH'];
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
 
@@ -98,8 +100,23 @@ export default class SouthMySQL
   /** The validation of the certificate of the server, with TLS (`sslMode`) (see `TlsServerTrust`) */
   private readonly tlsServerTrust: TlsServerTrust;
 
+  /** The identity the server presents, read before connecting: its errors tell what to check, as the connection's do */
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await this.tlsServerTrust.retrieveServerIdentity();
+    try {
+      return await this.tlsServerTrust.retrieveServerIdentity();
+    } catch (error: unknown) {
+      const code = (error as { code?: unknown }).code;
+      if (typeof code === 'string' && UNREACHABLE_ERROR_CODES.includes(code)) {
+        throw new Error(`Please check host and port. ${getErrorMessage(error)}`, { cause: error });
+      }
+      if (code === TLS_NOT_ACCEPTED_ERROR_CODE) {
+        throw new Error(
+          `The server does not accept TLS connections: enable TLS on the server, or turn SSL off. ${getErrorMessage(error)}`,
+          { cause: error }
+        );
+      }
+      throw error;
+    }
   }
 
   /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
