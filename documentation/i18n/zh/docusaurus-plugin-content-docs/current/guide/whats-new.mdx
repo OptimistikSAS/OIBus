@@ -238,7 +238,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   中配置证书，然后选择**标准**或**受信任的证书**（测试连接以查看并信任服务器提供的证书）。其他连接器继续使用标准验证。
 - **检查 OIBus 的 TLS 客户端**：Web 服务器和代理服务器只接受 TLS 1.2 和 TLS 1.3，以及提供前向保密和认证加密的密码套件（ECDHE 搭配
   AES-GCM 或 ChaCha20-Poly1305），并且不再遵循降低这些要求的 Node.js 选项（`NODE_OPTIONS`）。只提供 CBC 套件或 RSA 密钥交换的客户端
-  （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。
+  （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。参见
+  [TLS 清单](./advanced/tls-inventory.md#servers)。
 - **检查 SFTP 服务器的 SSH 算法**：SFTP 连接器和历史查询拒绝基于 SHA-1 的 [SSH 算法](./south-connectors/sftp.mdx#ssh-algorithms)。
   只提供 `ssh-rsa` 主机密钥签名、`hmac-sha1` 或 `diffie-hellman-*-sha1` 密钥交换的服务器（早于 7.2 版的 OpenSSH、某些嵌入式或旧式
   服务器），或只接受以 `ssh-rsa` 签名的 RSA 私钥的服务器，将导致连接失败：测试连接即可查看其提供的算法。请在服务器上启用 SHA-2
