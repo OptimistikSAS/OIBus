@@ -44,7 +44,7 @@ import UserSessionService from './service/user-session.service';
 import { createFolder, createOwnerOnlyFile, getCommandLineArguments, getOIBusInfo, readInitConfig } from './service/utils';
 import { toRevocationList } from './service/utils-certificate';
 import { applyStandardCertificateAuthorities, logCertificateAuthorities } from './service/utils-certificate-authorities';
-import { toHostName } from './service/utils-tls';
+import { setReachedServerListener, toHostName } from './service/utils-tls';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
@@ -354,10 +354,25 @@ export async function bootstrap(): Promise<void> {
   certificateService.setRevocationListener((usages, revoked, certificate) =>
     dataStreamEngine.restartCertificateUsers(usages, revoked, oIBusService.refreshStandardCertificateAuthorities(certificate))
   );
-  // a certification authority OIAnalytics is reached through cannot be revoked
-  certificateService.setRegistrationHost(() => {
-    const registration = repositoryService.oianalyticsRegistrationRepository.get();
+  // a certification authority OIAnalytics is reached through cannot be revoked: the ones of its last chain are kept across
+  // restarts
+  const registrationRepository = repositoryService.oianalyticsRegistrationRepository;
+  const getRegistrationHost = () => {
+    const registration = registrationRepository.get();
     return registration?.status === 'REGISTERED' ? toHostName(registration.host) : null;
+  };
+  let reachedAuthorities = registrationRepository.getReachedAuthorities();
+  certificateService.setRegistrationReach(() => {
+    const host = getRegistrationHost();
+    return host ? { host, authorities: reachedAuthorities?.host === host ? reachedAuthorities.authorities : [] } : null;
+  });
+  setReachedServerListener((hostname, authorities) => {
+    const unchanged =
+      reachedAuthorities?.host === hostname && [...reachedAuthorities.authorities].sort().join() === [...authorities].sort().join();
+    if (!unchanged && hostname === getRegistrationHost()) {
+      reachedAuthorities = { host: hostname, authorities };
+      registrationRepository.setReachedAuthorities(reachedAuthorities);
+    }
   });
   await oIBusService.start();
 

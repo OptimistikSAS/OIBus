@@ -196,13 +196,14 @@ OIBus never changes these lists, nor the operating system. The only actions are:
   Explorer and MongoDB clients refuse it too, and every validation refuses a server it issued, even through a trusted
   certificate of the store. A certificate re-issued or cross-signed with the same key is refused too. The connectors
   checking the certificate of their server reconnect. A certification authority through which the registration reached
-  OIAnalytics at its last connection cannot be revoked: OIBus would be cut from OIAnalytics, which could then not
-  reinstate it.
+  OIAnalytics at its last connection, even before a restart, cannot be revoked: OIBus would be cut from OIAnalytics,
+  which could then not reinstate it.
 - **Reinstate**: a revoked one is trusted again as the general settings say.
 
 A revocation is kept in the store as a revoked entry, which the store list does not show and which is exported with the
-[configuration](./config-export-import.mdx): an OIBus importing it refuses the same certification authority. Reinstating
-it removes this entry. Each revocation and reinstatement is logged, and recorded in the [audit trail](./audit-trail.mdx).
+[configuration](./config-export-import.mdx): an OIBus importing it refuses the same certification authority. A revoked
+authority no longer in the lists of this machine (removed from Node.js, or revoked in an imported configuration) stays
+listed, to be reinstated. Reinstating it removes this entry. Each revocation and reinstatement is logged, and recorded in the [audit trail](./audit-trail.mdx).
 
 ## Downloading a Certificate {#downloading-a-certificate}
 

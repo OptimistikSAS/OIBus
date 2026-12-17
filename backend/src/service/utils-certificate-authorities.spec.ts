@@ -23,7 +23,7 @@ import {
 } from './utils-certificate-authorities';
 import type { RevocationSource } from './utils-server-identity';
 import { toCertificateKeyFingerprint } from './utils-server-identity';
-import { clearReachedServers, findServersReachedThrough, toHostName, toTlsTrust } from './utils-tls';
+import { clearReachedServers, findServersReachedThrough, setReachedServerListener, toHostName, toTlsTrust } from './utils-tls';
 
 const fingerprintOf = (pem: string) => new crypto.X509Certificate(pem).fingerprint256;
 
@@ -349,6 +349,27 @@ describe('utils-certificate-authorities', () => {
       clearReachedServers();
       assert.match(await request(revoking(internalCa.certificate)), /revoked in the certificate store/);
       assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), []);
+    });
+
+    it('should record the certification authorities of the chain of a server trusted by its own certificate', async () => {
+      const pinned = await createTestCertificate('localhost', { issuer: internalCa, ca: false, dnsNames: ['localhost'] });
+      const chained = https.createServer({ cert: `${pinned.certificate}\n${internalCa.certificate}`, key: pinned.privateKey });
+      await new Promise<void>(resolve => chained.listen(0, '127.0.0.1', resolve));
+      const listener = mock.fn((_hostname: string, _authorities: Array<string>) => undefined);
+      setReachedServerListener(listener);
+      try {
+        const x509 = new crypto.X509Certificate(internalCa.certificate);
+        assert.strictEqual(
+          await connect({ port: (chained.address() as net.AddressInfo).port, ...toTlsTrust(pinned.certificate, revoking()) }),
+          'connected'
+        );
+
+        assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), ['localhost']);
+        assert.deepStrictEqual(listener.mock.calls[0].arguments, ['localhost', [x509.fingerprint256, toCertificateKeyFingerprint(x509)]]);
+      } finally {
+        setReachedServerListener(null);
+        await new Promise(resolve => chained.close(resolve));
+      }
     });
 
     it('should refuse it when its certification authority is revoked by its key, re-issued', async () => {
