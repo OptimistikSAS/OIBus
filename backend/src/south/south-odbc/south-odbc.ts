@@ -173,10 +173,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
   }
 
   async testOdbcConnection(): Promise<void> {
-    const odbc = await loadOdbc();
-    if (!odbc) {
-      throw new Error('ODBC library not available');
-    }
+    const odbc = loadOdbc();
     let connection;
     try {
       const connectionConfig = await this.createConnectionConfig(this.connector.settings);
@@ -347,10 +344,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     endTime: Instant,
     test?: boolean
   ): Promise<{ trackedInstant: Instant | null; value: unknown | null }> {
-    const odbc = await loadOdbc();
-    if (!odbc) {
-      throw new Error('ODBC library not available');
-    }
+    const odbc = loadOdbc();
 
     const logCtx = workUnitLogCtx([item]);
     let updatedStartTime: Instant | null = null;

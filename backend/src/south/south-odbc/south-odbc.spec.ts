@@ -17,8 +17,14 @@ import type {
 import type SouthODBCClass from './south-odbc';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 
-// Loose type alias for mock odbc instances returned by loadOdbc
-type OdbcMockInstance = { connect: (args: unknown) => unknown } | null;
+// Mock odbc modules returned by loadOdbc
+interface OdbcMockInstance {
+  connect: (args: unknown) => unknown;
+}
+
+const odbcNotAvailable = (): OdbcMockInstance => {
+  throw new Error('ODBC library not available: The specified module could not be found.');
+};
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -62,7 +68,7 @@ describe('SouthODBC', () => {
   };
 
   const odbcLoaderExports = {
-    loadOdbc: mock.fn((): OdbcMockInstance => null)
+    loadOdbc: mock.fn(odbcNotAvailable)
   };
 
   const httpRequestExports = {
@@ -104,7 +110,7 @@ describe('SouthODBC', () => {
     );
 
     // Reset other mocks
-    odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => null);
+    odbcLoaderExports.loadOdbc = mock.fn(odbcNotAvailable);
     httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200, {}));
 
     // Reset logger mocks
@@ -342,12 +348,7 @@ describe('SouthODBC', () => {
       const odbc = {
         connect: mock.fn((_args: unknown): typeof odbcConnection => odbcConnection)
       };
-      let loadOdbcCallCount = 0;
-      odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => {
-        loadOdbcCallCount++;
-        if (loadOdbcCallCount <= 2) return odbc;
-        return null;
-      });
+      odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
 
       const startTime = '2020-01-01T00:00:00.000Z';
       const endTime = '2022-01-01T00:00:00.000Z';
@@ -477,10 +478,12 @@ describe('SouthODBC', () => {
     });
 
     it('queryOdbcData should throw error if ODBC library not loaded', async () => {
-      odbcLoaderExports.loadOdbc = mock.fn(() => null);
+      odbcLoaderExports.loadOdbc = mock.fn(odbcNotAvailable);
       const startTime = '2020-01-01T00:00:00.000Z';
       const endTime = '2022-01-01T00:00:00.000Z';
-      await assert.rejects(south.queryOdbcData(configuration.items[0], startTime, endTime), { message: 'ODBC library not available' });
+      await assert.rejects(south.queryOdbcData(configuration.items[0], startTime, endTime), {
+        message: 'ODBC library not available: The specified module could not be found.'
+      });
     });
 
     it('should test item with queryOdbcData', async () => {
@@ -1023,9 +1026,9 @@ describe('SouthODBC', () => {
     });
 
     it('Could not load driver (no odbc)', async () => {
-      odbcLoaderExports.loadOdbc = mock.fn(() => null);
+      odbcLoaderExports.loadOdbc = mock.fn(odbcNotAvailable);
 
-      await assert.rejects(south.testConnection(), { message: 'ODBC library not available' });
+      await assert.rejects(south.testConnection(), { message: 'ODBC library not available: The specified module could not be found.' });
     });
 
     it('Unable to connect to database without password', async () => {
