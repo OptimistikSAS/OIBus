@@ -4153,6 +4153,13 @@
 					"3"
 				]
 			},
+			"SouthInfluxDBSettingsConnectionSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
 			"SouthInfluxDBSettingsConnectionSettingsProtocol": {
 				"type": "string",
 				"enum": [
@@ -4164,6 +4171,13 @@
 				"properties": {
 					"version": {
 						"$ref": "#/components/schemas/SouthInfluxDBSettingsConnectionSettingsVersion"
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/SouthInfluxDBSettingsConnectionSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
 					},
 					"host": {
 						"type": "string"
@@ -4201,7 +4215,8 @@
 					}
 				},
 				"required": [
-					"version"
+					"version",
+					"certificateValidation"
 				],
 				"type": "object",
 				"additionalProperties": false

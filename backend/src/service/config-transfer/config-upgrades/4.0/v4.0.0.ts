@@ -863,8 +863,10 @@ export function withItemRequestTimeout(
 
 /**
  * The database South settings gain a `maxParallelRun`, 1 keeping the queries sequential as until now. Their connection
- * settings move into a `connectionSettings` group, with the idle timeout of the connection pool of the SQL souths, and the
- * TLS settings of the MySQL and Oracle souths, TLS off (see `TLS_OFF_SOUTH_TYPES`).
+ * settings move into a `connectionSettings` group, with the idle timeout of the connection pool of the SQL souths, the
+ * TLS settings of the MySQL and Oracle souths, TLS off (see `TLS_OFF_SOUTH_TYPES`), and the validation of the certificate
+ * of an `https://` InfluxDB server, the standard one as until now (mirrors `addInfluxDBCertificateValidation` in the entity
+ * migration of the same version).
  */
 export function toDatabaseSouthSettings(southType: string, settings: Record<string, unknown>): Record<string, unknown> {
   const keys = CONNECTION_SETTINGS_KEYS[southType];
@@ -888,6 +890,9 @@ export function toDatabaseSouthSettings(southType: string, settings: Record<stri
   }
   if (TLS_OFF_SOUTH_TYPES.includes(southType) && !('sslMode' in connectionSettings)) {
     Object.assign(connectionSettings, { sslMode: false, certificateValidation: 'standard', trustedCertificateId: null });
+  }
+  if (southType === 'influxdb' && !('certificateValidation' in connectionSettings)) {
+    Object.assign(connectionSettings, { certificateValidation: 'standard', trustedCertificateId: null });
   }
   return { ...rest, connectionSettings, maxParallelRun: rest.maxParallelRun ?? 1 };
 }
@@ -2402,6 +2407,7 @@ export const upgrade: ConfigUpgrade = {
     'and group the connection settings of the InfluxDB, MSSQL, MySQL, Oracle and PostgreSQL souths, with the idle timeout of their connection pool; ' +
     'move the request timeout of the MSSQL and PostgreSQL souths to their items; ' +
     'add the TLS settings of the MySQL and Oracle souths, TLS off; ' +
+    'validate the certificate of an https:// InfluxDB server with the standard validation, or against a certificate of the store; ' +
     'add the setting enabling the content endpoints of the web server, enabled when a North transformer applies to the OIBus API; ' +
     'replace the IP filters by the allowed addresses (IP addresses and CIDR ranges) of the web server, content endpoints and proxy ' +
     'server, each one allowing the former filters; ' +

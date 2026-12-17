@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import https from 'node:https';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
+
+import { credentials as grpcCredentials } from '@grpc/grpc-js';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type {
@@ -8,13 +11,16 @@ import type {
   SouthInfluxDBSettingsConnectionSettings,
   SouthItemSettings
 } from '../../../shared/model/connector/south-settings.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import type CertificateService from '../../service/certificate.service';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type SouthInfluxDBClass from './south-influxdb';
 
 const nodeRequire = require;
@@ -79,7 +85,8 @@ const baseItem: SouthConnectorItemEntity<SouthInfluxDBItemSettings> = {
 };
 
 const buildConfiguration = (
-  connectionSettings: SouthInfluxDBSettingsConnectionSettings,
+  connectionSettings: Omit<SouthInfluxDBSettingsConnectionSettings, 'certificateValidation'> &
+    Partial<Pick<SouthInfluxDBSettingsConnectionSettings, 'certificateValidation'>>,
   maxParallelRun = 1
 ): SouthConnectorEntity<SouthInfluxDBSettings, SouthInfluxDBItemSettings> => ({
   id: 'southId',
@@ -87,7 +94,7 @@ const buildConfiguration = (
   type: 'influxdb',
   description: `my influxdb v${connectionSettings.version} connector`,
   enabled: true,
-  settings: { connectionSettings, maxParallelRun },
+  settings: { connectionSettings: { certificateValidation: 'standard', ...connectionSettings }, maxParallelRun },
   groups: [],
   items: [baseItem],
   createdBy: '',
@@ -104,24 +111,32 @@ describe('SouthInfluxDB', () => {
     (southId: string, data: OIBusContent, queryTime: string, items: Array<SouthConnectorItemEntity<SouthItemSettings>>) => Promise<void>
   >;
 
+  let certificateService: Mocked<CertificateService>;
   // Clients returned by the mocked SDK constructors (a plain function, since mock.fn() cannot be used with `new`)
   let influxV1: { query: Mock<(query: string) => Promise<unknown>>; ping: Mock<() => Promise<unknown>> };
   let influxV2: { queryRows: Mock<(query: string, observer: QueryRowsObserver) => void> };
   let influxV3: { query: Mock<(query: string, database?: string) => AsyncGenerator<Row>>; close: Mock<() => Promise<void>> };
+  // The options each client was built with, and the gRPC credentials the v3 client would create for an https:// server
+  let clientOptions: Array<Record<string, unknown>>;
+  let v3Credentials: Array<unknown>;
 
   before(() => {
     mockModule(nodeRequire, 'influx', {
-      InfluxDB: function () {
+      InfluxDB: function (options: Record<string, unknown>) {
+        clientOptions.push(options);
         return influxV1;
       }
     });
     mockModule(nodeRequire, '@influxdata/influxdb-client', {
-      InfluxDB: function () {
+      InfluxDB: function (options: Record<string, unknown>) {
+        clientOptions.push(options);
         return { getQueryApi: () => influxV2 };
       }
     });
     mockModule(nodeRequire, '@influxdata/influxdb3-client', {
-      InfluxDBClient: function () {
+      InfluxDBClient: function (options: Record<string, unknown>) {
+        clientOptions.push(options);
+        v3Credentials.push(grpcCredentials.createSsl());
         return influxV3;
       }
     });
@@ -138,6 +153,9 @@ describe('SouthInfluxDB', () => {
 
   beforeEach(() => {
     logger = new PinoLogger();
+    certificateService = createMock<CertificateService>();
+    clientOptions = [];
+    v3Credentials = [];
     addContentCallback = mock.fn(async () => undefined);
     influxV1 = {
       query: mock.fn(async () => [{ time: '2020-02-01T00:00:00Z', value: 1 }]),
@@ -155,7 +173,7 @@ describe('SouthInfluxDB', () => {
   });
 
   const createSouth = (configuration: SouthConnectorEntity<SouthInfluxDBSettings, SouthInfluxDBItemSettings>) =>
-    new SouthInfluxDB(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+    new SouthInfluxDB(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder', certificateService);
 
   // ——————————————————————————————————————————————————
   // InfluxDB v1
@@ -540,6 +558,189 @@ describe('SouthInfluxDB', () => {
       await south.connect();
       await south.disconnect();
       assert.strictEqual(influxV3.close.mock.calls.length, 0);
+    });
+  });
+
+  // ——————————————————————————————————————————————————
+  // Validation of the certificate of an https:// server
+  // ——————————————————————————————————————————————————
+  describe('certificate of the server', () => {
+    const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
+    const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
+    // gRPC reports a connection refused for its certificate as an unavailable server
+    const unavailableError = () => Object.assign(new Error('No connection established'), { code: 'UNAVAILABLE' });
+    const v1 = (protocol: 'http' | 'https', settings: Partial<SouthInfluxDBSettingsConnectionSettings> = {}) =>
+      createSouth(buildConfiguration({ version: '1', host: 'influxdb', port: 8086, protocol, database: 'mydb', ...settings }));
+    const v2 = (url: string, settings: Partial<SouthInfluxDBSettingsConnectionSettings> = {}) =>
+      createSouth(buildConfiguration({ version: '2', url, token: 'token', organisation: 'org', bucket: 'b', ...settings }));
+    const v3 = (url: string, settings: Partial<SouthInfluxDBSettingsConnectionSettings> = {}) =>
+      createSouth(buildConfiguration({ version: '3', url, token: 'token', database: 'mydb', ...settings }));
+    const agentOf = (options: unknown) => (options as { agent?: https.Agent } | undefined)?.agent;
+
+    it('should read the certificate of an https:// server only', () => {
+      const probeTarget = (south: SouthInfluxDBClass) => south['tlsServerTrust']['getProbeTarget']();
+
+      assert.strictEqual(probeTarget(v1('http')), null);
+      assert.deepStrictEqual(probeTarget(v1('https')), { url: 'https://influxdb:8086', defaultPort: 443, proxy: null, timeoutMs: 5000 });
+      assert.deepStrictEqual(probeTarget(v1('https', { host: '::1' }))?.url, 'https://[::1]:8086');
+      assert.strictEqual(probeTarget(v2('http://influxdb:8086')), null);
+      assert.strictEqual(probeTarget(v2('HTTPS://influxdb:8086'))?.url, 'HTTPS://influxdb:8086');
+      assert.strictEqual(probeTarget(v3('https://influxdb:8181'))?.url, 'https://influxdb:8181');
+    });
+
+    it('should give the v1 and v2 clients an agent validating the certificate of an https:// server with the trust', async () => {
+      const pem = (await createTestCertificate('CA', { ca: true })).certificate;
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
+      const trusted = { certificateValidation: 'trusted', trustedCertificateId: 'trustedId' } as const;
+
+      await v1('https', trusted).testConnection();
+      await v1('https', trusted).queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+      await v2('https://influxdb:8086', trusted).testConnection();
+      await v2('https://influxdb:8086', trusted).queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+
+      assert.strictEqual(clientOptions.length, 4);
+      for (const agent of [
+        ...clientOptions.slice(0, 2).map(o => agentOf(o.options)),
+        ...clientOptions.slice(2).map(o => agentOf(o.transportOptions))
+      ]) {
+        assert.ok(agent instanceof https.Agent);
+        assert.deepStrictEqual(agent.options.ca, [pem]);
+        assert.strictEqual(typeof agent.options.checkServerIdentity, 'function');
+        // a resumed session would not be validated again
+        assert.strictEqual(agent.options.maxCachedSessions, 0);
+      }
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
+    });
+
+    it('should give no agent to the v1 and v2 clients of an http:// server', async () => {
+      await v1('http').testConnection();
+      await v2('http://influxdb:8086').testConnection();
+
+      assert.strictEqual(clientOptions[0].options, undefined);
+      assert.strictEqual(clientOptions[1].transportOptions, undefined);
+    });
+
+    it('should build the v3 client of an https:// server with gRPC credentials validating with the trust', async () => {
+      const createFromSecureContext = mock.method(grpcCredentials, 'createFromSecureContext');
+      const createSsl = grpcCredentials.createSsl;
+
+      await v3('https://influxdb:8181').testConnection();
+
+      assert.strictEqual(createFromSecureContext.mock.callCount(), 1);
+      assert.strictEqual(v3Credentials[0], createFromSecureContext.mock.calls[0].result);
+      const verifyOptions = createFromSecureContext.mock.calls[0].arguments[1] as { checkServerIdentity: unknown };
+      assert.strictEqual(typeof verifyOptions.checkServerIdentity, 'function');
+      // restored once the client is built
+      assert.strictEqual(grpcCredentials.createSsl, createSsl);
+    });
+
+    it('should build the v3 client of an http:// server as it is', async () => {
+      const createFromSecureContext = mock.method(grpcCredentials, 'createFromSecureContext');
+
+      await v3('http://influxdb:8181').testConnection();
+
+      assert.strictEqual(createFromSecureContext.mock.callCount(), 0);
+    });
+
+    it('should restore the gRPC credentials when the v3 client cannot be built', () => {
+      const createSsl = grpcCredentials.createSsl;
+      const south = v3('https://influxdb:8181');
+      clientOptions = null as unknown as Array<Record<string, unknown>>;
+
+      assert.throws(() => south['createV3Client']());
+      assert.strictEqual(grpcCredentials.createSsl, createSsl);
+    });
+
+    it('should keep the certificate refused by a v1 or v2 request as pending, and tell how to trust it', async () => {
+      influxV1.query.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      influxV2.queryRows.mock.mockImplementation((_query: string, observer: QueryRowsObserver) => observer.error(certificateError()));
+      for (const south of [v1('https'), v2('https://influxdb:8086')]) {
+        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+        await assert.rejects(
+          south.queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2),
+          /which is not trusted: test the connection to review its identity/
+        );
+        assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+        assert.strictEqual(south.getServerIdentityTrustStatus(identity), 'unknown');
+      }
+    });
+
+    it('should keep the certificate refused at a v2 connection test as pending', async () => {
+      influxV2.queryRows.mock.mockImplementation((_query: string, observer: QueryRowsObserver) => observer.error(certificateError()));
+      const south = v2('https://influxdb:8086');
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /Could not connect to InfluxDB v2 at https:\/\/influxdb:8086\. The server presents/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+    });
+
+    it('should read the certificate of the server when gRPC reports it unavailable, refusing it when it does not validate', async () => {
+      influxV3.query.mock.mockImplementation(async function* () {
+        yield* [];
+        throw unavailableError();
+      });
+      const south = v3('https://influxdb:8181');
+      const probe = mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /Could not connect to InfluxDB v3 at https:\/\/influxdb:8181\. The server presents/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+
+      assert.strictEqual(probe.mock.callCount(), 1);
+    });
+
+    it('should keep the error of a v3 server reported unavailable whose certificate validates', async () => {
+      influxV3.query.mock.mockImplementation(async function* () {
+        yield* [];
+        throw unavailableError();
+      });
+      const south = v3('https://influxdb:8181');
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['tlsServerTrust'], 'status', () => 'trusted');
+
+      await assert.rejects(south.queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2), {
+        message: 'No connection established',
+        code: 'UNAVAILABLE'
+      });
+      assert.strictEqual(south.getPendingServerIdentity(), null);
+    });
+
+    it('should not read the certificate of an http:// server reported unavailable', async () => {
+      influxV3.query.mock.mockImplementation(async function* () {
+        yield* [];
+        throw unavailableError();
+      });
+      const south = v3('http://influxdb:8181');
+      const probe = mock.method(south['tlsServerTrust'], 'refuseIfServerNotTrusted');
+
+      await assert.rejects(south.queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2), {
+        code: 'UNAVAILABLE'
+      });
+      assert.strictEqual(probe.mock.callCount(), 0);
+    });
+
+    it('should read the certificate of an https:// v1 server the ping reports offline', async () => {
+      influxV1.ping.mock.mockImplementation(async () => [{ online: false }]);
+      const south = v1('https');
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      await assert.rejects(south.testConnection(), /The server presents the certificate AB:CD, which is not trusted/);
+      assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
+    });
+
+    it('should report an http:// v1 server the ping reports offline as not responding', async () => {
+      influxV1.ping.mock.mockImplementation(async () => [{ online: false }]);
+
+      await assert.rejects(v1('http').testConnection(), { message: 'InfluxDB v1 at influxdb:8086 is not responding' });
+    });
+
+    it('should read the certificate of the server through its trust', async () => {
+      const south = v2('https://influxdb:8086');
+      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+
+      assert.deepStrictEqual(await south.retrieveServerIdentity(), identity);
     });
   });
 });

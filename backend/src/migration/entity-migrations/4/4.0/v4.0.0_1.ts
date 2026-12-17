@@ -97,6 +97,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * `useMSSQLCertificateValidation`).
  * The MQTT connectors authenticating with a certificate present a certificate of the store, imported from the files they
  * read it from (see `moveMQTTClientCertificatesToStore`).
+ * The InfluxDB connectors and history queries validate the certificate of an `https://` server with the standard validation
+ * or against a trusted certificate of the store (see `addInfluxDBCertificateValidation`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -133,6 +135,28 @@ export async function up(knex: Knex): Promise<void> {
   await addOracleTls(knex);
   await useMSSQLCertificateValidation(knex);
   await moveMQTTClientCertificatesToStore(knex);
+  await addInfluxDBCertificateValidation(knex);
+}
+
+/**
+ * The InfluxDB South connectors and history queries validate the certificate of an `https://` server with the standard
+ * validation, as until now, or against a trusted certificate of the store, to select.
+ */
+export async function addInfluxDBCertificateValidation(knex: Knex): Promise<void> {
+  for (const [table, typeColumn, settingsColumn] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'south_type', 'south_settings']
+  ] as const) {
+    const rows = await knex(table).select<Array<Record<string, string>>>('id', settingsColumn).where(typeColumn, 'influxdb');
+    for (const row of rows) {
+      const settings = JSON.parse(row[settingsColumn]) as { connectionSettings?: Record<string, unknown> };
+      if (!settings.connectionSettings || 'certificateValidation' in settings.connectionSettings) continue;
+      settings.connectionSettings = { ...settings.connectionSettings, certificateValidation: 'standard', trustedCertificateId: null };
+      await knex(table)
+        .where('id', row.id)
+        .update({ [settingsColumn]: JSON.stringify(settings) });
+    }
+  }
 }
 
 /**

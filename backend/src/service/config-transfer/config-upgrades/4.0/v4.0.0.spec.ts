@@ -1529,7 +1529,11 @@ describe('4.0.0 config upgrade', () => {
       assert.deepStrictEqual(
         (config.historyQueries as Array<JsonObject>).map(historyQuery => (historyQuery.settings as JsonObject).southSettings),
         [
-          { connectionSettings: { version: '2', bucket: 'b' }, maxParallelRun: 1 },
+          // InfluxDB with the standard validation of the certificate of an https:// server, as until now
+          {
+            connectionSettings: { version: '2', bucket: 'b', certificateValidation: 'standard', trustedCertificateId: null },
+            maxParallelRun: 1
+          },
           { host: 'h' },
           { connectionSettings: { host: 'h', idleTimeout: 30_000 }, maxParallelRun: 1 }
         ]
@@ -1583,6 +1587,29 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(toDatabaseSouthSettings('oracle', { connectionSettings, maxParallelRun: 2 }), {
         connectionSettings,
+        maxParallelRun: 2
+      });
+    });
+  });
+
+  describe('InfluxDB certificate validation', () => {
+    it('keeps the validation of the InfluxDB souths exported by a 4.0.0 pre-release', () => {
+      const connectionSettings = {
+        version: '2',
+        url: 'https://influxdb:8086',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'c'
+      };
+
+      assert.deepStrictEqual(toDatabaseSouthSettings('influxdb', { connectionSettings, maxParallelRun: 2 }), {
+        connectionSettings,
+        maxParallelRun: 2
+      });
+    });
+
+    it('gives the standard validation to the InfluxDB souths exported by a 4.0.0 pre-release without one', () => {
+      assert.deepStrictEqual(toDatabaseSouthSettings('influxdb', { connectionSettings: { version: '3', url: 'u' }, maxParallelRun: 2 }), {
+        connectionSettings: { version: '3', url: 'u', certificateValidation: 'standard', trustedCertificateId: null },
         maxParallelRun: 2
       });
     });

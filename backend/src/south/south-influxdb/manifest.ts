@@ -2,6 +2,8 @@ import type { SouthConnectorManifest } from '../../../shared/model/connector/sou
 
 const manifest: SouthConnectorManifest = {
   id: 'influxdb',
+  serverIdentity: 'x509',
+  serverTrustSettingsKey: 'connectionSettings',
   category: 'database',
   modes: {
     subscription: false,
@@ -78,6 +80,11 @@ const manifest: SouthConnectorManifest = {
             referralPathFromRoot: 'version',
             targetPathFromRoot: 'bucket',
             values: ['2']
+          },
+          {
+            referralPathFromRoot: 'certificateValidation',
+            targetPathFromRoot: 'trustedCertificateId',
+            values: ['trusted']
           }
         ],
         validators: [
@@ -99,6 +106,36 @@ const manifest: SouthConnectorManifest = {
                 arguments: []
               }
             ],
+            displayProperties: {
+              row: 0,
+              columns: 4,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'string-select',
+            key: 'certificateValidation',
+            translationKey: 'configuration.oibus.manifest.south.influxdb.connection-settings.certificate-validation',
+            defaultValue: 'standard',
+            selectableValues: ['standard', 'trusted'],
+            validators: [
+              {
+                type: 'REQUIRED',
+                arguments: []
+              }
+            ],
+            displayProperties: {
+              row: 0,
+              columns: 4,
+              displayInViewMode: true
+            }
+          },
+          {
+            type: 'certificate',
+            key: 'trustedCertificateId',
+            translationKey: 'configuration.oibus.manifest.south.influxdb.connection-settings.trusted-certificate-id',
+            purpose: 'trust',
+            validators: [],
             displayProperties: {
               row: 0,
               columns: 4,

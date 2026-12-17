@@ -816,4 +816,29 @@ export class TlsServerTrust {
     }
     return true;
   }
+
+  /**
+   * For the clients reporting a connection failure without its cause (gRPC reports a certificate refused as an unavailable
+   * server): reads the certificate the server presents and, when it does not validate, keeps it as pending, for a user to
+   * review and trust it (unless trusting it would not make it validate, see `refuseIfNotTrusted`). Whether the server
+   * presents a certificate which does not validate: `false` when it validates, or when it cannot be read.
+   */
+  async refuseIfServerNotTrusted(): Promise<boolean> {
+    try {
+      const presented = await this.retrieveServerIdentity();
+      if (!presented) {
+        return false;
+      }
+      const status = this.status(presented);
+      if (status === 'trusted') {
+        return false;
+      }
+      if (!isOutOfValidity(presented)) {
+        this.refuse(presented, status);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
