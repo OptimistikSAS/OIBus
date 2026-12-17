@@ -70,8 +70,8 @@ When the server offers none of the algorithms of a category, the connection fail
 the server offers and those OIBus accepts, for example
 `No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`. Enable one
 of the algorithms OIBus accepts on the server (with OpenSSH: `HostKeyAlgorithms`, `KexAlgorithms`, `Ciphers`, `MACs`
-and `PubkeyAcceptedAlgorithms` in `sshd_config`), or add an Ed25519 or ECDSA host key: OIBus has no setting to accept
-the algorithms based on SHA-1.
+and `PubkeyAcceptedAlgorithms`, named `PubkeyAcceptedKeyTypes` before OpenSSH 8.5, in `sshd_config`), or add an Ed25519
+or ECDSA host key: OIBus has no setting to accept the algorithms based on SHA-1.
 
 ## File Retrieval Settings {#file-retrieval-settings}
 
