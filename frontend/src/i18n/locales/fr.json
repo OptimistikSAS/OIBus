@@ -2481,7 +2481,26 @@
         "address": "URL",
         "username": "Nom d'utilisateur",
         "password": "Mot de passe",
-        "clear-text-warning": "Le nom d'utilisateur, le mot de passe et les logs circulent en clair sur le réseau avec une URL http:// : utilisez une URL https://, sauf si OIBus atteint Loki par un réseau de confiance."
+        "clear-text-warning": "Le nom d'utilisateur, le mot de passe et les logs circulent en clair sur le réseau avec une URL http:// : utilisez une URL https://, sauf si OIBus atteint Loki par un réseau de confiance.",
+        "certificate-validation": {
+          "title": "Validation du certificat serveur",
+          "standard": "Standard",
+          "trusted": "Certificat approuvé"
+        },
+        "trusted-certificate-id": "Certificat approuvé",
+        "trusted-certificate-hint": "Une autorité de certification du magasin de certificats, avec laquelle le certificat du serveur Loki et son nom d'hôte sont validés, ou le certificat du serveur Loki lui-même.",
+        "test": "Tester Loki",
+        "test-hint": "N'envoie aucun log : indique si le serveur Loki est joignable et accepte les identifiants.",
+        "test-success": "Le serveur Loki accepte les logs",
+        "test-error": "Erreur lors du test de Loki",
+        "server-trust": {
+          "title": "Identité du serveur Loki",
+          "status-message": {
+            "unknown": "Le certificat du serveur Loki n'est pas valide : OIBus ne lui envoie aucun log tant que son identité n'est pas approuvée.",
+            "changed": "Le certificat du serveur Loki n'est pas valide pour le certificat approuvé : il a pu être renouvelé, ou un autre serveur se fait passer pour le serveur Loki. OIBus ne lui envoie aucun log tant que cette identité n'est pas approuvée."
+          },
+          "trusted-in-form": "Identité du serveur Loki approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement des paramètres."
+        }
       },
       "oia": {
         "title": "OIAnalytics",

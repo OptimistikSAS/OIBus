@@ -148,6 +148,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
   certificat du proxy lui-même).
+- L'[**envoi des journaux à Loki**](./engine/engine-settings.mdx#loki) valide le certificat d'un serveur Loki
+  `https://` avec la validation standard, ou avec un certificat approuvé du magasin de certificats. **Tester Loki**
+  vérifie le serveur Loki et ses identifiants, et affiche son certificat pour lui faire confiance.
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
   règlent dans les paramètres du serveur web.

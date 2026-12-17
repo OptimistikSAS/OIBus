@@ -14,7 +14,7 @@ import type {
 import type { EngineMetrics } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
-import { toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
+import { LOKI_CERTIFICATE_NAME, toEngineSettingsDTO, UPSTREAM_PROXY_CERTIFICATE_NAME } from '../../service/oibus.service';
 import { SECURITY_SCHEME } from '../authentication';
 import type { CustomExpressRequest } from '../express';
 
@@ -130,7 +130,12 @@ export class EngineController extends Controller {
   @Security(SECURITY_SCHEME, ['write:engine'])
   @SuccessResponse(200, 'Engine logger settings updated successfully')
   async updateEngineLogger(@Body() command: EngineLoggerCommandDTO, @Request() request: CustomExpressRequest): Promise<void> {
-    return await request.services.oIBusService.updateEngineLogger(command, request.user.id);
+    // the certificate of the Loki server trusted in the form is removed from the store when the update fails
+    await request.services.certificateService.saveTrustingServerCertificates(request.user.id, (trustServerIdentity: TrustServerIdentity) =>
+      request.services.oIBusService.updateEngineLogger(command, request.user.id, identity =>
+        trustServerIdentity(identity, LOKI_CERTIFICATE_NAME)
+      )
+    );
   }
 
   /**

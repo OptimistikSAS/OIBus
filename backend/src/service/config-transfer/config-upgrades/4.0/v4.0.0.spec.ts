@@ -257,6 +257,20 @@ describe('4.0.0 config upgrade', () => {
     assert.deepStrictEqual(((kept.engine as JsonObject).settings as JsonObject).proxyServer, { https, forward, allowedAddresses: [] });
   });
 
+  it('validates the certificate of a Loki server with the standard validation, keeping the validation set', () => {
+    const upgraded = upgrade.apply({ engine: { settings: { logger: { loki: { level: 'info', address: 'https://loki' } } } } });
+    assert.deepStrictEqual((((upgraded.engine as JsonObject).settings as JsonObject).logger as JsonObject).loki, {
+      level: 'info',
+      address: 'https://loki',
+      certificateValidation: 'standard',
+      trustedCertificateId: null
+    });
+
+    const loki = { level: 'info', address: 'https://loki', certificateValidation: 'trusted', trustedCertificateId: 'trusted-id' };
+    const kept = upgrade.apply({ engine: { settings: { logger: { loki: structuredClone(loki) } } } });
+    assert.deepStrictEqual((((kept.engine as JsonObject).settings as JsonObject).logger as JsonObject).loki, loki);
+  });
+
   it('keeps the allowed addresses of a configuration exported by a 4.0.0 pre-release', () => {
     const webServer = { port: 2223, allowedAddresses: [], contentEndpoint: { enabled: false, allowedAddresses: [] } };
     const upgraded = upgrade.apply({

@@ -8,6 +8,7 @@
     "src/@types/database-drivers.d.ts",
     "src/service/logger/declarations.d.ts",
     "src/service/logger/oianalytics-transport.ts",
+    "src/service/logger/loki-transport.ts",
     "src/service/logger/sqlite-transport.ts",
     "src/service/logger/syslog-transport.ts"
   ],

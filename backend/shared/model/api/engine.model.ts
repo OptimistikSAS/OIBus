@@ -272,6 +272,20 @@ export interface EngineSettingsDTO extends BaseEntity {
       address: string;
 
       /**
+       * How the certificate of an `https://` Loki server is validated: `standard` (the public certification authorities), or
+       * `trusted` (against `trustedCertificateId`).
+       * @example "standard"
+       */
+      certificateValidation: ServerCertificateValidation;
+
+      /**
+       * The id of the trusted certificate of the store the certificate of the Loki server is validated against (a
+       * certification authority, or the certificate of the server itself), with the `trusted` validation.
+       * @example null
+       */
+      trustedCertificateId: string | null;
+
+      /**
        * The username for Loki authentication.
        * @example "user"
        */
@@ -869,6 +883,26 @@ export interface EngineLoggerCommandDTO {
      * @example "http://loki:3100"
      */
     address?: string;
+
+    /**
+     * How the certificate of an `https://` Loki server is validated: `standard` (the public certification authorities), or
+     * `trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current one is kept.
+     * @example "standard"
+     */
+    certificateValidation?: ServerCertificateValidation;
+
+    /**
+     * The id of the trusted certificate of the store the certificate of the Loki server is validated against, with the
+     * `trusted` validation. When omitted (callers predating this setting), the current one is kept.
+     * @example null
+     */
+    trustedCertificateId?: string | null;
+
+    /**
+     * The identity of the Loki server trusted in the form, after a connection test: its certificate is added to the
+     * certificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted.
+     */
+    serverTrust?: ServerTrustCommandDTO;
 
     /**
      * The username for Loki authentication.
