@@ -28,8 +28,17 @@ const sendToLokiWith = (origin: string, dispatcher: Agent, address: string): (()
     if (url.origin !== origin) {
       return await globalFetch(input, init);
     }
+    // a request given as a Request keeps its method, headers and body (the init overriding them, as with fetch)
+    const request =
+      input instanceof Request
+        ? { method: input.method, headers: input.headers, body: input.body, duplex: 'half' as const, signal: input.signal }
+        : {};
     try {
-      return (await undiciFetch(url, { ...(init as Parameters<typeof undiciFetch>[1]), dispatcher })) as unknown as Response;
+      return (await undiciFetch(url, {
+        ...(request as Parameters<typeof undiciFetch>[1]),
+        ...(init as Parameters<typeof undiciFetch>[1]),
+        dispatcher
+      })) as unknown as Response;
     } catch (error: unknown) {
       const cause = (error as { cause?: { code?: string; message?: string } }).cause;
       if (cause?.code === SERVER_REVOKED_ERROR_CODE) {
@@ -72,21 +81,47 @@ export const toLokiTlsTrust = (options: LokiTransportOptions, store: ReturnType<
  */
 const createTransport = (options: LokiTransportOptions) => {
   const { configDatabasePath: _path, certificateValidation: _validation, trustedCertificateId: _certificate, ...lokiOptions } = options;
-  const origin = new URL(options.host).origin;
-  if (!origin.startsWith('https:')) {
+  // An address that is not a URL is left to pino-loki, which reports it at each push: throwing here would stop the thread
+  // of every log transport (console, file, database...), not only the export to Loki
+  const origin = toOrigin(options.host);
+  if (!origin?.startsWith('https:')) {
     return pinoLoki(lokiOptions);
   }
-  const configDatabase = new Database(options.configDatabasePath, { readonly: true, fileMustExist: true });
-  // no TLS session is resumed: a resumed session skips `checkServerIdentity`, which refuses the certificates revoked since
-  const dispatcher = new Agent({ connect: { ...toLokiTlsTrust(options, toConfigTrustStore(configDatabase)), maxCachedSessions: 0 } });
+  let configDatabase: Database.Database | null = null;
+  let trust: TlsTrust;
+  try {
+    configDatabase = new Database(options.configDatabasePath, { readonly: true, fileMustExist: true });
+    trust = toLokiTlsTrust(options, toConfigTrustStore(configDatabase));
+  } catch (error: unknown) {
+    console.error(`The certificate of the Loki server ${options.host} cannot be validated, no log is sent: ${(error as Error).message}`);
+    trust = REFUSE_EVERY_CERTIFICATE;
+  }
+  // No TLS session is resumed, and no connection is kept between two pushes (10 s at least): a resumed session, or a request
+  // sent on a connection already open, skips `checkServerIdentity`, which refuses the certificates revoked since
+  const dispatcher = new Agent({
+    connect: { ...trust, maxCachedSessions: 0 },
+    keepAliveTimeout: KEEP_ALIVE_MS,
+    keepAliveMaxTimeout: KEEP_ALIVE_MS
+  });
   const restoreFetch = sendToLokiWith(origin, dispatcher, options.host);
   const transport = pinoLoki(lokiOptions);
   transport.on('close', () => {
     restoreFetch();
     void dispatcher.close();
-    configDatabase.close();
+    configDatabase?.close();
   });
   return transport;
+};
+
+/** How long a connection to the Loki server stays open once a push is sent: shorter than the interval between two pushes */
+const KEEP_ALIVE_MS = 1000;
+
+const toOrigin = (address: string): string | null => {
+  try {
+    return new URL(address).origin;
+  } catch {
+    return null;
+  }
 };
 
 export default createTransport;

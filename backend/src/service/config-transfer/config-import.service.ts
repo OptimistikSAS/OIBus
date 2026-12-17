@@ -8,7 +8,7 @@ import type { TransformerSourceCommandDTO } from '../../../shared/model/api/tran
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { EVERY_DESTINATION, maxCustomTransformerInputSize } from '../../../shared/model/domain/engine.model';
+import { EVERY_DESTINATION, maxCustomTransformerInputSize, usesTls } from '../../../shared/model/domain/engine.model';
 import type {
   ConfigExportDTO,
   ConfigImportEntityValidationError,
@@ -19,6 +19,7 @@ import type {
 import type { OIAnalyticsNorthCommandDTO, OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
 
 import { version as currentOIBusVersion } from '../../../package.json';
+import type { EngineLoggerCommand } from '../../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryItemEntity } from '../../model/histor-query.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type { ScanMode } from '../../model/scan-mode.model';
@@ -771,18 +772,17 @@ export default class ConfigImportService {
     }
     imported.webServer.strictTransportSecurity = local.webServer.strictTransportSecurity;
 
-    this.engineRepository!.update(
-      toEngineSettingsCommand(
-        {
-          ...imported,
-          auditRetentionDuration: logger.auditRetentionDuration,
-          metricsRetentionDuration: logger.metricsRetentionDuration
-        },
-        { proxyPassword, forwardProxyPassword, lokiPassword },
-        local
-      ),
-      importedBy
+    const engineCommand = toEngineSettingsCommand(
+      {
+        ...imported,
+        auditRetentionDuration: logger.auditRetentionDuration,
+        metricsRetentionDuration: logger.metricsRetentionDuration
+      },
+      { proxyPassword, forwardProxyPassword, lokiPassword },
+      local
     );
+    this.warnIfLokiCertificateMissing(engineCommand.logger.loki, warnings);
+    this.engineRepository!.update(engineCommand, importedBy);
 
     const portChanged = imported.webServer.port !== local.webServer.port;
     if (portChanged) {
@@ -794,6 +794,23 @@ export default class ConfigImportService {
       return { newPort: null, newProtocol: null };
     }
     return { newPort: imported.webServer.port, newProtocol: 'http' };
+  }
+
+  /**
+   * The certificates are imported before the engine settings: an `https://` Loki server validated against a trusted
+   * certificate missing from the store (or revoked) refuses every certificate, and no log reaches it until one is selected
+   */
+  private warnIfLokiCertificateMissing(loki: EngineLoggerCommand['loki'], warnings: Array<string>): void {
+    if (loki.level === 'silent' || !loki.address || !usesTls(loki.address) || loki.certificateValidation !== 'trusted') {
+      return;
+    }
+    const certificate = loki.trustedCertificateId ? this.certificateRepository!.findById(loki.trustedCertificateId) : null;
+    if (!certificate || certificate.status === 'revoked') {
+      warnings.push(
+        `The certificate the Loki server "${loki.address}" is validated against is not in the certificate store: no log is sent ` +
+          'to it until one is selected in the engine logging settings.'
+      );
+    }
   }
 
   /**
