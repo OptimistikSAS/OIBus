@@ -21,6 +21,13 @@ recursiveInstall: false
 minimumReleaseAgeExclude:
   - '@oibus/*'
 
+# odbc 2.6.0 depends on node-addon-api 3.2.1, whose template-id constructors (TypedThreadSafeFunction<…>()) do not
+# compile in C++20, which Node.js 26 builds its addons with: GCC 13 (ubuntu-24.04-arm) rejects them, so odbc failed to
+# build where IBM publishes no prebuilt binary (linux arm64), and the optional dependency was left out. 4.3.0 is the
+# first version without them
+overrides:
+  odbc>node-addon-api: 4.3.0
+
 # Dependencies allowed to run their install scripts; any other is skipped
 allowBuilds:
   # native modules bundled into the binaries: use the prebuilt binary, or compile it when there is none
