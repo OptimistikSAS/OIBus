@@ -91,6 +91,10 @@ describe('SouthODBC', () => {
   let loadOdbc: Mock<() => unknown>;
 
   const odbcLoaderExports: Record<string, unknown> = {};
+  // What loadOdbc() does when the odbc native module cannot be loaded
+  const odbcNotAvailable = () => {
+    throw new Error('ODBC library not available: The specified module could not be found.');
+  };
 
   const realUtils: typeof Utils = nodeRequire('../../service/utils');
   const createUtilsMocks = () => ({
@@ -276,10 +280,10 @@ describe('SouthODBC', () => {
     });
 
     it('should throw an error if the ODBC library is not loaded', async () => {
-      loadOdbc.mock.mockImplementation(() => null);
+      loadOdbc.mock.mockImplementation(odbcNotAvailable);
 
       await assert.rejects(south.queryData(configuration.items[1], '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z'), {
-        message: 'ODBC library not available'
+        message: 'ODBC library not available: The specified module could not be found.'
       });
     });
 
@@ -449,9 +453,9 @@ describe('SouthODBC', () => {
     });
 
     it('Could not load driver (no odbc)', async () => {
-      loadOdbc.mock.mockImplementation(() => null);
+      loadOdbc.mock.mockImplementation(odbcNotAvailable);
 
-      await assert.rejects(south.testConnection(), { message: 'ODBC library not available' });
+      await assert.rejects(south.testConnection(), { message: 'ODBC library not available: The specified module could not be found.' });
     });
 
     it('Unable to connect to database without password', async () => {
