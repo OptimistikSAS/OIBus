@@ -610,7 +610,7 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
-  describe('proxy server allowed destinations and Strict-Transport-Security', () => {
+  describe('proxy server allowed destinations, Strict-Transport-Security and Loki certificate validation', () => {
     const insertEngine = (proxyEnabled: number) =>
       db('engines').insert({
         id: 'engine1',
@@ -672,6 +672,25 @@ describe('Entity migration v4.0.0_1', () => {
       await down(db);
 
       assert.equal('strict_transport_security' in (await db('engines').columnInfo()), false);
+    });
+
+    it('validates the certificate of a Loki server with the standard validation', async () => {
+      await insertEngine(0);
+      await up(db);
+
+      const engine = await db('engines').where('id', 'engine1').first();
+      assert.equal(engine.log_loki_certificate_validation, 'standard');
+      assert.equal(engine.log_loki_trusted_certificate_id, null);
+    });
+
+    it('drops the Loki certificate validation columns on down', async () => {
+      await insertEngine(0);
+      await up(db);
+      await down(db);
+
+      const columns = await db('engines').columnInfo();
+      assert.equal('log_loki_certificate_validation' in columns, false);
+      assert.equal('log_loki_trusted_certificate_id' in columns, false);
     });
   });
 

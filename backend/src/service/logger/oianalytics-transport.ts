@@ -9,9 +9,9 @@ import type { OIAnalyticsRegistration } from '../../model/oianalytics-registrati
 import type { Instant } from '../../model/types';
 import { encryptionService } from '../encryption.service';
 import { HTTPRequest } from '../http-request.utils';
-import { toRevocationList } from '../utils-certificate';
 import { buildHttpOptions, getUrl } from '../utils-oianalytics';
 import { getTrustedCertificate, resolveTlsTrust, type TrustStore } from '../utils-tls';
+import { toConfigTrustStore } from './config-trust-store';
 
 interface OIAnalyticsLog {
   message: string;
@@ -73,37 +73,15 @@ class OianalyticsTransport {
   private stopping = false;
   private readonly configDatabase: Database.Database;
   private readonly selectToken: Database.Statement<[], { token: string | null }>;
-  private readonly selectCertificate: Database.Statement<[string], { certificate: string; status: string; purposes: string }>;
-  private readonly selectRevoked: Database.Statement<[], { name: string; format: 'x509' | 'ssh'; certificate: string; publicKey: string }>;
-  // the trusted certificates of the store, refused once revoked or when not meant to trust a server (as
-  // `CertificateService.getTrustedCertificate` refuses them), and the certificates revoked, read at each check: the HTTP
-  // agent of the first request keeps it (see `HTTPRequest`), a certificate revoked since being refused too
-  private readonly trustStore: TrustStore = {
-    getTrustedCertificate: certificateId => {
-      const row = this.selectCertificate.get(certificateId);
-      if (!row) {
-        throw new Error(`Certificate "${certificateId}" not found`);
-      }
-      if (row.status === 'revoked') {
-        throw new Error(`Certificate "${certificateId}" was revoked`);
-      }
-      if (!(JSON.parse(row.purposes || '[]') as Array<string>).includes('trust')) {
-        throw new Error(`Certificate "${certificateId}" is not meant for trusting a server`);
-      }
-      return row;
-    },
-    getRevocationList: () => toRevocationList(this.selectRevoked.all())
-  };
+  // the trusted certificates of the store and the certificates revoked (see `toConfigTrustStore`)
+  private readonly trustStore: TrustStore;
 
   constructor(options: OIAnalyticsOptions) {
     this.options = options;
     this.batchLimit = this.options.batchLimit || MAX_BATCH_LOG;
     this.configDatabase = new Database(this.options.configDatabasePath, { readonly: true, fileMustExist: true });
     this.selectToken = this.configDatabase.prepare('SELECT token FROM registrations WHERE rowid=(SELECT MIN(rowid) FROM registrations);');
-    this.selectCertificate = this.configDatabase.prepare('SELECT certificate, status, purposes FROM certificates WHERE id = ?;');
-    this.selectRevoked = this.configDatabase.prepare(
-      "SELECT name, format, certificate, public_key AS publicKey FROM certificates WHERE status = 'revoked';"
-    );
+    this.trustStore = toConfigTrustStore(this.configDatabase);
     if (this.options.registrationSettings.host.endsWith('/')) {
       this.options.registrationSettings.host = this.options.registrationSettings.host.slice(
         0,

@@ -697,7 +697,10 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
   it('keeps the local Loki password when the imported logging settings target the same Loki endpoint', async () => {
     const localLogger = { ...cloneEnvelope().config.engine.settings.logger };
     localLogger.loki = { level: 'info', interval: 60, address: 'http://loki:3100', username: 'oibus', password: 'encrypted-password' };
-    engineRepository.updateLogger(toEngineLoggerCommand(localLogger, { lokiPassword: localLogger.loki.password ?? null }), importerId());
+    engineRepository.updateLogger(
+      toEngineLoggerCommand(localLogger, { lokiPassword: localLogger.loki.password ?? null }, engineRepository.get()!.logger),
+      importerId()
+    );
     const envelope = cloneEnvelope();
     envelope.config.engine.settings.logger.loki = {
       level: 'info',
@@ -718,7 +721,10 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
   it('clears the Loki password and warns when the imported logging settings target another Loki endpoint', async () => {
     const localLogger = { ...cloneEnvelope().config.engine.settings.logger };
     localLogger.loki = { level: 'info', interval: 60, address: 'http://loki:3100', username: 'oibus', password: 'encrypted-password' };
-    engineRepository.updateLogger(toEngineLoggerCommand(localLogger, { lokiPassword: localLogger.loki.password ?? null }), importerId());
+    engineRepository.updateLogger(
+      toEngineLoggerCommand(localLogger, { lokiPassword: localLogger.loki.password ?? null }, engineRepository.get()!.logger),
+      importerId()
+    );
     const envelope = cloneEnvelope();
     envelope.config.engine.settings.logger.loki = {
       level: 'info',

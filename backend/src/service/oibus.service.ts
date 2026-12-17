@@ -50,7 +50,7 @@ import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server
 
 import type DataStreamEngine from '../engine/data-stream-engine';
 import type { CertificateKeyPair } from '../model/certificate.model';
-import type { EngineSettings, ServedProtocol } from '../model/engine.model';
+import type { EngineLoggerCommand, EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
 import type { SourceOriginSouth, Transformer } from '../model/transformer.model';
@@ -78,6 +78,7 @@ import {
 } from './engine-command.utils';
 import type HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
+import { testLokiConnection, toLokiTrust } from './logger/loki-connection';
 import type NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
@@ -102,11 +103,19 @@ const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
 export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';
 /** The name of the certificate of an upstream proxy trusted in the proxy server settings, in the certificate store */
 export const UPSTREAM_PROXY_CERTIFICATE_NAME = 'Upstream proxy';
+/** The name of the certificate of the Loki server trusted in the logging settings, added to the store */
+export const LOKI_CERTIFICATE_NAME = 'Loki server';
 
 /**
  * Where the forward proxy settings select the certificate of the store the certificate of the upstream proxy is validated
  * against: `null` without TLS (an `http://` upstream proxy), where no certificate is validated
  */
+/** The settings of an `https://` Loki server the logs are exported to, where the identity trusted in the form is selected */
+const toLokiTrustSettings = (loki: EngineLoggerCommandDTO['loki']): StoreTrustSettings | null =>
+  loki.address && usesTls(loki.address)
+    ? { values: loki as unknown as Record<string, unknown>, entryKey: 'trustedCertificateId', withValidation: true }
+    : null;
+
 const toUpstreamProxyTrustSettings = (forward: NonNullable<EngineProxyCommandDTO['forward']>): StoreTrustSettings | null =>
   forward.enabled && forward.url && usesTls(forward.url)
     ? { values: forward as unknown as Record<string, unknown>, entryKey: 'trustedCertificateId', withValidation: true }
@@ -296,6 +305,7 @@ export default class OIBusService {
       assertProxyServerIsRestricted(engineCommand.proxyServer);
     }
     this.assertProxyServerCanStart(engineCommand.proxyServer);
+    this.assertLokiCanExport(engineCommand.logger.loki);
 
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
@@ -543,24 +553,90 @@ export default class OIBusService {
     }
   }
 
-  async updateEngineLogger(command: EngineLoggerCommandDTO, updatedBy: string): Promise<void> {
+  /**
+   * @param trustCertificate adds the certificate of the Loki server trusted in the form (`loki.serverTrust`) to the
+   * certificate store: the export to Loki then validates the certificate of the Loki server against it
+   */
+  async updateEngineLogger(
+    command: EngineLoggerCommandDTO,
+    updatedBy: string,
+    trustCertificate: TrustCertificate | null = null
+  ): Promise<void> {
     await this.validator.validate(engineLoggerSchema, command);
     const oldEngineSettings = this.getEngineSettings();
-    this.engineRepository.updateLogger(
-      toEngineLoggerCommand(
-        // An OIAnalytics not aware of the metrics retention yet does not send it: the current one is kept
-        {
-          ...command,
-          metricsRetentionDuration:
-            command.metricsRetentionDuration === undefined ? oldEngineSettings.metricsRetentionDuration : command.metricsRetentionDuration
-        },
-        { lokiPassword: encryptedOrCurrent(command.loki.password, oldEngineSettings.logger.loki.password) }
-      ),
-      updatedBy
+    if (trustCertificate) {
+      trustFormIdentityInStore(toLokiTrustSettings(command.loki), command.loki.serverTrust, trustCertificate);
+    }
+    const loggerCommand = toEngineLoggerCommand(
+      // An OIAnalytics not aware of the metrics retention yet does not send it: the current one is kept
+      {
+        ...command,
+        metricsRetentionDuration:
+          command.metricsRetentionDuration === undefined ? oldEngineSettings.metricsRetentionDuration : command.metricsRetentionDuration
+      },
+      { lokiPassword: encryptedOrCurrent(command.loki.password, oldEngineSettings.logger.loki.password) },
+      oldEngineSettings.logger
     );
+    this.assertLokiCanExport(loggerCommand.loki);
+    this.engineRepository.updateLogger(loggerCommand, updatedBy);
     const settings = this.getEngineSettings();
     await this.resetLogger(settings);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+  }
+
+  /**
+   * Tests the export of the logs to Loki with the logging settings (not saved yet): with an `https://` Loki server, the
+   * identity it presents is compared with the trusted one first (see `testConnectionWithServerIdentity`), and nothing is sent
+   * to it until it is trusted. Then an empty push (no log) tells whether the Loki server takes the credentials.
+   */
+  async testLoki(command: EngineLoggerCommandDTO, withServerIdentity = false): Promise<OIBusConnectionTestResult> {
+    await this.validator.validate(engineLoggerSchema, command);
+    if (!command.loki.address) {
+      throw new OIBusValidationError('The address of the Loki server is not set');
+    }
+    if (!/^https?:\/\//i.test(command.loki.address)) {
+      throw new OIBusValidationError(`The address of the Loki server "${command.loki.address}" must start with http:// or https://`);
+    }
+    const current = this.getEngineSettings().logger.loki;
+    const loki = toEngineLoggerCommand(
+      { ...command, metricsRetentionDuration: null },
+      { lokiPassword: encryptedOrCurrent(command.loki.password, current.password) },
+      { loki: current }
+    ).loki;
+    const trust = toLokiTrust(
+      { address: command.loki.address, certificateValidation: loki.certificateValidation, trustedCertificateId: loki.trustedCertificateId },
+      this.certificateService,
+      command.loki.serverTrust?.identity ?? null
+    );
+    return await testConnectionWithServerIdentity(
+      {
+        retrieveServerIdentity: () => trust.retrieveServerIdentity(),
+        getServerIdentityTrustStatus: identity => trust.status(identity),
+        testConnection: async () => {
+          await testLokiConnection({ address: command.loki.address!, username: loki.username, password: loki.password }, trust.tls());
+          return { items: [] };
+        }
+      },
+      withServerIdentity
+    );
+  }
+
+  /** Checks that the logs can be exported to Loki with these settings: the certificate an https:// Loki server is validated against */
+  private assertLokiCanExport(loki: EngineLoggerCommand['loki']): void {
+    if (loki.level === 'silent' || !loki.address || !usesTls(loki.address) || loki.certificateValidation !== 'trusted') {
+      return;
+    }
+    if (!loki.trustedCertificateId) {
+      throw new OIBusValidationError('Select the certificate the Loki server is validated against');
+    }
+    try {
+      this.certificateService.getTrustedCertificate(loki.trustedCertificateId);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        throw new OIBusValidationError(`Certificate "${loki.trustedCertificateId}" not found`);
+      }
+      throw error;
+    }
   }
 
   updateOIBusVersion(version: string, launcherVersion: string): void {
@@ -1027,6 +1103,8 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
         level: engineSettings.logger.loki.level,
         interval: engineSettings.logger.loki.interval,
         address: engineSettings.logger.loki.address,
+        certificateValidation: engineSettings.logger.loki.certificateValidation,
+        trustedCertificateId: engineSettings.logger.loki.trustedCertificateId,
         username: engineSettings.logger.loki.username,
         password: ''
       },

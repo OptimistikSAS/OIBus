@@ -5,7 +5,7 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
+import type { EngineLoggerCommandDTO, EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
 import type { NorthOPCUASettings, NorthRESTSettings, NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type {
   SouthInfluxDBSettings,
@@ -73,6 +73,13 @@ const proxyServerExports = {
   testUpstreamProxyConnection: mock.fn(async (_url: string, _trust: TlsTrust) => undefined)
 };
 
+// The validation of the certificate of the Loki server and the test of the export to Loki
+const lokiConnectionExports = {
+  ...nodeRequire('./logger/loki-connection'),
+  toLokiTrust: mock.fn<(...args: Array<unknown>) => Mocked<TlsServerTrust>>(),
+  testLokiConnection: mock.fn(async (_loki: unknown, _trust: TlsTrust) => undefined)
+};
+
 // Mocked module exports: the same objects for the whole file, their functions are replaced before each test
 const realUtils: typeof Utils = nodeRequire('./utils');
 const utilsExports = { ...realUtils, getOIBusInfo: mock.fn(realUtils.getOIBusInfo) };
@@ -106,6 +113,7 @@ before(() => {
   mockModule(nodeRequire, '../web-server/proxy-server', proxyServerExports);
   mockModule(nodeRequire, './encryption.service', encryptionExports);
   mockModule(nodeRequire, './logger/logger.service', loggerExports);
+  mockModule(nodeRequire, './logger/loki-connection', lokiConnectionExports);
   mockModule(nodeRequire, './transformer.service', transformerServiceExports);
   mockModule(nodeRequire, 'argon2', {
     __esModule: true,
@@ -1197,6 +1205,184 @@ describe('OIBus Service', () => {
     assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].metricsRetentionDuration, null);
   });
 
+  describe('Loki TLS', () => {
+    const httpsLoki = {
+      level: 'info' as const,
+      interval: 60,
+      address: 'https://loki:3100',
+      certificateValidation: 'standard' as const,
+      trustedCertificateId: null,
+      username: 'oibus',
+      password: ''
+    };
+    const presented: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa', certificate: 'PEM' } };
+    let lokiTrust: Mocked<TlsServerTrust>;
+    const loggerCommand = (loki: Partial<EngineLoggerCommandDTO['loki']>): EngineLoggerCommandDTO => ({
+      ...testData.engine.loggerCommand,
+      loki: { ...httpsLoki, ...loki }
+    });
+
+    beforeEach(() => {
+      lokiTrust = createMock<TlsServerTrust>({
+        retrieveServerIdentity: async () => presented,
+        status: () => 'trusted',
+        tls: () => ({ ca: ['PEM'] })
+      });
+      lokiConnectionExports.toLokiTrust = mock.fn(() => lokiTrust);
+      lokiConnectionExports.testLokiConnection = mock.fn(async () => undefined);
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => testData.certificates.list[0]);
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        logger: { ...testData.engine.settings.logger, loki: { ...httpsLoki, password: 'saved-password' } }
+      }));
+    });
+
+    it('should trust the certificate of an https Loki server trusted in the form, and select it', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineLogger(
+        loggerCommand({ serverTrust: { identity: presented } }),
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [presented]);
+      const persisted = engineRepository.updateLogger.mock.calls[0].arguments[0];
+      assert.strictEqual(persisted.loki.certificateValidation, 'trusted');
+      assert.strictEqual(persisted.loki.trustedCertificateId, 'trusted-certificate-id');
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trusted-certificate-id']);
+    });
+
+    it('should trust no certificate for an http Loki server', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineLogger(
+        loggerCommand({ address: 'http://loki:3100', serverTrust: { identity: presented } }),
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.strictEqual(trustCertificate.mock.calls.length, 0);
+      assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].loki.certificateValidation, 'standard');
+    });
+
+    it('should keep the saved validation of Loki when the command does not tell it', async () => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        logger: {
+          ...testData.engine.settings.logger,
+          loki: { ...httpsLoki, certificateValidation: 'trusted', trustedCertificateId: 'saved-certificate-id' }
+        }
+      }));
+
+      await service.updateEngineLogger(
+        { ...testData.engine.loggerCommand, loki: { level: 'info', interval: 60, address: 'https://loki:3100' } },
+        testData.users.list[0].id
+      );
+
+      const persisted = engineRepository.updateLogger.mock.calls[0].arguments[0];
+      assert.strictEqual(persisted.loki.certificateValidation, 'trusted');
+      assert.strictEqual(persisted.loki.trustedCertificateId, 'saved-certificate-id');
+    });
+
+    it('should reject an https Loki server validated against a certificate not selected or not found', async () => {
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: null }), 'userId'),
+        new OIBusValidationError('Select the certificate the Loki server is validated against')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new NotFoundError('Certificate "missing" not found');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'missing' }), 'userId'),
+        new OIBusValidationError('Certificate "missing" not found')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new OIBusValidationError('Certificate "revoked" is revoked');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'revoked' }), 'userId'),
+        new OIBusValidationError('Certificate "revoked" is revoked')
+      );
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 0);
+    });
+
+    it('should not check the certificate of a Loki server not exported to, or reached without TLS', async () => {
+      await service.updateEngineLogger(
+        loggerCommand({ level: 'silent', certificateValidation: 'trusted', trustedCertificateId: null }),
+        'userId'
+      );
+      await service.updateEngineLogger(
+        loggerCommand({ address: 'http://loki:3100', certificateValidation: 'trusted', trustedCertificateId: null }),
+        'userId'
+      );
+
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 2);
+      assert.strictEqual(certificateService.getTrustedCertificate.mock.calls.length, 0);
+    });
+
+    it('should reject the engine settings validating Loki against a certificate not selected', async () => {
+      await assert.rejects(
+        service.updateEngineSettings(
+          {
+            ...testData.engine.command,
+            logger: {
+              ...testData.engine.command.logger,
+              loki: { ...httpsLoki, certificateValidation: 'trusted', trustedCertificateId: null }
+            }
+          },
+          'userId'
+        ),
+        new OIBusValidationError('Select the certificate the Loki server is validated against')
+      );
+      assert.strictEqual(engineRepository.update.mock.calls.length, 0);
+    });
+
+    it('should not test Loki without a valid address', async () => {
+      await assert.rejects(
+        service.testLoki(loggerCommand({ address: '' })),
+        new OIBusValidationError('The address of the Loki server is not set')
+      );
+      await assert.rejects(
+        service.testLoki(loggerCommand({ address: 'loki:3100' })),
+        new OIBusValidationError('The address of the Loki server "loki:3100" must start with http:// or https://')
+      );
+    });
+
+    it('should test the export to a trusted Loki server, with the saved password when none is given', async () => {
+      const result = await service.testLoki(
+        loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' }),
+        true
+      );
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'trusted' } });
+      assert.deepStrictEqual(lokiConnectionExports.toLokiTrust.mock.calls[0].arguments, [
+        { address: 'https://loki:3100', certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' },
+        certificateService,
+        null
+      ]);
+      assert.deepStrictEqual(lokiConnectionExports.testLokiConnection.mock.calls[0].arguments, [
+        { address: 'https://loki:3100', username: 'oibus', password: 'saved-password' },
+        { ca: ['PEM'] }
+      ]);
+    });
+
+    it('should give the identity of a Loki server not trusted, without sending anything to it', async () => {
+      lokiTrust.status.mock.mockImplementation(() => 'unknown');
+
+      const result = await service.testLoki(loggerCommand({ password: 'new-password', serverTrust: { identity: presented } }), true);
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'unknown' } });
+      // the identity trusted in the form is the one tested
+      assert.deepStrictEqual(lokiConnectionExports.toLokiTrust.mock.calls[0].arguments, [
+        { address: 'https://loki:3100', certificateValidation: 'standard', trustedCertificateId: null },
+        certificateService,
+        presented
+      ]);
+      assert.strictEqual(lokiConnectionExports.testLokiConnection.mock.calls.length, 0);
+    });
+  });
+
   it('should stop and exit to restart OIBus, once the HTTP answer is sent', () => {
     const stopAndExit = mock.method(service, 'stopAndExit', async () => undefined);
 
@@ -2017,6 +2203,8 @@ describe('OIBus Service', () => {
             level: engineSettings.logger.loki.level,
             interval: engineSettings.logger.loki.interval,
             address: engineSettings.logger.loki.address,
+            certificateValidation: engineSettings.logger.loki.certificateValidation,
+            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId,
             username: engineSettings.logger.loki.username,
             password: ''
           },

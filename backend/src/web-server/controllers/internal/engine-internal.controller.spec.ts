@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
+import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
 
 import { OIBusTestingError, OIBusValidationError } from '../../../model/types';
 import type CertificateService from '../../../service/certificate.service';
@@ -145,5 +145,30 @@ describe('EngineInternalController', () => {
       throw validationError;
     });
     await assert.rejects(controller.testUpstreamProxy(command, mockRequest as CustomExpressRequest), validationError);
+  });
+
+  it('should test the export to Loki', async () => {
+    const command: EngineLoggerCommandDTO = testData.engine.loggerCommand;
+    oIBusService.testLoki.mock.mockImplementation(async () => ({ items: [] }));
+
+    assert.deepStrictEqual(await controller.testLoki(command, mockRequest as CustomExpressRequest), { items: [] });
+    await controller.testLoki(command, mockRequest as CustomExpressRequest, true);
+
+    assert.deepStrictEqual(oIBusService.testLoki.mock.calls[0].arguments, [command, false]);
+    assert.deepStrictEqual(oIBusService.testLoki.mock.calls[1].arguments, [command, true]);
+  });
+
+  it('should report the failed test of the export to Loki as a testing error, keeping validation errors', async () => {
+    const command: EngineLoggerCommandDTO = testData.engine.loggerCommand;
+    oIBusService.testLoki.mock.mockImplementationOnce(async () => {
+      throw new Error('ECONNREFUSED');
+    });
+    await assert.rejects(controller.testLoki(command, mockRequest as CustomExpressRequest), new OIBusTestingError('ECONNREFUSED'));
+
+    const validationError = new OIBusValidationError('The address of the Loki server is not set');
+    oIBusService.testLoki.mock.mockImplementationOnce(async () => {
+      throw validationError;
+    });
+    await assert.rejects(controller.testLoki(command, mockRequest as CustomExpressRequest), validationError);
   });
 });

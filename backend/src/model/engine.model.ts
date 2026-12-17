@@ -67,6 +67,10 @@ export interface EngineSettings extends BaseEntity {
       level: LogLevel;
       interval: number;
       address: string;
+      /** How the certificate of an `https://` Loki server is validated */
+      certificateValidation: ServerCertificateValidation;
+      /** The trusted certificate of the store it is validated against, with the `trusted` validation */
+      trustedCertificateId: string | null;
       username: string;
       password: string;
     };
@@ -102,7 +106,15 @@ export interface EngineLoggerCommand {
   console: { level: LogLevel };
   file: { level: LogLevel; maxFileSize: number; numberOfFiles: number };
   database: { level: LogLevel; retention: LogRetention };
-  loki: { level: LogLevel; interval: number; address: string | null; username: string | null; password: string | null };
+  loki: {
+    level: LogLevel;
+    interval: number;
+    address: string | null;
+    certificateValidation: ServerCertificateValidation;
+    trustedCertificateId: string | null;
+    username: string | null;
+    password: string | null;
+  };
   oia: { level: LogLevel; interval: number };
   syslog: { level: LogLevel; host: string | null; port: number; protocol: 'udp4' | 'tcp' };
 }

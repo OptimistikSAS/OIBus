@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
@@ -5,14 +6,19 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { EngineLoggerCommandDTO } from '@oibus/shared/api/engine.model';
+import { EngineLoggerCommandDTO, EngineSettingsDTO } from '@oibus/shared/api/engine.model';
+import { ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildEngineSettings } from '../../../test/builders';
+import testData from '../../../test/test-data';
 import { catchUnhandledErrors } from '../../../test/unhandled-errors';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
+import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
+import { chooseSelectOrCreateEntry } from '../../shared/form/select-or-create/select-or-create.testing';
+import { provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
 import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal.component';
 
@@ -27,13 +33,25 @@ class EditEngineLoggerModalTester {
   readonly lokiLevel = this.root.getByLabelText('Loki Level');
   readonly oiaLevel = this.root.getByLabelText('OIAnalytics Level');
   readonly syslogLevel = this.root.getByLabelText('Syslog Level');
+  readonly lokiAddress = this.root.getByLabelText('Loki URL');
+  readonly lokiCertificateValidation = this.root.getByLabelText('Server certificate validation');
+  readonly lokiTrustedCertificate = this.root.getByLabelText('Trusted certificate', { exact: true });
+  readonly testLokiButton = this.root.getByRole('button', { name: 'Test Loki' });
+  readonly testSuccess = this.root.getByCss('#test-loki-success');
+  readonly testError = this.root.getByCss('#test-loki-error');
+  readonly notTrusted = this.root.getByCss('#loki-not-trusted');
+  readonly trustButton = this.root.getByRole('button', { name: 'Trust this identity' });
+  readonly trustedInForm = this.root.getByCss('#loki-trusted-in-form');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
-  constructor() {
-    this.fixture.componentInstance.initialize(buildEngineSettings());
+  constructor(loki: Partial<EngineSettingsDTO['logger']['loki']> = {}) {
+    const settings = buildEngineSettings();
+    this.fixture.componentInstance.initialize({ ...settings, logger: { ...settings.logger, loki: { ...settings.logger.loki, ...loki } } });
   }
 }
+
+const trustedCertificate = testData.certificates.store.find(certificate => certificate.id === 'ca')!;
 
 // the logger settings of buildEngineSettings()
 const expectedCommand: EngineLoggerCommandDTO = {
@@ -51,18 +69,24 @@ describe('EditEngineLoggerModalComponent', () => {
   let activeModal: MockObject<NgbActiveModal>;
   let engineService: MockObject<EngineService>;
   let notificationService: MockObject<NotificationService>;
+  let certificateService: MockObject<CertificateService>;
 
   beforeEach(() => {
     activeModal = createMock(NgbActiveModal);
     engineService = createMock(EngineService);
     notificationService = createMock(NotificationService);
+    certificateService = createMock(CertificateService, { created: signal([]) });
+    certificateService.list.mockReturnValue(of(testData.certificates.store));
     engineService.updateEngineLogger.mockReturnValue(of(undefined));
+    engineService.testLoki.mockReturnValue(of({ items: [] }));
 
     TestBed.configureTestingModule({
       providers: [
         provideI18nTesting(),
+        provideModalTesting(),
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: EngineService, useValue: engineService },
+        { provide: CertificateService, useValue: certificateService },
         { provide: NotificationService, useValue: notificationService }
       ]
     });
@@ -278,6 +302,129 @@ describe('EditEngineLoggerModalComponent', () => {
     await vi.waitFor(() => expect(unhandledError).toHaveBeenCalledWith(new Error('boom')));
     expect(notificationService.success).not.toHaveBeenCalled();
     expect(activeModal.close).not.toHaveBeenCalled();
+  });
+
+  describe('certificate of the Loki server', () => {
+    const x509: ServerIdentity = { ...testData.serverTrust.identities.x509 };
+
+    test('should only validate the certificate of an https Loki server, against a trusted certificate to select', async () => {
+      const tester = new EditEngineLoggerModalTester();
+      await expect.element(tester.lokiCertificateValidation).not.toBeInTheDocument();
+
+      await tester.lokiAddress.fill('https://loki:3100');
+      await expect.element(tester.lokiCertificateValidation).toHaveDisplayValue('Standard');
+      await expect.element(tester.lokiTrustedCertificate).not.toBeInTheDocument();
+      await tester.lokiCertificateValidation.selectOptions('Trusted certificate');
+      await tester.saveButton.click();
+      await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
+      expect(engineService.updateEngineLogger).not.toHaveBeenCalled();
+
+      await chooseSelectOrCreateEntry(tester.lokiTrustedCertificate, trustedCertificate.name);
+      await tester.saveButton.click();
+
+      expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
+        ...expectedCommand,
+        loki: {
+          ...expectedCommand.loki,
+          address: 'https://loki:3100',
+          certificateValidation: 'trusted',
+          trustedCertificateId: trustedCertificate.id
+        }
+      });
+    });
+
+    test('should keep the saved validation while the Loki server is reached without TLS or not exported to', async () => {
+      const tester = new EditEngineLoggerModalTester({
+        address: 'https://loki:3100',
+        certificateValidation: 'trusted',
+        trustedCertificateId: trustedCertificate.id
+      });
+      await expect.element(tester.lokiCertificateValidation).toHaveDisplayValue('Trusted certificate');
+
+      await tester.lokiAddress.fill('http://loki:3100');
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[0][0].loki).toEqual(expectedCommand.loki);
+
+      await tester.lokiAddress.fill('https://loki:3100');
+      await tester.lokiLevel.selectOptions('Silent');
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[1][0].loki.certificateValidation).toBeUndefined();
+    });
+
+    test('should test Loki', async () => {
+      const tester = new EditEngineLoggerModalTester();
+
+      await tester.testLokiButton.click();
+
+      await expect.element(tester.testSuccess).toBeInTheDocument();
+      expect(engineService.testLoki).toHaveBeenCalledWith(expectedCommand);
+      expect(activeModal.close).not.toHaveBeenCalled();
+    });
+
+    test('should not test Loki without a valid URL', async () => {
+      const tester = new EditEngineLoggerModalTester();
+
+      await tester.lokiAddress.fill('loki:3100');
+      await tester.testLokiButton.click();
+      await tester.lokiAddress.clear();
+      await tester.testLokiButton.click();
+
+      expect(engineService.testLoki).not.toHaveBeenCalled();
+    });
+
+    test('should show why the test of Loki failed', async () => {
+      engineService.testLoki.mockReturnValue(throwError(() => ({ error: { message: 'ECONNREFUSED' } })));
+      const tester = new EditEngineLoggerModalTester();
+
+      await tester.testLokiButton.click();
+
+      await expect.element(tester.testError).toMatchTextContent(/ECONNREFUSED/);
+      await expect.element(tester.testSuccess).not.toBeInTheDocument();
+    });
+
+    test('should show the identity the Loki server presents when its certificate does not validate, and trust it in the form', async () => {
+      engineService.testLoki.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'unknown' } }));
+      const tester = new EditEngineLoggerModalTester({ address: 'https://loki:3100' });
+
+      await tester.testLokiButton.click();
+      await expect.element(tester.notTrusted).toHaveClass('alert-warning');
+      await expect.element(tester.notTrusted).toMatchTextContent(/The certificate of the Loki server does not validate/);
+      await expect.element(tester.testSuccess).not.toBeInTheDocument();
+      await tester.trustButton.click();
+
+      // tested again, trusting the identity
+      expect(engineService.testLoki).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loki: expect.objectContaining({ serverTrust: { identity: x509 } }) })
+      );
+      await expect.element(tester.testSuccess).toBeInTheDocument();
+      await expect.element(tester.trustedInForm).toBeInTheDocument();
+
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger).toHaveBeenCalledWith(
+        expect.objectContaining({ loki: expect.objectContaining({ serverTrust: { identity: x509 } }) })
+      );
+    });
+
+    test('should drop the identity to review and the one trusted when the settings export to another Loki server', async () => {
+      engineService.testLoki.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'changed' } }));
+      const tester = new EditEngineLoggerModalTester({ address: 'https://loki:3100' });
+
+      await tester.testLokiButton.click();
+      await expect.element(tester.notTrusted).toHaveClass('alert-danger');
+      await tester.trustButton.click();
+      await expect.element(tester.trustedInForm).toBeInTheDocument();
+
+      await tester.lokiAddress.fill('https://other:3100');
+      await expect.element(tester.trustedInForm).not.toBeInTheDocument();
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[0][0].loki.serverTrust).toBeUndefined();
+
+      engineService.testLoki.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'unknown' } }));
+      await tester.testLokiButton.click();
+      await expect.element(tester.notTrusted).toBeInTheDocument();
+      await tester.lokiAddress.fill('https://another:3100');
+      await expect.element(tester.notTrusted).not.toBeInTheDocument();
+    });
   });
 
   test('should dismiss the modal on cancel', async () => {

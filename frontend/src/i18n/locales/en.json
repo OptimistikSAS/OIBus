@@ -1147,7 +1147,26 @@
         "address": "URL",
         "username": "Username",
         "password": "Password",
-        "clear-text-warning": "The username, the password and the logs cross the network in clear with an http:// URL: use an https:// one, unless OIBus reaches Loki through a trusted network."
+        "clear-text-warning": "The username, the password and the logs cross the network in clear with an http:// URL: use an https:// one, unless OIBus reaches Loki through a trusted network.",
+        "certificate-validation": {
+          "title": "Server certificate validation",
+          "standard": "Standard",
+          "trusted": "Trusted certificate"
+        },
+        "trusted-certificate-id": "Trusted certificate",
+        "trusted-certificate-hint": "A certification authority of the certificate store, against which the certificate of the Loki server and its host name are validated, or the certificate of the Loki server itself.",
+        "test": "Test Loki",
+        "test-hint": "Pushes no log: tells whether the Loki server is reached and takes the credentials.",
+        "test-success": "The Loki server takes the logs",
+        "test-error": "Error when testing Loki",
+        "server-trust": {
+          "title": "Identity of the Loki server",
+          "status-message": {
+            "unknown": "The certificate of the Loki server does not validate: OIBus sends no log to it until its identity is trusted.",
+            "changed": "The certificate of the Loki server does not validate against the trusted certificate: it may have been renewed, or another server may impersonate the Loki server. OIBus sends no log to it until this identity is trusted."
+          },
+          "trusted-in-form": "Identity of the Loki server trusted: its certificate is added to the certificate store and selected when the settings are saved."
+        }
       },
       "oia": {
         "title": "OIAnalytics",

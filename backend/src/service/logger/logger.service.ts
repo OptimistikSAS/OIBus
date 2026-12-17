@@ -226,12 +226,16 @@ class LoggerService {
       try {
         const lokiPassword = engineSettings.logger.loki.password ? encryptionService.decryptText(engineSettings.logger.loki.password) : '';
         targets.push({
-          target: 'pino-loki',
+          // pino-loki, validating the certificate of an https:// Loki server against the store of oibus.db
+          target: path.join(__dirname, './loki-transport.js'),
           options: {
             batching: { interval: engineSettings.logger.loki.interval, maxBufferSize: 50000 },
             host: engineSettings.logger.loki.address,
             basicAuth: { username: engineSettings.logger.loki.username, password: lokiPassword },
-            labels: { name: engineSettings.general.name }
+            labels: { name: engineSettings.general.name },
+            configDatabasePath: this._configDatabasePath,
+            certificateValidation: engineSettings.logger.loki.certificateValidation,
+            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId
           },
           level: engineSettings.logger.loki.level
         });

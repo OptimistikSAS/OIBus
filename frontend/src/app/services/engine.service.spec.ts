@@ -66,7 +66,15 @@ const engineSettings: EngineSettingsDTO = {
     console: { level: 'silent' },
     file: { level: 'info', maxFileSize: 50, numberOfFiles: 5 },
     database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
-    loki: { level: 'silent', interval: 60, address: '', username: '', password: '' },
+    loki: {
+      level: 'silent',
+      interval: 60,
+      address: '',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      username: '',
+      password: ''
+    },
     oia: { level: 'silent', interval: 10 },
     syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }
   }
@@ -187,6 +195,14 @@ describe('EngineService', () => {
       url: '/api/engine/transformation',
       body: testData.engine.transformationCommand,
       response: null
+    },
+    {
+      name: 'test the export to Loki',
+      call: s => s.testLoki(testData.engine.loggerCommand),
+      method: 'POST',
+      url: '/internal/api/engine/logger/test-loki?withServerIdentity=true',
+      body: testData.engine.loggerCommand,
+      response: { items: [] }
     },
     {
       name: 'update the engine logger settings',

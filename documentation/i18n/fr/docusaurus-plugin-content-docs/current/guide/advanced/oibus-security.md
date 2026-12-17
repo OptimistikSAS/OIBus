@@ -406,6 +406,9 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver
   l'identité présentée par un serveur après un test de connexion ajoute son certificat au magasin et le sélectionne.
   L'identité d'OIAnalytics est vérifiée et approuvée depuis la page d'enregistrement.
+- **Envoi des journaux à Loki** : un serveur Loki `https://` est validé de la même façon, dans les
+  [paramètres des journaux](../engine/engine-settings.mdx#loki), dont le test affiche son certificat pour lui faire
+  confiance. Aucun journal n'est envoyé tant que son certificat n'est pas valide.
 - **Identité révoquée** : un certificat ou une clé d'hôte [révoqué](../engine/certificates.md#revoking-a-certificate)
   dans le magasin est refusé, quelle que soit la validation, et ne peut plus être approuvé tant qu'il n'est pas rétabli.
 - **Traçabilité** : la page du connecteur indique l'entrée approuvée du magasin, qui l'a ajoutée et quand. L'approbation

@@ -78,6 +78,13 @@ export class EngineService {
     });
   }
 
+  /** Tests the export of the logs to Loki, giving the identity of an https:// Loki server whose certificate does not validate */
+  testLoki(command: EngineLoggerCommandDTO): Observable<OIBusConnectionTestResult> {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/engine/logger/test-loki`, command, {
+      params: { withServerIdentity: true }
+    });
+  }
+
   updateEngineTransformation(command: EngineTransformationCommandDTO): Observable<void> {
     return this.http.put<void>(`/api/engine/transformation`, command);
   }

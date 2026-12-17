@@ -22,13 +22,18 @@ import type { EngineController as EngineControllerShape } from './engine.control
 
 const nodeRequire = require;
 
-let mockOIBusServiceModule: { toEngineSettingsDTO: ReturnType<typeof mock.fn>; UPSTREAM_PROXY_CERTIFICATE_NAME: string };
+let mockOIBusServiceModule: {
+  toEngineSettingsDTO: ReturnType<typeof mock.fn>;
+  UPSTREAM_PROXY_CERTIFICATE_NAME: string;
+  LOKI_CERTIFICATE_NAME: string;
+};
 let EngineController: typeof EngineControllerShape;
 
 before(() => {
   mockOIBusServiceModule = {
     toEngineSettingsDTO: mock.fn((settings: unknown) => settings),
-    UPSTREAM_PROXY_CERTIFICATE_NAME: 'Upstream proxy'
+    UPSTREAM_PROXY_CERTIFICATE_NAME: 'Upstream proxy',
+    LOKI_CERTIFICATE_NAME: 'Loki server'
   };
   mockModule(nodeRequire, '../../service/oibus.service', mockOIBusServiceModule);
   const mod = reloadModule<{ EngineController: typeof EngineControllerShape }>(nodeRequire, './engine.controller');
@@ -156,7 +161,15 @@ describe('EngineController', () => {
     await controller.updateEngineLogger(command, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(oIBusService.updateEngineLogger.mock.calls.length, 1);
-    assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments, [command, testData.users.list[0].id]);
+    assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments.slice(0, 2), [command, testData.users.list[0].id]);
+    // the certificate of the Loki server trusted in the form is added to the store, by the user of the request
+    const trustCertificate = oIBusService.updateEngineLogger.mock.calls[0].arguments[2]!;
+    assert.strictEqual(trustCertificate(identity), trustedCertificate);
+    assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
+      identity,
+      'Loki server',
+      testData.users.list[0].id
+    ]);
   });
 
   it('should check OIBus status via the legacy alias', async () => {

@@ -2413,6 +2413,7 @@ export const upgrade: ConfigUpgrade = {
     'server, each one allowing the former filters; ' +
     'give the error and archive folders of the North connectors and history queries their own maximum size; ' +
     'add the description of the engine; ' +
+    'validate the certificate of an https:// Loki server the logs are exported to with the standard validation; ' +
     'remove the paths of the user certificate of the OPC UA connectors, which select it in the certificate store, as their ' +
     'communication certificate; ' +
     'add the trust in the identity of the server of the connectors and history queries, none yet: a user trusts the ' +
@@ -2484,6 +2485,12 @@ export const upgrade: ConfigUpgrade = {
       if (engineSettings.logger) {
         setMissing(engineSettings.logger as JsonObject, 'auditRetentionDuration', 90);
         setMissing(engineSettings.logger as JsonObject, 'metricsRetentionDuration', 30);
+        // The export of the logs to Loki validates the certificate of an https:// Loki server
+        const loki = (engineSettings.logger as JsonObject).loki as JsonObject | undefined;
+        if (loki) {
+          setMissing(loki, 'certificateValidation', 'standard');
+          setMissing(loki, 'trustedCertificateId', null);
+        }
         // The stored logs were limited by number, they are now kept for a number of days by level
         const database = (engineSettings.logger as JsonObject).database as JsonObject | undefined;
         if (database) {

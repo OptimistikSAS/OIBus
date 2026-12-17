@@ -2393,6 +2393,8 @@ const engineCommand: EngineSettingsCommandDTO = {
       level: 'silent',
       interval: 60,
       address: '',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       username: '',
       password: ''
     },

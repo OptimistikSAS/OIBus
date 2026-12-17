@@ -135,12 +135,15 @@ describe('Logger', () => {
         level: engineSettings.logger.syslog.level
       },
       {
-        target: 'pino-loki',
+        target: path.join(__dirname, 'loki-transport.js'),
         options: {
           batching: { interval: engineSettings.logger.loki.interval, maxBufferSize: 50000 },
           host: engineSettings.logger.loki.address,
           basicAuth: { username: engineSettings.logger.loki.username, password: engineSettings.logger.loki.password },
-          labels: { name: engineSettings.general.name }
+          labels: { name: engineSettings.general.name },
+          configDatabasePath: 'oibus.db',
+          certificateValidation: 'standard',
+          trustedCertificateId: null
         },
         level: engineSettings.logger.loki.level
       }
@@ -227,7 +230,7 @@ describe('Logger', () => {
         level: specificSettings.logger.syslog.level
       },
       {
-        target: 'pino-loki',
+        target: path.join(__dirname, 'loki-transport.js'),
         options: {
           batching: {
             interval: specificSettings.logger.loki.interval,
@@ -238,7 +241,10 @@ describe('Logger', () => {
             username: specificSettings.logger.loki.username,
             password: specificSettings.logger.loki.password
           },
-          labels: { name: specificSettings.general.name }
+          labels: { name: specificSettings.general.name },
+          configDatabasePath: 'oibus.db',
+          certificateValidation: 'standard',
+          trustedCertificateId: null
         },
         level: specificSettings.logger.loki.level
       }

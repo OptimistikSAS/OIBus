@@ -1612,6 +1612,8 @@ const engineSettings: EngineSettings = {
       level: 'info',
       interval: 60,
       address: 'http://localhost:8080',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       username: '',
       password: 'test'
     },
@@ -1682,6 +1684,8 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
     level: 'silent',
     interval: 60,
     address: '',
+    certificateValidation: 'standard',
+    trustedCertificateId: null,
     username: '',
     password: ''
   },

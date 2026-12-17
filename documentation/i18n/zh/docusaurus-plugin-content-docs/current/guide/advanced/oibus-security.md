@@ -334,6 +334,8 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 - **TLS 连接器**：REST、OIAnalytics 和 MQTT 连接器、启用 SSL 的 PostgreSQL 和 MySQL® / MariaDB™ 连接器、启用 SSL（TCPS，thin 模式）的 Oracle Database™ 连接器、使用 HTTPS 的 InfluxDB 连接器，以及 OIBus 在 OIAnalytics 的注册，
   使用**标准**验证（公共证书颁发机构）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
   验证其服务器的证书。在连接测试后信任服务器提供的身份会将其证书添加到存储并选中。OIAnalytics 的身份在注册页面中审核和信任。
+- **将日志导出到 Loki**：`https://` Loki 服务器在[日志设置](../engine/engine-settings.mdx#loki)中以同样的方式验证，
+  其测试会显示其证书以便信任。只要其证书未通过验证，就不会发送任何日志。
 - **已吊销的身份**：在存储中被[吊销](../engine/certificates.md#revoking-a-certificate)的证书或主机密钥，无论采用何种验证方式
   都会被拒绝，并且在恢复之前无法再次被信任。
 - **可追溯性**：连接器页面会显示存储中受信任的条目、添加者及添加时间。信任身份的操作会被记录在日志中，且在

@@ -327,6 +327,8 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       log_loki_level: engineSettings.logger.loki.level,
       log_loki_interval: engineSettings.logger.loki.interval,
       log_loki_address: engineSettings.logger.loki.address,
+      log_loki_certificate_validation: engineSettings.logger.loki.certificateValidation,
+      log_loki_trusted_certificate_id: engineSettings.logger.loki.trustedCertificateId,
       log_loki_username: engineSettings.logger.loki.username,
       log_loki_password: engineSettings.logger.loki.password,
       log_oia_level: engineSettings.logger.oia.level,

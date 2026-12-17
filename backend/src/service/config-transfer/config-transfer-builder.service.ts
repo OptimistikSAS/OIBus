@@ -248,6 +248,8 @@ export default class ConfigTransferBuilderService {
             level: engine.logger.loki.level,
             interval: engine.logger.loki.interval,
             address: engine.logger.loki.address,
+            certificateValidation: engine.logger.loki.certificateValidation,
+            trustedCertificateId: engine.logger.loki.trustedCertificateId,
             username: engine.logger.loki.username,
             password: ''
           },

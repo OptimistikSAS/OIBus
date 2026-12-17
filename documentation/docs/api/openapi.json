@@ -29553,6 +29553,17 @@
 										"description": "The username for Loki authentication.",
 										"example": "user"
 									},
+									"trustedCertificateId": {
+										"type": "string",
+										"nullable": true,
+										"description": "The id of the trusted certificate of the store the certificate of the Loki server is validated against (a\ncertification authority, or the certificate of the server itself), with the `trusted` validation.",
+										"example": null
+									},
+									"certificateValidation": {
+										"$ref": "#/components/schemas/ServerCertificateValidation",
+										"description": "How the certificate of an `https://` Loki server is validated: `standard` (the public certification authorities), or\n`trusted` (against `trustedCertificateId`).",
+										"example": "standard"
+									},
 									"address": {
 										"type": "string",
 										"description": "The address of the Loki server.",
@@ -29572,6 +29583,8 @@
 								"required": [
 									"password",
 									"username",
+									"trustedCertificateId",
+									"certificateValidation",
 									"address",
 									"interval",
 									"level"
@@ -30036,6 +30049,21 @@
 								"type": "string",
 								"description": "The username for Loki authentication.",
 								"example": "user"
+							},
+							"serverTrust": {
+								"$ref": "#/components/schemas/ServerTrustCommandDTO",
+								"description": "The identity of the Loki server trusted in the form, after a connection test: its certificate is added to the\ncertificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted."
+							},
+							"trustedCertificateId": {
+								"type": "string",
+								"nullable": true,
+								"description": "The id of the trusted certificate of the store the certificate of the Loki server is validated against, with the\n`trusted` validation. When omitted (callers predating this setting), the current one is kept.",
+								"example": null
+							},
+							"certificateValidation": {
+								"$ref": "#/components/schemas/ServerCertificateValidation",
+								"description": "How the certificate of an `https://` Loki server is validated: `standard` (the public certification authorities), or\n`trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current one is kept.",
+								"example": "standard"
 							},
 							"address": {
 								"type": "string",

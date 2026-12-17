@@ -143,6 +143,7 @@
       "dist/documentation/**/*",
       "dist/backend/src/service/logger/sqlite-transport.js",
       "dist/backend/src/service/logger/oianalytics-transport.js",
+      "dist/backend/src/service/logger/loki-transport.js",
       "dist/backend/src/service/logger/syslog-transport.js",
       "dist/backend/src/migration/**/*.js",
       "dist/backend/shared/**/*.js",

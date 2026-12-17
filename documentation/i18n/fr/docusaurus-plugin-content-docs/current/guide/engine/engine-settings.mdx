@@ -472,6 +472,19 @@ utilisez une URL `https://`, sauf si OIBus joint Loki par un réseau de confianc
 des journaux, dans ses journaux et sur la page d'accueil (voir
 [Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
 
+Avec une URL `https://`, OIBus valide le certificat du serveur Loki selon la **Validation du certificat serveur** :
+
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
+- **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
+  [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
+
+Un certificat révoqué dans le magasin est refusé quelle que soit la validation. **Tester Loki** n'envoie aucun journal :
+il indique si le serveur Loki est joignable et accepte les identifiants. Lorsque le certificat du serveur Loki n'est pas
+reconnu, le test l'affiche avant d'envoyer quoi que ce soit : après l'avoir comparé au certificat du serveur Loki,
+**faites-lui confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner comme
+certificat approuvé. Tant que son certificat n'est pas valide, aucun journal n'est envoyé au serveur Loki, et l'erreur
+est écrite dans la console d'OIBus avec une indication de lancer ce test.
+
 :::caution
 Les journaux envoyés à Loki sont identifiés par l'**ID OIBus** et le nom. Assurez-vous que le nom est correctement
 défini pour retrouver vos journaux, en particulier si vous avez plusieurs instances OIBus.
