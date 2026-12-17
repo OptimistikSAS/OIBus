@@ -24,6 +24,7 @@ import type { GetUserInfo } from '../../shared/model/common/types';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthMQTTSettings, SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
+import { southConnectionStringWeakensTls } from '../../shared/model/domain/connection-string-tls.model';
 import type {
   CacheContentUpdateCommand,
   CacheSearchParam,
@@ -96,7 +97,7 @@ import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-
 import { selectsNoMQTTClientCertificate } from './utils-mqtt';
 import { getOPCUASecurityWarnings } from './utils-opcua';
 /** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
-const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb'];
+const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb', 'mongodb', 'odbc', 'oledb'];
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
@@ -874,7 +875,9 @@ export default class OIBusService {
    * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
    * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
    * security mode None, a deprecated security policy or no certificate to present, a connector sending its credentials
-   * without TLS, an MQTT connector authenticating with a certificate it does not select. Only the settings
+   * without TLS, an MQTT connector authenticating with a certificate it does not select, a MongoDB, ODBC or OLE DB
+   * connector whose connection string turns off the validation of the certificate of the server or the encryption. Only
+   * the settings
    * of the types checked are read, not the items, and a connector deleted meanwhile has no warning.
    */
   private toConnectorSecurityWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
@@ -883,7 +886,7 @@ export default class OIBusService {
       connector: SecurityWarningConnectorDTO,
       type: string,
       getSettings: () => object | null | undefined,
-      sendsCredentialsInClear: (type: string, settings: object) => boolean
+      kind: 'south' | 'north'
     ) => {
       if (!SECURITY_CHECKED_TYPES.includes(type)) {
         return;
@@ -893,24 +896,29 @@ export default class OIBusService {
         return;
       }
       const found: Array<SecurityWarning> = type === 'opcua' ? getOPCUASecurityWarnings(settings as SouthOPCUASettings) : [];
-      if (sendsCredentialsInClear(type, settings)) {
+      if (
+        kind === 'south'
+          ? southSendsCredentialsInClear(type, settings as SouthSettings)
+          : northSendsCredentialsInClear(type, settings as NorthSettings)
+      ) {
         found.push('clear-text-credentials');
       }
       if (type === 'mqtt' && selectsNoMQTTClientCertificate(settings as SouthMQTTSettings)) {
         found.push('client-certificate-missing');
       }
+      if (kind === 'south' && southConnectionStringWeakensTls(type, settings as SouthSettings).length) {
+        found.push('connection-string-weakens-tls');
+      }
       for (const warning of found) {
         warnings.push({ warning, certificateId: null, certificateName: null, connector });
       }
     };
-    const south = (type: string, settings: object) => southSendsCredentialsInClear(type, settings as SouthSettings);
-    const north = (type: string, settings: object) => northSendsCredentialsInClear(type, settings as NorthSettings);
     for (const connector of this.southService.list().filter(connector => connector.enabled)) {
       add(
         { type: 'south', id: connector.id, name: connector.name, side: null },
         connector.type,
         () => this.southService.findSettings(connector.id),
-        south
+        'south'
       );
     }
     for (const connector of this.northService.list().filter(connector => connector.enabled)) {
@@ -918,15 +926,15 @@ export default class OIBusService {
         { type: 'north', id: connector.id, name: connector.name, side: null },
         connector.type,
         () => this.northService.findSettings(connector.id),
-        north
+        'north'
       );
     }
     for (const historyQuery of this.historyQueryService.list().filter(historyQuery => historyQuery.status === 'RUNNING')) {
       const connector = { type: 'history-query', id: historyQuery.id, name: historyQuery.name } as const;
       let settings: ReturnType<HistoryQueryService['findSettings']> | undefined;
       const find = () => (settings === undefined ? (settings = this.historyQueryService.findSettings(historyQuery.id)) : settings);
-      add({ ...connector, side: 'south' }, historyQuery.southType, () => find()?.southSettings, south);
-      add({ ...connector, side: 'north' }, historyQuery.northType, () => find()?.northSettings, north);
+      add({ ...connector, side: 'south' }, historyQuery.southType, () => find()?.southSettings, 'south');
+      add({ ...connector, side: 'north' }, historyQuery.northType, () => find()?.northSettings, 'north');
     }
     return warnings;
   }

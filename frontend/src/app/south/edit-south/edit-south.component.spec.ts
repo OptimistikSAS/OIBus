@@ -1292,6 +1292,46 @@ describe('EditSouthComponent', () => {
       expect(manageWorkflowsModal.prepareForInMemory.mock.lastCall![1]).toBe('create');
     });
   });
+  describe('connection string weakening TLS', () => {
+    /** An ODBC connector: its connection string can turn off the validation of the certificate of the server */
+    const odbcManifest: SouthConnectorManifest = {
+      ...manifest,
+      id: 'odbc',
+      settings: {
+        ...manifest.settings,
+        attributes: [
+          {
+            ...manifest.items.rootAttribute.attributes[0],
+            key: 'connectionString',
+            translationKey: 'configuration.oibus.manifest.south.odbc.connection-string',
+            validators: []
+          }
+        ]
+      }
+    };
+
+    beforeEach(() => southConnectorService.getSouthManifest.mockReturnValue(of(odbcManifest)));
+
+    test('should warn while the connection string turns off the validation of the certificate or the encryption', async () => {
+      const tester = await createTester('edit', 'settings');
+      const connectionString = tester.root.getByRole('textbox', { name: 'Connection string' });
+      const hint = tester.root.getByCss('.connection-string-weakens-tls-hint');
+
+      await connectionString.fill('Driver={ODBC Driver 18 for SQL Server};Server=sql;Encrypt=no;TrustServerCertificate=yes');
+      await expect
+        .element(hint)
+        .toHaveTextContent(
+          'This connection string turns off the validation of the certificate of the server, or the encryption (Encrypt=no, ' +
+            'TrustServerCertificate=yes): another machine could impersonate the server, or read the credentials and the data on ' +
+            'the network. Remove these options and trust the certificate of the server on the host of OIBus, unless OIBus ' +
+            'reaches the server through a trusted network.'
+        );
+
+      await connectionString.fill('Driver={ODBC Driver 18 for SQL Server};Server=sql;Encrypt=strict');
+      await expect.element(hint).not.toBeInTheDocument();
+    });
+  });
+
   describe('server identity', () => {
     const identity = testData.serverTrust.identities.x509;
     const url = 'opc.tcp://server:4840';

@@ -29,6 +29,13 @@ Connect to ODBC data sources through an ODBC driver installed on the OIBus machi
 Each query running in parallel opens its own connection to the database and adds to the load of the source. The ODBC driver calls run on the Node.js thread pool (4 threads by default, shared with file access): a value above `4` does not speed them up.
 :::
 
+:::caution TLS options
+The driver validates the certificate of the server with its own trust store, not with the certificate store of OIBus.
+Options such as `TrustServerCertificate=yes`, `Encrypt=no` or `SSLMode=disable` turn off this validation, or the
+encryption: OIBus warns while the connection string contains one of them, without refusing it (see
+[connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
+:::
+
 ### Connection String Examples {#connection-string-examples}
 
 **Windows**:

@@ -275,7 +275,7 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 
 只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 或其某个连接器在没有 TLS 的情况下
 发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接或出示每次启动 OIBus 都会改变的证书，或某个 MQTT 连接器缺少其用于身份验证的证书，
-OIBus 就会发出警告：
+或某个连接器的连接字符串关闭了其服务器证书验证或加密，OIBus 就会发出警告：
 
 | 警告                                 | 原因                                                                                                                                                                    | 解决方法                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -290,11 +290,12 @@ OIBus 就会发出警告：
 | OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）                                                                                               | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
 | OPC UA 连接器未选择证书              | 在安全模式 Sign 或 Sign and encrypt 下，它未选择要出示的证书（例如，其配置在导入时不含私钥）：它出示的是每次启动 OIBus 时生成的证书，因此每次重启后服务器都会拒绝 OIBus | [选择其证书](../south-connectors/opcua.mdx#communication-certificate)             |
 | MQTT 连接器未选择客户端证书          | 它使用证书进行身份验证，但未在证书存储中选择任何证书（例如，其配置在导入时不含私钥）：它无法连接                                                                        | [选择其客户端证书](../south-connectors/mqtt.mdx#certificate-authentication)       |
+| 连接字符串削弱 TLS                   | MongoDB、ODBC 或 OLE DB 连接器的连接字符串关闭了服务器证书验证或加密                                                                                                    | [删除这些选项](#connection-strings-weakening-tls)                                 |
 
 OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将日志导出到 Loki 时，或连接器连接时记录每条警告，主页的
 **需要处理**列表也会显示该警告，并附有指向设置和解决方法的链接。关于连接器的警告针对已启用的南向和北向连接器以及正在运行的
 历史查询显示。注册表单和日志设置在以 `http://` URL 和凭据编辑时也会发出警告。连接器或历史查询的页面会显示其警告，其表单在设置于没有 TLS
-的情况下发送凭据时也会发出警告。
+的情况下发送凭据时，或其连接字符串削弱 TLS 时，也会发出警告。
 
 对于以明文发送的凭据，OIBus 只发出警告并接受这些设置：OIAnalytics、Loki 或连接器的服务器可能通过受信任的网络访问，或通过
 加密连接的代理或隧道访问。
@@ -317,6 +318,32 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 | [Azure Blob 北向](../north-connectors/azure-blob.md)                                 | 在 `http://` 自定义 URL 上使用 SAS 令牌                      | 使用 `https://` 自定义 URL      |
 
 连接器每次连接时都会记录该警告。
+
+### 削弱 TLS 的连接字符串 {#connection-strings-weakening-tls}
+
+[MongoDB](../south-connectors/mongodb.mdx)、[ODBC](../south-connectors/odbc.mdx) 和 [OLE DB](../south-connectors/oledb.mdx)
+南向连接器将其连接字符串原样传给驱动程序：由驱动程序建立 TLS，并使用其自身的信任存储（而不是 OIBus 的证书存储）验证服务器的证书。
+只要连接字符串包含以下选项之一，OIBus 就会发出警告，无论键（对于 ODBC 和 OLE DB，还包括其中的空格、连字符和下划线）和值的大小写如何：
+
+| 连接器和数据库                                          | 选项                                                                                                 | 影响                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| MongoDB                                                 | `tlsAllowInvalidCertificates=true`、`tlsInsecure=true`                                               | 不验证服务器的证书                         |
+| MongoDB                                                 | `tlsAllowInvalidHostnames=true`                                                                      | 不根据证书检查服务器名称                   |
+| MongoDB                                                 | `tls=false`、`ssl=false`                                                                             | 不使用 TLS，即使使用 `mongodb+srv://`      |
+| ODBC、OLE DB：SQL Server                                | `TrustServerCertificate=yes`（或 `true`、`1`）、`Trust Server Certificate=True`                      | 不验证服务器的证书                         |
+| ODBC、OLE DB：SQL Server                                | `Encrypt=no`（或 `false`、`optional`、`0`）、`Use Encryption for Data=Optional`（或 `False`）        | 不加密，除非服务器要求加密                 |
+| ODBC、OLE DB：PostgreSQL、MySQL                         | `SSLMode=disable`、`allow` 或 `prefer`（`sslmode`、`SSL Mode`、`SSL-MODE`；`DISABLED`、`PREFERRED`） | 不使用 TLS，或仅在服务器提供时使用且不验证 |
+| ODBC：Simba 驱动程序（Databricks、Spark、Hive、Impala） | `AllowSelfSignedServerCert=1`、`AllowHostNameCNMismatch=1`、`CAIssuedCertNamesMismatch=1`            | 接受自签名证书，或不检查服务器名称         |
+| ODBC：Snowflake                                         | `insecure_mode=true`                                                                                 | 不检查服务器证书的吊销状态                 |
+| ODBC、OLE DB：Oracle                                    | Easy Connect 字符串或连接描述符中的 `SSL_SERVER_DN_MATCH=no`（或 `false`、`off`）                    | 不根据证书检查服务器名称                   |
+
+请删除这些选项，改为让驱动程序信任服务器的证书：将其证书颁发机构的证书安装到驱动程序读取的信任存储中（SQL Server 驱动程序使用
+系统证书存储，在 Windows 上即 Windows 证书存储，MongoDB 使用 `tlsCAFile`，PostgreSQL 使用 `sslrootcert` 并设置 `sslmode=verify-full`……）。OIBus 只发出警告并接受
+这些选项，因为某些站点会在受信任网络上对内部服务器使用它们。连接器每次连接时都会记录该警告及找到的选项，其表单在编辑连接字符串时也会显示这些选项。
+
+不包含任何这些选项的连接字符串不会被进一步检查：OIBus 不会判断驱动程序是否使用 TLS（不带 `tls=true` 的 `mongodb://` 连接字符串、
+默认不加密的驱动程序），也不会读取以 `DSN=` 指定的数据源的设置。`sslmode=require`（PostgreSQL）同样加密但不验证证书，除非安装了根证书：
+请优先使用 `verify-full`。
 
 ## 服务器身份 {#server-identity}
 

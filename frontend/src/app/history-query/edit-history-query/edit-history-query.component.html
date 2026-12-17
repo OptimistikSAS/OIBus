@@ -165,6 +165,14 @@
               translate="security-warnings.clear-text-credentials-hint"
             ></div>
           }
+          @if (southConnectionStringWeakeningOptions(); as options) {
+            <div
+              class="alert alert-warning py-2 connection-string-weakens-tls-hint"
+              role="status"
+              translate="security-warnings.connection-string-weakens-tls-hint"
+              [translateParams]="{ options }"
+            ></div>
+          }
         </section>
 
         <!-- 4. North settings, with the caching -->

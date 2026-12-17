@@ -49,6 +49,13 @@ Le délai de requête est appliqué par le fournisseur quand il le prend en char
 dure plus longtemps. Il borne aussi les requêtes d'**Explorer**.
 :::
 
+:::caution Options TLS
+Le fournisseur valide le certificat du serveur avec son propre magasin de confiance (le magasin de certificats Windows
+pour les fournisseurs SQL Server), pas avec le magasin de certificats d'OIBus. Des options comme `Trust Server Certificate=True` ou `Use Encryption for Data=Optional`
+désactivent cette validation, ou le chiffrement : OIBus avertit tant que la chaîne de connexion contient l'une d'elles,
+sans la refuser (voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
+:::
+
 ## Explorer les tables {#exploring-tables}
 
 Cliquez sur **Explorer** pour parcourir les tables et les vues de la base de données et les colonnes de chaque table,

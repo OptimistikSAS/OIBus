@@ -95,5 +95,12 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     messageKey: 'security-warnings.client-certificate-missing',
     helpKey: 'security-warnings.help-client-certificate',
     helpPath: 'guide/south-connectors/mqtt#certificate-authentication'
+  },
+  'connection-string-weakens-tls': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.connection-string-weakens-tls',
+    helpKey: 'security-warnings.help-clear-text',
+    helpPath: 'guide/advanced/oibus-security#connection-strings-weakening-tls'
   }
 };

@@ -257,6 +257,7 @@ const models: TsoaRoute.Models = {
             "purpose": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}],"required":true},
             "format": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}]},
             "keyTypes": {"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["rsa"]},{"dataType":"enum","enums":["ec"]}]}},
+            "warnedWhenEmpty": {"dataType":"boolean"},
         },
         "additionalProperties": false,
     },
@@ -11294,7 +11295,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarning": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]},{"dataType":"enum","enums":["opcua-security-none"]},{"dataType":"enum","enums":["opcua-deprecated-policy"]},{"dataType":"enum","enums":["opcua-certificate-missing"]},{"dataType":"enum","enums":["clear-text-credentials"]},{"dataType":"enum","enums":["client-certificate-missing"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]},{"dataType":"enum","enums":["opcua-security-none"]},{"dataType":"enum","enums":["opcua-deprecated-policy"]},{"dataType":"enum","enums":["opcua-certificate-missing"]},{"dataType":"enum","enums":["clear-text-credentials"]},{"dataType":"enum","enums":["client-certificate-missing"]},{"dataType":"enum","enums":["connection-string-weakens-tls"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarningConnectorDTO": {

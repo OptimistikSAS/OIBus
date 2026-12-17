@@ -11,6 +11,7 @@ import type {
   SouthInfluxDBSettings,
   SouthItemSettings,
   SouthMQTTSettings,
+  SouthODBCSettings,
   SouthOPCUASettings,
   SouthSettings
 } from '../../shared/model/connector/south-settings.model';
@@ -1901,6 +1902,52 @@ describe('OIBus Service', () => {
           [
             { warning: 'client-certificate-missing', connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null } },
             { warning: 'client-certificate-missing', connector: { type: 'north', id: north.id, name: north.name, side: null } }
+          ]
+        );
+      });
+
+      it('should warn about the MongoDB, ODBC and OLE DB connectors whose connection string weakens TLS', () => {
+        const odbc: SouthODBCSettings = {
+          connectionString: 'Driver={ODBC Driver 18 for SQL Server};Server=sql;TrustServerCertificate=yes',
+          connectionTimeout: 1000,
+          password: null,
+          maxParallelRun: 1
+        };
+        southService.list.mock.mockImplementation(() => [
+          { ...opcuaSouth, type: 'odbc' as const, enabled: true, itemCount: 0, enabledItemCount: 0 },
+          { ...opcuaSouth, id: 'secure', type: 'odbc' as const, enabled: true, itemCount: 0, enabledItemCount: 0 },
+          { ...opcuaSouth, id: 'mongodb', type: 'mongodb' as const, enabled: true, itemCount: 0, enabledItemCount: 0 }
+        ]);
+        southService.findSettings.mock.mockImplementation(id => {
+          switch (id) {
+            case 'secure':
+              return { ...odbc, connectionString: 'Driver={ODBC Driver 18 for SQL Server};Server=sql;Encrypt=strict' };
+            case 'mongodb':
+              return { connectionString: 'mongodb://host/?tls=true', connectionTimeout: 1000, username: null, password: null };
+            default:
+              return odbc;
+          }
+        });
+        northService.list.mock.mockImplementation(() => []);
+        historyQueryService.list.mock.mockImplementation(() => [
+          { ...historyQuery, status: 'RUNNING' as const, southType: 'oledb' as const, northType: 'console' as const }
+        ]);
+        historyQueryService.findSettings.mock.mockImplementation(() => ({
+          southSettings: { ...odbc, connectionString: 'Provider=MSOLEDBSQL;Use Encryption for Data=Optional' },
+          northSettings: { verbose: false }
+        }));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector }) => ({ warning, connector })),
+          [
+            {
+              warning: 'connection-string-weakens-tls',
+              connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null }
+            },
+            {
+              warning: 'connection-string-weakens-tls',
+              connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'south' }
+            }
           ]
         );
       });

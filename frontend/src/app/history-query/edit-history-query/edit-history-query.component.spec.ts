@@ -275,6 +275,43 @@ describe('EditHistoryQueryComponent', () => {
       expect(southConnectorService.getSouthManifest).toHaveBeenCalledWith(savedQuery.southType);
     });
 
+    test('should warn while the South connection string turns off the validation of the certificate or the encryption', async () => {
+      const southManifest = testData.south.manifest;
+      southConnectorService.getSouthManifest.mockReturnValue(
+        of<SouthConnectorManifest>({
+          ...southManifest,
+          id: 'mongodb',
+          settings: {
+            ...southManifest.settings,
+            attributes: [
+              {
+                ...southManifest.items.rootAttribute.attributes[0],
+                key: 'connectionString',
+                translationKey: 'configuration.oibus.manifest.south.mongodb.connection-string',
+                validators: []
+              }
+            ]
+          }
+        })
+      );
+      const tester = await createTester('south');
+      const connectionString = tester.root.getByRole('textbox', { name: 'Connection string' });
+      const hint = tester.root.getByCss('.connection-string-weakens-tls-hint');
+
+      await connectionString.fill('mongodb://host/?tls=true&tlsAllowInvalidCertificates=true');
+      await expect
+        .element(hint)
+        .toHaveTextContent(
+          'This connection string turns off the validation of the certificate of the server, or the encryption ' +
+            '(tlsAllowInvalidCertificates=true): another machine could impersonate the server, or read the credentials and the ' +
+            'data on the network. Remove these options and trust the certificate of the server on the host of OIBus, unless ' +
+            'OIBus reaches the server through a trusted network.'
+        );
+
+      await connectionString.fill('mongodb://host/?tls=true');
+      await expect.element(hint).not.toBeInTheDocument();
+    });
+
     test.each([true, false])('should update the history query, with reset cache %s', async resetCache => {
       mockModal(createMock(ResetCacheHistoryQueryModalComponent), resetCache);
       const tester = await createTester();
