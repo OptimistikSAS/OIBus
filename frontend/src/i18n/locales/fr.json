@@ -127,8 +127,7 @@
               "cert": "Certificat",
               "username": "Nom d'utilisateur",
               "password": "Mot de passe",
-              "cert-file-path": "Chemin du fichier de certificat",
-              "key-file-path": "Chemin du fichier de clé"
+              "certificate-id": "Certificat client"
             },
             "certificate-validation": {
               "title": "Validation du certificat serveur",
@@ -786,8 +785,7 @@
               "cert": "Certificat",
               "username": "Nom d'utilisateur",
               "password": "Mot de passe",
-              "cert-file-path": "Chemin du fichier de certificat",
-              "key-file-path": "Chemin du fichier de clé"
+              "certificate-id": "Certificat client"
             },
             "certificate-validation": {
               "title": "Validation du certificat serveur",
@@ -4128,6 +4126,7 @@
     "opcua-deprecated-policy": "utilise une politique de sécurité OPC UA obsolète (Basic256 ou Basic128-RSA15 : SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256 ou une plus récente si le serveur en propose une",
     "clear-text-credentials": "envoie ses identifiants sans TLS, donc ils circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://), sauf si le réseau est de confiance",
     "clear-text-credentials-hint": "Avec cette URL, les identifiants circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://, ou le protocole https), sauf si OIBus joint le serveur par un réseau de confiance.",
+    "client-certificate-missing": "s'authentifie par certificat mais n'en sélectionne aucun dans le magasin de certificats, et ne peut donc pas se connecter : sélectionnez le certificat qu'il présente au broker dans ses paramètres d'authentification",
     "this-connector": "Ce connecteur",
     "this-south": "Son connecteur South",
     "this-north": "Son connecteur North",
@@ -4135,6 +4134,7 @@
     "help-self-signed": "Comment le remplacer",
     "help-clear-text": "Comment corriger",
     "help-opcua": "Comment la sécuriser",
+    "help-client-certificate": "Comment le sélectionner",
     "ignore": "Ignorer",
     "ignored": "L'avertissement vous est masqué, sous « Avertissements de sécurité ignorés »",
     "ignored-title": "Avertissements de sécurité ignorés ({{ count }})",

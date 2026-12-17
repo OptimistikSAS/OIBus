@@ -109,6 +109,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   magasin de certificats, sélectionné dans chacun d'eux, au lieu d'un certificat généré dans le dossier de données
   (celui utilisé jusqu'ici est importé dans le magasin lors de la mise à niveau, pour que les serveurs continuent de faire
   confiance à OIBus), et authentifient leur utilisateur avec un certificat du magasin également.
+- Les [**connecteurs MQTT**](./south-connectors/mqtt.mdx#certificate-authentication) qui s'authentifient par
+  certificat présentent un certificat du magasin de certificats, sa clé privée chiffrée, au lieu de lire le certificat et
+  sa clé depuis des fichiers sur le disque : il se révoque comme tout certificat du magasin, et ses utilisations listent
+  les connecteurs.
 - Un nouveau [**connecteur OPC UA**](./south-connectors/opcua.mdx#security-settings) utilise le mode de sécurité Signer
   et chiffrer avec la politique Basic256-SHA256, au lieu d'Aucun. Avec les modes de sécurité Signer et Signer et
   chiffrer, le certificat qu'OIBus présente au serveur est requis : celui qu'OIBus générait en mémoire changeait à chaque
@@ -275,6 +279,15 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   qui authentifient leur utilisateur par certificat ne le lisent plus depuis des fichiers. Les chemins de ses fichiers
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
   [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
+- **Vérifiez le certificat client de vos connecteurs MQTT** : les connecteurs et requêtes d'historique MQTT qui
+  s'authentifient par certificat ne le lisent plus depuis des fichiers. Lors de la mise à niveau, les fichiers du
+  certificat et de la clé privée sont importés dans le [magasin de certificats](./engine/certificates.md) (au nom du
+  connecteur, avec l'usage authentification client) et sélectionnés dans leur paramètre **Certificat client**, et leurs
+  chemins sont supprimés. Quand un fichier ne peut pas être lu (ou que la clé ne correspond pas au certificat), le
+  connecteur ne sélectionne aucun certificat et ne peut pas se connecter : la mise à niveau l'indique dans les logs et la
+  page d'accueil le liste, jusqu'à ce qu'un certificat soit sélectionné. Les fichiers peuvent être supprimés une fois les
+  connecteurs connectés. Une configuration exportée avant la 4.0 ne contient aucune clé privée : après l'avoir importée,
+  sélectionnez le certificat de ces connecteurs.
 - **Vérifiez la politique de sécurité de vos connecteurs OPC UA** : les politiques de sécurité avec lesquelles OIBus ne
   pouvait pas ouvrir de connexion sécurisée (Basic128, Basic192, Basic192-RSA15, Basic256-RSA15, PubSub AES-128-CTR et
   PubSub AES-256-CTR) sont supprimées. Les connecteurs et requêtes d'historique OPC UA qui en utilisaient une passent à

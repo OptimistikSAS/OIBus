@@ -52,10 +52,14 @@ the settings (see [credentials sent in clear](../advanced/oibus-security.md#cred
 
 #### Certificate Authentication {#certificate-authentication}
 
-| Setting        | Description                         | Example Value       |
-| -------------- | ----------------------------------- | ------------------- |
-| Cert file path | Path to the signed certificate file | `/path/to/cert.pem` |
-| Key file path  | Path to the private key file        | `/path/to/key.pem`  |
+| Setting            | Description                                                                                                                                                                                                                                                                                                         | Example Value |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Client certificate | The certificate OIBus presents to the broker, from the [certificate store](../engine/certificates.md): a certificate with its private key and the **Client authentication** purpose. Import the certificate issued for OIBus with its private key (and its chain) from the selector, or generate a self-signed one. | `MQTT client` |
+
+The certificate and its private key are read from the store at each connection, the key decrypted in memory only: a
+[revoked](../engine/certificates.md#revoking-a-certificate) certificate, or one without the **Client authentication**
+purpose, is refused, and the connector logs why. Use a URL with TLS (`mqtts://`, `tls://` or `wss://`): the broker only
+asks for a client certificate during a TLS handshake.
 
 ### Data Throttling {#data-throttling}
 

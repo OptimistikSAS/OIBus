@@ -337,8 +337,7 @@ export interface SouthMQTTSettingsAuthentication {
   type: SouthMQTTSettingsAuthenticationType;
   username?: string;
   password?: string | null;
-  certFilePath?: string;
-  keyFilePath?: string;
+  certificateId?: string;
 }
 
 export interface SouthMSSQLSettingsConnectionSettings {

@@ -80,5 +80,13 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     messageKey: 'security-warnings.clear-text-credentials',
     helpKey: 'security-warnings.help-clear-text',
     helpPath: 'guide/advanced/oibus-security#credentials-sent-in-clear'
+  },
+  // the authentication settings of the North MQTT connector are those of the South one, which the doc details
+  'client-certificate-missing': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.client-certificate-missing',
+    helpKey: 'security-warnings.help-client-certificate',
+    helpPath: 'guide/south-connectors/mqtt#certificate-authentication'
   }
 };

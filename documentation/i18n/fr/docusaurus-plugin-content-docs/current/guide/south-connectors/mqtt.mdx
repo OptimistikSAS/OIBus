@@ -52,10 +52,14 @@ sans refuser les paramètres (voir [identifiants envoyés en clair](../advanced/
 
 #### Authentification par certificat {#certificate-authentication}
 
-| Paramètre                       | Description                                   | Exemple de valeur   |
-| ------------------------------- | --------------------------------------------- | ------------------- |
-| Chemin du fichier de certificat | Chemin d'accès au fichier de certificat signé | `/path/to/cert.pem` |
-| Chemin du fichier de clé        | Chemin d'accès au fichier de clé privée       | `/path/to/key.pem`  |
+| Paramètre         | Description                                                                                                                                                                                                                                                                                                                 | Exemple de valeur |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Certificat client | Le certificat qu'OIBus présente au broker, choisi dans le [magasin de certificats](../engine/certificates.md) : un certificat avec sa clé privée et l'usage **Authentification client**. Importez le certificat émis pour OIBus avec sa clé privée (et sa chaîne) depuis le sélecteur, ou générez un certificat auto-signé. | `Client MQTT`     |
+
+Le certificat et sa clé privée sont lus dans le magasin à chaque connexion, la clé n'étant déchiffrée qu'en mémoire : un
+certificat [révoqué](../engine/certificates.md#revoking-a-certificate), ou sans l'usage **Authentification client**, est
+refusé, et le connecteur indique pourquoi dans ses logs. Utilisez une URL avec TLS (`mqtts://`, `tls://` ou `wss://`) : le
+broker ne demande un certificat client que pendant une négociation TLS.
 
 ### Limitation des données {#data-throttling}
 
