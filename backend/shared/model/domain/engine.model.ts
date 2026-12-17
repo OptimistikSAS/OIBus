@@ -297,6 +297,31 @@ export const SYSLOG_PROTOCOLS = ['udp4', 'tcp', 'tls'] as const;
 export type SyslogProtocol = (typeof SYSLOG_PROTOCOLS)[number];
 
 /**
+ * The certification authorities the standard validation of the certificate of a server trusts (see
+ * `ServerCertificateValidation`): `bundled`, the ones bundled with Node.js (the list of Mozilla), or `bundled-and-system`,
+ * these and the ones the operating system trusts (an internal certification authority deployed on the machine, for example).
+ * The trusted certificate validation never uses them, and a certificate revoked in the store is refused whatever its
+ * certification authority.
+ */
+export const STANDARD_CERTIFICATE_AUTHORITIES = ['bundled', 'bundled-and-system'] as const;
+/**
+ * The certification authorities the standard validation of the certificate of a server trusts.
+ * @example "bundled-and-system"
+ */
+export type StandardCertificateAuthorities = (typeof STANDARD_CERTIFICATE_AUTHORITIES)[number];
+
+/**
+ * Where the certification authorities of the operating system are read: the Windows certificate store, the macOS keychains,
+ * or the certificate file and directory of OpenSSL (Linux)
+ */
+export const SYSTEM_CERTIFICATE_STORES = ['windows', 'macos', 'openssl'] as const;
+/**
+ * Where the certification authorities of the operating system are read.
+ * @example "windows"
+ */
+export type SystemCertificateStore = (typeof SYSTEM_CERTIFICATE_STORES)[number];
+
+/**
  * The permissions granted to OIAnalytics, each one allowing a set of remote commands with the same risk.
  */
 export const COMMAND_PERMISSIONS = [

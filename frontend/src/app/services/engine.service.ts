@@ -19,6 +19,7 @@ import {
 import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
 import {
+  CertificateAuthoritiesDTO,
   DataFlowLinkDTO,
   EngineMemoryDumpDTO,
   HomeMetrics,
@@ -145,6 +146,13 @@ export class EngineService {
    * Get the security warnings of the engine, each telling whether the current user ignores it. Read in the background, so
    * only an expired session is notified
    */
+  /** The certification authorities the standard validation of the certificate of a server trusts */
+  getCertificateAuthorities(): Observable<CertificateAuthoritiesDTO> {
+    return this.http.get<CertificateAuthoritiesDTO>(`/internal/api/engine/certificate-authorities`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
+  }
+
   getSecurityWarnings(): Observable<Array<SecurityWarningDTO>> {
     return this.http.get<Array<SecurityWarningDTO>>(`/internal/api/engine/security-warnings`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)

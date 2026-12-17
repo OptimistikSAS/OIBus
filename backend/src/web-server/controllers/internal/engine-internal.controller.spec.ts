@@ -80,6 +80,22 @@ describe('EngineInternalController', () => {
     assert.deepStrictEqual(oIBusService.getSecurityWarnings.mock.calls[0].arguments, [mockRequest.user!.id]);
   });
 
+  it('should return the certification authorities of the standard validation', () => {
+    const authorities = {
+      standardCertificateAuthorities: 'bundled-and-system' as const,
+      bundled: 118,
+      extra: 0,
+      system: 12,
+      systemNotBundled: 2,
+      systemStore: 'macos' as const,
+      systemLocations: [],
+      error: null
+    };
+    oIBusService.getCertificateAuthorities.mock.mockImplementation(() => authorities);
+
+    assert.deepStrictEqual(controller.getCertificateAuthorities(mockRequest as CustomExpressRequest), authorities);
+  });
+
   it('should ignore a security warning for the user, and show it again', () => {
     const command = { warning: 'web-server-self-signed' as const, certificateId: 'certificateId' };
 

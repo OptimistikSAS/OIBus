@@ -2344,6 +2344,17 @@
       "title": "常规设置",
       "name": "名称",
       "description": "描述",
+      "certificate-validation": "证书验证",
+      "standard-certificate-authorities": "标准验证信任",
+      "standard-certificate-authorities-hint": "服务器证书的标准验证（TLS 连接器、向 OIAnalytics 注册、日志导出）信任这些证书颁发机构。操作系统的证书颁发机构包括部署在本机上的内部证书颁发机构（Windows 证书存储、macOS 钥匙串、Linux 上的 /etc/ssl/certs）。在证书存储中吊销的证书始终被拒绝。无需重启即可生效：验证其服务器的连接器会重新连接。添加到操作系统的证书颁发机构在 OIBus 下次启动时读取。",
+      "bundled-authorities": "Node.js 的 {{ bundled }} 个证书颁发机构",
+      "bundled-and-system-authorities": "Node.js 的 {{ bundled }} 个证书颁发机构，以及{{ store }}的 {{ system }} 个（其中 {{ notBundled }} 个不在 Node.js 中）",
+      "system-authorities-error": "仅 Node.js 的 {{ bundled }} 个证书颁发机构：无法读取操作系统的证书颁发机构（{{ error }}）",
+      "system-stores": {
+        "windows": "Windows 证书存储",
+        "macos": "macOS 钥匙串",
+        "openssl": "OpenSSL 证书文件和目录"
+      },
       "port": "端口",
       "console": "控制台：{{ level }}",
       "file": "文件：{{ level }}",
@@ -3251,6 +3262,10 @@
       "write:certificates": "证书",
       "write:registration": "OIAnalytics 注册",
       "push:content": "推送内容"
+    },
+    "standard-certificate-authorities": {
+      "bundled": "Node.js 的证书颁发机构",
+      "bundled-and-system": "Node.js 和操作系统的证书颁发机构"
     }
   },
   "history-query": {

@@ -123,6 +123,13 @@ présente son propre certificat (HTTPS, OPC UA), et il ne peut être ni régén�
 Le certificat que présente un serveur peut aussi être approuvé en testant la connexion d'un connecteur : voir
 [Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
+Une autorité de certification interne à laquelle le système d'exploitation fait déjà confiance (déployée par stratégie
+de groupe sous Windows, dans un trousseau macOS, ou dans `/etc/ssl/certs` sous Linux) n'a pas besoin d'être importée :
+avec le [paramètre du moteur](./engine-settings.mdx#standard-certificate-validation) **Autorités de confiance de la
+validation standard** réglé sur les autorités de certification de Node.js et du système d'exploitation, les connecteurs
+gardent la validation **Standard**. Importez-la pour lui faire confiance sur cet OIBus seulement, quelle que soit la
+machine, ou pour valider un connecteur avec elle seule.
+
 ### Ajouter une clé d'hôte SSH {#adding-an-ssh-host-key}
 
 Les connecteurs SFTP approuvent la clé d'hôte de leur serveur, elle aussi une entrée du magasin. Collez la clé d'hôte du

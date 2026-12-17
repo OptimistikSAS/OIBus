@@ -5,11 +5,12 @@ import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 import socketTransport from 'pino-socket';
 
-import type { CryptoSettings, SyslogProtocol } from '../../../shared/model/domain/engine.model';
+import type { CryptoSettings, StandardCertificateAuthorities, SyslogProtocol } from '../../../shared/model/domain/engine.model';
 import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import { encryptionService } from '../encryption.service';
+import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
 import { getTrustedCertificate, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust, type TrustStore } from '../utils-tls';
 import { toConfigClientCertificates, toConfigTrustStore } from './config-trust-store';
 import { createSyslogFormatter, type SyslogClientCertificate, SyslogTlsSender, toSyslogAddress, toSyslogField } from './syslog-connection';
@@ -30,6 +31,11 @@ export interface SyslogTransportOptions {
   clientCertificateId?: string | null;
   /** With a client certificate: decrypts its private key */
   cryptoSettings?: CryptoSettings;
+  /**
+   * The certification authorities the standard validation trusts in the thread of the log transports, which has its own list
+   * (see `applyStandardCertificateAuthorities`): the ones of Node.js when omitted
+   */
+  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 
 /**
@@ -167,6 +173,7 @@ class SyslogTransport {
 }
 
 const createTransport = async (opts: SyslogTransportOptions) => {
+  applyStandardCertificateAuthorities(opts.standardCertificateAuthorities ?? 'bundled');
   const transport = new SyslogTransport(opts);
   await transport.connect();
   return build(
