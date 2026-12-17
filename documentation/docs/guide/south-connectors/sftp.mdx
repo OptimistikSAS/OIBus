@@ -49,6 +49,30 @@ identity** adds it to the store and selects it. When the server later presents a
 connector shows it, with **Review and trust**. A [revoked](../engine/certificates.md#revoking-a-certificate) host key is
 never trusted. See [Server Identity](../advanced/oibus-security.md#server-identity).
 
+### SSH Algorithms {#ssh-algorithms}
+
+OIBus only negotiates the SSH connection with these algorithms, the first one the server also offers being used:
+
+| Category     | Algorithms, most preferred first                                                                                                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Key exchange | `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521`, `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group16-sha512`, `diffie-hellman-group18-sha512`, `diffie-hellman-group14-sha256` |
+| Host key     | `ssh-ed25519`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `rsa-sha2-512`, `rsa-sha2-256`                                                                                                                                               |
+| Cipher       | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com`, `chacha20-poly1305@openssh.com`, `aes128-ctr`, `aes192-ctr`, `aes256-ctr`                                                                                                                                    |
+| MAC          | `hmac-sha2-256-etm@openssh.com`, `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256`, `hmac-sha2-512`                                                                                                                                                               |
+
+The algorithms based on SHA-1 (the `ssh-rsa` signature, `hmac-sha1`, `hmac-sha1-etm@openssh.com`,
+`diffie-hellman-group1-sha1`, `diffie-hellman-group14-sha1`, `diffie-hellman-group-exchange-sha1`), DSA keys
+(`ssh-dss`) and the CBC ciphers are refused. An RSA host key or private key works, signed with `rsa-sha2-512` or
+`rsa-sha2-256`. The server must accept these signatures for an RSA private key (OpenSSH does since version 7.2):
+otherwise, OIBus refuses to authenticate rather than sign with SHA-1. An Ed25519 or ECDSA private key avoids this.
+
+When the server offers none of the algorithms of a category, the connection fails with an error naming the algorithms
+the server offers and those OIBus accepts, for example
+`No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`. Enable one
+of the algorithms OIBus accepts on the server (with OpenSSH: `HostKeyAlgorithms`, `KexAlgorithms`, `Ciphers`, `MACs`
+and `PubkeyAcceptedAlgorithms` in `sshd_config`), or add an Ed25519 or ECDSA host key: OIBus has no setting to accept
+the algorithms based on SHA-1.
+
 ## File Retrieval Settings {#file-retrieval-settings}
 
 | Setting                  | Description                                                                                                                                                             | Example Value         |

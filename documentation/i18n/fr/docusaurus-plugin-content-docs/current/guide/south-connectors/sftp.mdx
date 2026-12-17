@@ -51,6 +51,31 @@ une autre clé d'hôte, la page du connecteur l'affiche, avec **Vérifier et app
 [révoquée](../engine/certificates.md#revoking-a-certificate) n'est jamais approuvée. Voir
 [Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
+### Algorithmes SSH {#ssh-algorithms}
+
+OIBus ne négocie la connexion SSH qu'avec ces algorithmes, le premier que le serveur propose aussi étant utilisé :
+
+| Catégorie       | Algorithmes, du préféré au moins préféré                                                                                                                                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Échange de clés | `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521`, `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group16-sha512`, `diffie-hellman-group18-sha512`, `diffie-hellman-group14-sha256` |
+| Clé d'hôte      | `ssh-ed25519`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `rsa-sha2-512`, `rsa-sha2-256`                                                                                                                                               |
+| Chiffrement     | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com`, `chacha20-poly1305@openssh.com`, `aes128-ctr`, `aes192-ctr`, `aes256-ctr`                                                                                                                                    |
+| MAC             | `hmac-sha2-256-etm@openssh.com`, `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256`, `hmac-sha2-512`                                                                                                                                                               |
+
+Les algorithmes basés sur SHA-1 (la signature `ssh-rsa`, `hmac-sha1`, `hmac-sha1-etm@openssh.com`,
+`diffie-hellman-group1-sha1`, `diffie-hellman-group14-sha1`, `diffie-hellman-group-exchange-sha1`), les clés DSA
+(`ssh-dss`) et les chiffrements CBC sont refusés. Une clé d'hôte ou une clé privée RSA fonctionne, signée avec
+`rsa-sha2-512` ou `rsa-sha2-256`. Le serveur doit accepter ces signatures pour une clé privée RSA (OpenSSH le fait
+depuis sa version 7.2) : sinon, OIBus refuse de s'authentifier plutôt que de signer avec SHA-1. Une clé privée Ed25519
+ou ECDSA l'évite.
+
+Quand le serveur ne propose aucun des algorithmes d'une catégorie, la connexion échoue avec une erreur nommant les
+algorithmes que le serveur propose et ceux qu'OIBus accepte, par exemple
+`No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`. Activez sur
+le serveur l'un des algorithmes qu'OIBus accepte (avec OpenSSH : `HostKeyAlgorithms`, `KexAlgorithms`, `Ciphers`,
+`MACs` et `PubkeyAcceptedAlgorithms` dans `sshd_config`), ou ajoutez-lui une clé d'hôte Ed25519 ou ECDSA : OIBus n'a
+aucun paramètre pour accepter les algorithmes basés sur SHA-1.
+
 ## Paramètres de récupération des fichiers {#file-retrieval-settings}
 
 | Paramètre                         | Description                                                                                                                                                                                                                | Exemple de valeur     |

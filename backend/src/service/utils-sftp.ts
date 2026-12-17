@@ -1,3 +1,6 @@
+import type { Algorithms, ParsedKey, PublicKeyAuthMethod } from 'ssh2';
+import { utils as ssh2Utils } from 'ssh2';
+import type { SftpConnectConfig } from 'ssh2-sftp-client';
 import sftpClient from 'ssh2-sftp-client';
 
 import type {
@@ -15,6 +18,120 @@ import {
   toSshHostKeyServerIdentity,
   toTrustedServerIdentity
 } from './utils-server-identity';
+
+/**
+ * The algorithms the SSH connections of OIBus offer, most preferred first: those of ssh2 without the ones based on SHA-1
+ * (the `ssh-rsa` signature, `hmac-sha1`, the `diffie-hellman-*-sha1` key exchanges) or on CBC ciphers. An RSA host key
+ * still works, signed with `rsa-sha2-512` or `rsa-sha2-256`: only its SHA-1 signature (`ssh-rsa`) is refused.
+ */
+export const SSH_ALGORITHMS = {
+  kex: [
+    'curve25519-sha256',
+    'curve25519-sha256@libssh.org',
+    'ecdh-sha2-nistp256',
+    'ecdh-sha2-nistp384',
+    'ecdh-sha2-nistp521',
+    'diffie-hellman-group-exchange-sha256',
+    'diffie-hellman-group16-sha512',
+    'diffie-hellman-group18-sha512',
+    'diffie-hellman-group14-sha256'
+  ],
+  serverHostKey: ['ssh-ed25519', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521', 'rsa-sha2-512', 'rsa-sha2-256'],
+  cipher: ['aes128-gcm@openssh.com', 'aes256-gcm@openssh.com', 'chacha20-poly1305@openssh.com', 'aes128-ctr', 'aes192-ctr', 'aes256-ctr'],
+  hmac: ['hmac-sha2-256-etm@openssh.com', 'hmac-sha2-512-etm@openssh.com', 'hmac-sha2-256', 'hmac-sha2-512']
+} satisfies Algorithms;
+
+type SshAlgorithmCategory = keyof typeof SSH_ALGORITHMS;
+
+/** What ssh2 reports when no algorithm of a category is common to both sides, and how to name that category */
+const HANDSHAKE_FAILURES: Array<{ failure: RegExp; category: SshAlgorithmCategory; name: string }> = [
+  { failure: /no matching key exchange algorithm/, category: 'kex', name: 'key exchange' },
+  { failure: /no matching host key format/, category: 'serverHostKey', name: 'host key' },
+  { failure: /no matching (C->S|S->C) cipher/, category: 'cipher', name: 'cipher' },
+  { failure: /no matching (C->S|S->C) MAC/, category: 'hmac', name: 'MAC' }
+];
+
+/** The lines where ssh2 logs, in its `debug` callback, the algorithms the server offers */
+const REMOTE_OFFER: Record<string, SshAlgorithmCategory> = {
+  'KEX method': 'kex',
+  'Host key format': 'serverHostKey',
+  'C->S cipher': 'cipher',
+  'C->S MAC': 'hmac'
+};
+const REMOTE_OFFER_LINE = /^Handshake: \(remote\) (KEX method|Host key format|C->S cipher|C->S MAC): (.*)$/;
+
+/**
+ * The key of the authentication with a private key, which never signs with SHA-1: ssh2 signs with `ssh-rsa` (RSA with SHA-1)
+ * when the server does not announce `rsa-sha2-256` or `rsa-sha2-512` (`server-sig-algs`), and a DSA key only signs with SHA-1.
+ * The signature refused fails the authentication with this error, before any signature is sent.
+ */
+export const toSha2OnlyKey = (privateKey: string | Buffer, passphrase?: string | Buffer): ParsedKey => {
+  const parsed = ssh2Utils.parseKey(privateKey, passphrase || undefined) as ParsedKey | Array<ParsedKey> | Error;
+  if (parsed instanceof Error) {
+    throw new Error(`Cannot parse the private key: ${parsed.message}`);
+  }
+  // A file in the OpenSSH format may hold several keys: ssh2 uses the first one
+  const key = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (key.type === 'ssh-dss') {
+    throw new Error('DSA private keys (ssh-dss) sign with SHA-1, which OIBus refuses: use an Ed25519, ECDSA or RSA key');
+  }
+  const sign = key.sign.bind(key) as (data: Buffer | string, algo?: string) => Buffer | Error;
+  return Object.assign(key, {
+    sign: (data: Buffer | string, algo?: string): Buffer | Error =>
+      algo === 'sha1'
+        ? new Error(
+            'the SSH server does not accept the RSA client key with SHA-2 (rsa-sha2-256 or rsa-sha2-512), and OIBus refuses to sign with SHA-1 (ssh-rsa): ' +
+              'use an Ed25519 or ECDSA key, or let the server accept rsa-sha2-256 or rsa-sha2-512'
+          )
+        : sign(data, algo)
+  });
+};
+
+/**
+ * Open the SFTP connection of the client with the algorithms of OIBus (see `SSH_ALGORITHMS`), and a private key which never
+ * signs with SHA-1 (see `toSha2OnlyKey`). When the server offers no algorithm OIBus accepts in a category, the error names
+ * what the server offers and what OIBus accepts.
+ */
+export const connectSftp = async (client: sftpClient, options: SftpConnectConfig): Promise<void> => {
+  const offer: Partial<Record<SshAlgorithmCategory, Array<string>>> = {};
+  const { privateKey, passphrase, ...connectOptions } = options;
+  const config: SftpConnectConfig = {
+    ...connectOptions,
+    algorithms: SSH_ALGORITHMS,
+    // ssh2 logs the algorithms the server offers only here: the error of a failed negotiation does not name them
+    debug: (message: string) => {
+      const line = REMOTE_OFFER_LINE.exec(message);
+      if (line) {
+        // the pseudo-algorithms of the extensions (ext-info-s, kex-strict-s-v00@openssh.com) are not offers
+        offer[REMOTE_OFFER[line[1]]] = line[2].split(',').filter(name => name && !/^(ext-info-|kex-strict-)/.test(name));
+      }
+    }
+  };
+  if (privateKey) {
+    const publicKey: PublicKeyAuthMethod = { type: 'publickey', username: options.username!, key: toSha2OnlyKey(privateKey, passphrase) };
+    config.authHandler = [publicKey];
+  }
+  try {
+    await client.connect(config);
+  } catch (error: unknown) {
+    throw explainHandshakeError(error, offer);
+  }
+};
+
+/** The error of a failed connection, which names what the server offers when no algorithm of a category is common */
+const explainHandshakeError = (error: unknown, offer: Partial<Record<SshAlgorithmCategory, Array<string>>>): unknown => {
+  const message = error instanceof Error ? error.message : String(error);
+  const failure = HANDSHAKE_FAILURES.find(({ failure }) => failure.test(message));
+  if (!failure) {
+    return error;
+  }
+  const offered = offer[failure.category];
+  return new Error(
+    `No SSH ${failure.name} algorithm in common with the server: it offers ${offered?.length ? offered.join(', ') : 'none OIBus could read'}, ` +
+      `OIBus accepts ${SSH_ALGORITHMS[failure.category].join(', ')}. OIBus refuses the algorithms based on SHA-1: ` +
+      `let the server offer one of those it accepts (${message})`
+  );
+};
 
 /**
  * The `hostVerifier` of an SSH connection: whether the connection goes on with the server presenting this host key, the
@@ -104,7 +221,7 @@ export const retrieveSshServerIdentity = async (host: string, port: number, user
   let identity: ServerIdentity | null = null;
   const client = new sftpClient();
   try {
-    await client.connect({
+    await connectSftp(client, {
       host,
       port,
       username,

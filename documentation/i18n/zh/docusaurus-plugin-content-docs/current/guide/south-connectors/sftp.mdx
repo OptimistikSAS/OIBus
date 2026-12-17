@@ -47,6 +47,27 @@ OIBus 会检查 SFTP 服务器的主机密钥，并且只连接到提供从[证�
 另一个主机密钥时，连接器页面会显示它，并提供**查看并信任**。[已吊销](../engine/certificates.md#revoking-a-certificate)的
 主机密钥永远不会被信任。参见[服务器身份](../advanced/oibus-security.md#server-identity)。
 
+### SSH 算法 {#ssh-algorithms}
+
+OIBus 只使用以下算法协商 SSH 连接，并采用服务器同样提供的第一个算法：
+
+| 类别     | 算法（按优先顺序）                                                                                                                                                                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 密钥交换 | `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521`, `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group16-sha512`, `diffie-hellman-group18-sha512`, `diffie-hellman-group14-sha256` |
+| 主机密钥 | `ssh-ed25519`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `rsa-sha2-512`, `rsa-sha2-256`                                                                                                                                               |
+| 加密算法 | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com`, `chacha20-poly1305@openssh.com`, `aes128-ctr`, `aes192-ctr`, `aes256-ctr`                                                                                                                                    |
+| MAC      | `hmac-sha2-256-etm@openssh.com`, `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256`, `hmac-sha2-512`                                                                                                                                                               |
+
+基于 SHA-1 的算法（`ssh-rsa` 签名、`hmac-sha1`、`hmac-sha1-etm@openssh.com`、`diffie-hellman-group1-sha1`、
+`diffie-hellman-group14-sha1`、`diffie-hellman-group-exchange-sha1`）、DSA 密钥（`ssh-dss`）以及 CBC 加密算法会被拒绝。
+RSA 主机密钥或私钥仍可使用，以 `rsa-sha2-512` 或 `rsa-sha2-256` 签名。对于 RSA 私钥，服务器必须接受这些签名（OpenSSH 自
+7.2 版起支持）：否则 OIBus 会拒绝进行身份验证，而不是使用 SHA-1 签名。使用 Ed25519 或 ECDSA 私钥可以避免这种情况。
+
+当服务器未提供某一类别中的任何算法时，连接会失败，错误信息会列出服务器提供的算法以及 OIBus 接受的算法，例如
+`No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`。请在服务器上
+启用 OIBus 接受的算法之一（OpenSSH：`sshd_config` 中的 `HostKeyAlgorithms`、`KexAlgorithms`、`Ciphers`、`MACs` 和
+`PubkeyAcceptedAlgorithms`），或为其添加 Ed25519 或 ECDSA 主机密钥：OIBus 没有接受基于 SHA-1 算法的设置。
+
 ## 文件检索设置 {#file-retrieval-settings}
 
 | 设置                     | 描述                                                                                                                       | 示例值               |

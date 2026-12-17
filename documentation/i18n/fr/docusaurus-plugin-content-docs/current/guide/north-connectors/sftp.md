@@ -23,7 +23,8 @@ Protocol)**.
 
 OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la **Clé d'hôte approuvée** :
 voir [Clé d'hôte du serveur](../south-connectors/sftp.mdx#server-host-key) et
-[Identité des serveurs](../advanced/oibus-security.md#server-identity).
+[Identité des serveurs](../advanced/oibus-security.md#server-identity). Il ne négocie que les algorithmes SSH listés dans
+[Algorithmes SSH](../south-connectors/sftp.mdx#ssh-algorithms), sans ceux basés sur SHA-1.
 
 ### Configuration des fichiers {#file-configuration}
 

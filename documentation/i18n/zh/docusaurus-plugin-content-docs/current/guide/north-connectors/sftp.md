@@ -22,7 +22,8 @@
 
 OIBus 会检查 SFTP 服务器的主机密钥，并且只连接到提供**受信任的主机密钥**的服务器：参见
 [服务器主机密钥](../south-connectors/sftp.mdx#server-host-key)和
-[服务器身份](../advanced/oibus-security.md#server-identity)。
+[服务器身份](../advanced/oibus-security.md#server-identity)。它只协商 [SSH 算法](../south-connectors/sftp.mdx#ssh-algorithms)中列出的 SSH 算法，
+不包括基于 SHA-1 的算法。
 
 ### 文件配置 {#file-configuration}
 
