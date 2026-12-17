@@ -166,8 +166,9 @@ const manifest: NorthConnectorManifest = {
             key: 'certificateId',
             translationKey: 'configuration.oibus.manifest.north.mqtt.authentication.certificate-id',
             purpose: 'client-authentication',
-            // required with the certificate authentication (its enabling condition): the certificate OIBus presents to the broker
-            validators: [{ type: 'REQUIRED', arguments: [] }],
+            // not required: a configuration imported (without private keys) selects none, the connector then refusing to connect
+            // and the home page warning about it (client-certificate-missing)
+            validators: [],
             displayProperties: {
               row: 1,
               columns: 4,
