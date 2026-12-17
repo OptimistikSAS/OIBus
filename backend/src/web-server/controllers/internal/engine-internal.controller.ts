@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResponse } from '@tsoa/runtime';
 
-import type { EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
+import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
 import type { OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
 import type {
   DataFlowLinkDTO,
@@ -38,6 +38,28 @@ export class EngineInternalController extends Controller {
   ): Promise<OIBusConnectionTestResult> {
     try {
       return await request.services.oIBusService.testUpstreamProxy(command, withServerIdentity ?? false);
+    } catch (error: unknown) {
+      throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
+    }
+  }
+
+  /**
+   * Tests the export of the logs to Loki with the logging settings (not saved yet). With an `https://` Loki server, the result
+   * carries the identity it presents when its certificate does not validate, and nothing is sent to it until it does. Then an
+   * empty push (no log) tells whether the Loki server takes the credentials.
+   * @summary Test the export of the logs to Loki
+   * @param {EngineLoggerCommandDTO} command.body.required - Logger settings to test
+   * @param withServerIdentity Whether to return the identity of the Loki server when its certificate does not validate, for
+   * the user to review it, instead of failing
+   */
+  @Post('/engine/logger/test-loki')
+  async testLoki(
+    @Body() command: EngineLoggerCommandDTO,
+    @Request() request: CustomExpressRequest,
+    @Query() withServerIdentity?: boolean
+  ): Promise<OIBusConnectionTestResult> {
+    try {
+      return await request.services.oIBusService.testLoki(command, withServerIdentity ?? false);
     } catch (error: unknown) {
       throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
     }

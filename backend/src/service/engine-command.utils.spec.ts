@@ -196,22 +196,54 @@ describe('engine-command utils', () => {
   });
 
   describe('toEngineLoggerCommand', () => {
+    const current = { loki: { certificateValidation: 'trusted' as const, trustedCertificateId: 'current-certificate' } };
+
     it('should map every logger section and store the given Loki secret', () => {
-      assert.deepStrictEqual(toEngineLoggerCommand(loggerCommand, { lokiPassword: 'encrypted' }), {
-        ...loggerCommand,
-        loki: { ...loggerCommand.loki, password: 'encrypted' }
-      });
+      assert.deepStrictEqual(
+        toEngineLoggerCommand(
+          { ...loggerCommand, loki: { ...loggerCommand.loki, certificateValidation: 'standard', trustedCertificateId: null } },
+          { lokiPassword: 'encrypted' },
+          current
+        ),
+        {
+          ...loggerCommand,
+          loki: { ...loggerCommand.loki, certificateValidation: 'standard', trustedCertificateId: null, password: 'encrypted' }
+        }
+      );
     });
 
-    it('should turn omitted values into nulls', () => {
+    it('should turn omitted values into nulls, keeping the current certificate validation of Loki', () => {
       const command: EngineLoggerCommandDTO = {
         ...loggerCommand,
         loki: { level: 'silent', interval: 60 },
         syslog: { level: 'silent', port: 514, protocol: 'tcp' }
       };
-      const result = toEngineLoggerCommand(command, { lokiPassword: null });
-      assert.deepStrictEqual(result.loki, { level: 'silent', interval: 60, address: null, username: null, password: null });
+      const result = toEngineLoggerCommand(command, { lokiPassword: null }, current);
+      assert.deepStrictEqual(result.loki, {
+        level: 'silent',
+        interval: 60,
+        address: null,
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'current-certificate',
+        username: null,
+        password: null
+      });
       assert.deepStrictEqual(result.syslog, { level: 'silent', host: null, port: 514, protocol: 'tcp' });
+    });
+
+    it('should keep the trusted certificate of Loki only with the trusted validation', () => {
+      const trusted = toEngineLoggerCommand(
+        { ...loggerCommand, loki: { ...loggerCommand.loki, certificateValidation: 'trusted', trustedCertificateId: 'certificate' } },
+        { lokiPassword: null },
+        current
+      );
+      assert.equal(trusted.loki.trustedCertificateId, 'certificate');
+      const standard = toEngineLoggerCommand(
+        { ...loggerCommand, loki: { ...loggerCommand.loki, certificateValidation: 'standard', trustedCertificateId: 'certificate' } },
+        { lokiPassword: null },
+        current
+      );
+      assert.equal(standard.loki.trustedCertificateId, null);
     });
   });
 
@@ -249,7 +281,7 @@ describe('engine-command utils', () => {
         auditRetentionDuration: _audit,
         metricsRetentionDuration: _metrics,
         ...logger
-      } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' });
+      } = toEngineLoggerCommand(loggerCommand, { lokiPassword: 'secret' }, testData.engine.settings.logger);
       assert.deepStrictEqual(result.logger, logger);
       assert.deepStrictEqual(result.transformation, command.transformation);
     });

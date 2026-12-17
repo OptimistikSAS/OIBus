@@ -99,6 +99,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * read it from (see `moveMQTTClientCertificatesToStore`).
  * The InfluxDB connectors and history queries validate the certificate of an `https://` server with the standard validation
  * or against a trusted certificate of the store (see `addInfluxDBCertificateValidation`).
+ * The export of the logs to Loki validates the certificate of an https:// Loki server as the TLS connectors do (see
+ * `addLokiCertificateValidation`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -136,6 +138,7 @@ export async function up(knex: Knex): Promise<void> {
   await useMSSQLCertificateValidation(knex);
   await moveMQTTClientCertificatesToStore(knex);
   await addInfluxDBCertificateValidation(knex);
+  await addLokiCertificateValidation(knex);
 }
 
 /**
@@ -157,6 +160,17 @@ export async function addInfluxDBCertificateValidation(knex: Knex): Promise<void
         .update({ [settingsColumn]: JSON.stringify(settings) });
     }
   }
+}
+
+/**
+ * The export of the logs to an `https://` Loki server validates its certificate with the standard validation, or against a
+ * trusted certificate of the store (`engines.log_loki_trusted_certificate_id`): the standard one for every OIBus, as before.
+ */
+export async function addLokiCertificateValidation(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.string('log_loki_certificate_validation').notNullable().defaultTo('standard');
+    table.string('log_loki_trusted_certificate_id');
+  });
 }
 
 /**
@@ -595,6 +609,8 @@ export async function down(knex: Knex): Promise<void> {
   await knex.schema.alterTable(ENGINES_TABLE, table => {
     table.dropColumn('strict_transport_security');
     table.dropColumn('proxy_allowed_destinations');
+    table.dropColumn('log_loki_certificate_validation');
+    table.dropColumn('log_loki_trusted_certificate_id');
   });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
     table.dropColumn('api_token_name');

@@ -29,7 +29,7 @@ const toSettingsCommand = (command: EngineSettingsCommandDTO) =>
     testData.engine.settings
   );
 const toLoggerCommand = (command: EngineLoggerCommandDTO) =>
-  toEngineLoggerCommand(command, { lokiPassword: command.loki.password ?? null });
+  toEngineLoggerCommand(command, { lokiPassword: command.loki.password ?? null }, testData.engine.settings.logger);
 
 /**
  * Mirrors EngineRepository's audited sections: the audit trail must never carry proxyServer.password,
@@ -502,7 +502,15 @@ describe('EngineRepository with empty database', () => {
         console: { level: 'silent' },
         file: { level: 'info', maxFileSize: 50, numberOfFiles: 5 },
         database: { level: 'info', retention: { error: 90, info: 30, debug: 7, trace: 1 } },
-        loki: { level: 'silent', interval: 60, address: '', username: '', password: '' },
+        loki: {
+          level: 'silent',
+          interval: 60,
+          address: '',
+          certificateValidation: 'standard',
+          trustedCertificateId: null,
+          username: '',
+          password: ''
+        },
         oia: { level: 'silent', interval: 10 },
         syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }
       });

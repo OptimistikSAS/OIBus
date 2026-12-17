@@ -77,6 +77,8 @@ const toDefaultEngineCommand = (): EngineSettingsCommandDTO => {
         level: settings.logger.loki.level,
         interval: settings.logger.loki.interval,
         address: settings.logger.loki.address ?? '',
+        certificateValidation: settings.logger.loki.certificateValidation,
+        trustedCertificateId: settings.logger.loki.trustedCertificateId,
         username: settings.logger.loki.username ?? '',
         password: settings.logger.loki.password ?? ''
       },

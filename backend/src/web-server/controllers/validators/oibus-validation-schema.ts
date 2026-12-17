@@ -154,6 +154,11 @@ const engineLoggerSchema = Joi.object({
     level: Joi.string().required().allow('silent', 'error', 'warning', 'info', 'debug', 'trace'),
     interval: Joi.number().integer().required().min(10),
     address: Joi.string().allow('', null),
+    certificateValidation: Joi.string()
+      .optional()
+      .valid(...SERVER_CERTIFICATE_VALIDATIONS),
+    trustedCertificateId: Joi.string().optional().allow(null, ''),
+    serverTrust: Joi.object().optional(),
     username: Joi.string().allow('', null),
     password: Joi.string().allow('', null)
   }),

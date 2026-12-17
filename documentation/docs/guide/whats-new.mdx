@@ -149,6 +149,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
   certificate of the proxy itself).
+- The [**export of the logs to Loki**](./engine/engine-settings.mdx#loki) validates the certificate of an `https://`
+  Loki server with the standard validation, or against a trusted certificate of the certificate store. **Test Loki**
+  checks the Loki server and its credentials, and shows its certificate to trust it.
 - The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
   scan modes, transformers, certificates, engine settings and registration, exports the configuration, reads the
   metrics and their history, searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses

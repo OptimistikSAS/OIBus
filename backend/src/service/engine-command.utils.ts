@@ -113,9 +113,15 @@ export const toEngineProxyCommand = (
   allowedDestinations: command.allowedDestinations ? toAllowedDestinations(command.allowedDestinations) : current.allowedDestinations
 });
 
+/**
+ * The certificate validation of Loki is optional in the API command (callers predating it don't send it): the current one is
+ * then kept. The identity trusted in the form (`loki.serverTrust`) is not persisted: the caller adds it to the store first,
+ * and selects it.
+ */
 export const toEngineLoggerCommand = (
   command: EngineLoggerCommandDTO,
-  secrets: Pick<EngineSecrets, 'lokiPassword'>
+  secrets: Pick<EngineSecrets, 'lokiPassword'>,
+  current: { loki: Pick<EngineLoggerCommand['loki'], 'certificateValidation' | 'trustedCertificateId'> }
 ): EngineLoggerCommand => ({
   auditRetentionDuration: command.auditRetentionDuration,
   metricsRetentionDuration: command.metricsRetentionDuration,
@@ -126,6 +132,13 @@ export const toEngineLoggerCommand = (
     level: command.loki.level,
     interval: command.loki.interval,
     address: command.loki.address ?? null,
+    certificateValidation: command.loki.certificateValidation ?? current.loki.certificateValidation,
+    trustedCertificateId:
+      (command.loki.certificateValidation === undefined
+        ? current.loki.trustedCertificateId
+        : command.loki.certificateValidation === 'trusted'
+          ? command.loki.trustedCertificateId
+          : null) || null,
     username: command.loki.username ?? null,
     password: secrets.lokiPassword
   },
@@ -136,9 +149,13 @@ export const toEngineLoggerCommand = (
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand }
+  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand; logger: Pick<EngineLoggerCommand, 'loki'> }
 ): EngineSettingsCommand => {
-  const { auditRetentionDuration: _audit, metricsRetentionDuration: _metrics, ...logger } = toEngineLoggerCommand(command.logger, secrets);
+  const {
+    auditRetentionDuration: _audit,
+    metricsRetentionDuration: _metrics,
+    ...logger
+  } = toEngineLoggerCommand(command.logger, secrets, current.logger);
   return {
     auditRetentionDuration: command.auditRetentionDuration,
     metricsRetentionDuration: command.metricsRetentionDuration,

@@ -388,6 +388,9 @@ data.
   certification authority, or the certificate of the server itself. Trusting the identity a server presents after a
   connection test adds its certificate to the store and selects it. The identity of OIAnalytics is reviewed and trusted
   from the registration page.
+- **Export of the logs to Loki**: an `https://` Loki server is validated the same way, in the
+  [logging settings](../engine/engine-settings.mdx#loki), whose test shows its certificate to trust it. No log is sent
+  while its certificate does not validate.
 - **Revoked identity**: a certificate or a host key [revoked](../engine/certificates.md#revoking-a-certificate) in the
   store is refused, whatever the validation, and cannot be trusted again until it is reinstated.
 - **Traceability**: the page of the connector shows the trusted entry of the store, who added it and when. Trusting an

@@ -155,6 +155,8 @@ export const DEFAULT_ENGINE_SETTINGS: Omit<
       level: 'silent',
       interval: 60,
       address: '',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
       username: '',
       password: ''
     },
@@ -213,7 +215,8 @@ export default class EngineRepository {
       'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, proxy_allowed_destinations, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, ' +
       'log_database_level, log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, ' +
-      'log_loki_level, log_loki_interval, log_loki_address, log_loki_username, log_loki_password, ' +
+      'log_loki_level, log_loki_interval, log_loki_address, log_loki_certificate_validation, log_loki_trusted_certificate_id, ' +
+      'log_loki_username, log_loki_password, ' +
       'log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at FROM ${ENGINES_TABLE};`;
@@ -247,6 +250,7 @@ export default class EngineRepository {
       'log_loki_level = ?, ' +
       'log_loki_interval = ?, ' +
       'log_loki_address = ?, ' +
+      'log_loki_certificate_validation = ?, log_loki_trusted_certificate_id = ?, ' +
       'log_loki_username = ?, ' +
       'log_loki_password = ?, ' +
       'log_oia_level = ?, ' +
@@ -299,6 +303,8 @@ export default class EngineRepository {
         command.logger.loki.level,
         command.logger.loki.interval,
         command.logger.loki.address,
+        command.logger.loki.certificateValidation,
+        command.logger.loki.trustedCertificateId,
         command.logger.loki.username,
         command.logger.loki.password,
         command.logger.oia.level,
@@ -408,6 +414,7 @@ export default class EngineRepository {
       'log_loki_level = ?, ' +
       'log_loki_interval = ?, ' +
       'log_loki_address = ?, ' +
+      'log_loki_certificate_validation = ?, log_loki_trusted_certificate_id = ?, ' +
       'log_loki_username = ?, ' +
       'log_loki_password = ?, ' +
       'log_oia_level = ?, ' +
@@ -432,6 +439,8 @@ export default class EngineRepository {
         command.loki.level,
         command.loki.interval,
         command.loki.address,
+        command.loki.certificateValidation,
+        command.loki.trustedCertificateId,
         command.loki.username,
         command.loki.password,
         command.oia.level,
@@ -464,10 +473,10 @@ export default class EngineRepository {
       'forward_proxy_username, forward_proxy_password, proxy_username, proxy_password, proxy_allowed_addresses, proxy_allowed_destinations, ' +
       'log_console_level, log_file_level, log_file_max_file_size, log_file_number_of_files, log_database_level, ' +
       'log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, log_loki_level, log_loki_interval, log_loki_address, ' +
-      'log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
+      'log_loki_certificate_validation, log_loki_trusted_certificate_id, log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -512,6 +521,8 @@ export default class EngineRepository {
         command.logger.loki.level,
         command.logger.loki.interval,
         command.logger.loki.address,
+        command.logger.loki.certificateValidation,
+        command.logger.loki.trustedCertificateId,
         command.logger.loki.username,
         command.logger.loki.password,
         command.logger.oia.level,
@@ -630,6 +641,8 @@ export default class EngineRepository {
           level: result.log_loki_level as LogLevel,
           interval: result.log_loki_interval as number,
           address: result.log_loki_address as string,
+          certificateValidation: result.log_loki_certificate_validation as ServerCertificateValidation,
+          trustedCertificateId: (result.log_loki_trusted_certificate_id as string) || null,
           username: result.log_loki_username as string,
           password: result.log_loki_password as string
         },

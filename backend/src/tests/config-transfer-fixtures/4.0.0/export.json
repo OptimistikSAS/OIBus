@@ -111,6 +111,8 @@
             "level": "info",
             "interval": 60,
             "address": "http://localhost:8080",
+            "certificateValidation": "standard",
+            "trustedCertificateId": null,
             "username": "",
             "password": ""
           },
