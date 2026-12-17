@@ -864,7 +864,7 @@
                 "title": "Version"
               },
               "certificate-validation": {
-                "title": "Validation du certificat serveur",
+                "title": "Validation du certificat serveur (https)",
                 "standard": "Standard",
                 "trusted": "Certificat approuvé"
               },
