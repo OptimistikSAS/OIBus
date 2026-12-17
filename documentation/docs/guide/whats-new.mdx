@@ -143,6 +143,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   validates the certificate of its server with the standard validation, or against a trusted certificate of the
   certificate store, instead of the **Trust server certificate** switch. **No validation (not secure)** accepts any
   certificate.
+- The [**InfluxDB connector**](./south-connectors/influxdb.mdx#common) validates the certificate of an `https://` server
+  against a trusted certificate of the certificate store too, such as the one of an internal certification authority.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the

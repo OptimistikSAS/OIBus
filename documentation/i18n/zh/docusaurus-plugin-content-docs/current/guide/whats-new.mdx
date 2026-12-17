@@ -97,6 +97,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   在 thin 模式下，在发送凭据之前，使用标准验证或根据证书存储中的受信任证书验证其服务器的证书。
 - [**MSSQL 连接器**](./south-connectors/mssql.mdx#specific-settings)默认加密其连接，并使用标准验证或根据证书存储中的受信任的证书验证其服务器的证书，
   取代**信任服务器证书**开关。**不验证（不安全）**接受任何证书。
+- [**InfluxDB 连接器**](./south-connectors/influxdb.mdx#common)也可以根据证书存储中的受信任的证书（例如内部证书颁发机构的证书）
+  验证 `https://` 服务器的证书。
 - REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证
   或根据证书存储中的受信任的证书（证书颁发机构，或代理本身的证书）验证
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。

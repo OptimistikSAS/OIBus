@@ -764,5 +764,43 @@ describe('Service utils TLS', () => {
         expiredServer.server.close();
       }
     });
+
+    it('should read the certificate of a server reported failing without a cause, refusing it when it does not validate', async () => {
+      const refusing = create(`https://localhost:${selfSignedServer.port}`, null);
+      assert.strictEqual(await refusing.trust.refuseIfServerNotTrusted(), true);
+      assert.strictEqual(refusing.refuse.mock.calls[0].arguments[0].fingerprint, fingerprintOf(selfSigned.certificate));
+      assert.strictEqual(refusing.refuse.mock.calls[0].arguments[1], 'unknown');
+
+      // the certificate validates: the failure has another cause
+      const trusting = create(`https://localhost:${selfSignedServer.port}`, 'selfSigned');
+      assert.strictEqual(await trusting.trust.refuseIfServerNotTrusted(), false);
+      assert.strictEqual(trusting.refuse.mock.calls.length, 0);
+    });
+
+    it('should not refuse a server reported failing without a cause when its certificate cannot be read', async () => {
+      const closed = net.createServer();
+      await new Promise<void>(resolve => closed.listen(0, '127.0.0.1', resolve));
+      const port = (closed.address() as net.AddressInfo).port;
+      closed.close();
+
+      for (const url of [`https://127.0.0.1:${port}`, null]) {
+        const { trust, refuse } = create(url, null);
+        assert.strictEqual(await trust.refuseIfServerNotTrusted(), false);
+        assert.strictEqual(refuse.mock.calls.length, 0);
+      }
+    });
+
+    it('should not keep a certificate out of its validity period reported failing without a cause', async () => {
+      const expired = await createCertificate('expired', null, { validTo: new Date(Date.now() - 86_400_000) });
+      const expiredServer = await startServer(expired);
+      try {
+        const { trust, refuse } = create(`https://localhost:${expiredServer.port}`, null);
+
+        assert.strictEqual(await trust.refuseIfServerNotTrusted(), true);
+        assert.strictEqual(refuse.mock.calls.length, 0);
+      } finally {
+        expiredServer.server.close();
+      }
+    });
   });
 });

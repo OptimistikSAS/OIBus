@@ -261,7 +261,8 @@ export const buildSouth = (
         settings as SouthConnectorEntity<SouthInfluxDBSettings, SouthInfluxDBItemSettings>,
         addContent,
         southCacheRepository,
-        southCacheFolder
+        southCacheFolder,
+        certificateService
       );
     case 'sqlite':
       return new SouthSQLite(

@@ -56,6 +56,10 @@ export type SouthFTPSettingsAuthentication = (typeof SOUTH_F_T_P_SETTINGS_AUTHEN
 export const SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_VERSIONS = ['1', '2', '3'] as const;
 export type SouthInfluxDBSettingsConnectionSettingsVersion = (typeof SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_VERSIONS)[number];
 
+export const SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type SouthInfluxDBSettingsConnectionSettingsCertificateValidation =
+  (typeof SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_PROTOCOLS = ['http', 'https'] as const;
 export type SouthInfluxDBSettingsConnectionSettingsProtocol = (typeof SOUTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_PROTOCOLS)[number];
 
@@ -321,6 +325,8 @@ export interface SouthBACnetSettingsBbmd {
 
 export interface SouthInfluxDBSettingsConnectionSettings {
   version: SouthInfluxDBSettingsConnectionSettingsVersion;
+  certificateValidation: SouthInfluxDBSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
   host?: string;
   port?: number;
   protocol?: SouthInfluxDBSettingsConnectionSettingsProtocol;
