@@ -32,6 +32,7 @@ import {
 import { OIBusSouthType, SouthConnectorManifest, SouthType } from '@oibus/shared/connector/south-manifest.model';
 import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
 import { southSendsCredentialsInClear } from '@oibus/shared/domain/clear-text-credentials.model';
+import { southConnectionStringWeakensTls } from '@oibus/shared/domain/connection-string-tls.model';
 import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 import { CertificateService } from '../../services/certificate.service';
@@ -258,6 +259,18 @@ export class EditSouthComponent implements DismissibleEditor {
     const manifest = this.manifest();
     const form = this.form();
     return !!manifest && !!form && southSendsCredentialsInClear(manifest.id, extractFormValue(form.value.settings) as SouthSettings);
+  });
+  /**
+   * The options of the connection string of the form (MongoDB, ODBC, OLE DB) turning off the validation of the certificate of
+   * the server or the encryption, joined (see `southConnectionStringWeakensTls`): only a warning, the network may be trusted
+   */
+  readonly connectionStringWeakeningOptions = computed(() => {
+    this.formEvent();
+    const manifest = this.manifest();
+    const form = this.form();
+    return manifest && form
+      ? southConnectionStringWeakensTls(manifest.id, extractFormValue(form.value.settings) as SouthSettings).join(', ')
+      : '';
   });
   /** A new connector is saved from the last step, an edited one from any step */
   readonly canSave = computed(() => this.mode() === 'edit' || this.steps.isLast());

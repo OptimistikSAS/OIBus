@@ -87,6 +87,12 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - OIBus avertit aussi tant qu'un connecteur MQTT, REST ou InfluxDB envoie ses identifiants sans TLS (voir
   [**Identifiants envoyés en clair**](./advanced/oibus-security.md#credentials-sent-in-clear)) : à sa connexion, sur la
   page d'accueil, sur la page du connecteur et dans son formulaire. Ces paramètres restent acceptés.
+- OIBus avertit aussi tant que la chaîne de connexion d'un connecteur MongoDB, ODBC ou OLE DB désactive la validation du
+  certificat du serveur, ou le chiffrement (`TrustServerCertificate=yes`, `Encrypt=no`, `SSLMode=disable`,
+  `tlsAllowInvalidCertificates=true`..., voir
+  [**Chaînes de connexion affaiblissant TLS**](./advanced/oibus-security.md#connection-strings-weakening-tls)) : à sa
+  connexion, sur la page d'accueil, sur la page du connecteur et dans son formulaire. Ces chaînes de connexion restent
+  acceptées.
 - Le serveur proxy peut aussi servir en [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https), et valide le
   certificat d'un [**proxy en amont**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
   validation standard ou avec un certificat de confiance du magasin de certificats, qu'un test du proxy en amont peut

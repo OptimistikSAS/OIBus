@@ -31,3 +31,12 @@ export const sendsLokiCredentialsInClear = (loki: Pick<EngineSettings['logger'][
 export const CONNECTOR_IN_CLEAR_WARNING =
   'Connected without TLS with credentials: they cross the network in clear. Use a URL with TLS (https://, mqtts://, ' +
   'wss://, or the https protocol), unless the network between OIBus and the server is trusted';
+
+/**
+ * Logged when a MongoDB, ODBC or OLE DB connector connects while its connection string turns off the validation of the
+ * certificate of the server, or the encryption, with the options doing it (see `southConnectionStringWeakensTls`)
+ */
+export const connectionStringWeakensTlsWarning = (options: Array<string>): string =>
+  `The connection string turns off the validation of the certificate of the server, or the encryption (${options.join(', ')}): ` +
+  'another machine could impersonate the server, or read the credentials and the data on the network. Remove these options ' +
+  'and trust the certificate of the server on the host of OIBus, unless the network between OIBus and the server is trusted';

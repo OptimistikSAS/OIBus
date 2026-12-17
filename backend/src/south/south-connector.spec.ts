@@ -12,6 +12,7 @@ import type {
   SouthMQTTSettings,
   SouthMSSQLItemSettings,
   SouthMSSQLSettings,
+  SouthODBCSettings,
   SouthOPCUAItemSettings,
   SouthOPCUASettings
 } from '../../shared/model/connector/south-settings.model';
@@ -22,7 +23,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity, SouthItemGroupEnti
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type CertificateService from '../service/certificate.service';
 import type * as Utils from '../service/utils';
-import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
+import { connectionStringWeakensTlsWarning, CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
 import nodeOpcuaMock from '../tests/__mocks__/node-opcua.mock';
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
@@ -225,6 +226,24 @@ describe('SouthConnector', () => {
 
       await south.connect();
       assert.ok(logged());
+    });
+
+    it('should warn when it connects while its connection string weakens TLS', async () => {
+      const odbc: SouthODBCSettings = {
+        connectionString: 'Driver={ODBC Driver 18 for SQL Server};Server=sql;Encrypt=no;TrustServerCertificate=yes',
+        connectionTimeout: 1000,
+        password: null,
+        maxParallelRun: 1
+      };
+      const warning = connectionStringWeakensTlsWarning(['Encrypt=no', 'TrustServerCertificate=yes']);
+      const logged = () => logger.warn.mock.calls.some(call => call.arguments[0] === warning);
+      await south.connect();
+      assert.ok(!logged());
+      south['connector'] = { ...south['connector'], type: 'odbc', settings: odbc as unknown as SouthFolderScannerSettings };
+
+      await south.connect();
+      assert.ok(logged());
+      assert.match(warning, /\(Encrypt=no, TrustServerCertificate=yes\)/);
     });
 
     it('should queue and run a Configuration Workflow run, resolving with what run() returns', async () => {

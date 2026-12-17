@@ -47,6 +47,13 @@ The request timeout is applied by the provider when it supports it, and OIBus al
 It also bounds the requests of **Explore**.
 :::
 
+:::caution TLS options
+The provider validates the certificate of the server with its own trust store (the Windows certificate store for the SQL
+Server providers), not with the certificate store of OIBus. Options such as `Trust Server Certificate=True` or `Use Encryption for Data=Optional` turn off this
+validation, or the encryption: OIBus warns while the connection string contains one of them, without refusing it (see
+[connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
+:::
+
 ## Exploring Tables {#exploring-tables}
 
 Click **Explore** to browse the tables and views of the database and the columns of each table, with their OLE DB type,

@@ -29,6 +29,11 @@ import ItemSettings from './_south-record-list-item-settings.mdx';
 每个并行运行的查询都会打开自己的数据库连接，并增加数据源的负载。ODBC 驱动调用在 Node.js 线程池上运行（默认 4 个线程，与文件访问共享）：大于 `4` 的值不会加快查询。
 :::
 
+:::caution TLS 选项
+驱动程序使用其自身的信任存储（而不是 OIBus 的证书存储）验证服务器的证书。`TrustServerCertificate=yes`、`Encrypt=no` 或
+`SSLMode=disable` 等选项会关闭此验证或加密：只要连接字符串包含其中之一，OIBus 就会发出警告，但不会拒绝它（请参阅[削弱 TLS 的连接字符串](../advanced/oibus-security.md#connection-strings-weakening-tls)）。
+:::
+
 ### 连接字符串示例 {#connection-string-examples}
 
 **Windows**：
