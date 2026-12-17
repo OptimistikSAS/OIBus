@@ -1677,7 +1677,13 @@
             "sas-token": "Shared Access Signature token",
             "tenant-id": "Tenant ID",
             "client-id": "Client ID",
-            "client-secret": "Client secret"
+            "client-secret": "Client secret",
+            "certificate-validation": {
+              "title": "Storage certificate validation",
+              "standard": "Standard",
+              "trusted": "Trusted certificate"
+            },
+            "trusted-certificate-id": "Trusted certificate"
           },
           "azure-data-explorer": {
             "cluster-url": "Cluster URL",

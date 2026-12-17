@@ -2,6 +2,7 @@ import type { NorthConnectorManifest } from '../../../shared/model/connector/nor
 
 const manifest: NorthConnectorManifest = {
   id: 'azure-blob',
+  serverIdentity: 'x509',
   category: 'file',
   types: ['file'],
   settings: {
@@ -47,6 +48,11 @@ const manifest: NorthConnectorManifest = {
         referralPathFromRoot: 'authentication',
         targetPathFromRoot: 'clientSecret',
         values: ['aad']
+      },
+      {
+        referralPathFromRoot: 'certificateValidation',
+        targetPathFromRoot: 'trustedCertificateId',
+        values: ['trusted']
       }
     ],
     validators: [],
@@ -228,6 +234,36 @@ const manifest: NorthConnectorManifest = {
         validators: [],
         displayProperties: {
           row: 2,
+          columns: 3,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'string-select',
+        key: 'certificateValidation',
+        translationKey: 'configuration.oibus.manifest.north.azure-blob.certificate-validation',
+        defaultValue: 'standard',
+        selectableValues: ['standard', 'trusted'],
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          }
+        ],
+        displayProperties: {
+          row: 3,
+          columns: 3,
+          displayInViewMode: true
+        }
+      },
+      {
+        type: 'certificate',
+        key: 'trustedCertificateId',
+        translationKey: 'configuration.oibus.manifest.north.azure-blob.trusted-certificate-id',
+        purpose: 'trust',
+        validators: [],
+        displayProperties: {
+          row: 3,
           columns: 3,
           displayInViewMode: true
         }

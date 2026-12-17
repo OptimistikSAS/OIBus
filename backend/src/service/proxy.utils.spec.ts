@@ -260,5 +260,30 @@ describe('proxy utils', () => {
       assert.deepStrictEqual(agent.connectOpts.ca, [trustedCertificate]);
       assert.ok(agent.connectOpts.checkServerIdentity);
     });
+
+    it('should create an agent validating the certificate of the https:// server behind the proxy as told', async () => {
+      const serverTls = { ca: ['server CA'], checkServerIdentity: () => undefined };
+      const connect = mock.method(HttpsProxyAgent.prototype, 'connect', async () => ({}));
+      const agent = proxyUtils.createProxyAgent(httpsProxy({ username: null }), trustStore, 'https', serverTls)!;
+      assert.ok(agent instanceof proxyUtils.TrustingHttpsProxyAgent);
+      // the proxy keeps its own validation
+      assert.strictEqual(agent.connectOpts.ca, undefined);
+
+      const request = {} as Parameters<HttpsProxyAgent<string>['connect']>[0];
+      await agent.connect(request, { secureEndpoint: true, host: 'storage', port: 443, ca: ['request CA'] });
+      await agent.connect(request, { secureEndpoint: false, host: 'storage', port: 80 });
+      assert.deepStrictEqual(
+        connect.mock.calls.map(call => call.arguments),
+        [
+          [request, { secureEndpoint: true, host: 'storage', port: 443, ...serverTls }],
+          [request, { secureEndpoint: false, host: 'storage', port: 80 }]
+        ]
+      );
+      connect.mock.restore();
+
+      // nothing to validate behind the proxy without TLS options, or for an http:// server
+      assert.ok(!(proxyUtils.createProxyAgent(httpProxy, trustStore, 'https', null) instanceof proxyUtils.TrustingHttpsProxyAgent));
+      assert.ok(proxyUtils.createProxyAgent(httpProxy, trustStore, 'http', serverTls) instanceof HttpProxyAgent);
+    });
   });
 });

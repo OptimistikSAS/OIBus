@@ -41,6 +41,19 @@ Storage** 中。此连接器非常适合云存储、数据湖或与 Azure 服务
 使用**外部**身份验证时，OIBus 使用 Azure 的 `DefaultAzureCredential`：凭据取自 OIBus 进程的环境（环境变量、托管标识、
 Azure CLI 登录等），因此 OIBus 中不存储任何密钥。
 
+### 证书验证 {#certificate-validation}
+
+OIBus 按照**存储证书验证**设置验证存储端点的证书（以 `https://` 开头的自定义 URL，或 Azure 上账户的 URL）：
+
+- **标准**：像浏览器一样，使用公共证书颁发机构验证证书。
+- **受信任的证书**：证书必须由所选[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**
+  （内部证书颁发机构，例如 Azure Stack Hub、Azurite 或 TLS 检查代理的证书颁发机构）签发，或者就是该证书本身。
+
+无论采用哪种验证方式，在存储中被吊销的证书都会被拒绝。当存储端点的证书未通过验证时，连接器不发送任何内容，并保留所出示的证书以供审核：
+连接测试会显示该证书，以便将其与存储端点的证书核对并信任它。以 `http://` 开头的自定义 URL 会在不使用 TLS 的情况下发送凭据和文件。
+
+**AAD** 和**外部**身份验证的凭据向 Microsoft Entra ID 请求，其证书始终使用标准验证。
+
 ### 代理配置 {#proxy-configuration}
 
 如果您的网络基础设施要求请求通过代理服务器才能到达 Azure Blob Storage，请启用**使用代理**并在下方配置代理。使用 `https://`

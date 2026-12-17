@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
+import https from 'node:https';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { BlobServiceClient, BlockBlobClient, ContainerClient } from '@azure/storage-blob';
@@ -8,10 +9,12 @@ import type { HttpsProxyAgent } from 'https-proxy-agent';
 
 import type { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type CertificateService from '../../service/certificate.service';
 import type * as ProxyUtils from '../../service/proxy.utils';
 import type * as Utils from '../../service/utils';
+import type { TlsTrust } from '../../service/utils-tls';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
@@ -43,6 +46,8 @@ const buildSettings = (settings: Partial<NorthAzureBlobSettings> = {}): NorthAzu
   clientId: '',
   clientSecret: '',
   proxy: { enabled: false },
+  certificateValidation: 'standard',
+  trustedCertificateId: null,
   ...settings
 });
 
@@ -73,6 +78,8 @@ describe('NorthAzureBlob', () => {
   let certificateService: Mocked<CertificateService>;
   let createProxyAgent: Mock<typeof ProxyUtils.createProxyAgent>;
   const proxyAgent = {} as HttpsProxyAgent<string>;
+  // The TLS options of the storage endpoint, as the trust of the connector gives them
+  const serverTls: TlsTrust = { checkServerIdentity: () => undefined };
 
   const createNorth = (settings: Partial<NorthAzureBlobSettings> = {}) => {
     north = new NorthAzureBlob(
@@ -80,6 +87,7 @@ describe('NorthAzureBlob', () => {
       createCacheServiceMock(),
       certificateService
     );
+    mock.method(north['tlsServerTrust'], 'tls', () => serverTls);
   };
 
   before(() => {
@@ -266,7 +274,7 @@ describe('NorthAzureBlob', () => {
     const settings = buildSettings({ sasToken: 'my token' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(
       BlobServiceClientMock.mock.calls[0].arguments[0],
@@ -291,7 +299,7 @@ describe('NorthAzureBlob', () => {
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[0], `${settings.customUrl}?${settings.sasToken}`);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[2], { agent: proxyAgent });
@@ -305,7 +313,7 @@ describe('NorthAzureBlob', () => {
       proxy: { enabled: true, url: 'http://localhost:8080' }
     });
     north.prepareConnection(settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'http']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'http', null]);
     assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[2], { agent: proxyAgent });
   });
 
@@ -327,7 +335,7 @@ describe('NorthAzureBlob', () => {
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(DataLakeStorageSharedKeyCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeStorageSharedKeyCredentialMock.mock.calls[0].arguments, [settings.account, settings.accessKey]);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
@@ -345,7 +353,7 @@ describe('NorthAzureBlob', () => {
     });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(StorageSharedKeyCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(StorageSharedKeyCredentialMock.mock.calls[0].arguments, [settings.account, settings.accessKey]);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
@@ -365,7 +373,7 @@ describe('NorthAzureBlob', () => {
     const settings = buildSettings(aadSettings);
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
       settings.tenantId,
@@ -380,7 +388,7 @@ describe('NorthAzureBlob', () => {
     const settings = buildSettings({ ...aadSettings, useADLS: true });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(ClientSecretCredentialMock.mock.calls.length, 1);
     assert.deepStrictEqual(ClientSecretCredentialMock.mock.calls[0].arguments, [
       settings.tenantId,
@@ -395,7 +403,7 @@ describe('NorthAzureBlob', () => {
     const settings = buildSettings({ customUrl: 'custom-url', authentication: 'external', sasToken: '' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Blob Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[0], `https://${settings.account}.blob.core.windows.net`);
@@ -405,10 +413,99 @@ describe('NorthAzureBlob', () => {
     const settings = buildSettings({ useADLS: true, customUrl: 'custom-url', authentication: 'external', sasToken: '' });
     north.prepareConnection(settings);
     assertConnectingLog('Azure Data Lake Storage', settings);
-    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https']);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'https', serverTls]);
     assert.strictEqual(DefaultAzureCredentialMock.mock.calls.length, 1);
     assert.strictEqual(DataLakeServiceClientMock.mock.calls.length, 1);
     assert.deepStrictEqual(DataLakeServiceClientMock.mock.calls[0].arguments[0], `https://${settings.account}.dfs.core.windows.net`);
+  });
+
+  it('should validate the certificate of an https:// storage endpoint without proxy, without TLS session resumption', () => {
+    const settings = buildSettings({ useCustomUrl: true, customUrl: 'https://storage.example.com/account' });
+    north.prepareConnection(settings);
+    const { agent } = BlobServiceClientMock.mock.calls[0].arguments[2] as { agent: https.Agent };
+    assert.ok(agent instanceof https.Agent);
+    assert.strictEqual(agent.options.checkServerIdentity, serverTls.checkServerIdentity);
+    assert.strictEqual(agent.options.maxCachedSessions, 0);
+    assert.strictEqual(agent.options.keepAlive, true);
+  });
+
+  it('should connect to an http:// storage endpoint without proxy as is', () => {
+    const settings = buildSettings({ useCustomUrl: true, customUrl: 'http://azurite:10000/account' });
+    north.prepareConnection(settings);
+    assert.deepStrictEqual(createProxyAgent.mock.calls[0].arguments, [settings.proxy, certificateService, 'http', null]);
+    assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[2], {});
+  });
+
+  it('should read the certificate of the storage endpoint through the proxy, the custom url or the one of Azure', () => {
+    const probeTarget = () => north['tlsServerTrust']['getProbeTarget']();
+    assert.deepStrictEqual(probeTarget(), {
+      url: 'https://account.blob.core.windows.net',
+      defaultPort: 443,
+      proxy: null,
+      timeoutMs: 15_000
+    });
+    createNorth({ useADLS: true });
+    assert.strictEqual(probeTarget()?.url, 'https://account.dfs.core.windows.net');
+    createNorth({
+      useCustomUrl: true,
+      customUrl: 'HTTPS://storage.example.com:8443/account',
+      proxy: { enabled: true, url: 'http://proxy:3128' }
+    });
+    assert.deepStrictEqual(probeTarget(), {
+      url: 'HTTPS://storage.example.com:8443/account',
+      defaultPort: 443,
+      proxy: { url: 'http://proxy:3128', username: undefined, password: null, tls: null },
+      timeoutMs: 15_000
+    });
+    createNorth({ useCustomUrl: true, customUrl: 'http://azurite:10000/account' });
+    assert.strictEqual(probeTarget(), null);
+  });
+
+  it('should tell the identity of the storage endpoint and whether it is trusted', async () => {
+    const identity = { type: 'x509', fingerprint: 'AB:CD' } as ServerIdentity;
+    const retrieveServerIdentity = mock.method(north['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+    const status = mock.method(north['tlsServerTrust'], 'status', () => 'unknown' as const);
+    assert.strictEqual(await north.retrieveServerIdentity(), identity);
+    assert.strictEqual(north.getServerIdentityTrustStatus(identity), 'unknown');
+    assert.strictEqual(retrieveServerIdentity.mock.calls.length, 1);
+    assert.deepStrictEqual(status.mock.calls[0].arguments, [identity]);
+  });
+
+  it('should refuse a storage endpoint whose certificate does not validate, when testing and sending', async () => {
+    const certificateError = Object.assign(new Error('unable to verify the first certificate'), {
+      code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+    });
+    const refuseIfNotTrusted = mock.method(north['tlsServerTrust'], 'refuseIfNotTrusted', async () => true);
+    mock.method(north, 'isServerNotTrusted', () => true);
+    mock.method(north, 'getPendingServerIdentity', () => ({ identity: { type: 'x509', fingerprint: 'AB:CD', details: {} } }));
+    mock.method(north, 'prepareConnection', () => undefined);
+    setBlobClient(
+      createMock<BlockBlobClient>({
+        upload: async () => {
+          throw certificateError;
+        }
+      })
+    );
+
+    await assert.rejects(north.testConnection(), /which is not trusted: test the connection to review its identity and trust it/);
+    await assert.rejects(north.handleContent(readStream, metadata(1)), /which is not trusted/);
+    assert.deepStrictEqual(
+      refuseIfNotTrusted.mock.calls.map(call => call.arguments[0]),
+      [certificateError, certificateError]
+    );
+  });
+
+  it('should keep the errors not due to the certificate of the storage endpoint', async () => {
+    const error = new Error('container not found');
+    mock.method(north['tlsServerTrust'], 'refuseIfNotTrusted', async () => false);
+    setBlobClient(
+      createMock<BlockBlobClient>({
+        upload: async () => {
+          throw error;
+        }
+      })
+    );
+    await assert.rejects(north.handleContent(readStream, metadata(1)), error);
   });
 
   it('should properly handle content with Azure Blob Storage', async () => {

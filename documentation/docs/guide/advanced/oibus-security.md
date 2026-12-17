@@ -382,7 +382,7 @@ data.
   to connect, and stops retrying. The page of the connector or history query shows the identity presented: **Review and
   trust** trusts it, and restarts the connector. The home page lists the connectors, history queries and the
   registration refusing their server, each with a link to its page. OIBus never trusts an identity by itself.
-- **TLS connectors**: the REST, OIAnalytics and MQTT connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, the Oracle Database™ connector with SSL (TCPS, in thin mode), the InfluxDB connector over HTTPS, and the
+- **TLS connectors**: the REST, OIAnalytics, MQTT and Azure Blob connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, the Oracle Database™ connector with SSL (TCPS, in thin mode), the InfluxDB connector over HTTPS, and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
   public certification authorities), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
   certification authority, or the certificate of the server itself. Trusting the identity a server presents after a
@@ -426,8 +426,9 @@ credentials included, and OIBus validates the certificate the proxy presents wit
   selector.
 
 The certificate of the proxy is validated in addition to the certificate of the server behind it, which keeps its own
-validation (the **Server certificate validation** of the REST and OIAnalytics connectors and of the registration, the
-standard validation of the Amazon S3 and Azure SDKs). A proxy presenting a certificate OIBus does not trust, or a
+validation (the **Server certificate validation** of the REST and OIAnalytics connectors and of the registration, the **Storage
+certificate validation** of the Azure Blob connector, the standard validation of the Amazon S3 and Azure Data Explorer
+SDKs). A proxy presenting a certificate OIBus does not trust, or a
 [revoked](../engine/certificates.md#revoking-a-certificate) one, is refused: the requests and the connection tests fail
 with a certificate error. Unlike the certificate of a server, the certificate of a proxy is not offered for trust by
 the connection test: import it into the certificate store, then select it.

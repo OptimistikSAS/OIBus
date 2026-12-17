@@ -58,7 +58,13 @@
             "sas-token": "Jeton de signature d'accès partagé",
             "tenant-id": "ID du locataire",
             "client-id": "ID client",
-            "client-secret": "Secret client"
+            "client-secret": "Secret client",
+            "certificate-validation": {
+              "title": "Validation du certificat du stockage",
+              "standard": "Standard",
+              "trusted": "Certificat approuvé"
+            },
+            "trusted-certificate-id": "Certificat approuvé"
           },
           "azure-data-explorer": {
             "cluster-url": "URL du cluster",

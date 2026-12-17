@@ -19,6 +19,19 @@ import { down, moveMQTTClientCertificatesToStore, up } from './v4.0.0_1';
 const ENTITY_MIGRATIONS_ROOT = path.resolve(__dirname, '..', '..');
 const AUDIT = { created_by: 'admin', updated_by: 'admin', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 
+/** The caching settings of a north connector or a history query */
+const CACHING = {
+  caching_trigger_schedule: 'sm-item',
+  caching_trigger_number_of_elements: 1000,
+  caching_trigger_number_of_files: 1,
+  caching_throttling_cache_max_size: 0,
+  caching_throttling_max_number_of_elements: 10000,
+  caching_error_retry_interval: 1000,
+  caching_error_retry_count: 3,
+  caching_archive_enabled: 0,
+  caching_archive_retention_duration: 72
+};
+
 describe('Entity migration v4.0.0_1', () => {
   // File-based SQLite: the schema before this migration is built once, each test getting a copy of it
   const harness = createMigrationFileCloneHarness({ buildSchema: db => buildSchemaBefore(ENTITY_MIGRATIONS_ROOT, 'v4.0.0_1.ts', db) });
@@ -189,17 +202,6 @@ describe('Entity migration v4.0.0_1', () => {
   describe('OPC UA security policies', () => {
     const opcuaSettings = (securityPolicy: string | null) =>
       JSON.stringify({ url: 'opc.tcp://server:4840', securityMode: 'sign', securityPolicy });
-    const CACHING = {
-      caching_trigger_schedule: 'sm-item',
-      caching_trigger_number_of_elements: 1000,
-      caching_trigger_number_of_files: 1,
-      caching_throttling_cache_max_size: 0,
-      caching_throttling_max_number_of_elements: 10000,
-      caching_error_retry_interval: 1000,
-      caching_error_retry_count: 3,
-      caching_archive_enabled: 0,
-      caching_archive_retention_duration: 72
-    };
     const settingsOf = async (table: string, id: string, column = 'settings') =>
       JSON.parse((await db(table).where('id', id).first())[column]);
 
@@ -559,6 +561,71 @@ describe('Entity migration v4.0.0_1', () => {
       assert.deepEqual(await settingsOf('south_connectors', 'south-influxdb-converted'), {
         connectionSettings: { version: '1', protocol: 'https', certificateValidation: 'trusted', trustedCertificateId: 'c1' },
         maxParallelRun: 1
+      });
+    });
+  });
+
+  describe('Azure Blob certificate validation', () => {
+    const settingsOf = async (table: string, id: string, column = 'settings') =>
+      JSON.parse((await db(table).where('id', id).first())[column]);
+    const azureBlobSettings = (settings: Record<string, unknown> = {}) =>
+      JSON.stringify({ useCustomUrl: true, customUrl: 'https://storage:10000/account', container: 'c', ...settings });
+    const azureBlobNorth = (id: string, settings: string) => ({
+      id,
+      name: id,
+      type: 'azure-blob',
+      description: '',
+      enabled: 1,
+      settings,
+      ...CACHING,
+      ...AUDIT
+    });
+
+    beforeEach(async () => {
+      await db('north_connectors').insert([
+        azureBlobNorth('north-azure-blob', azureBlobSettings()),
+        azureBlobNorth('north-azure-blob-converted', azureBlobSettings({ certificateValidation: 'trusted', trustedCertificateId: 'c1' }))
+      ]);
+      await db('history_queries').insert({
+        id: 'history-azure-blob',
+        name: 'history',
+        description: '',
+        status: 'PENDING',
+        start_time: '2026-01-01T00:00:00.000Z',
+        end_time: '2026-01-02T00:00:00.000Z',
+        south_type: 'azure-blob',
+        north_type: 'azure-blob',
+        south_settings: '{}',
+        north_settings: azureBlobSettings({ useCustomUrl: false }),
+        ...CACHING,
+        ...AUDIT
+      });
+    });
+
+    it('keeps the standard validation of the Azure Blob connectors and history queries, leaving the converted ones', async () => {
+      await up(db);
+
+      const standard = { certificateValidation: 'standard', trustedCertificateId: null };
+      assert.deepEqual(await settingsOf('north_connectors', 'north-azure-blob'), {
+        useCustomUrl: true,
+        customUrl: 'https://storage:10000/account',
+        container: 'c',
+        ...standard
+      });
+      assert.deepEqual(await settingsOf('history_queries', 'history-azure-blob', 'north_settings'), {
+        useCustomUrl: false,
+        customUrl: 'https://storage:10000/account',
+        container: 'c',
+        ...standard
+      });
+      // only the north side of a history query is an Azure Blob one
+      assert.deepEqual(await settingsOf('history_queries', 'history-azure-blob', 'south_settings'), {});
+      assert.deepEqual(await settingsOf('north_connectors', 'north-azure-blob-converted'), {
+        useCustomUrl: true,
+        customUrl: 'https://storage:10000/account',
+        container: 'c',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'c1'
       });
     });
   });

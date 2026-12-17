@@ -2109,6 +2109,22 @@ function useMSSQLCertificateValidation(config: JsonObject): void {
   });
 }
 
+/**
+ * The Azure Blob North connectors and history queries validate the certificate of their storage endpoint with the standard
+ * validation, as until now (mirrors `addAzureBlobCertificateValidation` in the entity migration of the same version). Can be
+ * applied again to a configuration it has upgraded (exported by a 4.0.0 pre-release).
+ */
+function addAzureBlobCertificateValidation(config: JsonObject): void {
+  const addValidation = (settings: JsonObject | undefined): void => {
+    if (!settings || 'certificateValidation' in settings) return;
+    Object.assign(settings, { certificateValidation: 'standard', trustedCertificateId: null });
+  };
+  forEachNorth(config, 'azure-blob', north => addValidation((north.settings as JsonObject).settings as JsonObject | undefined));
+  forEachHistoryQuery(config, null, settings => {
+    if (settings.northType === 'azure-blob') addValidation(settings.northSettings as JsonObject | undefined);
+  });
+}
+
 /** The proxy settings of the connectors become a `proxy` group (see `toProxySettings`), for the connectors and the history queries */
 function groupProxySettings(config: JsonObject): void {
   const convert = (entry: JsonObject, type: string, side: 'south' | 'north', settingsKey: string): void => {
@@ -2424,6 +2440,8 @@ export const upgrade: ConfigUpgrade = {
     'validation, or against a certificate of the store, to select, for the ones which accepted any certificate; ' +
     'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
     'the certificate of an https:// proxy with the standard validation; ' +
+    'validate the certificate of the storage endpoint of the Azure Blob connectors with the standard validation, or against a ' +
+    'certificate of the store; ' +
     'read the items of a group with its scan mode, history settings and caching strategy, whether they synced with it or not; ' +
     'keep the plain FTP of the FTP souths, which gain FTPS; ' +
     'remove the paths of the certificate and private key files of the MQTT connectors authenticating with a certificate, ' +
@@ -2598,6 +2616,7 @@ export const upgrade: ConfigUpgrade = {
     removeMQTTClientCertificateFiles(config);
     addCertificatePurposes(config);
     groupProxySettings(config);
+    addAzureBlobCertificateValidation(config);
     // the FTP souths keep plain FTP, with the standard validation once they switch to FTPS (mirrors `addFTPEncryption` in the
     // entity migration)
     forEachSouth(config, 'ftp', south => {

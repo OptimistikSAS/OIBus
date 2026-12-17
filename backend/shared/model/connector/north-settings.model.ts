@@ -7,6 +7,9 @@ import type { ProxySettings } from './proxy.model';
 export const NORTH_AZURE_BLOB_SETTINGS_AUTHENTICATIONS = ['access-key', 'sas-token', 'aad', 'external'] as const;
 export type NorthAzureBlobSettingsAuthentication = (typeof NORTH_AZURE_BLOB_SETTINGS_AUTHENTICATIONS)[number];
 
+export const NORTH_AZURE_BLOB_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthAzureBlobSettingsCertificateValidation = (typeof NORTH_AZURE_BLOB_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const NORTH_AZURE_DATA_EXPLORER_SETTINGS_AUTHENTICATIONS = ['aad-app-secret', 'aad-app-certificate', 'managed-identity'] as const;
 export type NorthAzureDataExplorerSettingsAuthentication = (typeof NORTH_AZURE_DATA_EXPLORER_SETTINGS_AUTHENTICATIONS)[number];
 
@@ -151,6 +154,8 @@ export interface NorthAzureBlobSettings {
   tenantId?: string | null;
   clientId?: string | null;
   clientSecret?: string | null;
+  certificateValidation: NorthAzureBlobSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
   proxy: ProxySettings;
 }
 

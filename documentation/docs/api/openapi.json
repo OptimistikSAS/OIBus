@@ -18201,6 +18201,13 @@
 					"external"
 				]
 			},
+			"NorthAzureBlobSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
 			"NorthAzureBlobSettings": {
 				"properties": {
 					"useADLS": {
@@ -18244,6 +18251,13 @@
 						"type": "string",
 						"nullable": true
 					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/NorthAzureBlobSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
+					},
 					"proxy": {
 						"$ref": "#/components/schemas/ProxySettings"
 					}
@@ -18254,6 +18268,7 @@
 					"container",
 					"path",
 					"authentication",
+					"certificateValidation",
 					"proxy"
 				],
 				"type": "object",
