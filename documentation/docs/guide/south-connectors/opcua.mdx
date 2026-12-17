@@ -111,7 +111,7 @@ long, OIBus considers it lost and reconnects. The **Read timeout** is not used f
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | **Security Mode**              | Security mode for the connection, `Sign and encrypt` for a new connector.                                                                                                                                                                                            | `None`, `Sign`, `Sign and encrypt`                  |
 | **Security Policy**            | Security policy for the connection, `Basic256-SHA256` for a new connector. See note below for full list.                                                                                                                                                             | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificate**                | Certificate of OIBus presented to the server, selected from the certificate store. Required when **Security Mode** is `Sign` or `Sign and encrypt`. See [Communication Certificate](#communication-certificate).                                                     | `OIBus OPC UA`                                      |
+| **Certificate**                | Certificate of OIBus presented to the server, selected from the certificate store. To select when **Security Mode** is `Sign` or `Sign and encrypt`. See [Communication Certificate](#communication-certificate).                                                    | `OIBus OPC UA`                                      |
 | **Trusted server certificate** | Certificate of the store OIBus validates the certificate of the server against: a certification authority, or the certificate of the server itself. Only used when **Security Mode** is `Sign` or `Sign and encrypt`. See [Server Certificate](#server-certificate). | `OPC UA server`                                     |
 
 Keep `Sign and encrypt` and a recent policy unless the server does not offer them.
@@ -262,12 +262,22 @@ To authorise it, [download the certificate](../engine/certificates.md#downloadin
 store and import it into the server's trusted certificate store. Regenerating the certificate in the store replaces it:
 the server must then trust the new one.
 
-The **Certificate** setting is required in these modes: select **Create a new certificate...** in it to generate one
-without leaving the connector. The store generates certificates fit for OPC UA: an RSA key, the key usages of an OPC UA
-application, and the application URI `urn:<host name>:OIBus`, which OIBus announces to the server.
+Select a certificate in the **Certificate** setting in these modes: select **Create a new certificate...** in it to
+generate one without leaving the connector. The store generates certificates fit for OPC UA: an RSA key, the key usages
+of an OPC UA application, and the application URI `urn:<host name>:OIBus`, which OIBus announces to the server.
 
-When **Security Mode** is `None`, the server does not check the certificate of OIBus: without one selected, OIBus
-presents a certificate it generates in memory at startup.
+Without a certificate selected, OIBus presents a certificate it generates in memory at startup. When **Security Mode** is
+`None`, the server does not check it.
+
+:::warning No certificate selected
+
+In the security modes `Sign` and `Sign and encrypt`, the server trusts OIBus by its certificate. The one OIBus generates
+without a certificate selected changes at each start of OIBus: after each restart, the server refuses OIBus until it
+trusts the new certificate. The setting is not required, so that a configuration imported without private keys is
+accepted, but OIBus warns while it selects none: under the setting in the form, in its logs when the connector connects,
+and on the home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
+
+:::
 
 ![Prosys Certificate Example](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 

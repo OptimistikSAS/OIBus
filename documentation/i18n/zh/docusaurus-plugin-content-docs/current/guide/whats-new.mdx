@@ -80,8 +80,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - 使用证书进行身份验证的 [**MQTT 连接器**](./south-connectors/mqtt.mdx#certificate-authentication)出示证书存储中的证书（其私钥已加密），
   而不再从磁盘上的文件读取证书及其密钥：该证书可像存储中的任何证书一样被吊销，其使用情况会列出这些连接器。
 - 新的 [**OPC UA 连接器**](./south-connectors/opcua.mdx#security-settings)使用安全模式“签名并加密”和策略 Basic256-SHA256，
-  而不再是“无”。在安全模式“签名”和“签名并加密”下，OIBus 向服务器出示的证书为必填：OIBus 在内存中生成的证书每次启动都会改变，
-  服务器便不再信任它。其下拉列表可直接创建证书存储中的证书。当 OPC UA 连接器使用安全模式“无”或已弃用的策略（Basic256、Basic128-RSA15）时，OIBus 会在其表单中、日志中
+  而不再是“无”。在安全模式“签名”和“签名并加密”下，请选择 OIBus 向服务器出示的证书：未选择时 OIBus 在内存中生成的证书每次启动都会改变，
+  服务器便不再信任它。其下拉列表可直接创建证书存储中的证书。当 OPC UA 连接器使用安全模式“无”、已弃用的策略（Basic256、Basic128-RSA15）或未选择证书的“签名”模式时，OIBus 会在其表单中、日志中
   以及主页上发出警告（参见[**安全警告**](./advanced/oibus-security.md#security-warnings)）：现有连接器保留其设置。
 - OPC UA 和 SFTP 连接器只连接到提供[**其所信任身份**](./advanced/oibus-security.md#server-identity)的服务器：证书存储中的
   证书（证书颁发机构或服务器本身的证书）或主机密钥，在其设置中选择，或由用户在测试连接或保存连接器时信任，也可从

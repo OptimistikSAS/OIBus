@@ -113,7 +113,7 @@ lecture** n'est pas utilisé pour les souscriptions.
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | **Mode de sécurité**            | Mode de sécurité pour la connexion, `Sign and encrypt` pour un nouveau connecteur.                                                                                                                                                                                                     | `None`, `Sign`, `Sign and encrypt`                  |
 | **Politique de sécurité**       | Politique de sécurité pour la connexion, `Basic256-SHA256` pour un nouveau connecteur. Voir la note ci-dessous pour la liste complète.                                                                                                                                                 | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le magasin de certificats. Requis lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat de communication](#communication-certificate).                                                           | `OIBus OPC UA`                                      |
+| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le magasin de certificats. À sélectionner lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat de communication](#communication-certificate).                                                   | `OIBus OPC UA`                                      |
 | **Certificat serveur approuvé** | Certificat du magasin avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Utilisé uniquement lorsque le **Mode de sécurité** est `Sign` ou `Sign and encrypt`. Voir [Certificat du serveur](#server-certificate). | `Serveur OPC UA`                                    |
 
 Gardez `Sign and encrypt` et une politique récente, sauf si le serveur ne les propose pas.
@@ -267,12 +267,23 @@ Pour l'autoriser, [téléchargez le certificat](../engine/certificates.md#downlo
 certificats et importez-le dans le magasin de certificats de confiance du serveur. Régénérer le certificat dans le
 magasin le remplace : le serveur doit alors faire confiance au nouveau.
 
-Le paramètre **Certificat** est requis dans ces modes : choisissez-y **Créer un nouveau certificat...** pour en générer un
-sans quitter le connecteur. Le magasin génère des certificats adaptés à OPC UA : une clé RSA, les usages de clé d'une
-application OPC UA, et l'URI d'application `urn:<nom d'hôte>:OIBus`, qu'OIBus annonce au serveur.
+Sélectionnez un certificat dans le paramètre **Certificat** dans ces modes : choisissez-y **Créer un nouveau
+certificat...** pour en générer un sans quitter le connecteur. Le magasin génère des certificats adaptés à OPC UA : une
+clé RSA, les usages de clé d'une application OPC UA, et l'URI d'application `urn:<nom d'hôte>:OIBus`, qu'OIBus annonce au serveur.
 
-Lorsque le **Mode de sécurité** est `None`, le serveur ne vérifie pas le certificat d'OIBus : si aucun n'est sélectionné,
-OIBus présente un certificat qu'il génère en mémoire au démarrage.
+Si aucun certificat n'est sélectionné, OIBus présente un certificat qu'il génère en mémoire au démarrage. Lorsque le
+**Mode de sécurité** est `None`, le serveur ne le vérifie pas.
+
+:::warning Aucun certificat sélectionné
+
+Dans les modes de sécurité `Sign` et `Sign and encrypt`, le serveur fait confiance à OIBus par son certificat. Celui
+qu'OIBus génère sans certificat sélectionné change à chaque démarrage d'OIBus : après chaque redémarrage, le serveur
+refuse OIBus tant qu'il ne fait pas confiance au nouveau certificat. Le paramètre n'est pas requis, afin qu'une
+configuration importée sans clés privées soit acceptée, mais OIBus avertit tant qu'aucun n'est sélectionné : sous le
+paramètre dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
+[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+
+:::
 
 ![Exemple de certificat Prosys](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 

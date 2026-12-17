@@ -1145,6 +1145,9 @@ export interface OIBusConnectionTestResult {
  *   not authenticated
  * - `opcua-deprecated-policy`: an OPC UA connector uses a security policy deprecated by the OPC Foundation (Basic256 or
  *   Basic128Rsa15: SHA-1, RSA PKCS#1 v1.5)
+ * - `opcua-certificate-missing`: an OPC UA connector with the security mode Sign or Sign and encrypt selects no certificate
+ *   to present to the server (its configuration was imported without private keys, for instance), so it presents one
+ *   generated at the start of OIBus: the server, which trusts a client by its certificate, refuses OIBus after each restart
  * - `clear-text-credentials`: a connector sends its credentials without TLS (see `southSendsCredentialsInClear`), so they
  *   cross the network in clear
  * - `client-certificate-missing`: an MQTT connector authenticates with a certificate but selects none in the certificate
@@ -1160,6 +1163,7 @@ export const SECURITY_WARNINGS = [
   'loki-http',
   'opcua-security-none',
   'opcua-deprecated-policy',
+  'opcua-certificate-missing',
   'clear-text-credentials',
   'client-certificate-missing'
 ] as const;

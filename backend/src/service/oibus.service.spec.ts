@@ -1678,7 +1678,8 @@ describe('OIBus Service', () => {
       const [historyQuery, otherHistoryQuery] = testData.historyQueries.listLight;
       const opcuaSettings = (
         securityMode: NorthOPCUASettings['securityMode'],
-        securityPolicy: NorthOPCUASettings['securityPolicy']
+        securityPolicy: NorthOPCUASettings['securityPolicy'],
+        certificateId: string | null = 'certificateId'
       ): NorthOPCUASettings => ({
         url: 'opc.tcp://localhost:4840',
         keepSessionAlive: false,
@@ -1687,6 +1688,7 @@ describe('OIBus Service', () => {
         retryInterval: 10000,
         securityMode,
         securityPolicy,
+        certificateId,
         authentication: { type: 'none' }
       });
 
@@ -1705,7 +1707,12 @@ describe('OIBus Service', () => {
           { ...otherHistoryQuery, status: 'PAUSED' as const, southType: 'opcua' as const }
         ]);
         historyQueryService.findSettings.mock.mockImplementation(() => ({
-          southSettings: { ...(opcuaSouth.settings as SouthOPCUASettings), securityMode: 'sign', securityPolicy: 'basic256-sha256' },
+          southSettings: {
+            ...(opcuaSouth.settings as SouthOPCUASettings),
+            securityMode: 'sign',
+            securityPolicy: 'basic256-sha256',
+            certificateId: 'certificateId'
+          },
           northSettings: opcuaSettings('sign', 'basic256')
         }));
       });
@@ -1750,6 +1757,53 @@ describe('OIBus Service', () => {
         assert.strictEqual(southService.findById.mock.calls.length, 0);
         assert.strictEqual(northService.findById.mock.calls.length, 0);
         assert.strictEqual(historyQueryService.findById.mock.calls.length, 0);
+      });
+
+      it('should warn about the OPC UA connectors in a Sign mode without certificate to present, enabled or running', () => {
+        northService.findSettings.mock.mockImplementation(() => opcuaSettings('sign-and-encrypt', 'basic256-sha256', null));
+        historyQueryService.findSettings.mock.mockImplementation(() => ({
+          southSettings: {
+            ...(opcuaSouth.settings as SouthOPCUASettings),
+            securityMode: 'sign',
+            securityPolicy: 'basic256',
+            certificateId: null
+          },
+          northSettings: opcuaSettings('sign', 'basic256-sha256')
+        }));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector }) => ({ warning, connector })),
+          [
+            { warning: 'opcua-security-none', connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null } },
+            { warning: 'opcua-certificate-missing', connector: { type: 'north', id: north.id, name: north.name, side: null } },
+            {
+              warning: 'opcua-deprecated-policy',
+              connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'south' }
+            },
+            {
+              warning: 'opcua-certificate-missing',
+              connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'south' }
+            }
+          ]
+        );
+
+        userService.findIgnoredWarnings.mock.mockImplementation(() => [
+          { warning: 'opcua-certificate-missing', reference: north.id, ignoredAt: testData.constants.dates.DATE_1 }
+        ]);
+        const command = {
+          warning: 'opcua-certificate-missing' as const,
+          certificateId: null,
+          connector: { type: 'north' as const, id: north.id, side: null }
+        };
+        assert.deepStrictEqual(
+          service
+            .getSecurityWarnings('userId')
+            .filter(warning => warning.ignored)
+            .map(({ warning, connector }) => ({ warning, id: connector?.id })),
+          [{ warning: 'opcua-certificate-missing', id: north.id }]
+        );
+        service.ignoreSecurityWarning('userId', command);
+        assert.deepStrictEqual(userService.ignoreWarning.mock.calls[0].arguments, ['userId', command]);
       });
 
       it('should warn about the connectors sending their credentials without TLS, enabled or running', () => {

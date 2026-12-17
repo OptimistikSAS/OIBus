@@ -197,6 +197,7 @@
               "basic128-rsa15-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。"
             },
             "certificate-id": "OIBus 客户端证书",
+            "certificate-id-missing-warning": "未选择证书：OIBus 出示的是每次启动时生成的证书，每次重启后服务器都会拒绝它，直到信任新证书为止。请选择或创建一个证书，并让服务器信任它。",
             "trusted-certificate-id": "受信任的服务器证书",
             "authentication": {
               "title": "认证",
@@ -969,6 +970,7 @@
               "basic128-rsa15-warning": "已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256、AES128-SHA256-RSA-OAEP 或 AES256-SHA256-RSA-PSS。"
             },
             "certificate-id": "OIBus 客户端证书",
+            "certificate-id-missing-warning": "未选择证书：OIBus 出示的是每次启动时生成的证书，每次重启后服务器都会拒绝它，直到信任新证书为止。请选择或创建一个证书，并让服务器信任它。",
             "trusted-certificate-id": "受信任的服务器证书",
             "authentication": {
               "title": "认证",
@@ -4156,6 +4158,7 @@
     "loki-http": "日志通过带凭据的 http:// 地址导出，凭据和日志以明文在网络上传输：请使用 https:// 地址，除非网络受信任",
     "opcua-security-none": "使用 OPC UA 安全模式“无”：无签名、无加密，且服务器未经认证。如果服务器支持，请选择“签名并加密”",
     "opcua-deprecated-policy": "使用已弃用的 OPC UA 安全策略（Basic256 或 Basic128-RSA15：SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256 或更新的策略",
+    "opcua-certificate-missing": "使用 OPC UA 安全模式“签名”或“签名并加密”，但未选择证书，因此它出示的是 OIBus 每次启动时生成的证书：每次重启后，服务器都会拒绝 OIBus，直到它信任新证书为止。请在其“证书”设置中选择证书存储中的证书，并让服务器信任它",
     "clear-text-credentials": "在没有 TLS 的情况下发送其凭据，凭据以明文在网络上传输：请使用带 TLS 的 URL（https://、mqtts://、wss://），除非网络受信任",
     "clear-text-credentials-hint": "使用此 URL 时，凭据以明文在网络上传输：请使用带 TLS 的 URL（https://、mqtts://、wss:// 或 https 协议），除非 OIBus 通过受信任的网络访问服务器。",
     "client-certificate-missing": "使用证书进行身份验证，但未在证书存储中选择任何证书，因此无法连接：请在其身份验证设置中选择它向代理出示的证书",

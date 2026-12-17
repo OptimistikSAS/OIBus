@@ -74,6 +74,13 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     helpKey: 'security-warnings.help-opcua',
     helpPath: 'guide/south-connectors/opcua#security-settings'
   },
+  'opcua-certificate-missing': {
+    serverKey: null,
+    link: null,
+    messageKey: 'security-warnings.opcua-certificate-missing',
+    helpKey: 'security-warnings.help-client-certificate',
+    helpPath: 'guide/south-connectors/opcua#communication-certificate'
+  },
   'clear-text-credentials': {
     serverKey: null,
     link: null,

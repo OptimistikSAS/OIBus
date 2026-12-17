@@ -489,36 +489,61 @@ describe('Service utils OPCUA', () => {
   });
 
   describe('getOPCUASecurityWarnings', () => {
-    it('should warn about the security mode None, whatever the policy, and the deprecated policies', () => {
-      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'none' }), ['opcua-security-none']);
-      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'basic256' }), ['opcua-security-none']);
-      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign', securityPolicy: 'basic256' }), ['opcua-deprecated-policy']);
-      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy: 'basic128-rsa15' }), [
+    it('should warn about the security mode None, whatever the policy and the certificate, and the deprecated policies', () => {
+      const certificateId = 'certificateId';
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'none', certificateId: null }), [
+        'opcua-security-none'
+      ]);
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'none', securityPolicy: 'basic256', certificateId }), [
+        'opcua-security-none'
+      ]);
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign', securityPolicy: 'basic256', certificateId }), [
         'opcua-deprecated-policy'
       ]);
+      assert.deepStrictEqual(
+        getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy: 'basic128-rsa15', certificateId }),
+        ['opcua-deprecated-policy']
+      );
       for (const securityPolicy of ['basic256-sha256', 'aes128-sha256-rsa-oaep', 'aes256-sha256-rsa-pss', undefined] as const) {
-        assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy }), []);
+        assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign-and-encrypt', securityPolicy, certificateId }), []);
       }
+    });
+
+    it('should warn about the Sign modes without certificate to present', () => {
+      for (const securityMode of ['sign', 'sign-and-encrypt'] as const) {
+        for (const certificateId of [null, undefined, '']) {
+          assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode, securityPolicy: 'basic256-sha256', certificateId }), [
+            'opcua-certificate-missing'
+          ]);
+        }
+      }
+      assert.deepStrictEqual(getOPCUASecurityWarnings({ securityMode: 'sign', securityPolicy: 'basic256', certificateId: null }), [
+        'opcua-deprecated-policy',
+        'opcua-certificate-missing'
+      ]);
     });
 
     it('should log the warnings', () => {
       const logger = new PinoLogger();
-      logOPCUASecurityWarnings({ ...testData.south.list[2].settings, securityMode: 'none' } as SouthOPCUASettings, logger);
+      const settings = { ...testData.south.list[2].settings, certificateId: 'certificateId' } as SouthOPCUASettings;
+      logOPCUASecurityWarnings({ ...settings, securityMode: 'none', certificateId: null }, logger);
+      logOPCUASecurityWarnings({ ...settings, securityMode: 'sign', securityPolicy: 'basic128-rsa15' }, logger);
+      logOPCUASecurityWarnings({ ...settings, securityMode: 'sign', securityPolicy: 'aes256-sha256-rsa-pss' }, logger);
       logOPCUASecurityWarnings(
-        { ...testData.south.list[2].settings, securityMode: 'sign', securityPolicy: 'basic128-rsa15' } as SouthOPCUASettings,
-        logger
-      );
-      logOPCUASecurityWarnings(
-        { ...testData.south.list[2].settings, securityMode: 'sign', securityPolicy: 'aes256-sha256-rsa-pss' } as SouthOPCUASettings,
+        { ...settings, securityMode: 'sign-and-encrypt', securityPolicy: 'basic256-sha256', certificateId: null },
         logger
       );
 
-      assert.strictEqual(logger.warn.mock.calls.length, 2);
+      assert.strictEqual(logger.warn.mock.calls.length, 3);
       assert.match(
         logger.warn.mock.calls[0].arguments[0] as string,
         /^Connected with the security mode None: the messages are neither signed nor encrypted/
       );
       assert.match(logger.warn.mock.calls[1].arguments[0] as string, /^Connected with the deprecated security policy "Basic128Rsa15"/);
+      assert.match(
+        logger.warn.mock.calls[2].arguments[0] as string,
+        /^Connected with a certificate generated at the start of OIBus, as the connector selects none: it changes at each restart/
+      );
     });
   });
 

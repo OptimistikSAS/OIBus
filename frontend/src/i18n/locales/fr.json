@@ -197,6 +197,7 @@
               "basic128-rsa15-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une."
             },
             "certificate-id": "Certificat client d'OIBus",
+            "certificate-id-missing-warning": "Aucun certificat sélectionné : OIBus en présente un généré à chacun de ses démarrages, et le serveur le refuse après chaque redémarrage tant qu'il ne fait pas confiance au nouveau. Sélectionnez ou créez un certificat, et faites-le approuver par le serveur.",
             "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
@@ -969,6 +970,7 @@
               "basic128-rsa15-warning": "Obsolète selon l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256, AES128-SHA256-RSA-OAEP ou AES256-SHA256-RSA-PSS si le serveur en propose une."
             },
             "certificate-id": "Certificat client d'OIBus",
+            "certificate-id-missing-warning": "Aucun certificat sélectionné : OIBus en présente un généré à chacun de ses démarrages, et le serveur le refuse après chaque redémarrage tant qu'il ne fait pas confiance au nouveau. Sélectionnez ou créez un certificat, et faites-le approuver par le serveur.",
             "trusted-certificate-id": "Certificat serveur approuvé",
             "authentication": {
               "title": "Authentification",
@@ -4156,6 +4158,7 @@
     "loki-http": "les logs sont exportés sur une adresse http:// avec des identifiants, qui circulent en clair sur le réseau avec les logs : utilisez une adresse https://, sauf si le réseau est de confiance",
     "opcua-security-none": "utilise le mode de sécurité OPC UA Aucun : ni signature, ni chiffrement, et le serveur n'est pas authentifié. Sélectionnez Signer et chiffrer si le serveur le permet",
     "opcua-deprecated-policy": "utilise une politique de sécurité OPC UA obsolète (Basic256 ou Basic128-RSA15 : SHA-1, RSA PKCS#1 v1.5) : sélectionnez Basic256-SHA256 ou une plus récente si le serveur en propose une",
+    "opcua-certificate-missing": "utilise le mode de sécurité OPC UA Signer ou Signer et chiffrer sans certificat sélectionné : il présente donc un certificat généré à chaque démarrage d'OIBus, et le serveur refuse OIBus après chaque redémarrage tant qu'il ne fait pas confiance au nouveau. Sélectionnez un certificat du magasin de certificats dans son paramètre Certificat, et faites-le approuver par le serveur",
     "clear-text-credentials": "envoie ses identifiants sans TLS, donc ils circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://), sauf si le réseau est de confiance",
     "clear-text-credentials-hint": "Avec cette URL, les identifiants circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://, ou le protocole https), sauf si OIBus joint le serveur par un réseau de confiance.",
     "client-certificate-missing": "s'authentifie par certificat mais n'en sélectionne aucun dans le magasin de certificats, et ne peut donc pas se connecter : sélectionnez le certificat qu'il présente au broker dans ses paramètres d'authentification",

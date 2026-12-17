@@ -219,8 +219,9 @@ const manifest: SouthConnectorManifest = {
         keyTypes: ['rsa'],
         // to select with the security modes Sign and Sign and encrypt (its enabling condition): the certificate generated in
         // memory without one changes at each start, and the server would no longer trust it. Not required: a configuration
-        // imported (without private keys) selects none
+        // imported (without private keys) selects none. The form warns about it, like the home page (opcua-certificate-missing)
         validators: [],
+        warnedWhenEmpty: true,
         displayProperties: {
           row: 2,
           columns: 3,
