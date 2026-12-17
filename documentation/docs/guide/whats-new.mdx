@@ -112,6 +112,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate store, selected in each of them, instead of a certificate generated in the data folder (the one used
   until now is imported into the store on upgrade, so the servers keep trusting OIBus), and authenticate their user with
   a certificate of the store too.
+- The [**MQTT connectors**](./south-connectors/mqtt.mdx#certificate-authentication) authenticating with a certificate
+  present a certificate of the certificate store, its private key encrypted, instead of reading the certificate and its
+  key from files on disk: it is revoked like any certificate of the store, and its usages list the connectors.
 - A new [**OPC UA connector**](./south-connectors/opcua.mdx#security-settings) uses the security mode Sign and encrypt
   with the policy Basic256-SHA256, instead of None. With the security modes Sign and Sign and encrypt, the certificate
   OIBus presents to the server is required: the one OIBus generated in memory changed at each start, and the server no
@@ -283,6 +286,13 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   their user with a certificate no longer read it from files. The paths of its files are removed on upgrade: import the
   certificate and its private key into the [certificate store](./engine/certificates.md), and select it in their
   **User certificate** setting.
+- **Check the client certificate of your MQTT connectors**: the MQTT connectors and history queries authenticating with
+  a certificate no longer read it from files. On upgrade, the certificate and private key files are imported into the
+  [certificate store](./engine/certificates.md) (named after the connector, with the client authentication purpose) and
+  selected in their **Client certificate** setting, and their paths are removed. When a file can't be read (or the key
+  doesn't match the certificate), the connector selects no certificate and can't connect: the upgrade logs a warning and
+  the home page lists it, until a certificate is selected. The files can be deleted once the connectors connect. A
+  configuration exported before 4.0 has no private key: after importing it, select the certificate of these connectors.
 - **Check the security policy of your OPC UA connectors**: the security policies OIBus could not open a secure
   connection with (Basic128, Basic192, Basic192-RSA15, Basic256-RSA15, PubSub AES-128-CTR and PubSub AES-256-CTR) are
   removed. The OPC UA connectors and history queries using one of them switch to Basic256-SHA256 on upgrade: check that

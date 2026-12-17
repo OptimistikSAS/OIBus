@@ -5367,10 +5367,7 @@
 						"type": "string",
 						"nullable": true
 					},
-					"certFilePath": {
-						"type": "string"
-					},
-					"keyFilePath": {
+					"certificateId": {
 						"type": "string"
 					}
 				},
@@ -19590,10 +19587,7 @@
 						"type": "string",
 						"nullable": true
 					},
-					"certFilePath": {
-						"type": "string"
-					},
-					"keyFilePath": {
+					"certificateId": {
 						"type": "string"
 					}
 				},

@@ -274,19 +274,20 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 ## 安全警告 {#security-warnings}
 
 只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 或其某个连接器在没有 TLS 的情况下
-发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接，OIBus 就会发出警告：
+发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接，或某个 MQTT 连接器缺少其用于身份验证的证书，OIBus 就会发出警告：
 
-| 警告                                 | 原因                                                                      | 解决方法                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Web 服务器通过 HTTP 提供服务         | HTTPS 已禁用（例如从 4.0 之前版本升级的 OIBus），或其证书无法再加载       | [启用 HTTPS](../engine/engine-settings.mdx#https)                                 |
-| Web 服务器使用自签名证书             | 其证书是自签名的，例如 OIBus 在首次启动时生成的证书                       | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
-| 代理服务器通过 HTTP 提供服务         | 代理服务器已启用但未启用 HTTPS：其客户端以明文发送凭据                    | [启用 HTTPS](../engine/engine-settings.mdx#proxy-server-https)                    |
-| 代理服务器使用自签名证书             | 其客户端除非明确信任该证书，否则无法验证它                                | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
-| 在 `http://` 主机上注册 OIAnalytics  | OIBus 已在 `http://` 主机上注册或正在等待注册：其令牌和命令以明文传输     | [在 `https://` 主机上注册](../installation/oianalytics.mdx#network-configuration) |
-| 通过 `http://` 地址将日志导出到 Loki | 日志通过 `http://` 地址带用户名或密码导出到 Loki                          | [使用 `https://` 地址](../engine/engine-settings.mdx#loki)                        |
-| 连接器在没有 TLS 的情况下发送凭据    | MQTT、REST 或 InfluxDB 连接器在没有 TLS 的 URL 上进行认证                 | [使用带 TLS 的 URL](#credentials-sent-in-clear)                                   |
-| OPC UA 连接器使用安全模式 None       | 无签名、无加密，且服务器未经认证                                          | [选择 Sign and encrypt](../south-connectors/opcua.mdx#security-settings)          |
-| OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5） | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
+| 警告                                 | 原因                                                                                                               | 解决方法                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Web 服务器通过 HTTP 提供服务         | HTTPS 已禁用（例如从 4.0 之前版本升级的 OIBus），或其证书无法再加载                                                | [启用 HTTPS](../engine/engine-settings.mdx#https)                                 |
+| Web 服务器使用自签名证书             | 其证书是自签名的，例如 OIBus 在首次启动时生成的证书                                                                | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
+| 代理服务器通过 HTTP 提供服务         | 代理服务器已启用但未启用 HTTPS：其客户端以明文发送凭据                                                             | [启用 HTTPS](../engine/engine-settings.mdx#proxy-server-https)                    |
+| 代理服务器使用自签名证书             | 其客户端除非明确信任该证书，否则无法验证它                                                                         | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
+| 在 `http://` 主机上注册 OIAnalytics  | OIBus 已在 `http://` 主机上注册或正在等待注册：其令牌和命令以明文传输                                              | [在 `https://` 主机上注册](../installation/oianalytics.mdx#network-configuration) |
+| 通过 `http://` 地址将日志导出到 Loki | 日志通过 `http://` 地址带用户名或密码导出到 Loki                                                                   | [使用 `https://` 地址](../engine/engine-settings.mdx#loki)                        |
+| 连接器在没有 TLS 的情况下发送凭据    | MQTT、REST 或 InfluxDB 连接器在没有 TLS 的 URL 上进行认证                                                          | [使用带 TLS 的 URL](#credentials-sent-in-clear)                                   |
+| OPC UA 连接器使用安全模式 None       | 无签名、无加密，且服务器未经认证                                                                                   | [选择 Sign and encrypt](../south-connectors/opcua.mdx#security-settings)          |
+| OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）                                          | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
+| MQTT 连接器未选择客户端证书          | 它使用证书进行身份验证，但未在证书存储中选择任何证书（升级时无法导入其文件，或其配置在导入时不含私钥）：它无法连接 | [选择其客户端证书](../south-connectors/mqtt.mdx#certificate-authentication)       |
 
 OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将日志导出到 Loki 时，或连接器连接时记录每条警告，主页的
 **需要处理**列表也会显示该警告，并附有指向设置和解决方法的链接。关于连接器的警告针对已启用的南向和北向连接器以及正在运行的

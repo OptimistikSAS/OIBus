@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/model/connector/south-settings.model';
 
 import type { SouthConnectorItemEntity } from '../model/south-connector.model';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
+import { createMock, type Mocked } from '../tests/utils/test-utils';
+import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import * as utils from './utils-mqtt';
 
@@ -273,12 +273,14 @@ const bareHashItem: SouthConnectorItemEntity<SouthMQTTItemSettings> = {
 describe('Service utils MQTT', () => {
   let logger: PinoLogger;
   let decryptTextMock: ReturnType<typeof mock.fn>;
-  let readFileMock: ReturnType<typeof mock.fn>;
+  let certificateService: Mocked<CertificateService>;
 
   beforeEach(() => {
     logger = new PinoLogger();
     decryptTextMock = mock.method(encryptionService, 'decryptText', (text: unknown) => text) as ReturnType<typeof mock.fn>;
-    readFileMock = mock.method(fs, 'readFile', async () => '') as ReturnType<typeof mock.fn>;
+    certificateService = createMock<CertificateService>({
+      getKeyPair: () => ({ name: 'MQTT client', certificate: 'cert', certificateChain: 'chain', privateKey: 'key' })
+    });
   });
 
   afterEach(() => {
@@ -287,7 +289,7 @@ describe('Service utils MQTT', () => {
 
   describe('createConnectionOptions', () => {
     it('should create connection options without auth', async () => {
-      const result = await utils.createConnectionOptions(
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
           url: 'url',
@@ -304,7 +306,8 @@ describe('Service utils MQTT', () => {
           persistent: false
         },
         logger,
-        {}
+        {},
+        certificateService
       );
       assert.deepStrictEqual(
         { ...result, log: undefined },
@@ -330,7 +333,7 @@ describe('Service utils MQTT', () => {
 
     it('should not log when trace level is not enabled', async () => {
       logger.isLevelEnabled.mock.mockImplementation(() => false);
-      const result = await utils.createConnectionOptions(
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
           url: 'url',
@@ -347,7 +350,8 @@ describe('Service utils MQTT', () => {
           persistent: false
         },
         logger,
-        {}
+        {},
+        certificateService
       );
 
       result.log!('should not be logged');
@@ -355,7 +359,7 @@ describe('Service utils MQTT', () => {
     });
 
     it('should create connection options with password', async () => {
-      const result = await utils.createConnectionOptions(
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
           url: 'url',
@@ -374,7 +378,8 @@ describe('Service utils MQTT', () => {
           connectTimeout: 10_000
         },
         logger,
-        {}
+        {},
+        certificateService
       );
       assert.deepStrictEqual(
         { ...result, log: undefined },
@@ -404,18 +409,11 @@ describe('Service utils MQTT', () => {
       );
     });
 
-    it('should create connection options with cert', async () => {
-      readFileMock.mock.mockImplementation(async (filePath: unknown) => {
-        const p = String(filePath);
-        if (p.endsWith('cert')) return 'cert';
-        if (p.endsWith('key')) return 'key';
-        if (p.endsWith('ca')) return 'ca';
-        return '';
-      });
-      const result = await utils.createConnectionOptions(
+    it('should present the certificate of the store, followed by its chain, with its private key', async () => {
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
-          url: 'url',
+          url: 'mqtts://broker',
           persistent: false,
           qos: '1',
           reconnectPeriod: 10000,
@@ -423,15 +421,15 @@ describe('Service utils MQTT', () => {
           flushMessageTimeout: 100,
           authentication: {
             type: 'cert',
-            certFilePath: 'cert',
-            keyFilePath: 'key'
+            certificateId: 'certificateId'
           },
           certificateValidation: 'standard',
           trustedCertificateId: null,
           connectTimeout: 10_000
         },
         logger,
-        {}
+        {},
+        certificateService
       );
       assert.deepStrictEqual(
         { ...result, log: undefined },
@@ -443,21 +441,25 @@ describe('Service utils MQTT', () => {
           resubscribe: false,
           clean: true,
           clientId: 'connectorId',
-          cert: 'cert',
+          cert: 'cert\nchain',
           key: 'key'
         }
       );
       assert.strictEqual(decryptTextMock.mock.calls.length, 0);
-      assert.strictEqual(readFileMock.mock.calls.length, 2);
-      assert.deepStrictEqual(readFileMock.mock.calls[0].arguments[0], path.resolve('cert'));
-      assert.deepStrictEqual(readFileMock.mock.calls[1].arguments[0], path.resolve('key'));
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['certificateId', 'client-authentication']);
     });
 
-    it('should create connection options without cert', async () => {
-      const result = await utils.createConnectionOptions(
+    it('should present a certificate of the store without chain', async () => {
+      certificateService.getKeyPair.mock.mockImplementation(() => ({
+        name: 'MQTT client',
+        certificate: 'cert',
+        certificateChain: null,
+        privateKey: 'key'
+      }));
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
-          url: 'url',
+          url: 'mqtts://broker',
           persistent: false,
           qos: '1',
           reconnectPeriod: 10000,
@@ -465,37 +467,95 @@ describe('Service utils MQTT', () => {
           flushMessageTimeout: 100,
           authentication: {
             type: 'cert',
-            certFilePath: '',
-            keyFilePath: ''
+            certificateId: 'certificateId'
           },
           certificateValidation: 'standard',
           trustedCertificateId: null,
           connectTimeout: 10_000
         },
         logger,
-        {}
+        {},
+        certificateService
       );
-      assert.deepStrictEqual(
-        { ...result, log: undefined },
+      assert.strictEqual(result.cert, 'cert');
+      assert.strictEqual(result.key, 'key');
+    });
+
+    it('should refuse a certificate the store refuses (revoked, without the purpose)', async () => {
+      certificateService.getKeyPair.mock.mockImplementation(() => {
+        throw new Error('Certificate "MQTT client" is revoked');
+      });
+      assert.throws(
+        () =>
+          utils.createConnectionOptions(
+            'connectorId',
+            {
+              url: 'mqtts://broker',
+              persistent: false,
+              qos: '1',
+              reconnectPeriod: 10000,
+              maxNumberOfMessages: 1000,
+              flushMessageTimeout: 100,
+              authentication: {
+                type: 'cert',
+                certificateId: 'certificateId'
+              },
+              certificateValidation: 'standard',
+              trustedCertificateId: null,
+              connectTimeout: 10_000
+            },
+            logger,
+            {},
+            certificateService
+          ),
+        { message: 'Certificate "MQTT client" is revoked' }
+      );
+    });
+
+    it('should refuse the certificate authentication without certificate', async () => {
+      assert.throws(
+        () =>
+          utils.createConnectionOptions(
+            'connectorId',
+            {
+              url: 'mqtts://broker',
+              persistent: false,
+              qos: '1',
+              reconnectPeriod: 10000,
+              maxNumberOfMessages: 1000,
+              flushMessageTimeout: 100,
+              authentication: {
+                type: 'cert',
+                certificateId: null as unknown as string
+              },
+              certificateValidation: 'standard',
+              trustedCertificateId: null,
+              connectTimeout: 10_000
+            },
+            logger,
+            {},
+            certificateService
+          ),
         {
-          reconnectPeriod: 0,
-          connectTimeout: 10_000,
-          queueQoSZero: false,
-          log: undefined,
-          resubscribe: false,
-          clean: true,
-          clientId: 'connectorId',
-          cert: '',
-          key: ''
+          message:
+            'The certificate authentication selects no certificate: select the certificate OIBus presents to the broker, from the ' +
+            'certificate store, in the authentication settings'
         }
       );
-      assert.strictEqual(decryptTextMock.mock.calls.length, 0);
-      assert.strictEqual(readFileMock.mock.calls.length, 0);
+      assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 0);
+    });
+
+    it('should tell whether the certificate authentication selects no certificate', () => {
+      const settings = (authentication: SouthMQTTSettings['authentication']) => ({ authentication }) as SouthMQTTSettings;
+      assert.strictEqual(utils.selectsNoMQTTClientCertificate(settings({ type: 'cert' })), true);
+      assert.strictEqual(utils.selectsNoMQTTClientCertificate(settings({ type: 'cert', certificateId: '' })), true);
+      assert.strictEqual(utils.selectsNoMQTTClientCertificate(settings({ type: 'cert', certificateId: 'certificateId' })), false);
+      assert.strictEqual(utils.selectsNoMQTTClientCertificate(settings({ type: 'basic', username: 'user' })), false);
     });
 
     it('should validate the certificate of the broker with the TLS options given', async () => {
       const tls = { ca: ['trusted certificate'] };
-      const result = await utils.createConnectionOptions(
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
           url: 'mqtts://broker',
@@ -510,7 +570,8 @@ describe('Service utils MQTT', () => {
           persistent: false
         },
         logger,
-        tls
+        tls,
+        certificateService
       );
       assert.deepStrictEqual(result.ca, ['trusted certificate']);
       assert.strictEqual(result.rejectUnauthorized, undefined);
@@ -520,7 +581,7 @@ describe('Service utils MQTT', () => {
     it('should give the TLS options to the WebSocket connection of a broker reached over wss', async () => {
       const checkServerIdentity = () => undefined;
       const tls = { ca: ['trusted certificate'], allowPartialTrustChain: true, checkServerIdentity };
-      const result = await utils.createConnectionOptions(
+      const result = utils.createConnectionOptions(
         'connectorId',
         {
           url: 'wss://broker/mqtt',
@@ -535,7 +596,8 @@ describe('Service utils MQTT', () => {
           persistent: false
         },
         logger,
-        tls
+        tls,
+        certificateService
       );
 
       assert.deepStrictEqual(result.wsOptions, tls);

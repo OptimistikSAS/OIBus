@@ -1147,6 +1147,9 @@ export interface OIBusConnectionTestResult {
  *   Basic128Rsa15: SHA-1, RSA PKCS#1 v1.5)
  * - `clear-text-credentials`: a connector sends its credentials without TLS (see `southSendsCredentialsInClear`), so they
  *   cross the network in clear
+ * - `client-certificate-missing`: an MQTT connector authenticates with a certificate but selects none in the certificate
+ *   store (its certificate files could not be imported when upgrading to OIBus 4.0, or its configuration was imported
+ *   without private keys), so it cannot connect
  */
 export const SECURITY_WARNINGS = [
   'web-server-http',
@@ -1157,7 +1160,8 @@ export const SECURITY_WARNINGS = [
   'loki-http',
   'opcua-security-none',
   'opcua-deprecated-policy',
-  'clear-text-credentials'
+  'clear-text-credentials',
+  'client-certificate-missing'
 ] as const;
 /**
  * A security warning of the engine.

@@ -1621,6 +1621,37 @@ describe('OIBus Service', () => {
         );
       });
 
+      it('should warn about the MQTT connectors authenticating with a certificate they do not select', () => {
+        const mqtt: SouthMQTTSettings = {
+          url: 'mqtts://broker:8883',
+          qos: '1',
+          authentication: { type: 'cert', certificateId: null as unknown as string },
+          certificateValidation: 'standard',
+          reconnectPeriod: 1000,
+          connectTimeout: 1000,
+          maxNumberOfMessages: 1000,
+          flushMessageTimeout: 1000
+        };
+        southService.list.mock.mockImplementation(() => [
+          { ...opcuaSouth, type: 'mqtt' as const, enabled: true, itemCount: 0, enabledItemCount: 0 },
+          { ...opcuaSouth, id: 'selecting', type: 'mqtt' as const, enabled: true, itemCount: 0, enabledItemCount: 0 }
+        ]);
+        southService.findSettings.mock.mockImplementation(id =>
+          id === 'selecting' ? { ...mqtt, authentication: { type: 'cert' as const, certificateId: 'certificateId' } } : mqtt
+        );
+        northService.list.mock.mockImplementation(() => [{ ...north, type: 'mqtt' as const, enabled: true }]);
+        northService.findSettings.mock.mockImplementation(() => mqtt);
+        historyQueryService.list.mock.mockImplementation(() => []);
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector }) => ({ warning, connector })),
+          [
+            { warning: 'client-certificate-missing', connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null } },
+            { warning: 'client-certificate-missing', connector: { type: 'north', id: north.id, name: north.name, side: null } }
+          ]
+        );
+      });
+
       it('should not warn about a connector deleted while the warnings are read', () => {
         southService.findSettings.mock.mockImplementation(() => null);
         northService.findSettings.mock.mockImplementation(() => null);

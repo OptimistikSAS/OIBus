@@ -127,8 +127,7 @@
               "cert": "证书",
               "username": "用户名",
               "password": "密码",
-              "cert-file-path": "证书文件路径",
-              "key-file-path": "密钥文件路径"
+              "certificate-id": "客户端证书"
             },
             "certificate-validation": {
               "title": "服务器证书验证",
@@ -786,8 +785,7 @@
               "cert": "证书",
               "username": "用户名",
               "password": "密码",
-              "cert-file-path": "证书文件路径",
-              "key-file-path": "密钥文件路径"
+              "certificate-id": "客户端证书"
             },
             "certificate-validation": {
               "title": "服务器证书验证",
@@ -4128,6 +4126,7 @@
     "opcua-deprecated-policy": "使用已弃用的 OPC UA 安全策略（Basic256 或 Basic128-RSA15：SHA-1、RSA PKCS#1 v1.5）：如果服务器支持，请选择 Basic256-SHA256 或更新的策略",
     "clear-text-credentials": "在没有 TLS 的情况下发送其凭据，凭据以明文在网络上传输：请使用带 TLS 的 URL（https://、mqtts://、wss://），除非网络受信任",
     "clear-text-credentials-hint": "使用此 URL 时，凭据以明文在网络上传输：请使用带 TLS 的 URL（https://、mqtts://、wss:// 或 https 协议），除非 OIBus 通过受信任的网络访问服务器。",
+    "client-certificate-missing": "使用证书进行身份验证，但未在证书存储中选择任何证书，因此无法连接：请在其身份验证设置中选择它向代理出示的证书",
     "this-connector": "此连接器",
     "this-south": "其南向连接器",
     "this-north": "其北向连接器",
@@ -4135,6 +4134,7 @@
     "help-self-signed": "如何替换",
     "help-clear-text": "如何修复",
     "help-opcua": "如何加固",
+    "help-client-certificate": "如何选择",
     "ignore": "忽略",
     "ignored": "该警告已对您隐藏，可在“已忽略的安全警告”下找到",
     "ignored-title": "已忽略的安全警告（{{ count }}）",

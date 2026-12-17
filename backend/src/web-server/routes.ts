@@ -1661,8 +1661,7 @@ const models: TsoaRoute.Models = {
             "type": {"ref":"SouthMQTTSettingsAuthenticationType","required":true},
             "username": {"dataType":"string"},
             "password": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "certFilePath": {"dataType":"string"},
-            "keyFilePath": {"dataType":"string"},
+            "certificateId": {"dataType":"string"},
         },
         "additionalProperties": false,
     },
@@ -5239,8 +5238,7 @@ const models: TsoaRoute.Models = {
             "type": {"ref":"NorthMQTTSettingsAuthenticationType","required":true},
             "username": {"dataType":"string"},
             "password": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
-            "certFilePath": {"dataType":"string"},
-            "keyFilePath": {"dataType":"string"},
+            "certificateId": {"dataType":"string"},
         },
         "additionalProperties": false,
     },
@@ -11282,7 +11280,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarning": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]},{"dataType":"enum","enums":["opcua-security-none"]},{"dataType":"enum","enums":["opcua-deprecated-policy"]},{"dataType":"enum","enums":["clear-text-credentials"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["web-server-http"]},{"dataType":"enum","enums":["web-server-self-signed"]},{"dataType":"enum","enums":["proxy-server-http"]},{"dataType":"enum","enums":["proxy-server-self-signed"]},{"dataType":"enum","enums":["oianalytics-http"]},{"dataType":"enum","enums":["loki-http"]},{"dataType":"enum","enums":["opcua-security-none"]},{"dataType":"enum","enums":["opcua-deprecated-policy"]},{"dataType":"enum","enums":["clear-text-credentials"]},{"dataType":"enum","enums":["client-certificate-missing"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SecurityWarningConnectorDTO": {

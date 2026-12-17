@@ -61,9 +61,15 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
     return this.tlsServerTrust.status(presented);
   }
 
-  /** The options of the MQTT client, validating the certificate of the broker */
-  private async connectionOptions(): Promise<mqtt.IClientOptions> {
-    return await createConnectionOptions(this.connector.id, this.connector.settings, this.logger, this.tlsServerTrust.tls());
+  /** The options of the MQTT client, validating the certificate of the broker, and presenting a certificate of the store with the certificate authentication */
+  private connectionOptions(): mqtt.IClientOptions {
+    return createConnectionOptions(
+      this.connector.id,
+      this.connector.settings,
+      this.logger,
+      this.tlsServerTrust.tls(),
+      this.certificateService
+    );
   }
 
   /**
@@ -79,7 +85,7 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
   }
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
-    const options = await this.connectionOptions();
+    const options = this.connectionOptions();
     let connack: IConnackPacket;
     try {
       connack = await new Promise<IConnackPacket>((resolve, reject) => {
@@ -120,7 +126,7 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
       this.reconnectTimeout = null;
     }
     try {
-      const options = await this.connectionOptions();
+      const options = this.connectionOptions();
       this.logger.info(`Connecting to "${this.connector.settings.url}"`);
 
       this.client = await mqtt.connectAsync(this.connector.settings.url, options);

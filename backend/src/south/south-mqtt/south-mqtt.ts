@@ -72,9 +72,15 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     return this.tlsServerTrust.status(presented);
   }
 
-  /** The options of the MQTT client, validating the certificate of the broker */
-  private async connectionOptions(): Promise<mqtt.IClientOptions> {
-    return await createConnectionOptions(this.connector.id, this.connector.settings, this.logger, this.tlsServerTrust.tls());
+  /** The options of the MQTT client, validating the certificate of the broker, and presenting a certificate of the store with the certificate authentication */
+  private connectionOptions(): mqtt.IClientOptions {
+    return createConnectionOptions(
+      this.connector.id,
+      this.connector.settings,
+      this.logger,
+      this.tlsServerTrust.tls(),
+      this.certificateService
+    );
   }
 
   /**
@@ -96,7 +102,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     }
     try {
       // inside the try: the certificate trusted may have been revoked, and a reconnection is not awaited by anything
-      const options = await this.connectionOptions();
+      const options = this.connectionOptions();
       this.logger.debug(`Connecting to "${this.connector.settings.url}"`);
       const connectStart = DateTime.now().toMillis();
       this.client = await mqtt.connectAsync(this.connector.settings.url, options);
@@ -250,7 +256,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
-    const options = await this.connectionOptions();
+    const options = this.connectionOptions();
     this.logger.debug(`Connecting to "${this.connector.settings.url}"`);
     const connectStart = DateTime.now().toMillis();
     let connack: IConnackPacket;
@@ -292,7 +298,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     item: SouthConnectorItemEntity<SouthMQTTItemSettings>,
     _testingSettings: SouthConnectorItemTestingSettings
   ): Promise<SouthConnectorItemQueryResult> {
-    const options = await this.connectionOptions();
+    const options = this.connectionOptions();
     // This is a short-lived local client used only for this one-off test, kept fully separate from
     // this.client (the connector's persistent, shared subscription connection). It must be closed here,
     // on every path (success, message-handling error, connect/subscribe error) — never through

@@ -22,7 +22,7 @@ import type {
 import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
-import type { SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { SouthMQTTSettings, SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import type {
   CacheContentUpdateCommand,
@@ -92,6 +92,7 @@ import { toSecurityWarningReference } from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
 import { assertTlsCredentials } from './utils-certificate';
 import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-clear-text';
+import { selectsNoMQTTClientCertificate } from './utils-mqtt';
 import { getOPCUASecurityWarnings } from './utils-opcua';
 /** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
 const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb'];
@@ -818,7 +819,8 @@ export default class OIBusService {
   /**
    * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
    * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
-   * security mode None or a deprecated security policy, a connector sending its credentials without TLS. Only the settings
+   * security mode None or a deprecated security policy, a connector sending its credentials without TLS, an MQTT connector
+   * authenticating with a certificate it does not select. Only the settings
    * of the types checked are read, not the items, and a connector deleted meanwhile has no warning.
    */
   private toConnectorSecurityWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {
@@ -839,6 +841,9 @@ export default class OIBusService {
       const found: Array<SecurityWarning> = type === 'opcua' ? getOPCUASecurityWarnings(settings as SouthOPCUASettings) : [];
       if (sendsCredentialsInClear(type, settings)) {
         found.push('clear-text-credentials');
+      }
+      if (type === 'mqtt' && selectsNoMQTTClientCertificate(settings as SouthMQTTSettings)) {
+        found.push('client-certificate-missing');
       }
       for (const warning of found) {
         warnings.push({ warning, certificateId: null, certificateName: null, connector });
