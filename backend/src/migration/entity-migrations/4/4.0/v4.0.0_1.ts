@@ -1,6 +1,23 @@
+import crypto from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import Database from 'better-sqlite3';
 import type { Knex } from 'knex';
 
-import { toMSSQLCertificateValidation } from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
+import {
+  getMQTTClientCertificateFiles,
+  toMQTTClientCertificateSettings,
+  toMSSQLCertificateValidation
+} from '../../../../service/config-transfer/config-upgrades/4.0/v4.0.0';
+import { generateRandomId } from '../../../../service/utils';
+import {
+  assertKeyMatchesCertificate,
+  certificateContentToPem,
+  privateKeyContentToPem,
+  readCertificate,
+  splitPemChain
+} from '../../../../service/utils-certificate';
 
 const SOUTH_ITEMS_TABLE = 'south_items';
 const GROUP_ITEMS_TABLE = 'group_items';
@@ -15,6 +32,7 @@ const SOUTH_CONNECTORS_TABLE = 'south_connectors';
 const NORTH_CONNECTORS_TABLE = 'north_connectors';
 const HISTORY_QUERIES_TABLE = 'history_queries';
 const ENGINES_TABLE = 'engines';
+const CERTIFICATES_TABLE = 'certificates';
 
 /** The OPC UA security policies node-opcua cannot open a secure channel with, removed */
 const UNSUPPORTED_OPCUA_SECURITY_POLICIES = [
@@ -75,6 +93,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * The Oracle connectors and history queries gain TLS, off (see `addOracleTls`).
  * The MSSQL connectors and history queries validate the certificate of their server as the TLS connectors do (see
  * `useMSSQLCertificateValidation`).
+ * The MQTT connectors authenticating with a certificate present a certificate of the store, imported from the files they
+ * read it from (see `moveMQTTClientCertificatesToStore`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -110,6 +130,7 @@ export async function up(knex: Knex): Promise<void> {
   await addMySQLTls(knex);
   await addOracleTls(knex);
   await useMSSQLCertificateValidation(knex);
+  await moveMQTTClientCertificatesToStore(knex);
 }
 
 /**
@@ -186,6 +207,165 @@ export async function useMSSQLCertificateValidation(knex: Knex): Promise<void> {
     }
   }
 }
+
+/**
+ * The MQTT connectors and the North MQTT of the history queries authenticating with a certificate read it and its private
+ * key from two files, unencrypted, out of the certificate store: they now present a certificate of the store, with the
+ * `client-authentication` purpose (see `toMQTTClientCertificateSettings`). The files are imported into the store, the
+ * private key encrypted, as a certificate named after the first connector using them, and selected by every connector
+ * using the same files. A certificate already in the store, with its private key, is selected instead (gaining the
+ * purpose); a revoked one is not.
+ *
+ * When the files cannot be imported (missing, unreadable, a key not matching the certificate, a certificate revoked...),
+ * the connector selects no certificate, and cannot connect until a user selects one: it was not connecting anyway when
+ * the files could not be read, as they are read the same way. The connector stays as it was (enabled or not), the
+ * migration warns about it, and so do its logs at each connection and the security warnings of the home page.
+ */
+export async function moveMQTTClientCertificatesToStore(knex: Knex): Promise<void> {
+  // the certificates imported, by their files (several connectors may use the same files)
+  const imported = new Map<string, string | null>();
+  let securityKey: Buffer | null | undefined;
+  for (const [table, typeColumn, settingsColumn, owner] of [
+    [SOUTH_CONNECTORS_TABLE, 'type', 'settings', 'South connector'],
+    [NORTH_CONNECTORS_TABLE, 'type', 'settings', 'North connector'],
+    [HISTORY_QUERIES_TABLE, 'north_type', 'north_settings', 'North of the history query']
+  ] as const) {
+    const rows = await knex(table).select<Array<Record<string, string>>>('id', 'name', settingsColumn).where(typeColumn, 'mqtt');
+    for (const row of rows) {
+      const settings = JSON.parse(row[settingsColumn]);
+      const files = getMQTTClientCertificateFiles(settings);
+      let certificateId: string | null = null;
+      if (files) {
+        const key = `${files.certFilePath}\n${files.keyFilePath}`;
+        if (!imported.has(key)) {
+          try {
+            if (securityKey === undefined) securityKey = await readSecurityKey(knex);
+            imported.set(key, await importClientCertificate(knex, files, `${row.name} (MQTT client certificate)`, securityKey));
+          } catch (error: unknown) {
+            console.warn(
+              `The certificate files of the MQTT certificate authentication of ${owner} "${row.name}" (${files.certFilePath}, ` +
+                `${files.keyFilePath}) could not be imported into the certificate store (${(error as Error).message}): ` +
+                'it cannot connect until a certificate of the store is selected in its authentication settings'
+            );
+            imported.set(key, null);
+          }
+        }
+        certificateId = imported.get(key)!;
+      } else if (settings.authentication?.type === 'cert' && 'certFilePath' in settings.authentication) {
+        console.warn(
+          `${owner} "${row.name}" authenticates with a certificate without its files: select a certificate of the store in ` +
+            'its authentication settings'
+        );
+      }
+      const converted = toMQTTClientCertificateSettings(settings, certificateId);
+      if (converted) {
+        await knex(table)
+          .where('id', row.id)
+          .update({ [settingsColumn]: JSON.stringify(converted) });
+      }
+    }
+  }
+}
+
+/**
+ * Imports the certificate (followed by its chain or not) and the private key of an MQTT connector into the store, as
+ * `CertificateService.import` does: its id, or the one of the same certificate already in the store with its private key.
+ * Throws when the files cannot be read or do not match, or the certificate is revoked in the store.
+ */
+async function importClientCertificate(
+  knex: Knex,
+  files: { certFilePath: string; keyFilePath: string },
+  name: string,
+  securityKey: Buffer | null
+): Promise<string> {
+  const [leaf, ...chain] = splitPemChain(certificateContentToPem(readFileSync(path.resolve(files.certFilePath))));
+  const certificate = readCertificate(leaf);
+  const privateKey = privateKeyContentToPem(readFileSync(path.resolve(files.keyFilePath)), null);
+  assertKeyMatchesCertificate(certificate.pem, privateKey);
+
+  const fingerprint = new crypto.X509Certificate(certificate.pem).fingerprint256;
+  const entries = await knex(CERTIFICATES_TABLE)
+    .select<Array<Record<string, string>>>('id', 'name', 'kind', 'status', 'purposes', 'certificate')
+    .where('format', 'x509');
+  for (const entry of entries) {
+    if (fingerprintOf(entry.certificate) !== fingerprint) continue;
+    if (entry.status === 'revoked') {
+      throw new Error(`the certificate is revoked in the store, as "${entry.name}"`);
+    }
+    if (entry.kind === 'key-pair') {
+      const purposes: Array<string> = JSON.parse(entry.purposes);
+      if (!purposes.includes('client-authentication')) {
+        await knex(CERTIFICATES_TABLE)
+          .where('id', entry.id)
+          .update({ purposes: JSON.stringify([...purposes, 'client-authentication']) });
+      }
+      return entry.id;
+    }
+  }
+
+  if (!securityKey) {
+    throw new Error('no crypto settings to encrypt the private key');
+  }
+  const id = generateRandomId(6);
+  await knex(CERTIFICATES_TABLE).insert({
+    id,
+    name,
+    description: `Client certificate of the MQTT certificate authentication, imported from ${files.certFilePath} and ${files.keyFilePath}`,
+    kind: 'key-pair',
+    format: 'x509',
+    purposes: JSON.stringify(['client-authentication']),
+    status: 'active',
+    public_key: certificate.publicKeyPem,
+    private_key: encryptWithAesGcm(securityKey, privateKey),
+    certificate: certificate.pem,
+    certificate_chain: chain.length > 0 ? chain.join('\n') : null,
+    expiry: certificate.expiry,
+    created_by: 'system',
+    updated_by: 'system'
+  });
+  return id;
+}
+
+/** The SHA-256 fingerprint of a certificate of the store, `null` when it cannot be parsed */
+const fingerprintOf = (pem: string): string | null => {
+  try {
+    return new crypto.X509Certificate(pem).fingerprint256;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The key the secrets are encrypted with, in crypto.db next to oibus.db (whether its crypto migration of 4.0.0 ran or not):
+ * `null` when it is missing (an in-memory database, or no crypto.db yet)
+ */
+async function readSecurityKey(knex: Knex): Promise<Buffer | null> {
+  const filename: unknown = (knex.client.config.connection as { filename?: unknown } | undefined)?.filename;
+  if (typeof filename !== 'string' || filename === ':memory:') return null;
+  const cryptoDatabasePath = path.resolve(path.dirname(filename), 'crypto.db');
+  const engine = await knex(ENGINES_TABLE).first('id');
+  if (!engine || !existsSync(cryptoDatabasePath)) return null;
+  const database = new Database(cryptoDatabasePath, { readonly: true });
+  try {
+    const settings = database.prepare('SELECT security_key FROM crypto WHERE id = ?;').get(engine.id) as
+      { security_key: string } | undefined;
+    return settings ? Buffer.from(settings.security_key, 'base64') : null;
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * Encrypts a text with AES-256-GCM, as EncryptionService does (it is not initialized while the migrations run): the base64
+ * of a random nonce, the ciphertext and the authentication tag, with a key derived from the stored one
+ */
+const encryptWithAesGcm = (securityKey: Buffer, plainText: string): string => {
+  const key = Buffer.from(crypto.hkdfSync('sha256', securityKey, Buffer.alloc(0), 'oibus-secret-encryption-aes-256-gcm', 32));
+  const nonce = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });
+  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+  return Buffer.concat([nonce, encrypted, cipher.getAuthTag()]).toString('base64');
+};
 
 /**
  * The web server sends the `Strict-Transport-Security` header only when `engines.strict_transport_security` is set: off for
@@ -360,7 +540,7 @@ function mostCommonValue(values: Array<string | number | null>): string | number
  * The destinations of the proxy server, the warnings ignored, the sessions and the API tokens are removed. Every item of a group syncs with it again. Their own settings, emptied, are not restored.
  * The groups lose their caching settings but the caching strategy. The OPC UA security policies replaced are not
  * restored, the MySQL and Oracle connectors keep their TLS settings, and the "Trust server certificate" switch of the MSSQL
- * connectors is not restored either.
+ * connectors is not restored either, nor the certificate files of the MQTT connectors (their certificates stay in the store).
  */
 export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);

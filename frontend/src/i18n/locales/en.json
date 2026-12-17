@@ -752,6 +752,7 @@
     "opcua-deprecated-policy": "uses a deprecated OPC UA security policy (Basic256 or Basic128-RSA15: SHA-1, RSA PKCS#1 v1.5): select Basic256-SHA256 or a more recent one if the server supports it",
     "clear-text-credentials": "sends its credentials without TLS, so they cross the network in clear: use a URL with TLS (https://, mqtts://, wss://), unless the network is trusted",
     "clear-text-credentials-hint": "With this URL, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or the https protocol), unless OIBus reaches the server through a trusted network.",
+    "client-certificate-missing": "authenticates with a certificate but selects none in the certificate store, so it cannot connect: select the certificate it presents to the broker in its authentication settings",
     "this-connector": "This connector",
     "this-south": "Its South connector",
     "this-north": "Its North connector",
@@ -759,6 +760,7 @@
     "help-self-signed": "How to replace it",
     "help-clear-text": "How to fix it",
     "help-opcua": "How to secure it",
+    "help-client-certificate": "How to select it",
     "ignore": "Ignore",
     "ignored": "The warning is hidden from you, under \"Ignored security warnings\"",
     "ignored-title": "Ignored security warnings ({{ count }})",
@@ -1724,8 +1726,7 @@
               "cert": "Certificate",
               "username": "Username",
               "password": "Password",
-              "cert-file-path": "Cert file path",
-              "key-file-path": "Key file path"
+              "certificate-id": "Client certificate"
             },
             "certificate-validation": {
               "title": "Server certificate validation",
@@ -2383,8 +2384,7 @@
               "cert": "Certificate",
               "username": "Username",
               "password": "Password",
-              "cert-file-path": "Cert file path",
-              "key-file-path": "Key file path"
+              "certificate-id": "Client certificate"
             },
             "certificate-validation": {
               "title": "Server certificate validation",

@@ -81,9 +81,7 @@ const buildConfiguration = (): SouthConnectorEntity<SouthMQTTSettings, SouthMQTT
     authentication: {
       type: 'none',
       username: '',
-      password: '',
-      certFilePath: '',
-      keyFilePath: ''
+      password: ''
     },
     connectTimeout: 1000,
     reconnectPeriod: 1000,
@@ -136,7 +134,7 @@ describe('SouthMQTT', () => {
   const mqttDefault: Record<string, unknown> = {};
   mqttDefault.default = mqttDefault;
   const createUtilsMqttMocks = () => ({
-    createConnectionOptions: mock.fn(async () => ({})),
+    createConnectionOptions: mock.fn((..._args: Array<unknown>): object => ({})),
     getItem: mock.fn((_topic: string, _items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>) => configuration.items[0])
   });
   const utilsMqttExports: ReturnType<typeof createUtilsMqttMocks> & Record<string, unknown> = createUtilsMqttMocks();
@@ -230,6 +228,21 @@ describe('SouthMQTT', () => {
       configuration.settings.certificateValidation = 'standard';
       configuration.settings.trustedCertificateId = null;
     }
+  });
+
+  it('should retry to connect when the client certificate is refused by the store, instead of failing', async () => {
+    const disconnect = mock.method(south, 'disconnect', async () => undefined);
+    utilsMqttExports.createConnectionOptions.mock.mockImplementationOnce(() => {
+      throw new Error('Certificate "MQTT client" is revoked');
+    });
+
+    await south.connect();
+
+    // the certificate store is given to read the client certificate at each connection
+    assert.strictEqual(utilsMqttExports.createConnectionOptions.mock.calls[0].arguments[4], certificateService);
+    assert.strictEqual(connectAsync.mock.calls.length, 0);
+    assert.ok(logged(logger.error, 'Error while connecting to the MQTT broker: Certificate "MQTT client" is revoked'));
+    assert.strictEqual(disconnect.mock.calls.length, 1);
   });
 
   it('should properly connect and clear timeout', async () => {

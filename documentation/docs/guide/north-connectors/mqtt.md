@@ -24,13 +24,12 @@ The **MQTT North Connector** enables OIBus to **publish data to MQTT brokers**, 
 
 ### Authentication {#authentication}
 
-| Setting            | Description                                                                                                               | Example Value                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **Authentication** | Authentication method.                                                                                                    | `None`, `Username/Password`, `Certificate` |
-| **Username**       | Username for broker authentication. Required for Username/Password.                                                       | `mqtt_user`                                |
-| **Password**       | Password for broker authentication. Used with Username/Password (leave blank when editing to keep the existing password). | `••••••••`                                 |
-| **Cert file path** | Path to the signed certificate file. Required for Certificate authentication.                                             | `/path/to/cert.pem`                        |
-| **Key file path**  | Path to the private key file. Required for Certificate authentication.                                                    | `/path/to/key.pem`                         |
+| Setting                | Description                                                                                                                                                                                                                                                                                              | Example Value                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Authentication**     | Authentication method.                                                                                                                                                                                                                                                                                   | `None`, `Username/Password`, `Certificate` |
+| **Username**           | Username for broker authentication. Required for Username/Password.                                                                                                                                                                                                                                      | `mqtt_user`                                |
+| **Password**           | Password for broker authentication. Used with Username/Password (leave blank when editing to keep the existing password).                                                                                                                                                                                | `••••••••`                                 |
+| **Client certificate** | The certificate OIBus presents to the broker, from the [certificate store](../engine/certificates.md), with its private key and the **Client authentication** purpose. Required for Certificate authentication: see [the South MQTT connector](../south-connectors/mqtt.mdx#certificate-authentication). | `MQTT client`                              |
 
 :::caution Credentials in clear
 On an `mqtt://`, `ws://` or `tcp://` URL, the username and the password cross the network in clear: use an `mqtts://`

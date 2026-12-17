@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
-import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import Database from 'better-sqlite3';
 import type { Knex } from 'knex';
 
-import { buildSchemaBefore, createMigrationFileCloneHarness } from '../../../../tests/utils/migration-test-utils';
-import { down, up } from './v4.0.0_1';
+import EncryptionService from '../../../../service/encryption.service';
+import { createTestCertificate, type TestCertificate } from '../../../../tests/utils/certificate-utils';
+import {
+  buildSchemaBefore,
+  createMigrationFileCloneHarness,
+  createMigrationSchemaHarness
+} from '../../../../tests/utils/migration-test-utils';
+import { down, moveMQTTClientCertificatesToStore, up } from './v4.0.0_1';
 
 const ENTITY_MIGRATIONS_ROOT = path.resolve(__dirname, '..', '..');
 const AUDIT = { created_by: 'admin', updated_by: 'admin', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
@@ -706,5 +715,279 @@ describe('Entity migration v4.0.0_1', () => {
       });
       assert.deepEqual(await settingsOf('south1'), {});
     });
+  });
+});
+
+describe('Entity migration v4.0.0_1: moveMQTTClientCertificatesToStore', () => {
+  // a database file, next to which crypto.db holds the key the private keys are encrypted with
+  const harness = createMigrationSchemaHarness({
+    buildSchema: db => buildSchemaBefore(ENTITY_MIGRATIONS_ROOT, 'v4.0.0_1.ts', db),
+    mode: 'file'
+  });
+  const securityKey = crypto.randomBytes(32);
+  const encryptionService = new EncryptionService();
+  let db: Knex;
+  let dataFolder: string;
+  let warn: ReturnType<typeof mock.fn>;
+  let ca: TestCertificate;
+  let client: TestCertificate;
+  let other: TestCertificate;
+
+  const settingsOf = async (table: string, id: string, column = 'settings') =>
+    JSON.parse((await db(table).where('id', id).first(column))[column]);
+  const caching = {
+    caching_trigger_schedule: 'sm1',
+    caching_trigger_number_of_elements: 1000,
+    caching_trigger_number_of_files: 1,
+    caching_throttling_cache_max_size: 0,
+    caching_throttling_max_number_of_elements: 10_000,
+    caching_error_retry_interval: 5000,
+    caching_error_retry_count: 3,
+    caching_archive_enabled: false,
+    caching_archive_retention_duration: 0
+  };
+  const mqttSettings = (authentication: Record<string, unknown>) => JSON.stringify({ url: 'mqtts://broker:8883', authentication });
+  const certificateFiles = () => ({ certFilePath: path.join(dataFolder, 'client.pem'), keyFilePath: path.join(dataFolder, 'client.key') });
+
+  before(async () => {
+    await harness.before();
+    encryptionService.init({ securityKey: securityKey.toString('base64'), tokenSecret: '' });
+    ca = await createTestCertificate('CA', { ca: true });
+    client = await createTestCertificate('OIBus MQTT client', { issuer: ca });
+    other = await createTestCertificate('Other');
+  });
+  after(() => harness.after());
+
+  beforeEach(async () => {
+    await harness.beforeEach();
+    db = harness.getDb();
+    dataFolder = path.dirname((db.client.config.connection as { filename: string }).filename);
+    warn = mock.method(console, 'warn', () => undefined) as unknown as ReturnType<typeof mock.fn>;
+    // crypto.db as the crypto migration of 4.0.0 leaves it (without IV), the key being read the same way before it
+    const cryptoDatabase = new Database(path.join(dataFolder, 'crypto.db'));
+    cryptoDatabase.exec('CREATE TABLE crypto (id TEXT PRIMARY KEY, security_key TEXT, token_secret TEXT);');
+    cryptoDatabase.prepare('INSERT INTO crypto VALUES (?, ?, ?);').run('engine1', securityKey.toString('base64'), '');
+    cryptoDatabase.close();
+    // the certificate followed by its chain, as mosquitto and the brokers take it
+    await fs.writeFile(path.join(dataFolder, 'client.pem'), `${client.certificate}\n${ca.certificate}`);
+    await fs.writeFile(path.join(dataFolder, 'client.key'), client.privateKey);
+
+    await db('scan_modes').insert({ id: 'sm1', name: 'Every minute', description: '', cron: '0 * * * * *', ...AUDIT });
+    await db('engines').insert({
+      id: 'engine1',
+      name: 'OIBus',
+      port: 2223,
+      auth_token_duration: '7d',
+      log_console_level: 'silent',
+      log_file_level: 'silent',
+      log_file_max_file_size: 50,
+      log_file_number_of_files: 5,
+      log_database_level: 'silent',
+      log_loki_level: 'silent',
+      log_loki_interval: 60,
+      log_oia_level: 'silent',
+      log_oia_interval: 10,
+      proxy_enabled: 0,
+      proxy_port: 9000,
+      oibus_version: '4.0.0-beta-0',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    });
+    await db('south_connectors').insert([
+      {
+        id: 'south-cert',
+        name: 'Broker',
+        type: 'mqtt',
+        description: '',
+        enabled: 1,
+        settings: mqttSettings({ type: 'cert', ...certificateFiles() }),
+        ...AUDIT
+      },
+      {
+        id: 'south-basic',
+        name: 'Basic',
+        type: 'mqtt',
+        description: '',
+        enabled: 1,
+        settings: mqttSettings({ type: 'basic', username: 'user', password: '', certFilePath: '', keyFilePath: '' }),
+        ...AUDIT
+      },
+      { id: 'south-opcua', name: 'OPC UA', type: 'opcua', description: '', enabled: 1, settings: '{"url":"opc.tcp://server"}', ...AUDIT }
+    ]);
+    await db('north_connectors').insert({
+      ...caching,
+      id: 'north-cert',
+      name: 'Publisher',
+      type: 'mqtt',
+      description: '',
+      enabled: 1,
+      settings: mqttSettings({ type: 'cert', ...certificateFiles() }),
+      ...AUDIT
+    });
+    await db('history_queries').insert({
+      ...caching,
+      id: 'history-cert',
+      name: 'History',
+      description: '',
+      status: 'PENDING',
+      start_time: '2026-01-01T00:00:00.000Z',
+      end_time: '2026-01-02T00:00:00.000Z',
+      south_type: 'opcua',
+      north_type: 'mqtt',
+      south_settings: '{"url":"opc.tcp://server"}',
+      north_settings: mqttSettings({ type: 'cert', ...certificateFiles() }),
+      ...AUDIT
+    });
+  });
+
+  afterEach(async () => {
+    mock.restoreAll();
+    for (const file of ['crypto.db', 'client.pem', 'client.key']) {
+      await fs.rm(path.join(dataFolder, file), { force: true });
+    }
+    await harness.afterEach();
+  });
+
+  it('imports the certificate files into the store, encrypted, and selects the certificate in every connector using them', async () => {
+    await moveMQTTClientCertificatesToStore(db);
+
+    const certificates = await db('certificates').select();
+    // once, for the connectors and history queries using the same files
+    assert.strictEqual(certificates.length, 1);
+    const [certificate] = certificates;
+    assert.strictEqual(certificate.name, 'Broker (MQTT client certificate)');
+    assert.strictEqual(certificate.kind, 'key-pair');
+    assert.strictEqual(certificate.format, 'x509');
+    assert.deepStrictEqual(JSON.parse(certificate.purposes), ['client-authentication']);
+    assert.strictEqual(certificate.status, 'active');
+    assert.strictEqual(certificate.certificate, client.certificate.trim() + '\n');
+    assert.strictEqual(certificate.certificate_chain, ca.certificate.trim());
+    assert.strictEqual(encryptionService.decryptText(certificate.private_key), client.privateKey);
+    assert.strictEqual(certificate.expiry, new crypto.X509Certificate(client.certificate).validToDate.toISOString());
+    assert.strictEqual(certificate.created_by, 'system');
+
+    const authentication = { type: 'cert', certificateId: certificate.id };
+    assert.deepStrictEqual((await settingsOf('south_connectors', 'south-cert')).authentication, authentication);
+    assert.deepStrictEqual((await settingsOf('north_connectors', 'north-cert')).authentication, authentication);
+    assert.deepStrictEqual((await settingsOf('history_queries', 'history-cert', 'north_settings')).authentication, authentication);
+    // without the certificate authentication, the paths are only removed
+    assert.deepStrictEqual((await settingsOf('south_connectors', 'south-basic')).authentication, {
+      type: 'basic',
+      username: 'user',
+      password: ''
+    });
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-opcua'), { url: 'opc.tcp://server' });
+    assert.strictEqual(warn.mock.calls.length, 0);
+  });
+
+  it('selects the certificate already in the store with its private key, which gains the purpose', async () => {
+    await db('certificates').insert({
+      id: 'existing',
+      name: 'Existing',
+      description: '',
+      kind: 'key-pair',
+      format: 'x509',
+      purposes: JSON.stringify(['server-authentication']),
+      status: 'active',
+      public_key: '',
+      private_key: 'encrypted',
+      certificate: client.certificate,
+      expiry: '2027-01-01T00:00:00Z',
+      ...AUDIT
+    });
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 1);
+    assert.deepStrictEqual(JSON.parse((await db('certificates').where('id', 'existing').first()).purposes), [
+      'server-authentication',
+      'client-authentication'
+    ]);
+    assert.strictEqual((await settingsOf('south_connectors', 'south-cert')).authentication.certificateId, 'existing');
+  });
+
+  const assertNotImported = async (reason: string) => {
+    const authentication = { type: 'cert', certificateId: null };
+    assert.deepStrictEqual((await settingsOf('south_connectors', 'south-cert')).authentication, authentication);
+    assert.deepStrictEqual((await settingsOf('north_connectors', 'north-cert')).authentication, authentication);
+    assert.deepStrictEqual((await settingsOf('history_queries', 'history-cert', 'north_settings')).authentication, authentication);
+    // the connectors stay as they were, warned about once for the files
+    assert.strictEqual((await db('south_connectors').where('id', 'south-cert').first()).enabled, 1);
+    assert.strictEqual(warn.mock.calls.length, 1);
+    const message = warn.mock.calls[0].arguments[0] as string;
+    assert.ok(message.startsWith('The certificate files of the MQTT certificate authentication of South connector "Broker"'), message);
+    assert.ok(message.includes(reason), message);
+    assert.ok(message.endsWith('it cannot connect until a certificate of the store is selected in its authentication settings'), message);
+  };
+
+  it('selects no certificate when a file cannot be read', async () => {
+    await fs.rm(path.join(dataFolder, 'client.key'));
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 0);
+    await assertNotImported('ENOENT');
+  });
+
+  it('selects no certificate when the private key does not match the certificate', async () => {
+    await fs.writeFile(path.join(dataFolder, 'client.key'), other.privateKey);
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 0);
+    await assertNotImported('The private key does not match the certificate public key');
+  });
+
+  it('selects no certificate revoked in the store', async () => {
+    await db('certificates').insert({
+      id: 'revoked',
+      name: 'Revoked',
+      description: '',
+      kind: 'trusted',
+      format: 'x509',
+      purposes: JSON.stringify(['trust']),
+      status: 'revoked',
+      public_key: '',
+      private_key: '',
+      certificate: client.certificate,
+      expiry: '2027-01-01T00:00:00Z',
+      ...AUDIT
+    });
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 1);
+    await assertNotImported('the certificate is revoked in the store, as "Revoked"');
+  });
+
+  it('selects no certificate without the key to encrypt its private key', async () => {
+    await fs.rm(path.join(dataFolder, 'crypto.db'));
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 0);
+    await assertNotImported('no crypto settings to encrypt the private key');
+  });
+
+  it('warns about a certificate authentication without its files', async () => {
+    await db('south_connectors')
+      .where('id', 'south-cert')
+      .update({ settings: mqttSettings({ type: 'cert', certFilePath: '', keyFilePath: '' }) });
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.deepStrictEqual((await settingsOf('south_connectors', 'south-cert')).authentication, { type: 'cert', certificateId: null });
+    assert.ok((warn.mock.calls[0].arguments[0] as string).startsWith('South connector "Broker" authenticates with a certificate without'));
+  });
+
+  it('runs as part of the migration, and is safe to run again', async () => {
+    await up(db);
+    const settings = await settingsOf('south_connectors', 'south-cert');
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.deepStrictEqual(await settingsOf('south_connectors', 'south-cert'), settings);
+    assert.strictEqual((await db('certificates').select('id')).length, 1);
+    assert.strictEqual(warn.mock.calls.length, 0);
   });
 });

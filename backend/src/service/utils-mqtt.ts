@@ -1,6 +1,3 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-
 import type mqtt from 'mqtt';
 
 import type { NorthMQTTSettings } from '../../shared/model/connector/north-settings.model';
@@ -8,6 +5,7 @@ import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../shared/mode
 
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntity } from '../model/south-connector.model';
+import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import type { TlsProbeTarget, TlsTrust } from './utils-tls';
 
@@ -36,14 +34,43 @@ export const getMQTTProbeTarget = (connectionSettings: NorthMQTTSettings | South
 };
 
 /**
- * The options of the MQTT client: `tls` tells how the certificate of the broker is validated (see `TlsServerTrust`)
+ * The certificate OIBus presents to the broker with the certificate authentication, followed by its chain, with its
+ * private key decrypted: read from the certificate store at each connection, so that a certificate revoked, or no longer
+ * with the `client-authentication` purpose, is refused (see `CertificateService.getKeyPair`)
  */
-export const createConnectionOptions = async (
+export const getMQTTClientCertificate = (
+  connectionSettings: NorthMQTTSettings | SouthMQTTSettings,
+  certificateService: CertificateService
+): { cert: string; key: string } => {
+  const certificateId = connectionSettings.authentication.certificateId;
+  if (!certificateId) {
+    throw new Error(
+      'The certificate authentication selects no certificate: select the certificate OIBus presents to the broker, from the ' +
+        'certificate store, in the authentication settings'
+    );
+  }
+  const keyPair = certificateService.getKeyPair(certificateId, 'client-authentication');
+  return { cert: [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n'), key: keyPair.privateKey };
+};
+
+/**
+ * Whether the certificate authentication selects no certificate of the store: the connector cannot connect until a user
+ * selects one (the `client-certificate-missing` security warning)
+ */
+export const selectsNoMQTTClientCertificate = (connectionSettings: NorthMQTTSettings | SouthMQTTSettings): boolean =>
+  connectionSettings.authentication?.type === 'cert' && !connectionSettings.authentication.certificateId;
+
+/**
+ * The options of the MQTT client: `tls` tells how the certificate of the broker is validated (see `TlsServerTrust`), and
+ * the certificate authentication presents a certificate of the store (see `getMQTTClientCertificate`)
+ */
+export const createConnectionOptions = (
   connectorId: string,
   connectionSettings: NorthMQTTSettings | SouthMQTTSettings,
   logger: ILogger,
-  tls: TlsTrust
-): Promise<mqtt.IClientOptions> => {
+  tls: TlsTrust,
+  certificateService: CertificateService
+): mqtt.IClientOptions => {
   const options: mqtt.IClientOptions = {
     ...tls,
     reconnectPeriod: 0, // managed by OIBus
@@ -62,12 +89,7 @@ export const createConnectionOptions = async (
     options.username = connectionSettings.authentication.username;
     options.password = Buffer.from(encryptionService.decryptText(connectionSettings.authentication.password!)).toString();
   } else if (connectionSettings.authentication.type === 'cert') {
-    options.cert = connectionSettings.authentication.certFilePath
-      ? await fs.readFile(path.resolve(connectionSettings.authentication.certFilePath))
-      : '';
-    options.key = connectionSettings.authentication.keyFilePath
-      ? await fs.readFile(path.resolve(connectionSettings.authentication.keyFilePath))
-      : '';
+    Object.assign(options, getMQTTClientCertificate(connectionSettings, certificateService));
   }
   options.clean = !connectionSettings.persistent;
   if (isWebSocketOverTls(connectionSettings.url)) {

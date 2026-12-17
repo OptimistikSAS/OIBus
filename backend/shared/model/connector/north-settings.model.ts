@@ -77,8 +77,7 @@ export interface NorthMQTTSettingsAuthentication {
   type: NorthMQTTSettingsAuthenticationType;
   username?: string;
   password?: string | null;
-  certFilePath?: string;
-  keyFilePath?: string;
+  certificateId?: string;
 }
 
 export interface NorthOIAnalyticsSettingsSpecificSettings {

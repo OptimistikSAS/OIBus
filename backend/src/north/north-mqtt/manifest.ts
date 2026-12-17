@@ -104,12 +104,7 @@ const manifest: NorthConnectorManifest = {
           },
           {
             referralPathFromRoot: 'type',
-            targetPathFromRoot: 'certFilePath',
-            values: ['cert']
-          },
-          {
-            referralPathFromRoot: 'type',
-            targetPathFromRoot: 'keyFilePath',
+            targetPathFromRoot: 'certificateId',
             values: ['cert']
           }
         ],
@@ -167,33 +162,12 @@ const manifest: NorthConnectorManifest = {
             }
           },
           {
-            type: 'string',
-            key: 'certFilePath',
-            translationKey: 'configuration.oibus.manifest.north.mqtt.authentication.cert-file-path',
-            defaultValue: null,
-            validators: [
-              {
-                type: 'REQUIRED',
-                arguments: []
-              }
-            ],
-            displayProperties: {
-              row: 1,
-              columns: 4,
-              displayInViewMode: true
-            }
-          },
-          {
-            type: 'string',
-            key: 'keyFilePath',
-            translationKey: 'configuration.oibus.manifest.north.mqtt.authentication.key-file-path',
-            defaultValue: null,
-            validators: [
-              {
-                type: 'REQUIRED',
-                arguments: []
-              }
-            ],
+            type: 'certificate',
+            key: 'certificateId',
+            translationKey: 'configuration.oibus.manifest.north.mqtt.authentication.certificate-id',
+            purpose: 'client-authentication',
+            // required with the certificate authentication (its enabling condition): the certificate OIBus presents to the broker
+            validators: [{ type: 'REQUIRED', arguments: [] }],
             displayProperties: {
               row: 1,
               columns: 4,

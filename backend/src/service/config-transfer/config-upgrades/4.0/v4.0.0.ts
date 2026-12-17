@@ -535,6 +535,40 @@ export function withoutUserCertificateFiles(settings: Record<string, unknown>): 
 }
 
 /**
+ * The files of the certificate and of the private key an MQTT connector (or the North MQTT of a history query)
+ * authenticating with a certificate read until now (see `toMQTTClientCertificateSettings`), `null` without the certificate
+ * authentication or without both files
+ */
+export function getMQTTClientCertificateFiles(
+  settings: Record<string, unknown> | null | undefined
+): { certFilePath: string; keyFilePath: string } | null {
+  const authentication = settings?.authentication as Record<string, unknown> | null | undefined;
+  if (authentication?.type !== 'cert') return null;
+  const { certFilePath, keyFilePath } = authentication;
+  return typeof certFilePath === 'string' && certFilePath && typeof keyFilePath === 'string' && keyFilePath
+    ? { certFilePath, keyFilePath }
+    : null;
+}
+
+/**
+ * The MQTT connectors (and the North MQTT of the history queries) authenticating with a certificate present a certificate
+ * of the store, with the `client-authentication` purpose (`certificateId`), instead of reading it and its private key from
+ * two files, whose paths are removed: the certificate selected is the one imported from these files, or none (`null`), to
+ * select, when they could not be imported. `null` for the settings without these paths (converted already).
+ */
+export function toMQTTClientCertificateSettings(
+  settings: Record<string, unknown> | null | undefined,
+  certificateId: string | null
+): Record<string, unknown> | null {
+  const authentication = settings?.authentication as Record<string, unknown> | null | undefined;
+  if (!authentication || typeof authentication !== 'object' || !('certFilePath' in authentication || 'keyFilePath' in authentication)) {
+    return null;
+  }
+  const { certFilePath: _certFilePath, keyFilePath: _keyFilePath, ...rest } = authentication;
+  return { ...settings, authentication: rest.type === 'cert' ? { ...rest, certificateId } : rest };
+}
+
+/**
  * The settings of the connectors checking the identity of their server through an entry of the certificate store, without
  * the `certificateValidation` of the TLS connectors (see `toCertificateValidation`) gain the entry they trust, none yet: OPC
  * UA (with a security mode other than None) the certificate of its server, SFTP the host key of its server. They refuse
@@ -2036,6 +2070,24 @@ function useTrustedCertificates(config: JsonObject): void {
 }
 
 /**
+ * The MQTT connectors and the North MQTT of the history queries authenticating with a certificate no longer read it from
+ * files (see `toMQTTClientCertificateSettings`): an export holds no private key, so they select none, to select once
+ * imported (the security warnings of the home page list them). Can be applied again to a configuration it has upgraded
+ * (exported by a 4.0.0 pre-release).
+ */
+function removeMQTTClientCertificateFiles(config: JsonObject): void {
+  const update = (owner: JsonObject, key: string): void => {
+    const converted = toMQTTClientCertificateSettings(owner[key] as JsonObject | undefined, null);
+    if (converted) owner[key] = converted as JsonObject;
+  };
+  forEachSouth(config, 'mqtt', south => update(south.settings as JsonObject, 'settings'));
+  forEachNorth(config, 'mqtt', north => update(north.settings as JsonObject, 'settings'));
+  forEachHistoryQuery(config, null, settings => {
+    if (settings.northType === 'mqtt') update(settings, 'northSettings');
+  });
+}
+
+/**
  * The MSSQL South validates the certificate of its server instead of trusting it with a switch (see
  * `toMSSQLCertificateValidation`), for the connectors and the history queries. Can be applied again to a configuration it
  * has upgraded (exported by a 4.0.0 pre-release).
@@ -2366,7 +2418,9 @@ export const upgrade: ConfigUpgrade = {
     'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
     'the certificate of an https:// proxy with the standard validation; ' +
     'read the items of a group with its scan mode, history settings and caching strategy, whether they synced with it or not; ' +
-    'keep the plain FTP of the FTP souths, which gain FTPS',
+    'keep the plain FTP of the FTP souths, which gain FTPS; ' +
+    'remove the paths of the certificate and private key files of the MQTT connectors authenticating with a certificate, ' +
+    'which select it in the certificate store',
   apply: config => {
     const catalog = transformerCatalog(config);
 
@@ -2528,6 +2582,7 @@ export const upgrade: ConfigUpgrade = {
     addTrustedServerEntries(config);
     useTrustedCertificates(config);
     useMSSQLCertificateValidation(config);
+    removeMQTTClientCertificateFiles(config);
     addCertificatePurposes(config);
     groupProxySettings(config);
     // the FTP souths keep plain FTP, with the standard validation once they switch to FTPS (mirrors `addFTPEncryption` in the

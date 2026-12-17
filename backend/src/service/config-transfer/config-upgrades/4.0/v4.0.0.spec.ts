@@ -12,6 +12,7 @@ import {
   COMPRESSED_FILE_OPTIONS,
   FILE_AS_IS_OPTIONS,
   getCertificationAuthorityFile,
+  getMQTTClientCertificateFiles,
   keepsResolvedTransformer,
   readItemsWithTheirGroup,
   toAllowedAddresses,
@@ -23,6 +24,7 @@ import {
   toFileOutputTransformerOptions,
   toFileTransformerOptions,
   toLocalOleDbSettings,
+  toMQTTClientCertificateSettings,
   toMSSQLCertificateValidation,
   toNewSqlItemSettings,
   toNoneResamplingItemSettings,
@@ -988,7 +990,11 @@ describe('4.0.0 config upgrade', () => {
 
       const authenticationOf = (connectors: unknown) =>
         (connectors as Array<JsonObject>).map(c => ((c.settings as JsonObject).settings as JsonObject).authentication);
-      assert.deepStrictEqual(authenticationOf(config.southConnectors), [{ type: 'cert', certificateId: null }, userCertificate]);
+      // the MQTT connectors lose their certificate files as well (see "MQTT client certificate")
+      assert.deepStrictEqual(authenticationOf(config.southConnectors), [
+        { type: 'cert', certificateId: null },
+        { type: 'cert', certificateId: null }
+      ]);
       // without user certificate, nothing to remove
       assert.deepStrictEqual(authenticationOf(config.northConnectors), [{ type: 'none' }]);
       const [historyQuery] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
@@ -1022,6 +1028,76 @@ describe('4.0.0 config upgrade', () => {
       const once = upgrade.apply(buildConfig());
 
       assert.deepStrictEqual(upgrade.apply(structuredClone(once)), once);
+    });
+  });
+
+  describe('MQTT client certificate', () => {
+    const certificateFiles = { certFilePath: 'client.pem', keyFilePath: 'client.key' };
+    const buildConfig = (): JsonObject => ({
+      southConnectors: [
+        { type: 'mqtt', settings: { name: 'MQTT', settings: { url: 'mqtts://b', authentication: { type: 'cert', ...certificateFiles } } } },
+        // converted already (exported by a 4.0.0 pre-release with the certificate of the store)
+        {
+          type: 'mqtt',
+          settings: { name: 'Converted', settings: { url: 'mqtts://b', authentication: { type: 'cert', certificateId: 'c1' } } }
+        }
+      ],
+      northConnectors: [
+        {
+          type: 'mqtt',
+          settings: {
+            name: 'MQTT',
+            settings: { url: 'mqtt://b', authentication: { type: 'basic', username: 'u', password: '', ...certificateFiles } }
+          }
+        }
+      ],
+      historyQueries: [
+        {
+          settings: {
+            southType: 'opcua',
+            northType: 'mqtt',
+            southSettings: { url: 'u', authentication: { type: 'none' } },
+            northSettings: { url: 'mqtts://b', authentication: { type: 'cert', ...certificateFiles } }
+          }
+        }
+      ]
+    });
+
+    it('removes the certificate files of the MQTT connectors, which select a certificate of the store once imported', () => {
+      const config = upgrade.apply(buildConfig());
+
+      const authenticationOf = (connectors: unknown) =>
+        (connectors as Array<JsonObject>).map(c => ((c.settings as JsonObject).settings as JsonObject).authentication);
+      // an export holds no private key: the certificate is to be selected once imported
+      assert.deepStrictEqual(authenticationOf(config.southConnectors), [
+        { type: 'cert', certificateId: null },
+        { type: 'cert', certificateId: 'c1' }
+      ]);
+      // without the certificate authentication, the paths are only removed
+      assert.deepStrictEqual(authenticationOf(config.northConnectors), [{ type: 'basic', username: 'u', password: '' }]);
+      const [historyQuery] = (config.historyQueries as Array<JsonObject>).map(h => h.settings as JsonObject);
+      assert.deepStrictEqual((historyQuery.northSettings as JsonObject).authentication, { type: 'cert', certificateId: null });
+      assert.deepStrictEqual((historyQuery.southSettings as JsonObject).authentication, { type: 'none' });
+    });
+
+    it('is safe to run twice', () => {
+      const once = upgrade.apply(buildConfig());
+
+      assert.deepStrictEqual(upgrade.apply(structuredClone(once)), once);
+    });
+
+    it('tells the certificate files of the certificate authentication', () => {
+      assert.deepStrictEqual(getMQTTClientCertificateFiles({ authentication: { type: 'cert', ...certificateFiles } }), certificateFiles);
+      assert.strictEqual(
+        getMQTTClientCertificateFiles({ authentication: { type: 'cert', certFilePath: 'client.pem', keyFilePath: '' } }),
+        null
+      );
+      assert.strictEqual(getMQTTClientCertificateFiles({ authentication: { type: 'basic', ...certificateFiles } }), null);
+      assert.strictEqual(getMQTTClientCertificateFiles(null), null);
+      assert.strictEqual(toMQTTClientCertificateSettings(null, null), null);
+      assert.deepStrictEqual(toMQTTClientCertificateSettings({ authentication: { type: 'cert', ...certificateFiles } }, 'c2'), {
+        authentication: { type: 'cert', certificateId: 'c2' }
+      });
     });
   });
 

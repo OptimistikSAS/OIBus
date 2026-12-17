@@ -54,7 +54,7 @@ describe('NorthMQTT', () => {
   let mqttClient: MockMqttClient;
   let connectAsync: Mock<(url: string, ...args: Array<unknown>) => Promise<MockMqttClient>>;
   let connect: Mock<(url: string, ...args: Array<unknown>) => MockMqttClient>;
-  let createConnectionOptions: Mock<(id: string, ...args: Array<unknown>) => Promise<object>>;
+  let createConnectionOptions: Mock<(id: string, ...args: Array<unknown>) => object>;
   let streamToString: Mock<typeof Utils.streamToString>;
 
   const mqttExports = { __esModule: true, default: {} };
@@ -81,7 +81,7 @@ describe('NorthMQTT', () => {
     mqttClient = new MockMqttClient();
     connectAsync = mock.fn(async () => mqttClient);
     connect = mock.fn(() => mqttClient);
-    createConnectionOptions = mock.fn(async () => ({}));
+    createConnectionOptions = mock.fn(() => ({}));
     streamToString = mock.fn(async () => '[]');
     Object.assign(mqttExports.default, { connectAsync, connect });
     Object.assign(utilsMqttExports, { createConnectionOptions });
@@ -96,9 +96,7 @@ describe('NorthMQTT', () => {
       authentication: {
         type: 'none',
         username: '',
-        password: '',
-        certFilePath: '',
-        keyFilePath: ''
+        password: ''
       },
       connectTimeout: 1000,
       reconnectPeriod: 1000,
@@ -164,6 +162,25 @@ describe('NorthMQTT', () => {
     await north.connect();
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === `Error while connecting to the MQTT broker: Connection failed`));
+    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+  });
+
+  it('should retry to connect when the client certificate is refused by the store', async () => {
+    createConnectionOptions.mock.mockImplementationOnce(() => {
+      throw new Error('Certificate "MQTT client" is revoked');
+    });
+    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+
+    await north.connect();
+
+    // the certificate store is given to read the client certificate at each connection
+    assert.strictEqual(createConnectionOptions.mock.calls[0].arguments[4], certificateService);
+    assert.strictEqual(connectAsync.mock.calls.length, 0);
+    assert.ok(
+      logger.error.mock.calls.some(
+        c => c.arguments[0] === 'Error while connecting to the MQTT broker: Certificate "MQTT client" is revoked'
+      )
+    );
     assert.strictEqual(disconnectMock.mock.calls.length, 1);
   });
 
