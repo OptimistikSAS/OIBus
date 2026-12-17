@@ -745,6 +745,27 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     );
   });
 
+  it('warns when an https Loki server is validated against a certificate missing from the store', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.logger.loki = {
+      level: 'info',
+      interval: 60,
+      address: 'https://loki:3100',
+      username: '',
+      password: '',
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'missing-certificate'
+    };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.logger.loki.trustedCertificateId, 'missing-certificate');
+    assert.ok(
+      result.warnings.some(warning => warning.includes('https://loki:3100') && warning.includes('not in the certificate store')),
+      `expected a Loki certificate warning, got ${JSON.stringify(result.warnings)}`
+    );
+  });
+
   it('rejects engine settings that fail validation without writing anything', async () => {
     const beforeEngine = engineRepository.get();
     const envelope = cloneEnvelope();

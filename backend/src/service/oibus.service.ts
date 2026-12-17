@@ -598,9 +598,11 @@ export default class OIBusService {
       throw new OIBusValidationError(`The address of the Loki server "${command.loki.address}" must start with http:// or https://`);
     }
     const current = this.getEngineSettings().logger.loki;
+    // the saved password is only sent to the Loki server it is saved for, as the same user
+    const sameLoki = command.loki.address === current.address && (command.loki.username || null) === (current.username || null);
     const loki = toEngineLoggerCommand(
       { ...command, metricsRetentionDuration: null },
-      { lokiPassword: encryptedOrCurrent(command.loki.password, current.password) },
+      { lokiPassword: encryptedOrCurrent(command.loki.password, sameLoki ? current.password : null) },
       { loki: current }
     ).loki;
     const trust = toLokiTrust(

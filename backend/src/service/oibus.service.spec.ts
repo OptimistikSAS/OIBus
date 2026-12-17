@@ -1367,6 +1367,14 @@ describe('OIBus Service', () => {
       ]);
     });
 
+    it('should not send the saved password to another Loki server, or as another user', async () => {
+      await service.testLoki(loggerCommand({ address: 'https://other-loki:3100' }), true);
+      await service.testLoki(loggerCommand({ username: 'someone' }), true);
+
+      assert.strictEqual((lokiConnectionExports.testLokiConnection.mock.calls[0].arguments[0] as { password: unknown }).password, null);
+      assert.strictEqual((lokiConnectionExports.testLokiConnection.mock.calls[1].arguments[0] as { password: unknown }).password, null);
+    });
+
     it('should give the identity of a Loki server not trusted, without sending anything to it', async () => {
       lokiTrust.status.mock.mockImplementation(() => 'unknown');
 
