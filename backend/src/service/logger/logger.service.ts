@@ -171,6 +171,8 @@ class LoggerService {
    * await stop() before calling start() again to avoid duplicate transport workers.
    */
   async start(engineSettings: EngineSettings, registration: OIAnalyticsRegistration | null): Promise<void> {
+    // The thread of the transports has its own certification authorities: the ones sending over TLS set them as they start
+    const standardCertificateAuthorities = engineSettings.general.standardCertificateAuthorities;
     const targets = [];
     targets.push({
       target: 'pino-pretty',
@@ -203,7 +205,8 @@ class LoggerService {
           interval: engineSettings.logger.oia.interval,
           registrationSettings: registration,
           configDatabasePath: this._configDatabasePath,
-          cryptoSettings: encryptionService.storedSettings
+          cryptoSettings: encryptionService.storedSettings,
+          standardCertificateAuthorities
         },
         level: engineSettings.logger.oia.level
       });
@@ -223,6 +226,7 @@ class LoggerService {
           ...(syslog.protocol === 'tls'
             ? {
                 configDatabasePath: this._configDatabasePath,
+                standardCertificateAuthorities,
                 certificateValidation: syslog.certificateValidation,
                 trustedCertificateId: syslog.trustedCertificateId,
                 clientCertificateId: syslog.clientCertificateId,
@@ -247,7 +251,8 @@ class LoggerService {
             labels: { name: engineSettings.general.name },
             configDatabasePath: this._configDatabasePath,
             certificateValidation: engineSettings.logger.loki.certificateValidation,
-            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId
+            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId,
+            standardCertificateAuthorities
           },
           level: engineSettings.logger.loki.level
         });

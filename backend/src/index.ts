@@ -43,6 +43,7 @@ import UserService from './service/user.service';
 import UserSessionService from './service/user-session.service';
 import { createFolder, createOwnerOnlyFile, getCommandLineArguments, getOIBusInfo, readInitConfig } from './service/utils';
 import { toRevocationList } from './service/utils-certificate';
+import { applyStandardCertificateAuthorities, logCertificateAuthorities } from './service/utils-certificate-authorities';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
@@ -156,6 +157,11 @@ export async function bootstrap(): Promise<void> {
   await createFolder(LOG_FOLDER_NAME);
   loggerService.init(path.resolve(LOG_FOLDER_NAME), path.resolve(CONFIG_DATABASE));
   await loggerService.start(oibusSettings, repositoryService.oianalyticsRegistrationRepository.get()!);
+  // Before any TLS connection of this thread: the registration, the connectors...
+  logCertificateAuthorities(
+    applyStandardCertificateAuthorities(oibusSettings.general.standardCertificateAuthorities),
+    loggerService.createChildLogger('internal')
+  );
 
   // the certificate the registration validates OIAnalytics against, refused once revoked, and the certificates revoked, refused
   // whatever the validation

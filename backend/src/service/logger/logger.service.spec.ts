@@ -120,7 +120,8 @@ describe('Logger', () => {
           interval: engineSettings.logger.oia.interval,
           registrationSettings: registration,
           configDatabasePath: 'oibus.db',
-          cryptoSettings: {}
+          cryptoSettings: {},
+          standardCertificateAuthorities: 'bundled'
         },
         level: engineSettings.logger.oia.level
       },
@@ -143,7 +144,8 @@ describe('Logger', () => {
           labels: { name: engineSettings.general.name },
           configDatabasePath: 'oibus.db',
           certificateValidation: 'standard',
-          trustedCertificateId: null
+          trustedCertificateId: null,
+          standardCertificateAuthorities: 'bundled'
         },
         level: engineSettings.logger.loki.level
       }
@@ -215,7 +217,8 @@ describe('Logger', () => {
           interval: specificSettings.logger.oia.interval,
           registrationSettings: specificRegistration,
           configDatabasePath: 'oibus.db',
-          cryptoSettings: {}
+          cryptoSettings: {},
+          standardCertificateAuthorities: 'bundled'
         },
         level: specificSettings.logger.oia.level
       },
@@ -244,7 +247,8 @@ describe('Logger', () => {
           labels: { name: specificSettings.general.name },
           configDatabasePath: 'oibus.db',
           certificateValidation: 'standard',
-          trustedCertificateId: null
+          trustedCertificateId: null,
+          standardCertificateAuthorities: 'bundled'
         },
         level: specificSettings.logger.loki.level
       }
@@ -481,6 +485,7 @@ describe('Logger', () => {
           protocol: 'tls',
           appName: specificSettings.general.name,
           configDatabasePath: 'oibus.db',
+          standardCertificateAuthorities: 'bundled',
           certificateValidation: 'trusted',
           trustedCertificateId: 'trusted-id',
           clientCertificateId: null

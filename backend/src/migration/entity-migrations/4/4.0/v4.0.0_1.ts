@@ -105,6 +105,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * validation or against a trusted certificate of the store (see `addAzureBlobCertificateValidation`).
  * The export of the logs to syslog gains TLS (RFC 5425), validating the certificate of the syslog server, and a client
  * certificate (see `addSyslogTls`).
+ * The standard validation of the certificate of a server can trust the certification authorities of the operating system
+ * too, the existing OIBus keeping the ones of Node.js only (see `addStandardCertificateAuthorities`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -145,6 +147,7 @@ export async function up(knex: Knex): Promise<void> {
   await addLokiCertificateValidation(knex);
   await addAzureBlobCertificateValidation(knex);
   await addSyslogTls(knex);
+  await addStandardCertificateAuthorities(knex);
 }
 
 /**
@@ -470,6 +473,17 @@ const encryptWithAesGcm = (securityKey: Buffer, plainText: string): string => {
 };
 
 /**
+ * The standard validation of the certificate of a server trusts the certification authorities of
+ * `engines.standard_certificate_authorities`: the ones bundled with Node.js only for every OIBus upgraded, as before (a new
+ * OIBus trusts the ones of the operating system too).
+ */
+export async function addStandardCertificateAuthorities(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.string('standard_certificate_authorities').notNullable().defaultTo('bundled');
+  });
+}
+
+/**
  * The web server sends the `Strict-Transport-Security` header only when `engines.strict_transport_security` is set: off for
  * every OIBus, as browsers then refuse to reach its host name without HTTPS, on any port.
  */
@@ -648,6 +662,7 @@ export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);
   await knex.schema.dropTableIfExists(USER_SESSIONS_TABLE);
   await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.dropColumn('standard_certificate_authorities');
     table.dropColumn('strict_transport_security');
     table.dropColumn('proxy_allowed_destinations');
     table.dropColumn('log_loki_certificate_validation');

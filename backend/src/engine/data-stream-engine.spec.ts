@@ -920,6 +920,38 @@ describe('DataStreamEngine', () => {
         [testData.historyQueries.list[0].id]
       );
     });
+
+    it('should reconnect what checks the identity of its server when the certification authorities change', async () => {
+      const reloadSouth = mock.method(engine, 'reloadSouth', async () => {
+        throw new Error('restart failed');
+      });
+      const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
+      mockedSouth1.connectorConfiguration = { ...mockedSouth1.connectorConfiguration, type: 'mqtt', enabled: true };
+      mockedSouth2.connectorConfiguration = { ...mockedSouth2.connectorConfiguration, type: 'folder-scanner', enabled: true };
+      mockedNorth1.connectorConfiguration = { ...mockedNorth1.connectorConfiguration, type: 'rest', enabled: true };
+      mockedNorth2.connectorConfiguration = { ...mockedNorth2.connectorConfiguration, type: 'console', enabled: true };
+      historyQueryRepository.findHistoryById.mock.mockImplementation(id => ({
+        ...testData.historyQueries.list.find(history => history.id === id)!,
+        status: 'PENDING'
+      }));
+      const clearProxyAgentCache = (nodeRequire('../service/http-request.utils') as { clearProxyAgentCache: Mock<() => void> })
+        .clearProxyAgentCache;
+      clearProxyAgentCache.mock.resetCalls();
+
+      await engine.restartServerIdentityCheckers();
+
+      assert.strictEqual(clearProxyAgentCache.mock.callCount(), 1);
+      assert.deepStrictEqual(
+        reloadSouth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.south.list[0].id]
+      );
+      // the failure of a connector is logged, the others restart
+      assert.deepStrictEqual(
+        reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.north.list[0].id]
+      );
+      assert.ok(loggedError('after the change of the certification authorities of the standard validation: restart failed'));
+    });
   });
 
   describe('History Query Management', () => {

@@ -529,6 +529,10 @@
       "write:certificates": "Certificates",
       "write:registration": "OIAnalytics registration",
       "push:content": "Push content"
+    },
+    "standard-certificate-authorities": {
+      "bundled": "Certification authorities of Node.js",
+      "bundled-and-system": "Certification authorities of Node.js and of the operating system"
     }
   },
   "nav": {
@@ -1006,6 +1010,17 @@
       "title": "General settings",
       "name": "Name",
       "description": "Description",
+      "certificate-validation": "Certificate validation",
+      "standard-certificate-authorities": "Standard validation trusts",
+      "standard-certificate-authorities-hint": "The standard validation of the certificate of a server (TLS connectors, registration with OIAnalytics, log exports) trusts these certification authorities. The ones of the operating system include an internal certification authority deployed on this machine (Windows certificate store, macOS keychain, /etc/ssl/certs on Linux). A certificate revoked in the certificate store is always refused. Applied without restart: the connectors validating their server reconnect. A certification authority added to the operating system is read at the next start of OIBus.",
+      "bundled-authorities": "The {{ bundled }} certification authorities of Node.js",
+      "bundled-and-system-authorities": "The {{ bundled }} certification authorities of Node.js, and the {{ system }} of {{ store }} ({{ notBundled }} not bundled with Node.js)",
+      "system-authorities-error": "The {{ bundled }} certification authorities of Node.js only: the ones of the operating system could not be read ({{ error }})",
+      "system-stores": {
+        "windows": "the Windows certificate store",
+        "macos": "the macOS keychains",
+        "openssl": "the OpenSSL certificate file and directory"
+      },
       "port": "Port",
       "console": "Console: {{ level }}",
       "file": "File: {{ level }}",

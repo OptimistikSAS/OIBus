@@ -9,6 +9,7 @@ import type {
   EngineTransformationSettings,
   RegistrationCommandPermissions,
   RegistrationStatus,
+  StandardCertificateAuthorities,
   SyslogProtocol,
   WebServerHttpsSettings,
   WebServerProtocol
@@ -63,6 +64,14 @@ export interface EngineSettingsDTO extends BaseEntity {
      * @example "Collects the data of the production lines of plant A"
      */
     description: string | null;
+
+    /**
+     * The certification authorities the standard validation of the certificate of a server trusts: `bundled`, the ones
+     * bundled with Node.js, or `bundled-and-system`, these and the ones the operating system trusts (Windows certificate
+     * store, macOS keychains, `/etc/ssl/certs` on Linux). The trusted certificate validation does not use them.
+     * @example "bundled-and-system"
+     */
+    standardCertificateAuthorities: StandardCertificateAuthorities;
   };
 
   /**
@@ -595,7 +604,7 @@ export interface EngineSettingsCommandDTO {
 
 /**
  * Engine general settings command Data Transfer Object.
- * Used as the request body for updating only the engine name and description.
+ * Used as the request body for updating only the engine name, description and standard certificate authorities.
  */
 export interface EngineGeneralCommandDTO {
   /**
@@ -609,6 +618,13 @@ export interface EngineGeneralCommandDTO {
    * @example "Collects the data of the production lines of plant A"
    */
   description: string | null;
+
+  /**
+   * The certification authorities the standard validation of the certificate of a server trusts: `bundled`, the ones
+   * bundled with Node.js, or `bundled-and-system`, these and the ones the operating system trusts. Unchanged when omitted.
+   * @example "bundled-and-system"
+   */
+  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 
 /**

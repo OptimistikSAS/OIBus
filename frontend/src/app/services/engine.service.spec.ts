@@ -43,7 +43,7 @@ const engineSettings: EngineSettingsDTO = {
   launcherVersion: '3.4.9',
   auditRetentionDuration: null,
   metricsRetentionDuration: null,
-  general: engineCommand.general,
+  general: { ...engineCommand.general, standardCertificateAuthorities: 'bundled' },
   webServer: {
     ...engineCommand.webServer,
     https: buildEngineSettings().webServer.https,
@@ -371,6 +371,21 @@ describe('EngineService', () => {
       call: s => s.getSecurityWarnings(),
       url: '/internal/api/engine/security-warnings',
       response: testData.engine.securityWarnings
+    },
+    {
+      name: 'certification authorities of the standard validation',
+      call: s => s.getCertificateAuthorities(),
+      url: '/internal/api/engine/certificate-authorities',
+      response: {
+        standardCertificateAuthorities: 'bundled-and-system',
+        bundled: 118,
+        extra: 0,
+        system: 12,
+        systemNotBundled: 2,
+        systemStore: 'macos',
+        systemLocations: [],
+        error: null
+      }
     }
   ])('should get the $name and only notify an expired session', async ({ call, url, response }) => {
     const result = firstValueFrom(call(service));

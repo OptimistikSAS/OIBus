@@ -74,7 +74,7 @@ const jsonFileOptions = {
 };
 
 describe('4.0.0 config upgrade', () => {
-  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release, but the items of its groups and the MSSQL certificate validation', () => {
+  it('leaves a configuration already in the 4.0.0 shape untouched, as exported by a 4.0.0 pre-release, but the items of its groups, the MSSQL certificate validation and the certification authorities of the standard validation', () => {
     const config = fixtureConfig('4.0.0');
     // 4.0.0-beta-0 exported whether the items of a group synced with it, and the "Trust server certificate" switch of MSSQL
     const expected = structuredClone(config);
@@ -92,6 +92,9 @@ describe('4.0.0 config upgrade', () => {
       }
     }
     assert.ok(JSON.stringify(expected).includes('"certificateValidation":"none"'));
+    // 4.0.0-beta-0 trusted the certification authorities of Node.js only
+    const general = ((expected.engine as JsonObject).settings as JsonObject).general as JsonObject;
+    general.standardCertificateAuthorities = 'bundled';
 
     assert.deepStrictEqual(upgrade.apply(structuredClone(config)), expected);
   });
@@ -376,6 +379,14 @@ describe('4.0.0 config upgrade', () => {
         .description;
     assert.strictEqual(description({ name: 'OIBus' }), null);
     assert.strictEqual(description({ name: 'OIBus', description: 'Kept' }), 'Kept');
+  });
+
+  it('keeps the certification authorities of Node.js for the standard validation, keeping existing ones', () => {
+    const authorities = (general: JsonObject) =>
+      (((upgrade.apply({ engine: { settings: { general } } }).engine as JsonObject).settings as JsonObject).general as JsonObject)
+        .standardCertificateAuthorities;
+    assert.strictEqual(authorities({ name: 'OIBus' }), 'bundled');
+    assert.strictEqual(authorities({ name: 'OIBus', standardCertificateAuthorities: 'bundled-and-system' }), 'bundled-and-system');
   });
 
   it('keeps the stored logs for a number of days by level instead of a number of logs, keeping an existing retention', () => {

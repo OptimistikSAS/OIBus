@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
+import type { CryptoSettings, StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
@@ -14,12 +14,16 @@ import type { TlsTrust, TrustStore } from '../utils-tls';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyStandardCertificateAuthorities: mock.fn() };
+
 interface OIAnalyticsOptions {
   registrationSettings: OIAnalyticsRegistration;
   configDatabasePath: string;
   interval: number;
   batchLimit?: number;
   cryptoSettings: CryptoSettings;
+  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 type CreateTransport = (opts: OIAnalyticsOptions) => unknown;
 
@@ -99,10 +103,12 @@ before(() => {
     }
   });
 
+  mockModule(nodeRequire, '../utils-certificate-authorities', certificateAuthorities);
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './oianalytics-transport').default;
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyStandardCertificateAuthorities: mock.fn() });
   mockHTTPRequest = mock.fn(async () => ({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } }));
   mockBuildHttpOptions = mock.fn(async () => ({ headers: {} as Record<string, string>, body: null }));
   mockGetUrl = mock.fn(() => 'http://example.com/api/oianalytics/oibus/logs');
@@ -149,6 +155,16 @@ async function* makeSource(logs: Array<PinoLog>): AsyncIterable<PinoLog> {
 }
 
 describe('OianalyticsTransport (createTransport)', () => {
+  it('should set the certification authorities of the standard validation of its thread', async () => {
+    await createTransport(defaultOpts);
+    await createTransport({ ...defaultOpts, standardCertificateAuthorities: 'bundled-and-system' });
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [['bundled'], ['bundled-and-system']]
+    );
+  });
+
   it('should initialise the transport, call encryptionService.init, and capture build handlers', async () => {
     await createTransport(defaultOpts);
 

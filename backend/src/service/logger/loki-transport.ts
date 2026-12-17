@@ -2,8 +2,10 @@ import Database from 'better-sqlite3';
 import pinoLoki, { type LokiOptions } from 'pino-loki';
 import { Agent, fetch as undiciFetch } from 'undici';
 
+import type { StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
 import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
+import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
 import { SERVER_REVOKED_ERROR_CODE } from '../utils-server-identity';
 import { getTrustedCertificate, isCertificateError, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust } from '../utils-tls';
 import { toConfigTrustStore } from './config-trust-store';
@@ -14,6 +16,11 @@ export interface LokiTransportOptions extends LokiOptions {
   /** How the certificate of an `https://` Loki server is validated */
   certificateValidation: ServerCertificateValidation;
   trustedCertificateId: string | null;
+  /**
+   * The certification authorities the standard validation trusts in the thread of the log transports, which has its own list
+   * (see `applyStandardCertificateAuthorities`): the ones of Node.js when omitted
+   */
+  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 
 /**
@@ -80,7 +87,14 @@ export const toLokiTlsTrust = (options: LokiTransportOptions, store: ReturnType<
  * The export of the logs to Loki (pino-loki), validating the certificate of an `https://` Loki server (see `toLokiTlsTrust`)
  */
 const createTransport = (options: LokiTransportOptions) => {
-  const { configDatabasePath: _path, certificateValidation: _validation, trustedCertificateId: _certificate, ...lokiOptions } = options;
+  const {
+    configDatabasePath: _path,
+    certificateValidation: _validation,
+    trustedCertificateId: _certificate,
+    standardCertificateAuthorities: _authorities,
+    ...lokiOptions
+  } = options;
+  applyStandardCertificateAuthorities(options.standardCertificateAuthorities ?? 'bundled');
   // An address that is not a URL is left to pino-loki, which reports it at each push: throwing here would stop the thread
   // of every log transport (console, file, database...), not only the export to Loki
   const origin = toOrigin(options.host);

@@ -111,6 +111,14 @@ export class EngineDetailComponent {
   readonly revokedCertificates = computed(() => this.certificates().length - this.activeCertificates().length);
   /** The number of certificates in use which expire soon or have expired */
   readonly certificatesToRenew = computed(() => this.certificates().filter(needsRenewal).length);
+  /** The certification authorities the standard validation trusts, reloaded with the settings which choose them */
+  private readonly certificateAuthoritiesResource = rxResource({
+    params: () => this.engineSettings(),
+    stream: () => orFallback(this.engineService.getCertificateAuthorities(), null)
+  });
+  readonly certificateAuthorities = computed(() =>
+    this.certificateAuthoritiesResource.hasValue() ? this.certificateAuthoritiesResource.value() : null
+  );
   /** The security warnings of the servers, reloaded with the settings: they tell what the web server serves */
   private readonly securityWarnings = rxResource({
     params: () => this.engineSettings(),
