@@ -22,7 +22,8 @@ The **SFTP North Connector** securely uploads files to an **SFTP (SSH File Trans
 
 OIBus checks the host key of the SFTP server, and only connects to a server presenting the **Trusted host key**: see
 [Server Host Key](../south-connectors/sftp.mdx#server-host-key) and
-[Server Identity](../advanced/oibus-security.md#server-identity).
+[Server Identity](../advanced/oibus-security.md#server-identity). It only negotiates the SSH algorithms listed in
+[SSH Algorithms](../south-connectors/sftp.mdx#ssh-algorithms), without those based on SHA-1.
 
 ### File Configuration {#file-configuration}
 

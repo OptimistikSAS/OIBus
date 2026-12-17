@@ -6,6 +6,8 @@ import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { DateTime } from 'luxon';
+import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
+import { utils as ssh2Utils } from 'ssh2';
 import type SftpClient from 'ssh2-sftp-client';
 import type { FileInfo } from 'ssh2-sftp-client';
 
@@ -767,7 +769,7 @@ describe('SouthSFTP', () => {
         username: '',
         password: undefined
       });
-      readFile = mock.fn(async () => 'key-contents');
+      readFile = mock.fn(async () => ssh2Utils.generateKeyPairSync('ed25519').private);
       mock.method(fs, 'readFile', readFile);
       south = createSouth(configuration);
     });
@@ -795,8 +797,11 @@ describe('SouthSFTP', () => {
       assert.strictEqual(encryptionService.decryptText.mock.calls.length, 1);
       assert.strictEqual(readFile.mock.calls.length, 1);
       // The host key is verified with a private key authentication too
-      const { hostVerifier } = sftpClient.connect.mock.calls[0].arguments[0] as { hostVerifier: HostVerifier };
-      assert.strictEqual(hostVerifier(sshHostKey('ssh-ed25519')), false);
+      const { hostVerifier, authHandler } = sftpClient.connect.mock.calls[0].arguments[0];
+      assert.strictEqual((hostVerifier as HostVerifier)(sshHostKey('ssh-ed25519')), false);
+      // The key is given parsed, to never sign with SHA-1 (see toSha2OnlyKey)
+      const [publicKey] = authHandler as Array<PublicKeyAuthMethod>;
+      assert.deepStrictEqual([publicKey.type, (publicKey.key as ParsedKey).type], ['publickey', 'ssh-ed25519']);
       assert.strictEqual(south.isServerNotTrusted(), true);
       // testConnection() always closes its own local client.
       assert.strictEqual(sftpClient.end.mock.calls.length, 1);

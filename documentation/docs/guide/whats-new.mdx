@@ -131,6 +131,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the certificate of the server) or a host key of the certificate store, selected in their settings, or trusted by a
   user when testing the connection or saving the connector, and from OIAnalytics. The home page lists the connectors,
   history queries and registration refusing the identity of their server.
+- The [**SFTP connectors**](./south-connectors/sftp.mdx#ssh-algorithms) no longer offer the SSH algorithms based on
+  SHA-1 (the `ssh-rsa` signature, `hmac-sha1`, the `diffie-hellman-*-sha1` key exchanges), the DSA keys and the CBC
+  ciphers. An RSA host key or private key keeps working, signed with `rsa-sha2-512` or `rsa-sha2-256`. A failed
+  negotiation names the algorithms the server offers and those OIBus accepts.
 - The REST, OIAnalytics, MQTT and PostgreSQL connectors, and the registration of OIBus with OIAnalytics, validate the
   certificate of their server with the standard validation, or against a
   [**trusted certificate**](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store (a certification authority, or the
@@ -373,6 +377,12 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
   longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
   exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it.
+- **Check the SSH algorithms of your SFTP servers**: the SFTP connectors and history queries refuse the
+  [SSH algorithms](./south-connectors/sftp.mdx#ssh-algorithms) based on SHA-1. A server offering only the `ssh-rsa` host
+  key signature, `hmac-sha1` or a `diffie-hellman-*-sha1` key exchange (OpenSSH older than 7.2, some embedded or legacy
+  servers), or accepting an RSA private key only with the `ssh-rsa` signature, fails the connection: test the
+  connection to see the algorithms it offers. Enable SHA-2 algorithms on the server (`rsa-sha2-512` or `rsa-sha2-256`,
+  or an Ed25519 or ECDSA host key, `hmac-sha2-256`, `curve25519-sha256`), or use an Ed25519 or ECDSA private key.
 - **Switch your FTP connectors to FTPS**: the FTP connectors keep plain FTP on upgrade, their username, password and
   files crossing the network in clear. Select [explicit or implicit FTPS](./south-connectors/ftp.mdx#encryption) in
   those whose server offers it.

@@ -90,6 +90,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   证书（证书颁发机构或服务器本身的证书）或主机密钥，在其设置中选择，或由用户在测试连接或保存连接器时信任，也可从
   OIAnalytics 信任。主页会列出拒绝其服务器身份的连接器、
   历史查询和注册。
+- [**SFTP 连接器**](./south-connectors/sftp.mdx#ssh-algorithms)不再提供基于 SHA-1 的 SSH 算法（`ssh-rsa` 签名、`hmac-sha1`、
+  `diffie-hellman-*-sha1` 密钥交换）、DSA 密钥和 CBC 加密算法。RSA 主机密钥或私钥仍可使用，以 `rsa-sha2-512` 或 `rsa-sha2-256`
+  签名。协商失败时，错误信息会列出服务器提供的算法以及 OIBus 接受的算法。
 - REST、OIAnalytics、MQTT 和 PostgreSQL 连接器，以及 OIBus 在 OIAnalytics 的注册，使用标准验证或根据证书存储中的
   [**受信任的证书**](./engine/certificates.md#importing-a-trusted-certificate)（证书颁发机构，或服务器本身的证书）验证其服务器的证书，不再接受任何证书。
 - [**FTP 连接器**](./south-connectors/ftp.mdx#encryption)支持显式（`AUTH TLS`）或隐式 FTPS，文件列表和传输同样被加密，
@@ -227,6 +230,11 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - **检查 OIBus 的 TLS 客户端**：Web 服务器和代理服务器只接受 TLS 1.2 和 TLS 1.3，以及提供前向保密和认证加密的密码套件（ECDHE 搭配
   AES-GCM 或 ChaCha20-Poly1305），并且不再遵循降低这些要求的 Node.js 选项（`NODE_OPTIONS`）。只提供 CBC 套件或 RSA 密钥交换的客户端
   （例如过时系统上的旧脚本或工具）将无法完成 TLS 握手：请更新它。
+- **检查 SFTP 服务器的 SSH 算法**：SFTP 连接器和历史查询拒绝基于 SHA-1 的 [SSH 算法](./south-connectors/sftp.mdx#ssh-algorithms)。
+  只提供 `ssh-rsa` 主机密钥签名、`hmac-sha1` 或 `diffie-hellman-*-sha1` 密钥交换的服务器（早于 7.2 版的 OpenSSH、某些嵌入式或旧式
+  服务器），或只接受以 `ssh-rsa` 签名的 RSA 私钥的服务器，将导致连接失败：测试连接即可查看其提供的算法。请在服务器上启用 SHA-2
+  算法（`rsa-sha2-512` 或 `rsa-sha2-256`，或 Ed25519 或 ECDSA 主机密钥、`hmac-sha2-256`、`curve25519-sha256`），或使用 Ed25519 或
+  ECDSA 私钥。
 - **将 FTP 连接器切换到 FTPS**：升级后 FTP 连接器保持明文 FTP，其用户名、密码和文件以明文形式在网络中传输。
   对服务器支持 FTPS 的连接器，请选择[显式或隐式 FTPS](./south-connectors/ftp.mdx#encryption)。
 - **为 MySQL® / MariaDB™ 连接器启用 TLS**：升级前配置的 MySQL 连接器和历史查询继续在不使用 TLS 的情况下连接。

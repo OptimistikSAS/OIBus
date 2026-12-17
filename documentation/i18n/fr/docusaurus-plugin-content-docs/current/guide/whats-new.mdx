@@ -131,6 +131,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   certification ou le certificat du serveur) ou une clé d'hôte du magasin de certificats, sélectionné dans leurs
   paramètres, ou approuvé par un utilisateur en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics. La page
   d'accueil liste les connecteurs, requêtes d'historique et l'enregistrement qui refusent l'identité de leur serveur.
+- Les [**connecteurs SFTP**](./south-connectors/sftp.mdx#ssh-algorithms) ne proposent plus les algorithmes SSH basés
+  sur SHA-1 (la signature `ssh-rsa`, `hmac-sha1`, les échanges de clés `diffie-hellman-*-sha1`), les clés DSA et les
+  chiffrements CBC. Une clé d'hôte ou une clé privée RSA continue de fonctionner, signée avec `rsa-sha2-512` ou
+  `rsa-sha2-256`. Une négociation qui échoue nomme les algorithmes que le serveur propose et ceux qu'OIBus accepte.
 - Les connecteurs REST, OIAnalytics, MQTT et PostgreSQL, et l'enregistrement d'OIBus auprès d'OIAnalytics, valident le
   certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./engine/certificates.md#importing-a-trusted-certificate) du
   magasin de certificats (une autorité de certification, ou le certificat du serveur lui-même), au lieu d'accepter tout
@@ -377,6 +381,13 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
   proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
   à la négociation TLS : mettez-le à jour.
+- **Vérifiez les algorithmes SSH de vos serveurs SFTP** : les connecteurs et requêtes d'historique SFTP refusent les
+  [algorithmes SSH](./south-connectors/sftp.mdx#ssh-algorithms) basés sur SHA-1. Un serveur ne proposant que la
+  signature de clé d'hôte `ssh-rsa`, `hmac-sha1` ou un échange de clés `diffie-hellman-*-sha1` (OpenSSH antérieur à
+  la version 7.2, certains serveurs embarqués ou anciens), ou n'acceptant une clé privée RSA qu'avec la signature
+  `ssh-rsa`, fait échouer la connexion : testez la connexion pour voir les algorithmes qu'il propose. Activez des
+  algorithmes SHA-2 sur le serveur (`rsa-sha2-512` ou `rsa-sha2-256`, ou une clé d'hôte Ed25519 ou ECDSA,
+  `hmac-sha2-256`, `curve25519-sha256`), ou utilisez une clé privée Ed25519 ou ECDSA.
 - **Passez vos connecteurs FTP en FTPS** : les connecteurs FTP gardent le FTP en clair à la mise à jour, leur nom
   d'utilisateur, leur mot de passe et leurs fichiers traversant le réseau en clair. Sélectionnez le
   [FTPS explicite ou implicite](./south-connectors/ftp.mdx#encryption) dans ceux dont le serveur le propose.
