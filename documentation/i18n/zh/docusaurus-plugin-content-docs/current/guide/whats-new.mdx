@@ -119,6 +119,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   操作系统的证书颁发机构（Windows 证书存储、macOS 钥匙串、Linux 上的 `/etc/ssl/certs`）：由部署在本机上的内部证书颁发机构
   签发证书的服务器无需将其导入证书存储即可通过验证。新 OIBus 信任它们；升级的 OIBus 在引擎常规设置中更改**标准验证信任**
   之前，仍仅信任 Node.js 的证书颁发机构。
+- [证书存储](./engine/certificates.md#certification-authorities)列出 Node.js 和操作系统的证书颁发机构，以及通过每个证书
+  颁发机构访问的服务器：可以在 OIBus 中吊销其中之一（不修改 Node.js 或操作系统），使它签发的所有服务器均被拒绝，之后也可以
+  恢复。
 - 可以禁用 OIBus API 的[**内容端点**](./engine/engine-settings.mdx#content-endpoints)（`/api/content`），其大小限制（默认文件 1 GiB、JSON 内容 20 MiB）在 Web 服务器设置中设置。
 - IP 过滤器被[**允许的地址**](./engine/allowed-addresses.mdx)取代，每个服务各有一个列表：Web 服务器、内容端点和代理服务器。
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。

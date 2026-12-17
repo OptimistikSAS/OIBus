@@ -13,7 +13,7 @@ import type {
 } from '../../shared/model/domain/server-identity.model';
 
 import type { RevocationSource } from './utils-server-identity';
-import { checkServerNotRevoked, toX509ServerIdentity } from './utils-server-identity';
+import { checkServerNotRevoked, toKeyFingerprint, toX509ServerIdentity } from './utils-server-identity';
 
 /** The settings of a TLS connector telling how it validates the certificate of its server */
 export interface TlsTrustSettings {
@@ -79,6 +79,62 @@ const toChainFingerprints = (presented: tls.PeerCertificate): Array<string> => {
   return fingerprints;
 };
 
+/** The fingerprints of the keys of the certificates a server presents, in the order of `toChainFingerprints` */
+const toChainKeyFingerprints = (presented: tls.PeerCertificate): Array<string | null> => {
+  const keyFingerprints: Array<string | null> = [];
+  const seen: Array<string> = [];
+  let current: tls.PeerCertificate | undefined = presented;
+  while (current?.fingerprint256 && !seen.includes(current.fingerprint256)) {
+    seen.push(current.fingerprint256);
+    keyFingerprints.push(current.pubkey ? toKeyFingerprint(current.pubkey) : null);
+    current = (current as tls.DetailedPeerCertificate).issuerCertificate;
+  }
+  return keyFingerprints;
+};
+
+/** The servers kept by `recordReachedServer`, the oldest forgotten beyond */
+const MAX_REACHED_SERVERS = 500;
+/** By host name, the fingerprints (and the ones of their keys) of the certification authorities of its last chains */
+const reachedServers = new Map<string, Set<string>>();
+
+/**
+ * Records the certification authorities through which the certificate of a server was validated (see
+ * `findServersReachedThrough`), in this thread
+ */
+const recordReachedServer = (hostname: string, fingerprints: Array<string>, keyFingerprints: Array<string | null>): void => {
+  const authorities = new Set<string>();
+  // the certification authorities only: the certificate of the server is the first one
+  fingerprints.slice(1).forEach(fingerprint => authorities.add(fingerprint));
+  keyFingerprints.slice(1).forEach(keyFingerprint => keyFingerprint && authorities.add(keyFingerprint));
+  reachedServers.delete(hostname);
+  reachedServers.set(hostname, authorities);
+  if (reachedServers.size > MAX_REACHED_SERVERS) {
+    reachedServers.delete(reachedServers.keys().next().value!);
+  }
+};
+
+/**
+ * The host names of the servers whose certificate the last validation validated through a certification authority (by its
+ * fingerprint or the one of its key), in this thread since OIBus started: the connectors, the registration, the proxy...
+ */
+export const findServersReachedThrough = (fingerprint: string, keyFingerprint: string | null): Array<string> =>
+  Array.from(reachedServers.entries())
+    .filter(([, authorities]) => authorities.has(fingerprint) || (!!keyFingerprint && authorities.has(keyFingerprint)))
+    .map(([hostname]) => hostname)
+    .sort();
+
+/** The host name of a URL, as `findServersReachedThrough` records it, `null` for an invalid URL */
+export const toHostName = (url: string): string | null => {
+  try {
+    return new URL(url).hostname.replace(/^\[(.*)\]$/, '$1');
+  } catch {
+    return null;
+  }
+};
+
+/** Forgets the servers recorded by `recordReachedServer` (for the tests) */
+export const clearReachedServers = (): void => reachedServers.clear();
+
 /**
  * The TLS options validating the certificate of a server against a trusted certificate (PEM), or the standard validation
  * without one:
@@ -94,18 +150,23 @@ export const toTlsTrust = (trustedCertificate: string | null, revocationSource: 
 };
 
 const toTrust = (trustedCertificate: string | null, revocationSource: RevocationSource): TlsTrust => {
-  // the certificates revoked now, at each handshake
+  // the certificates revoked now, at each handshake (a certification authority by its key too)
   const checkNotRevoked = (presented: tls.PeerCertificate) =>
-    checkServerNotRevoked(toChainFingerprints(presented), revocationSource.getRevocationList());
+    checkServerNotRevoked(toChainFingerprints(presented), revocationSource.getRevocationList(), toChainKeyFingerprints(presented));
+  // a server validated through certification authorities is recorded (see `findServersReachedThrough`)
+  const checkAndRecord = (hostname: string, presented: tls.PeerCertificate): Error | undefined => {
+    const error = checkNotRevoked(presented) ?? tls.checkServerIdentity(hostname, presented);
+    if (!error) {
+      recordReachedServer(hostname, toChainFingerprints(presented), toChainKeyFingerprints(presented));
+    }
+    return error;
+  };
   if (!trustedCertificate) {
-    return { checkServerIdentity: (hostname, presented) => checkNotRevoked(presented) ?? tls.checkServerIdentity(hostname, presented) };
+    return { checkServerIdentity: checkAndRecord };
   }
   const certificate = new crypto.X509Certificate(trustedCertificate);
   if (certificate.ca) {
-    return {
-      ca: [trustedCertificate],
-      checkServerIdentity: (hostname, presented) => checkNotRevoked(presented) ?? tls.checkServerIdentity(hostname, presented)
-    };
+    return { ca: [trustedCertificate], checkServerIdentity: checkAndRecord };
   }
   const fingerprint = certificate.fingerprint256;
   return {

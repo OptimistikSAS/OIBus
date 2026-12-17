@@ -89,6 +89,7 @@ describe('EngineInternalController', () => {
       systemNotBundled: 2,
       systemStore: 'macos' as const,
       systemLocations: [],
+      revoked: 0,
       error: null
     };
     oIBusService.getCertificateAuthorities.mock.mockImplementation(() => authorities);

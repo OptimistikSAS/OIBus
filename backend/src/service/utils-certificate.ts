@@ -18,7 +18,7 @@ import {
 
 import { OIBusValidationError } from '../model/types';
 import type { RevocationList } from './utils-server-identity';
-import { isSelfSigned, sameFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
+import { isSelfSigned, sameFingerprint, toCertificateKeyFingerprint, toSshHostKeyServerIdentity } from './utils-server-identity';
 
 const PEM_CERT_HEADER = '-----BEGIN CERTIFICATE-----';
 
@@ -298,13 +298,32 @@ export const describeSshPublicKey = (publicKey: string): CertificateDescription 
 export const fingerprintOfEntry = (entry: { format: 'x509' | 'ssh'; certificate: string; publicKey: string }): string =>
   entry.format === 'ssh' ? describeSshPublicKey(entry.publicKey).fingerprint : describeCertificate(entry.certificate).fingerprint;
 
-/** The entries of the store revoked, refused whatever the trust (see `checkServerNotRevoked`) */
+/** The fingerprint of the key of a certification authority (PEM), `null` for another certificate or one which cannot be read */
+export const certificationAuthorityKeyFingerprint = (pem: string): string | null => {
+  try {
+    const certificate = new X509Certificate(pem);
+    return certificate.ca ? toCertificateKeyFingerprint(certificate) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The entries of the store revoked, refused whatever the trust (see `checkServerNotRevoked`): by their fingerprint, and a
+ * certification authority by its key too
+ */
 export const toRevocationList = (
   revoked: Array<{ name: string; format: 'x509' | 'ssh'; certificate: string; publicKey: string }>
 ): RevocationList => {
-  const entries = revoked.map(entry => ({ name: entry.name, fingerprint: fingerprintOfEntry(entry) }));
+  const entries = revoked.map(entry => ({
+    name: entry.name,
+    fingerprint: fingerprintOfEntry(entry),
+    keyFingerprint: entry.format === 'x509' ? certificationAuthorityKeyFingerprint(entry.certificate) : null
+  }));
+  const toFound = (entry: (typeof entries)[number] | undefined) => (entry ? { name: entry.name, fingerprint: entry.fingerprint } : null);
   return {
-    findRevoked: fingerprint => entries.find(entry => entry.fingerprint && sameFingerprint(entry.fingerprint, fingerprint)) ?? null
+    findRevoked: fingerprint => toFound(entries.find(entry => entry.fingerprint && sameFingerprint(entry.fingerprint, fingerprint))),
+    findRevokedKey: keyFingerprint => toFound(entries.find(entry => entry.keyFingerprint === keyFingerprint))
   };
 };
 

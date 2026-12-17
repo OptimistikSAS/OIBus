@@ -1015,6 +1015,7 @@
       "standard-certificate-authorities-hint": "The standard validation of the certificate of a server (TLS connectors, registration with OIAnalytics, log exports) trusts these certification authorities. The ones of the operating system include an internal certification authority deployed on this machine (Windows certificate store, macOS keychain, /etc/ssl/certs on Linux). A certificate revoked in the certificate store is always refused. Applied without restart: the connectors validating their server reconnect. A certification authority added to the operating system is read at the next start of OIBus.",
       "bundled-authorities": "The {{ bundled }} certification authorities of Node.js",
       "bundled-and-system-authorities": "The {{ bundled }} certification authorities of Node.js, and the {{ system }} of {{ store }} ({{ notBundled }} not bundled with Node.js)",
+      "revoked-authorities": " ({{ count }} revoked in the certificate store)",
       "system-authorities-error": "The {{ bundled }} certification authorities of Node.js only: the ones of the operating system could not be read ({{ error }})",
       "system-stores": {
         "windows": "the Windows certificate store",
@@ -1498,6 +1499,38 @@
         "title": "Reinstate the certificate",
         "message": "Reinstate {{ name }}? It is active again: what still selects it is restarted to use it, and a server presenting it is no longer refused.",
         "button": "Reinstate"
+      },
+      "authorities": {
+        "title": "Certification authorities of Node.js and of the operating system",
+        "description": "The certification authorities bundled with Node.js, and the ones the operating system trusts, which the standard validation of the certificate of a server trusts too when the general settings of the engine say so. An authority of both is listed once. OIBus never changes them: revoking one in OIBus refuses every server it issued.",
+        "none": "No certification authority of Node.js or of the operating system could be read",
+        "revoked-count": "{{ count }} revoked",
+        "search": "Search by subject or fingerprint",
+        "none-matching": "No certification authority matches the search",
+        "source": "Source",
+        "sources": {
+          "nodejs": "Node.js",
+          "system": "OS"
+        },
+        "status": "Status",
+        "statuses": {
+          "trusted": "Trusted",
+          "not-trusted": "Not trusted",
+          "revoked": "Revoked"
+        },
+        "status-hints": {
+          "trusted": "The standard validation trusts it",
+          "not-trusted": "The general settings of the engine trust the certification authorities of Node.js only",
+          "revoked": "Revoked in OIBus: every server it issued is refused"
+        },
+        "reached-hosts": "Servers reached through it",
+        "export": "Export {{ name }}",
+        "revoke": "Revoke {{ name }}",
+        "reinstate": "Reinstate {{ name }}",
+        "reinstate-message": "Reinstate {{ name }}? OIBus trusts it again as the general settings of the engine say, and the servers it issued are no longer refused.",
+        "revoke-consequence": "OIBus no longer trusts this certification authority: every server it issued is refused, whatever the validation of the connector. Neither Node.js nor the operating system is changed, and the connectors checking their server reconnect.",
+        "revoke-reached-hosts": "OIBus reached these servers through it since it started:",
+        "revoke-unreached": "OIBus reached no server through it since it started."
       },
       "detail": {
         "revoked": "Revoked on {{ date }} by {{ user }}",

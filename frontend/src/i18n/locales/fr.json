@@ -2349,6 +2349,7 @@
       "standard-certificate-authorities-hint": "La validation standard du certificat d’un serveur (connecteurs TLS, enregistrement auprès d’OIAnalytics, export des logs) fait confiance à ces autorités de certification. Celles du système d’exploitation incluent une autorité de certification interne déployée sur cette machine (magasin de certificats Windows, trousseau macOS, /etc/ssl/certs sous Linux). Un certificat révoqué dans le magasin de certificats est toujours refusé. Appliqué sans redémarrage : les connecteurs qui valident leur serveur se reconnectent. Une autorité de certification ajoutée au système d’exploitation est lue au prochain démarrage d’OIBus.",
       "bundled-authorities": "Les {{ bundled }} autorités de certification de Node.js",
       "bundled-and-system-authorities": "Les {{ bundled }} autorités de certification de Node.js, et les {{ system }} {{ store }} ({{ notBundled }} absentes de Node.js)",
+      "revoked-authorities": " ({{ count }} révoquée(s) dans le magasin de certificats)",
       "system-authorities-error": "Les {{ bundled }} autorités de certification de Node.js seulement : celles du système d’exploitation n’ont pas pu être lues ({{ error }})",
       "system-stores": {
         "windows": "du magasin de certificats Windows",
@@ -2832,6 +2833,38 @@
         "title": "Rétablir le certificat",
         "message": "Rétablir {{ name }} ? Il est de nouveau actif : ce qui le sélectionne encore est redémarré pour l'utiliser, et un serveur le présentant n'est plus refusé.",
         "button": "Rétablir"
+      },
+      "authorities": {
+        "title": "Autorités de certification de Node.js et du système d'exploitation",
+        "description": "Les autorités de certification fournies avec Node.js, et celles auxquelles se fie le système d'exploitation, auxquelles la validation standard du certificat d'un serveur se fie aussi si les paramètres généraux du moteur l'indiquent. Une autorité des deux est listée une seule fois. OIBus ne les modifie jamais : révoquer l'une d'elles dans OIBus refuse tous les serveurs qu'elle a certifiés.",
+        "none": "Aucune autorité de certification de Node.js ou du système d'exploitation n'a pu être lue",
+        "revoked-count": "{{ count }} révoquée(s)",
+        "search": "Rechercher par sujet ou empreinte",
+        "none-matching": "Aucune autorité de certification ne correspond à la recherche",
+        "source": "Source",
+        "sources": {
+          "nodejs": "Node.js",
+          "system": "Système"
+        },
+        "status": "Statut",
+        "statuses": {
+          "trusted": "De confiance",
+          "not-trusted": "Pas de confiance",
+          "revoked": "Révoquée"
+        },
+        "status-hints": {
+          "trusted": "La validation standard se fie à elle",
+          "not-trusted": "Les paramètres généraux du moteur se fient aux seules autorités de certification de Node.js",
+          "revoked": "Révoquée dans OIBus : tous les serveurs qu'elle a certifiés sont refusés"
+        },
+        "reached-hosts": "Serveurs atteints par elle",
+        "export": "Exporter {{ name }}",
+        "revoke": "Révoquer {{ name }}",
+        "reinstate": "Rétablir {{ name }}",
+        "reinstate-message": "Rétablir {{ name }} ? OIBus s'y fie de nouveau comme l'indiquent les paramètres généraux du moteur, et les serveurs qu'elle a certifiés ne sont plus refusés.",
+        "revoke-consequence": "OIBus ne se fie plus à cette autorité de certification : tous les serveurs qu'elle a certifiés sont refusés, quelle que soit la validation du connecteur. Ni Node.js ni le système d'exploitation ne sont modifiés, et les connecteurs vérifiant leur serveur se reconnectent.",
+        "revoke-reached-hosts": "OIBus a atteint ces serveurs par elle depuis son démarrage :",
+        "revoke-unreached": "OIBus n'a atteint aucun serveur par elle depuis son démarrage."
       },
       "detail": {
         "revoked": "Révoqué le {{ date }} par {{ user }}",

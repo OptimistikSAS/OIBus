@@ -2436,7 +2436,7 @@ export const upgrade: ConfigUpgrade = {
     'add the trust in the identity of the server of the connectors and history queries, none yet: a user trusts the ' +
     'identity of their server; ' +
     'add the kind of the certificates of the store, which are all presented by OIBus with their private key, their format, ' +
-    'their purposes (from their extended key usages) and their status (active); ' +
+    'their purposes (from their extended key usages), their status (active) and their origin (added to the store); ' +
     'validate the certificate of the server of the REST, OIAnalytics, MQTT and PostgreSQL connectors with the standard ' +
     'validation, or against a certificate of the store, to select, for the ones which accepted any certificate; ' +
     'group the proxy settings of the REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, validating ' +
@@ -2469,6 +2469,8 @@ export const upgrade: ConfigUpgrade = {
       setMissing(settings, 'keyCurve', keyCurve);
       // Every certificate exported until now is an active X.509 certificate, presented as its extended key usages tell
       setMissing(settings, 'format', 'x509');
+      // added to the store, not a certification authority of Node.js or of the operating system revoked in OIBus
+      setMissing(settings, 'origin', 'oibus');
       // the purposes are given once the connectors using them are upgraded (see `addCertificatePurposes`)
       setMissing(settings, 'status', 'active');
       setMissing(settings, 'revokedAt', null);

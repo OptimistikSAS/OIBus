@@ -11,18 +11,25 @@ import type { ILogger } from '../model/logger.model';
 import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import { createMock } from '../tests/utils/test-utils';
 import { clearProxyAgentCache, HTTPRequest } from './http-request.utils';
+import { toRevocationList } from './utils-certificate';
 import {
   applyStandardCertificateAuthorities,
   describeCertificateAuthorities,
   getAppliedCertificateAuthorities,
   getSystemCertificateLocations,
   getSystemCertificateStore,
+  listCertificateAuthorities,
   logCertificateAuthorities
 } from './utils-certificate-authorities';
 import type { RevocationSource } from './utils-server-identity';
-import { toTlsTrust } from './utils-tls';
+import { toCertificateKeyFingerprint } from './utils-server-identity';
+import { clearReachedServers, findServersReachedThrough, toHostName, toTlsTrust } from './utils-tls';
 
 const fingerprintOf = (pem: string) => new crypto.X509Certificate(pem).fingerprint256;
+
+/** The revocation list of a store revoking these certificates (PEM), as `toRevocationList` builds it */
+const revocationListOf = (...revoked: Array<string>) =>
+  toRevocationList(revoked.map(certificate => ({ name: 'Revoked', format: 'x509' as const, certificate, publicKey: '' })));
 
 /** The store revoking these certificates (PEM) */
 const revoking = (...revoked: Array<string>): RevocationSource => ({
@@ -39,6 +46,7 @@ const STATUS: CertificateAuthoritiesDTO = {
   systemNotBundled: 2,
   systemStore: 'macos',
   systemLocations: [],
+  revoked: 0,
   error: null
 };
 
@@ -89,6 +97,7 @@ describe('utils-certificate-authorities', () => {
       systemNotBundled: 0,
       systemStore: getSystemCertificateStore(),
       systemLocations: getSystemCertificateLocations(getSystemCertificateStore()),
+      revoked: 0,
       error: null
     });
     assert.strictEqual(getAppliedCertificateAuthorities(), status);
@@ -130,6 +139,67 @@ describe('utils-certificate-authorities', () => {
     );
   });
 
+  it('should list the certification authorities of Node.js and of the operating system once, with their sources', async () => {
+    const internal = await createTestCertificate('Internal CA', { ca: true });
+    const bundled = tls.getCACertificates('bundled')[0];
+    system = [internal.certificate, bundled, 'not a certificate'];
+
+    const authorities = listCertificateAuthorities();
+
+    assert.strictEqual(authorities.length, tls.getCACertificates('bundled').length + 1);
+    assert.deepStrictEqual(
+      authorities.map(authority => authority.subject),
+      authorities.map(authority => authority.subject).sort((a, b) => a.localeCompare(b))
+    );
+    const x509 = new crypto.X509Certificate(internal.certificate);
+    assert.deepStrictEqual(
+      authorities.find(authority => authority.fingerprint === x509.fingerprint256),
+      {
+        certificate: x509.toString(),
+        fingerprint: x509.fingerprint256,
+        keyFingerprint: toCertificateKeyFingerprint(x509),
+        subject: 'CN=Internal CA',
+        issuer: 'CN=Internal CA',
+        expiry: x509.validToDate.toISOString(),
+        sources: ['system']
+      }
+    );
+    assert.deepStrictEqual(authorities.find(authority => authority.fingerprint === fingerprintOf(bundled))!.sources, ['nodejs', 'system']);
+
+    mock.method(tls, 'getCACertificates', (type?: 'default' | 'system' | 'bundled' | 'extra') => {
+      if (type === 'system') {
+        throw new Error('store not readable');
+      }
+      return realGetCACertificates(type);
+    });
+    assert.ok(listCertificateAuthorities().every(authority => authority.sources.join() === 'nodejs'));
+  });
+
+  it('should leave out the certification authorities revoked in the store, by fingerprint or by key, and count them', async () => {
+    const internal = await createTestCertificate('Internal CA', { ca: true });
+    // the same certification authority, re-issued with its key
+    const reissued = await createTestCertificate('Internal CA', { ca: true, keys: internal.keys });
+    const bundled = tls.getCACertificates('bundled')[0];
+    system = [reissued.certificate];
+
+    const status = applyStandardCertificateAuthorities('bundled-and-system', revocationListOf(internal.certificate, bundled));
+
+    assert.strictEqual(status.revoked, 2);
+    const trusted = realGetCACertificates('default').map(fingerprintOf);
+    assert.ok(!trusted.includes(fingerprintOf(reissued.certificate)));
+    assert.ok(!trusted.includes(fingerprintOf(bundled)));
+    assert.strictEqual(trusted.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
+
+    assert.strictEqual(applyStandardCertificateAuthorities('bundled', revocationListOf(bundled)).revoked, 1);
+    assert.strictEqual(applyStandardCertificateAuthorities('bundled', revocationListOf()).revoked, 0);
+  });
+
+  it('should give the host name of a URL', () => {
+    assert.strictEqual(toHostName('https://instance.oianalytics.fr:8443/api'), 'instance.oianalytics.fr');
+    assert.strictEqual(toHostName('https://[::1]:443'), '::1');
+    assert.strictEqual(toHostName('not a url'), null);
+  });
+
   it('should describe and log what the standard validation trusts', () => {
     assert.deepStrictEqual(describeCertificateAuthorities(STATUS), {
       level: 'info',
@@ -155,6 +225,12 @@ describe('utils-certificate-authorities', () => {
       level: 'info',
       message:
         'The standard certificate validation trusts the 118 certification authorities bundled with Node.js and 1 of NODE_EXTRA_CA_CERTS'
+    });
+    assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, standardCertificateAuthorities: 'bundled', revoked: 2 }), {
+      level: 'info',
+      message:
+        'The standard certificate validation trusts the 118 certification authorities bundled with Node.js (but 2 revoked in the ' +
+        'certificate store)'
     });
     assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, systemStore: 'windows', error: 'failed', system: 0 }), {
       level: 'error',
@@ -194,6 +270,7 @@ describe('utils-certificate-authorities', () => {
     beforeEach(() => {
       system = [internalCa.certificate];
       clearProxyAgentCache();
+      clearReachedServers();
     });
 
     /** Connects with tls.connect, as the database drivers and MQTT do */
@@ -255,6 +332,34 @@ describe('utils-certificate-authorities', () => {
       clearProxyAgentCache();
       assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
       assert.match(await request(), NOT_VERIFIED);
+    });
+
+    it('should record the servers reached through a certification authority, by its fingerprint or its key', async () => {
+      applyStandardCertificateAuthorities('bundled-and-system');
+      const x509 = new crypto.X509Certificate(internalCa.certificate);
+      assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), []);
+
+      assert.strictEqual(await request(), 'connected');
+      assert.strictEqual(await connect(toTlsTrust(internalCa.certificate, revoking())), 'connected');
+
+      assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), ['localhost']);
+      assert.deepStrictEqual(findServersReachedThrough('unknown', toCertificateKeyFingerprint(x509)), ['localhost']);
+      assert.deepStrictEqual(findServersReachedThrough(fingerprintOf(otherCa.certificate), null), []);
+      // not recorded when refused
+      clearReachedServers();
+      assert.match(await request(revoking(internalCa.certificate)), /revoked in the certificate store/);
+      assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), []);
+    });
+
+    it('should refuse it when its certification authority is revoked by its key, re-issued', async () => {
+      applyStandardCertificateAuthorities('bundled-and-system');
+      const reissued = await createTestCertificate('Internal CA', { ca: true, keys: internalCa.keys });
+      const byKey: RevocationSource = { getRevocationList: () => revocationListOf(reissued.certificate) };
+
+      assert.strictEqual(await connect(toTlsTrust(null, byKey)), 'ERR_OIBUS_SERVER_REVOKED');
+      // revoked before the start: no longer trusted at all
+      applyStandardCertificateAuthorities('bundled-and-system', revocationListOf(reissued.certificate));
+      assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
     });
 
     it('should refuse it when its certification authority is revoked in the store, whatever its source', async () => {

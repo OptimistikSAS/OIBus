@@ -15,6 +15,8 @@ import {
   NO_SERVER_TRUST,
   sameFingerprint,
   SERVER_REVOKED_ERROR_CODE,
+  toCertificateKeyFingerprint,
+  toKeyFingerprint,
   toSshHostKeyServerIdentity,
   toTrustedServerIdentity,
   toX509ServerIdentity
@@ -281,6 +283,27 @@ describe('Service utils server identity', () => {
     it('should accept a server presenting nothing revoked', () => {
       assert.strictEqual(checkServerNotRevoked(['AB:CD', 'EF:01'], revocationList), null);
       assert.strictEqual(checkServerNotRevoked([], revocationList), null);
+    });
+
+    it('should refuse a server presenting a certification authority whose key is revoked in the store', () => {
+      const byKey = { ...revocationList, findRevokedKey: (keyFingerprint: string) => (keyFingerprint === 'KE:01' ? { name: 'CA' } : null) };
+
+      assert.strictEqual(
+        checkServerNotRevoked(['AB:CD', 'EF:01'], byKey, [null, 'KE:01'])!.message,
+        'The server presents the certificate of the authority EF:01, revoked in the certificate store ("CA")'
+      );
+      assert.strictEqual(checkServerNotRevoked(['AB:CD', 'EF:01'], byKey, ['KE:02', null]), null);
+      // a revocation list without keys
+      assert.strictEqual(checkServerNotRevoked(['AB:CD'], revocationList, ['KE:01']), null);
+    });
+
+    it('should give the fingerprint of a key, as the one of a certificate', async () => {
+      const certificate = new crypto.X509Certificate((await createTestCertificate('CA', { ca: true })).certificate);
+      const der = certificate.publicKey.export({ type: 'spki', format: 'der' });
+      const expected = crypto.createHash('sha256').update(der).digest('hex').toUpperCase().match(/../g)!.join(':');
+
+      assert.strictEqual(toKeyFingerprint(der), expected);
+      assert.strictEqual(toCertificateKeyFingerprint(certificate), expected);
     });
   });
 

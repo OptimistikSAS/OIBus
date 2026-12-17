@@ -685,13 +685,18 @@ export default class DataStreamEngine {
    * their certificate at each use. After a revocation, the connectors and history queries checking the identity of their
    * server also reconnect, as they may be connected to a server presenting it (see `checkServerNotRevoked`), and the HTTP
    * connections kept open are closed.
+   * @param authoritiesChanged a certification authority was revoked or reinstated, changing the ones the standard validation
+   * trusts: the clients using the standard validation reconnect too (see `restartServerIdentityCheckers`)
    */
-  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean): Promise<void> {
+  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean, authoritiesChanged = false): Promise<void> {
     const toRestart = usages.filter(usage => usage.id).map(usage => ({ type: usage.type, id: usage.id!, name: usage.name }));
-    if (revoked) {
+    if (revoked || authoritiesChanged) {
       clearProxyAgentCache();
+      if (authoritiesChanged) {
+        resetDefaultAgents();
+      }
       const restarted = new Set(toRestart.map(usage => `${usage.type}:${usage.id}`));
-      for (const usage of this.findServerIdentityCheckers()) {
+      for (const usage of this.findServerIdentityCheckers(authoritiesChanged)) {
         if (!restarted.has(`${usage.type}:${usage.id}`)) {
           toRestart.push(usage);
         }

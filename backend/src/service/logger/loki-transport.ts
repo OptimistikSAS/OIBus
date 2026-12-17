@@ -5,10 +5,9 @@ import { Agent, fetch as undiciFetch } from 'undici';
 import type { StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
 import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
-import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
 import { SERVER_REVOKED_ERROR_CODE } from '../utils-server-identity';
 import { getTrustedCertificate, isCertificateError, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust } from '../utils-tls';
-import { toConfigTrustStore } from './config-trust-store';
+import { applyLogCertificateAuthorities, toConfigTrustStore } from './config-trust-store';
 
 export interface LokiTransportOptions extends LokiOptions {
   /** Path of oibus.db, where the trusted certificate and the certificates revoked are read */
@@ -94,7 +93,7 @@ const createTransport = (options: LokiTransportOptions) => {
     standardCertificateAuthorities: _authorities,
     ...lokiOptions
   } = options;
-  applyStandardCertificateAuthorities(options.standardCertificateAuthorities ?? 'bundled');
+  applyLogCertificateAuthorities(options.standardCertificateAuthorities, options.configDatabasePath);
   // An address that is not a URL is left to pino-loki, which reports it at each push: throwing here would stop the thread
   // of every log transport (console, file, database...), not only the export to Loki
   const origin = toOrigin(options.host);

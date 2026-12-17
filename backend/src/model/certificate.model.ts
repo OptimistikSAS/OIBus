@@ -2,6 +2,7 @@ import type { Instant } from '../../shared/model/common/types';
 import type {
   CertificateFormat,
   CertificateKind,
+  CertificateOrigin,
   CertificatePurpose,
   CertificateStatus
 } from '../../shared/model/domain/certificate.model';
@@ -20,6 +21,11 @@ export interface Certificate extends BaseEntity {
    * certificate is empty and it has no expiry
    */
   format: CertificateFormat;
+  /**
+   * Where the entry comes from: added to the store, or a certification authority of Node.js or of the operating system
+   * revoked in OIBus (removed when reinstated)
+   */
+  origin: CertificateOrigin;
   /**
    * What the certificate is used for, as the user declared it: `trust` for a trusted certificate, the presentation
    * purposes for a key pair

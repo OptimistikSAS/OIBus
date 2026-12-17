@@ -30544,6 +30544,16 @@
 				"example": "x509",
 				"description": "The format of an entry of the store."
 			},
+			"CertificateOrigin": {
+				"type": "string",
+				"enum": [
+					"oibus",
+					"nodejs",
+					"system"
+				],
+				"example": "oibus",
+				"description": "Where an entry of the store comes from (see `CERTIFICATE_ORIGINS`)."
+			},
 			"CertificateKind": {
 				"type": "string",
 				"enum": [
@@ -30707,6 +30717,11 @@
 						"description": "The format of the entry: an X.509 certificate, or the host key of an SSH server.",
 						"example": "x509"
 					},
+					"origin": {
+						"$ref": "#/components/schemas/CertificateOrigin",
+						"description": "Where the entry comes from: added to the store (`oibus`), or a certification authority of Node.js (`nodejs`) or of the\noperating system (`system`) revoked in OIBus, the entry being removed when it is reinstated.",
+						"example": "oibus"
+					},
 					"publicKey": {
 						"type": "string",
 						"description": "The public key of the certificate in PEM format, or the host key of an SSH server in the OpenSSH format.",
@@ -30858,6 +30873,7 @@
 					"name",
 					"description",
 					"format",
+					"origin",
 					"publicKey",
 					"certificate",
 					"expiry",
@@ -30879,6 +30895,100 @@
 					"issuer",
 					"subjectAltNames",
 					"chain"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateAuthoritySource": {
+				"type": "string",
+				"enum": [
+					"nodejs",
+					"system"
+				],
+				"example": "nodejs",
+				"description": "Where a certification authority the standard validation can trust comes from (see `CERTIFICATE_AUTHORITY_SOURCES`)."
+			},
+			"CertificateAuthorityDTO": {
+				"description": "A certification authority the standard validation of the certificate of a server can trust: bundled with Node.js, or read\nfrom the operating system. OIBus never changes these lists: it can only revoke one of them, which the standard validation\nthen no longer trusts, and refuses in any chain whatever the validation.",
+				"properties": {
+					"fingerprint": {
+						"type": "string",
+						"description": "The SHA-256 fingerprint of the certificate, colon-separated hexadecimal: it identifies the certification authority.",
+						"example": "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
+					},
+					"subject": {
+						"type": "string",
+						"description": "The distinguished name of the certification authority, most specific attribute first.",
+						"example": "CN=ISRG Root X1, O=Internet Security Research Group, C=US"
+					},
+					"issuer": {
+						"type": "string",
+						"description": "The distinguished name of the certification authority which issued the certificate (the same for a root).",
+						"example": "CN=ISRG Root X1, O=Internet Security Research Group, C=US"
+					},
+					"expiry": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "When the certificate expires.",
+						"example": "2035-06-04T11:04:38.000Z"
+					},
+					"sources": {
+						"items": {
+							"$ref": "#/components/schemas/CertificateAuthoritySource"
+						},
+						"type": "array",
+						"description": "Where it comes from: Node.js, the operating system, or both.",
+						"example": [
+							"nodejs",
+							"system"
+						]
+					},
+					"trusted": {
+						"type": "boolean",
+						"description": "Whether the standard validation trusts it now: not when it is revoked, nor for one of the operating system only when the\nengine trusts the certification authorities of Node.js only.",
+						"example": true
+					},
+					"revokedCertificateId": {
+						"type": "string",
+						"nullable": true,
+						"description": "The entry of the store revoking it (the same certificate, or the same key), `null` when it is not revoked: reinstate\nthis entry to trust it again.",
+						"example": null
+					},
+					"reachedHosts": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array",
+						"description": "The host names of the servers whose certificate was validated through it since OIBus started.",
+						"example": [
+							"oia.example.com"
+						]
+					}
+				},
+				"required": [
+					"fingerprint",
+					"subject",
+					"issuer",
+					"expiry",
+					"sources",
+					"trusted",
+					"revokedCertificateId",
+					"reachedHosts"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"CertificateRevokeCommandDTO": {
+				"description": "Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.",
+				"properties": {
+					"reason": {
+						"type": "string",
+						"nullable": true,
+						"description": "Why the certificate is revoked, `null` to give no reason.",
+						"example": "Private key leaked"
+					}
+				},
+				"required": [
+					"reason"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -31020,22 +31130,6 @@
 					"name",
 					"description",
 					"publicKey"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"CertificateRevokeCommandDTO": {
-				"description": "Command DTO for revoking a certificate: it stays in the store, but is never presented nor trusted any more.",
-				"properties": {
-					"reason": {
-						"type": "string",
-						"nullable": true,
-						"description": "Why the certificate is revoked, `null` to give no reason.",
-						"example": "Private key leaked"
-					}
-				},
-				"required": [
-					"reason"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -35395,6 +35489,118 @@
 				},
 				"x-required-scopes": [
 					"write:certificates"
+				]
+			}
+		},
+		"/api/certificates/authorities": {
+			"get": {
+				"operationId": "ListAuthorities",
+				"responses": {
+					"200": {
+						"description": "The certification authorities, sorted by subject",
+						"content": {
+							"application/json": {
+								"schema": {
+									"items": {
+										"$ref": "#/components/schemas/CertificateAuthorityDTO"
+									},
+									"type": "array"
+								}
+							}
+						}
+					}
+				},
+				"description": "Retrieves the certification authorities the standard validation of the certificate of a server can trust: the ones bundled\nwith Node.js and the ones of the operating system, whether it trusts each one now (see the engine general settings), and\nthe entry of the store revoking it. OIBus never changes these lists: it can only revoke one of them.\n\nRequires an API token with the `read:config` scope.",
+				"summary": "List the certification authorities of Node.js and of the operating system",
+				"tags": [
+					"Certificates"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": [],
+				"x-required-scopes": [
+					"read:config"
+				]
+			}
+		},
+		"/api/certificates/authorities/{fingerprint}/revoke": {
+			"post": {
+				"operationId": "RevokeAuthority",
+				"responses": {
+					"204": {
+						"description": "Certification authority revoked successfully"
+					}
+				},
+				"description": "Revokes a certification authority of Node.js or of the operating system in OIBus: the standard validation no longer trusts\nit, and every validation refuses a server it issued. Neither list changes: an entry of the store revokes it, and\nreinstating this entry trusts it again. Refused for the certification authority through which the registration reached\nOIAnalytics at its last connection.\n\nRequires an API token with the `write:certificates` scope.",
+				"summary": "Revoke a certification authority of Node.js or of the operating system",
+				"tags": [
+					"Certificates"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": [
+					{
+						"description": "The SHA-256 fingerprint of the certification authority, colon-separated hexadecimal",
+						"in": "path",
+						"name": "fingerprint",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CertificateRevokeCommandDTO"
+							}
+						}
+					}
+				},
+				"x-required-scopes": [
+					"write:certificates"
+				]
+			}
+		},
+		"/api/certificates/authorities/{fingerprint}/export": {
+			"get": {
+				"operationId": "ExportAuthority",
+				"responses": {
+					"200": {
+						"description": "Certification authority exported successfully"
+					}
+				},
+				"description": "Exports a certification authority of Node.js or of the operating system, in the PEM format\n\nRequires an API token with the `read:config` scope.",
+				"summary": "Export a certification authority of Node.js or of the operating system",
+				"tags": [
+					"Certificates"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": [
+					{
+						"description": "The SHA-256 fingerprint of the certification authority, colon-separated hexadecimal",
+						"in": "path",
+						"name": "fingerprint",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"x-required-scopes": [
+					"read:config"
 				]
 			}
 		},

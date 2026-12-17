@@ -13,6 +13,7 @@ import { DefaultValidationErrorsComponent } from '../../shared/default-validatio
 import { RevokeCertificateModalComponent } from './revoke-certificate-modal.component';
 
 const [plantCa, sftpServer] = testData.certificates.store;
+const [globalRoot, plantRoot] = testData.certificates.authorities;
 
 class RevokeCertificateModalComponentTester {
   readonly fixture = TestBed.createComponent(RevokeCertificateModalComponent);
@@ -20,6 +21,7 @@ class RevokeCertificateModalComponentTester {
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly title = this.root.getByRole('heading');
   readonly usages = this.root.getByCss('#revoked-usages li');
+  readonly reachedHosts = this.root.getByCss('#reached-hosts li');
   readonly reason = this.root.getByLabelText('Reason (optional)');
   readonly revokeButton = this.root.getByRole('button', { name: 'Revoke' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
@@ -57,6 +59,31 @@ describe('RevokeCertificateModalComponent', () => {
 
     expect(certificateService.revoke).toHaveBeenCalledWith('ca', { reason: 'Private key leaked' });
     expect(activeModal.close).toHaveBeenCalled();
+  });
+
+  test('should list the servers reached through a certification authority of Node.js, and revoke it in OIBus', async () => {
+    certificateService.revokeAuthority.mockReturnValue(of(undefined));
+    const tester = new RevokeCertificateModalComponentTester();
+    tester.componentInstance.prepareAuthority(globalRoot);
+
+    await expect.element(tester.title).toHaveTextContent('Revoke Global Root');
+    await expect.element(tester.root.getByText(/Neither Node.js nor the operating system is changed/)).toBeVisible();
+    await expect.element(tester.reachedHosts).toHaveLength(1);
+    await expect.element(tester.reachedHosts.first()).toHaveTextContent('instance.oianalytics.fr');
+    await tester.reason.fill(' Compromised ');
+    await tester.revokeButton.click();
+
+    expect(certificateService.revokeAuthority).toHaveBeenCalledWith('01:01', { reason: 'Compromised' });
+    expect(certificateService.revoke).not.toHaveBeenCalled();
+    expect(activeModal.close).toHaveBeenCalled();
+  });
+
+  test('should tell when no server was reached through a certification authority', async () => {
+    const tester = new RevokeCertificateModalComponentTester();
+    tester.componentInstance.prepareAuthority(plantRoot);
+
+    await expect.element(tester.root.getByText('OIBus reached no server through it since it started.')).toBeVisible();
+    await expect.element(tester.usages).toHaveLength(0);
   });
 
   test('should revoke an unused certificate without reason', async () => {

@@ -29,6 +29,7 @@ export default class CertificateRepository {
                               description,
                               kind,
                               format,
+                              origin,
                               purposes,
                               status,
                               revoked_at,
@@ -115,6 +116,7 @@ export default class CertificateRepository {
                               description,
                               kind,
                               format,
+                              origin,
                               purposes,
                               status,
                               revoked_at,
@@ -137,9 +139,9 @@ export default class CertificateRepository {
 
   create(certificate: Omit<Certificate, 'createdAt' | 'updatedAt'>): Certificate {
     const insertQuery =
-      `INSERT INTO ${CERTIFICATES_TABLE} (id, name, description, kind, format, purposes, status, revoked_at, revoked_by, revocation_reason, ` +
+      `INSERT INTO ${CERTIFICATES_TABLE} (id, name, description, kind, format, origin, purposes, status, revoked_at, revoked_by, revocation_reason, ` +
       `public_key, private_key, certificate, certificate_chain, expiry, created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     const result = this.database
       .prepare(insertQuery)
       .run(
@@ -148,6 +150,7 @@ export default class CertificateRepository {
         certificate.description,
         certificate.kind,
         certificate.format,
+        certificate.origin,
         JSON.stringify(certificate.purposes),
         certificate.status,
         certificate.revokedAt,
@@ -167,6 +170,7 @@ export default class CertificateRepository {
                               description,
                               kind,
                               format,
+                              origin,
                               purposes,
                               status,
                               revoked_at,
@@ -194,11 +198,11 @@ export default class CertificateRepository {
     return created;
   }
 
-  /** Replaces the certificate and its key, regenerated: its kind, format and revocation are kept */
+  /** Replaces the certificate and its key, regenerated: its kind, format, origin and revocation are kept */
   update(
     certificate: Omit<
       Certificate,
-      'kind' | 'format' | 'status' | 'revokedAt' | 'revokedBy' | 'revocationReason' | 'createdBy' | 'createdAt' | 'updatedAt'
+      'kind' | 'format' | 'origin' | 'status' | 'revokedAt' | 'revokedBy' | 'revocationReason' | 'createdBy' | 'createdAt' | 'updatedAt'
     >
   ): void {
     const before = this.findById(certificate.id);
@@ -329,6 +333,7 @@ export default class CertificateRepository {
       description: result.description,
       kind: (result.kind as Certificate['kind'] | undefined) ?? 'key-pair',
       format: (result.format as Certificate['format'] | undefined) ?? 'x509',
+      origin: (result.origin as Certificate['origin'] | undefined) ?? 'oibus',
       purposes: JSON.parse(result.purposes ?? '[]'),
       status: (result.status as Certificate['status'] | undefined) ?? 'active',
       revokedAt: result.revoked_at ?? null,

@@ -3,7 +3,7 @@
  * Initially generated from the backend test data through the backend's own entity -> DTO mappers; owned by the
  * frontend from then on - edit them here, the frontend must not import backend test code.
  */
-import { CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
+import { CertificateAuthorityDTO, CertificateCommandDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
 import {
   EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
@@ -1983,6 +1983,7 @@ const certificateList: Array<CertificateDTO> = [
     certificateChain: null,
     kind: 'key-pair',
     format: 'x509',
+    origin: 'oibus',
     purposes: ['server-authentication', 'client-authentication'],
     status: 'active',
     revokedAt: null,
@@ -2020,6 +2021,7 @@ const certificateList: Array<CertificateDTO> = [
     certificateChain: null,
     kind: 'key-pair',
     format: 'x509',
+    origin: 'oibus',
     purposes: ['server-authentication', 'client-authentication'],
     status: 'active',
     revokedAt: null,
@@ -2134,6 +2136,55 @@ const certificateStore: Array<CertificateDTO> = [
     validity: 'valid',
     expiry: '2030-01-01T00:00:00.000Z',
     usages: [{ type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' }]
+  }
+];
+
+// a certification authority of the operating system revoked in OIBus: shown with the authorities of the operating system
+const revokedAuthority: CertificateDTO = {
+  ...certificateList[1],
+  id: 'revoked-system-ca',
+  name: 'Revoked System CA',
+  kind: 'trusted',
+  origin: 'system',
+  purposes: ['trust'],
+  status: 'revoked',
+  certificationAuthority: true,
+  fingerprint: '03:03',
+  usages: []
+};
+
+// bundled with Node.js and trusted by the operating system, of the operating system only (not trusted when the general
+// settings trust the ones of Node.js only), and revoked in OIBus
+const certificateAuthorities: Array<CertificateAuthorityDTO> = [
+  {
+    fingerprint: '01:01',
+    subject: 'CN=Global Root, O=Global Trust',
+    issuer: 'CN=Global Root, O=Global Trust',
+    expiry: '2038-01-01T00:00:00.000Z',
+    sources: ['nodejs', 'system'],
+    trusted: true,
+    revokedCertificateId: null,
+    reachedHosts: ['instance.oianalytics.fr']
+  },
+  {
+    fingerprint: '02:02',
+    subject: 'CN=Plant Root, O=Plant',
+    issuer: 'CN=Plant Root, O=Plant',
+    expiry: '2035-01-01T00:00:00.000Z',
+    sources: ['system'],
+    trusted: false,
+    revokedCertificateId: null,
+    reachedHosts: []
+  },
+  {
+    fingerprint: '03:03',
+    subject: 'CN=Revoked System CA',
+    issuer: 'CN=Revoked System CA',
+    expiry: '2034-01-01T00:00:00.000Z',
+    sources: ['system'],
+    trusted: false,
+    revokedCertificateId: 'revoked-system-ca',
+    reachedHosts: []
   }
 ];
 
@@ -3329,7 +3380,13 @@ const testData = {
     metrics: historyQueryMetrics
   },
   scanMode: { list: scanModeList, command: scanModeCommand },
-  certificates: { list: certificateList, store: certificateStore, command: certificateCommand },
+  certificates: {
+    list: certificateList,
+    store: certificateStore,
+    command: certificateCommand,
+    authorities: certificateAuthorities,
+    revokedAuthority
+  },
   users: { list: userList, command: userCommand },
   apiTokens: { list: apiTokenList },
   userSessions: { list: userSessionList },

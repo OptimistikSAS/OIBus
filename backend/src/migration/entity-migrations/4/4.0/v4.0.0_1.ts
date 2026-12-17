@@ -107,6 +107,7 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * certificate (see `addSyslogTls`).
  * The standard validation of the certificate of a server can trust the certification authorities of the operating system
  * too, the existing OIBus keeping the ones of Node.js only (see `addStandardCertificateAuthorities`).
+ * A certification authority of Node.js or of the operating system can be revoked in the store (see `addCertificateOrigin`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -148,6 +149,7 @@ export async function up(knex: Knex): Promise<void> {
   await addAzureBlobCertificateValidation(knex);
   await addSyslogTls(knex);
   await addStandardCertificateAuthorities(knex);
+  await addCertificateOrigin(knex);
 }
 
 /**
@@ -484,6 +486,17 @@ export async function addStandardCertificateAuthorities(knex: Knex): Promise<voi
 }
 
 /**
+ * Where an entry of the store comes from (`certificates.origin`): every existing one was added to the store (`oibus`). A
+ * certification authority of Node.js or of the operating system revoked in OIBus is an entry of the store too, while it is
+ * revoked.
+ */
+export async function addCertificateOrigin(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(CERTIFICATES_TABLE, table => {
+    table.string('origin').notNullable().defaultTo('oibus');
+  });
+}
+
+/**
  * The web server sends the `Strict-Transport-Security` header only when `engines.strict_transport_security` is set: off for
  * every OIBus, as browsers then refuse to reach its host name without HTTPS, on any port.
  */
@@ -670,6 +683,10 @@ export async function down(knex: Knex): Promise<void> {
     table.dropColumn('log_syslog_certificate_validation');
     table.dropColumn('log_syslog_trusted_certificate_id');
     table.dropColumn('log_syslog_client_certificate_id');
+  });
+  // the certification authorities of Node.js or of the operating system revoked stay revoked entries of the store
+  await knex.schema.alterTable(CERTIFICATES_TABLE, table => {
+    table.dropColumn('origin');
   });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
     table.dropColumn('api_token_name');

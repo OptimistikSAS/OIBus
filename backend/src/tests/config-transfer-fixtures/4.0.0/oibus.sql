@@ -48,7 +48,7 @@ CREATE TABLE "certificates" (
     private_key varchar NOT NULL,
     expiry varchar,
     certificate varchar NOT NULL
-  , `created_by` varchar(255), `updated_by` varchar(255), `certificate_chain` varchar(255) null, `kind` varchar(255) not null default 'key-pair', `format` varchar(255) not null default 'x509', `purposes` text not null default '[]', `status` varchar(255) not null default 'active', `revoked_at` varchar(255) null, `revoked_by` varchar(255) null, `revocation_reason` text null);
+  , `created_by` varchar(255), `updated_by` varchar(255), `certificate_chain` varchar(255) null, `kind` varchar(255) not null default 'key-pair', `format` varchar(255) not null default 'x509', `purposes` text not null default '[]', `status` varchar(255) not null default 'active', `revoked_at` varchar(255) null, `revoked_by` varchar(255) null, `revocation_reason` text null, `origin` varchar(255) not null default 'oibus');
 CREATE TABLE "registrations" (
     id char(36) PRIMARY KEY,
     created_at datetime DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,

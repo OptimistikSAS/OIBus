@@ -28,8 +28,8 @@ server trusts (the TLS connectors, the registration with OIAnalytics, the export
 
 The change applies without restart: the connectors validating the certificate of their server reconnect. The certification authorities of
 the operating system are read once, when OIBus starts: restart OIBus after adding one to the operating system. The
-general settings of the engine page show how many were loaded and where they were read, which OIBus also logs at
-startup. The setting is not imported with a [configuration](./config-export-import.mdx): it depends on the machine.
+general settings of the engine page show how many were loaded, where they were read and how many are
+[revoked](./certificates.md#certification-authorities) in the certificate store, which OIBus also logs at startup. The setting is not imported with a [configuration](./config-export-import.mdx): it depends on the machine.
 
 [Server Identity](../advanced/oibus-security.md#standard-validation) tells where each operating system keeps them, and
 what the setting does not change.

@@ -132,7 +132,8 @@ describe('Logger', () => {
           port: engineSettings.logger.syslog.port,
           protocol: engineSettings.logger.syslog.protocol,
           appName: engineSettings.general.name,
-          standardCertificateAuthorities: 'bundled'
+          standardCertificateAuthorities: 'bundled',
+          configDatabasePath: 'oibus.db'
         },
         level: engineSettings.logger.syslog.level
       },
@@ -230,7 +231,8 @@ describe('Logger', () => {
           port: specificSettings.logger.syslog.port,
           protocol: specificSettings.logger.syslog.protocol,
           appName: specificSettings.general.name,
-          standardCertificateAuthorities: 'bundled'
+          standardCertificateAuthorities: 'bundled',
+          configDatabasePath: 'oibus.db'
         },
         level: specificSettings.logger.syslog.level
       },

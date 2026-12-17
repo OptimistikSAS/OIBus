@@ -572,6 +572,7 @@ const createCertificate = async (database: knex.Knex, certificate: Certificate) 
       description: certificate.description,
       kind: certificate.kind,
       format: certificate.format,
+      origin: certificate.origin,
       purposes: JSON.stringify(certificate.purposes),
       status: certificate.status,
       revoked_at: certificate.revokedAt,

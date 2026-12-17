@@ -44,6 +44,7 @@ import UserSessionService from './service/user-session.service';
 import { createFolder, createOwnerOnlyFile, getCommandLineArguments, getOIBusInfo, readInitConfig } from './service/utils';
 import { toRevocationList } from './service/utils-certificate';
 import { applyStandardCertificateAuthorities, logCertificateAuthorities } from './service/utils-certificate-authorities';
+import { toHostName } from './service/utils-tls';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
@@ -157,9 +158,12 @@ export async function bootstrap(): Promise<void> {
   await createFolder(LOG_FOLDER_NAME);
   loggerService.init(path.resolve(LOG_FOLDER_NAME), path.resolve(CONFIG_DATABASE));
   await loggerService.start(oibusSettings, repositoryService.oianalyticsRegistrationRepository.get()!);
-  // Before any TLS connection of this thread: the registration, the connectors...
+  // Before any TLS connection of this thread: the registration, the connectors... without the ones revoked in the store
   logCertificateAuthorities(
-    applyStandardCertificateAuthorities(oibusSettings.general.standardCertificateAuthorities),
+    applyStandardCertificateAuthorities(
+      oibusSettings.general.standardCertificateAuthorities,
+      toRevocationList(repositoryService.certificateRepository.list().filter(certificate => certificate.status === 'revoked'))
+    ),
     loggerService.createChildLogger('internal')
   );
 
@@ -251,8 +255,6 @@ export async function bootstrap(): Promise<void> {
     repositoryService.scanModeRepository,
     repositoryService.configurationWorkflowRepository
   );
-
-  certificateService.setRevocationListener((usages, revoked) => dataStreamEngine.restartCertificateUsers(usages, revoked));
 
   const transformerService = new TransformerService(
     new JoiValidator(),
@@ -347,6 +349,16 @@ export async function bootstrap(): Promise<void> {
     ignoreIpFilters,
     ignoreRemoteUpdate
   );
+  // a certificate revoked or reinstated: what uses it restarts, and a certification authority changes the ones the standard
+  // validation trusts
+  certificateService.setRevocationListener((usages, revoked, certificate) =>
+    dataStreamEngine.restartCertificateUsers(usages, revoked, oIBusService.refreshStandardCertificateAuthorities(certificate))
+  );
+  // a certification authority OIAnalytics is reached through cannot be revoked
+  certificateService.setRegistrationHost(() => {
+    const registration = repositoryService.oianalyticsRegistrationRepository.get();
+    return registration?.status === 'REGISTERED' ? toHostName(registration.host) : null;
+  });
   await oIBusService.start();
 
   const scanModeService = new ScanModeService(
