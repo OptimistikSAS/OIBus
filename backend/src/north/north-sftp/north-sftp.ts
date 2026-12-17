@@ -14,7 +14,7 @@ import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import { SshServerTrust } from '../../service/utils-sftp';
+import { connectSftp, SshServerTrust } from '../../service/utils-sftp';
 import NorthConnector from '../north-connector';
 
 /**
@@ -55,9 +55,9 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     const connectionOptions = await this.createConnectionOptions();
     try {
       const client = new sftpClient();
-      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
-      folderExists = await withSftpTimeout(client, 'check of the remote folder', client.exists(this.connector.settings.remoteFolder));
-      await endSftpClient(client);
+      await connectSftp(client, connectionOptions);
+      folderExists = await client.exists(this.connector.settings.remoteFolder);
+      await client.end();
     } catch (error: unknown) {
       throw new Error(
         `Access error on "${this.connector.settings.remoteFolder}" on "${this.connector.settings.host}:${this.connector.settings.port}": ${(error as Error).message}`
@@ -94,7 +94,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
 
     const client = new sftpClient();
     try {
-      await client.connect(connectionOptions);
+      await connectSftp(client, connectionOptions);
     } catch (error: unknown) {
       if (this.isServerNotTrusted()) {
         // Kept in the cache, not moved to the error folder: trusting the identity of the server restarts the connector

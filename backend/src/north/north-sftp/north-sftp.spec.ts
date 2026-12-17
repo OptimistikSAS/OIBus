@@ -5,6 +5,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
+import { utils as ssh2Utils } from 'ssh2';
 import type SftpClient from 'ssh2-sftp-client';
 
 import type { NorthSFTPSettings } from '../../../shared/model/connector/north-settings.model';
@@ -25,7 +27,8 @@ const nodeRequire = require;
 
 // The stream is only handed to the (mocked) SFTP client
 const mockStream = {} as ReadStream;
-const mockReadFile = () => mock.method(fs, 'readFile', async () => 'actual-private-key-content');
+const PRIVATE_KEY = ssh2Utils.generateKeyPairSync('ed25519').private;
+const mockReadFile = () => mock.method(fs, 'readFile', async () => PRIVATE_KEY);
 const metadata: CacheMetadata = {
   contentFile: 'path/to/file/example-123.file',
   contentSize: 1234,
@@ -293,8 +296,10 @@ describe('NorthSFTP', () => {
       assert.strictEqual(sftpClient.connect.mock.calls.length, 1);
       const connectConfig = sftpClient.connect.mock.calls[0].arguments[0];
       assert.strictEqual(connectConfig.username, 'user');
-      assert.strictEqual(connectConfig.privateKey, 'actual-private-key-content');
-      assert.strictEqual(connectConfig.passphrase, 'myPassphrase');
+      // The key is given parsed, to never sign with SHA-1 (see toSha2OnlyKey)
+      assert.strictEqual(connectConfig.privateKey, undefined);
+      const [publicKey] = connectConfig.authHandler as Array<PublicKeyAuthMethod>;
+      assert.deepStrictEqual([publicKey.type, publicKey.username, (publicKey.key as ParsedKey).type], ['publickey', 'user', 'ssh-ed25519']);
       // The host key is verified with a private key authentication too
       assert.strictEqual((connectConfig.hostVerifier as HostVerifier)(sshHostKey('ssh-ed25519')), false);
       assert.strictEqual(north.isServerNotTrusted(), true);

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { before, beforeEach, describe, it, type Mock, mock } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
+import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
+import { utils as ssh2Utils } from 'ssh2';
 import type SftpClient from 'ssh2-sftp-client';
 import type { SftpConnectConfig } from 'ssh2-sftp-client';
 
@@ -46,6 +48,192 @@ describe('Service utils SFTP', () => {
       return sftpClient;
     });
     sftpExports.default = sftpClientConstructor;
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  describe('SSH_ALGORITHMS', () => {
+    // ssh2 refuses an algorithm it does not support: the connection would fail before anything is sent
+    const ssh2Constants = nodeRequire('ssh2/lib/protocol/constants.js');
+
+    it('should only offer algorithms ssh2 supports', () => {
+      for (const [category, supported] of [
+        ['kex', ssh2Constants.SUPPORTED_KEX],
+        ['serverHostKey', ssh2Constants.SUPPORTED_SERVER_HOST_KEY],
+        ['cipher', ssh2Constants.SUPPORTED_CIPHER],
+        ['hmac', ssh2Constants.SUPPORTED_MAC]
+      ] as const) {
+        for (const algorithm of utilsSftp.SSH_ALGORITHMS[category]) {
+          assert.ok((supported as Array<string>).includes(algorithm), `${category} ${algorithm}`);
+        }
+      }
+    });
+
+    it('should offer no algorithm based on SHA-1, DSA or CBC', () => {
+      const offered: Array<string> = Object.values(utilsSftp.SSH_ALGORITHMS).flat();
+      assert.deepStrictEqual(
+        offered.filter(algorithm => /sha1|ssh-rsa|ssh-dss|cbc|md5|arcfour/.test(algorithm)),
+        []
+      );
+      // An RSA host key is still accepted, signed with SHA-2
+      assert.ok(offered.includes('rsa-sha2-512'));
+      assert.ok(offered.includes('rsa-sha2-256'));
+    });
+  });
+
+  describe('toSha2OnlyKey', () => {
+    it('should sign with SHA-2 and refuse to sign with SHA-1', () => {
+      const key = utilsSftp.toSha2OnlyKey(ssh2Utils.generateKeyPairSync('rsa', { bits: 2048 }).private);
+
+      assert.strictEqual(key.type, 'ssh-rsa');
+      const data = Buffer.from('session');
+      const signature = key.sign(data, 'sha256');
+      assert.ok(Buffer.isBuffer(signature));
+      assert.strictEqual(key.verify(data, signature, 'sha256'), true);
+      const refused = key.sign(data, 'sha1') as unknown;
+      assert.ok(refused instanceof Error);
+      assert.match(refused.message, /refuses to sign with SHA-1 \(ssh-rsa\)/);
+    });
+
+    it('should keep the signature of an Ed25519 key', () => {
+      const key = utilsSftp.toSha2OnlyKey(ssh2Utils.generateKeyPairSync('ed25519').private, '');
+
+      const data = Buffer.from('session');
+      assert.strictEqual(key.verify(data, key.sign(data), undefined), true);
+    });
+
+    it('should use the first key of a file holding several', () => {
+      const first = ssh2Utils.parseKey(ssh2Utils.generateKeyPairSync('ed25519').private) as ParsedKey;
+      mock.method(ssh2Utils, 'parseKey', () => [first, createMock<ParsedKey>({ type: 'ssh-rsa' })]);
+
+      assert.strictEqual(utilsSftp.toSha2OnlyKey('keys', 'passphrase'), first);
+    });
+
+    it('should refuse a DSA key, which only signs with SHA-1', () => {
+      mock.method(ssh2Utils, 'parseKey', () => createMock<ParsedKey>({ type: 'ssh-dss' }));
+
+      assert.throws(
+        () => utilsSftp.toSha2OnlyKey('dsa key'),
+        new Error('DSA private keys (ssh-dss) sign with SHA-1, which OIBus refuses: use an Ed25519, ECDSA or RSA key')
+      );
+    });
+
+    it('should fail on a key it cannot parse', () => {
+      assert.throws(() => utilsSftp.toSha2OnlyKey('not a key'), /^Error: Cannot parse the private key: /);
+    });
+  });
+
+  describe('connectSftp', () => {
+    const options = { host: 'localhost', port: 22, username: 'user', password: 'pass', hostVerifier: () => true };
+
+    /** Makes the connection fail with this error after ssh2 logged these lines in its debug callback */
+    const failHandshake = (lines: Array<string>, error: Error) =>
+      sftpClient.connect.mock.mockImplementation(async (config: SftpConnectConfig) => {
+        for (const line of lines) {
+          config.debug!(line);
+        }
+        throw error;
+      });
+
+    it('should connect with the algorithms of OIBus', async () => {
+      await utilsSftp.connectSftp(sftpClient, options);
+
+      assert.strictEqual(sftpClient.connect.mock.calls.length, 1);
+      const config = sftpClient.connect.mock.calls[0].arguments[0];
+      assert.strictEqual(config.algorithms, utilsSftp.SSH_ALGORITHMS);
+      assert.deepStrictEqual([config.host, config.port, config.username, config.password], ['localhost', 22, 'user', 'pass']);
+      assert.strictEqual(config.hostVerifier, options.hostVerifier);
+      // a password authentication keeps the default authentication of ssh2
+      assert.strictEqual(config.authHandler, undefined);
+    });
+
+    it('should authenticate with a private key which never signs with SHA-1', async () => {
+      const privateKey = ssh2Utils.generateKeyPairSync('ed25519').private;
+
+      await utilsSftp.connectSftp(sftpClient, { host: 'localhost', port: 22, username: 'user', privateKey, passphrase: 'secret' });
+
+      const config = sftpClient.connect.mock.calls[0].arguments[0];
+      assert.strictEqual(config.privateKey, undefined);
+      assert.strictEqual(config.passphrase, undefined);
+      const [publicKey] = config.authHandler as Array<PublicKeyAuthMethod>;
+      assert.deepStrictEqual([publicKey.type, publicKey.username, (publicKey.key as ParsedKey).type], ['publickey', 'user', 'ssh-ed25519']);
+    });
+
+    it('should name the host key algorithms the server offers when none is accepted', async () => {
+      failHandshake(
+        [
+          'CLIENT[sftp]: connect: Debugging turned on',
+          'Handshake: (local) Host key format: ssh-ed25519,rsa-sha2-512',
+          'Handshake: (remote) KEX method: curve25519-sha256,ext-info-s,kex-strict-s-v00@openssh.com',
+          'Handshake: (remote) Host key format: ssh-rsa,ssh-dss'
+        ],
+        new Error('getConnection: Handshake failed: no matching host key format')
+      );
+
+      await assert.rejects(
+        utilsSftp.connectSftp(sftpClient, options),
+        new Error(
+          'No SSH host key algorithm in common with the server: it offers ssh-rsa, ssh-dss, OIBus accepts ' +
+            `${utilsSftp.SSH_ALGORITHMS.serverHostKey.join(', ')}. OIBus refuses the algorithms based on SHA-1: ` +
+            'let the server offer one of those it accepts (getConnection: Handshake failed: no matching host key format)'
+        )
+      );
+    });
+
+    it('should name the key exchanges the server offers, without the pseudo-algorithms of the extensions', async () => {
+      failHandshake(
+        ['Handshake: (remote) KEX method: diffie-hellman-group14-sha1,ext-info-s,kex-strict-s-v00@openssh.com'],
+        new Error('getConnection: Handshake failed: no matching key exchange algorithm')
+      );
+
+      await assert.rejects(
+        utilsSftp.connectSftp(sftpClient, options),
+        /^Error: No SSH key exchange algorithm in common with the server: it offers diffie-hellman-group14-sha1, OIBus accepts curve25519-sha256,/
+      );
+    });
+
+    it('should name the ciphers and MACs the server offers when none is accepted', async () => {
+      failHandshake(['Handshake: (remote) C->S cipher: aes128-cbc'], new Error('Handshake failed: no matching S->C cipher'));
+      await assert.rejects(
+        utilsSftp.connectSftp(sftpClient, options),
+        /^Error: No SSH cipher algorithm in common with the server: it offers aes128-cbc, OIBus accepts aes128-gcm@openssh.com,/
+      );
+
+      failHandshake(
+        ['Handshake: (remote) C->S MAC: hmac-sha1,hmac-sha1-etm@openssh.com'],
+        new Error('Handshake failed: no matching C->S MAC')
+      );
+      await assert.rejects(
+        utilsSftp.connectSftp(sftpClient, options),
+        /^Error: No SSH MAC algorithm in common with the server: it offers hmac-sha1, hmac-sha1-etm@openssh.com, OIBus accepts hmac-sha2-256-etm@openssh.com,/
+      );
+    });
+
+    it('should say when the offer of the server was not logged', async () => {
+      failHandshake([], new Error('Handshake failed: no matching C->S MAC'));
+
+      await assert.rejects(
+        utilsSftp.connectSftp(sftpClient, options),
+        /^Error: No SSH MAC algorithm in common with the server: it offers none OIBus could read,/
+      );
+    });
+
+    it('should rethrow any other error as it is, and read a failure which is not an error', async () => {
+      const error = new Error('connect ECONNREFUSED');
+      failHandshake(['Handshake: (remote) Host key format: ssh-rsa'], error);
+
+      await assert.rejects(utilsSftp.connectSftp(sftpClient, options), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
+
+      sftpClient.connect.mock.mockImplementation(async () => {
+        throw 'no matching host key format, not an error';
+      });
+      await assert.rejects(utilsSftp.connectSftp(sftpClient, options), /^Error: No SSH host key algorithm in common/);
+    });
   });
 
   describe('createHostVerifier', () => {
@@ -193,7 +381,8 @@ describe('Service utils SFTP', () => {
       assert.strictEqual(sftpClientConstructor.mock.calls.length, 1);
       const options = sftpClient.connect.mock.calls[0].arguments[0];
       // Only what the key exchange needs: neither password nor private key
-      assert.deepStrictEqual(Object.keys(options).sort(), ['host', 'hostVerifier', 'port', 'username']);
+      assert.deepStrictEqual(Object.keys(options).sort(), ['algorithms', 'debug', 'host', 'hostVerifier', 'port', 'username']);
+      assert.strictEqual(options.algorithms, utilsSftp.SSH_ALGORITHMS);
       assert.strictEqual(options.host, 'localhost');
       assert.strictEqual(options.port, 2222);
       assert.strictEqual(options.username, 'user');

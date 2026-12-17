@@ -17,7 +17,7 @@ import type SouthCacheRepository from '../../repository/cache/south-cache.reposi
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
-import { SshServerTrust } from '../../service/utils-sftp';
+import { connectSftp, SshServerTrust } from '../../service/utils-sftp';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
 
@@ -75,7 +75,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
         close: () => this.handleUnexpectedDisconnect('SFTP client closed unexpectedly')
       });
       const connectStart = DateTime.now().toMillis();
-      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
+      await connectSftp(client, connectionOptions);
       const connectDuration = DateTime.now().toMillis() - connectStart;
       this.client = client;
       this.logger.info(`Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectDuration} ms`);
@@ -175,7 +175,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
+      await connectSftp(client, connectionOptions);
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${DateTime.now().toMillis() - connectStart} ms`
       );
@@ -206,7 +206,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
+      await connectSftp(client, connectionOptions);
       const connectionDuration = DateTime.now().toMillis() - connectStart;
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectionDuration} ms`
