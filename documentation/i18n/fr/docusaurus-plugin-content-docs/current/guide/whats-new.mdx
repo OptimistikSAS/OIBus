@@ -195,6 +195,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   et regroupées selon ce qu'elles mettent en jeu (flux de données, certificats, connexion aux sources de données, cache, diagnostic,
   consignes…) au lieu d'une par commande. Lors de la mise à jour, une permission n'est accordée que si toutes les
   anciennes permissions qu'elle regroupe l'étaient.
+- Les mises à jour envoyées depuis OIAnalytics sont [**vérifiées**](./advanced/oibus-security.md#software-integrity) :
+  OIAnalytics vérifie l'attestation de provenance de build de l'archive de la release et envoie son empreinte SHA-256,
+  et OIBus n'installe l'archive que si son empreinte correspond, reçue d'OIAnalytics sur un hôte `https://` dont il
+  valide le certificat.
 - Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :
   un utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
   Docker. Sous Linux et Windows, une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée
@@ -248,6 +252,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 ## Avant la mise à niveau {#before-upgrading}
 
 - **Sauvegardez le dossier de données** d'OIBus : les migrations ne sont pas réversibles.
+- **Enregistrez OIBus sur un hôte `https://` pour continuer à recevoir les mises à jour d'OIAnalytics** : OIBus refuse
+  une mise à jour d'un OIAnalytics joint sur un hôte `http://`, ou d'un OIAnalytics qui n'envoie pas l'empreinte de
+  l'archive de la release.
 - **Docker** : l'image ne contient plus de shell ni de gestionnaire de paquets. Les commandes lancées dans le conteneur
   (`docker exec ... sh`) ne fonctionnent plus, et une image ajoutant des paquets système (`FROM ghcr.io/optimistiksas/oibus`
   puis `RUN apt-get install ...`) doit désormais partir de sa propre base et y copier OIBus

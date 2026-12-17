@@ -3992,6 +3992,7 @@
           "update-version": {
             "version": "更新到版本：{{ version }}",
             "asset-id": "要下载的资源：{{ assetId }}",
+            "asset-sha256": "归档的 SHA-256 摘要：{{ assetSha256 }}",
             "update-launcher": "更新启动器：{{ updateLauncher }}",
             "backup-folders-patterns": "按照以下模式备份文件夹：{{ backupFoldersPattern }}"
           },

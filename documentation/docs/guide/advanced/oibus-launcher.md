@@ -41,7 +41,8 @@ by default, everything under `cache/`. This is not a full snapshot of the data f
 be overridden by a `backupFolders` entry in `update.json`, dropped alongside the staged update.
 :::
 
-When an upgrade command is received from OIAnalytics, the new binary is placed in `update/binaries/`.
+When an upgrade command is received from OIAnalytics, OIBus [verifies the release archive](./oibus-security.md#software-integrity)
+it downloads, then places the new binary in `update/binaries/`.
 The launcher detects it on the next start.
 
 ## Startup Sequence {#startup-sequence}

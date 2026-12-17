@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { randomInt } from 'node:crypto';
-import { createWriteStream, readFileSync } from 'node:fs';
+import { createHash, randomInt } from 'node:crypto';
+import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import { BlockList, isIPv4 } from 'node:net';
 import os from 'node:os';
@@ -235,6 +235,15 @@ export const unzip = async (input: string, output: string): Promise<void> => {
 export const makeExecutable = async (filePath: string): Promise<void> => {
   if (process.platform === 'win32') return;
   await fs.chmod(filePath, 0o755);
+};
+
+/**
+ * The SHA-256 digest of a file, in lower case hexadecimal, read as a stream (an update archive is too big to be read at once)
+ */
+export const getFileSha256 = async (filePath: string): Promise<string> => {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(filePath), hash);
+  return hash.digest('hex');
 };
 
 /**

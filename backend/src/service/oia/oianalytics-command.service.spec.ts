@@ -114,12 +114,16 @@ import type OIAnalyticsSessionService from './oianalytics-session.service';
 const nodeRequire = require;
 
 const realUtils: typeof Utils = nodeRequire('../utils');
-// Only the waits, the OIBus info, the (un)zipping and the permissions of the binaries are controlled by the tests
+// Only the waits, the OIBus info, the (un)zipping, the digest of the archive and the permissions of the binaries are controlled
+// by the tests
+const ARCHIVE_SHA256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 const createUtilsMocks = () => ({
   delay: mock.fn<typeof Utils.delay>(async () => undefined),
   getOIBusInfo: mock.fn<typeof Utils.getOIBusInfo>(() => testData.engine.oIBusInfo),
   makeExecutable: mock.fn<typeof Utils.makeExecutable>(async () => undefined),
   unzip: mock.fn<typeof Utils.unzip>(async () => undefined),
+  // the digest of the downloaded archive is the one OIAnalytics sent
+  getFileSha256: mock.fn<typeof Utils.getFileSha256>(async () => ARCHIVE_SHA256),
   zipFile: mock.fn<typeof Utils.zipFile>(async (_input, _entryName, output) => fs.writeFile(output, 'zip'))
 });
 const utilsExports = { ...realUtils, ...createUtilsMocks() };
@@ -242,8 +246,11 @@ const commands = testData.oIAnalytics.commands.oIBusList;
 const updateVersionCommand = commands[0] as OIBusUpdateVersionCommand;
 const launcherUpdateCommand: OIBusUpdateVersionCommand = {
   ...updateVersionCommand,
-  commandContent: { version: 'v3.5.0-beta', assetId: 'assetId', backupFolders: 'cache/*', updateLauncher: true }
+  commandContent: { ...updateVersionCommand.commandContent, updateLauncher: true }
 };
+/** The registration of the updates: OIBus receives one only from OIAnalytics on an https:// host whose certificate it validates */
+const httpsRegistration = { ...testData.oIAnalytics.registration.completed, host: 'https://oia.example.com' };
+const useHttpsRegistration = () => oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => httpsRegistration);
 const updateEngineGeneralCommand = commands[1] as OIBusUpdateEngineGeneralCommand;
 const restartCommand = commands[2];
 const updateScanModeCommand = commands[3] as OIBusUpdateScanModeCommand;
@@ -1381,6 +1388,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should execute update-version command without updating launcher', async () => {
+    useHttpsRegistration();
     mock.method(fs, 'unlink', async () => undefined);
     mock.method(fs, 'writeFile', async () => undefined);
 
@@ -1403,6 +1411,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should execute update-version command with launcher update', async () => {
+    useHttpsRegistration();
     oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementation(() => launcherUpdateCommand);
     const killMock = mock.method(process, 'kill', () => true);
     const osTypeMock = mock.method(
@@ -1440,7 +1449,111 @@ describe('OIAnalytics Command Service', () => {
     assert.ok(renamed().some(([from, to]) => from.includes('oibus-launcher.exe') && to.includes('oibus-launcher_backup.exe')));
   });
 
+  it('should verify the sha-256 digest of the downloaded archive before extracting it', async () => {
+    useHttpsRegistration();
+    mock.method(fs, 'unlink', async () => undefined);
+    mock.method(fs, 'writeFile', async () => undefined);
+
+    await executeCommand(updateVersionCommand);
+
+    const archive = path.resolve(
+      'binaryFolder',
+      '..',
+      `oibus-${testData.engine.oIBusInfo.platform}_${testData.engine.oIBusInfo.architecture}.zip`
+    );
+    assert.deepStrictEqual(oIAnalyticsClient.downloadFile.mock.calls[0].arguments, [httpsRegistration, 'assetId', archive]);
+    assert.deepStrictEqual(
+      utilsExports.getFileSha256.mock.calls.map(call => call.arguments),
+      [[archive]]
+    );
+    assert.ok(logged(logger.info).includes(`SHA-256 digest of the archive of OIBus v3.5.0-beta verified (${ARCHIVE_SHA256})`));
+    assert.strictEqual(utilsExports.unzip.mock.calls.length, 1);
+  });
+
+  it('should accept the digest sent by OIAnalytics in upper case', async () => {
+    useHttpsRegistration();
+    mock.method(fs, 'unlink', async () => undefined);
+    mock.method(fs, 'writeFile', async () => undefined);
+
+    await executeCommand({
+      ...updateVersionCommand,
+      commandContent: { ...updateVersionCommand.commandContent, assetSha256: ARCHIVE_SHA256.toUpperCase() }
+    });
+
+    assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, 0);
+    assert.strictEqual(utilsExports.unzip.mock.calls.length, 1);
+  });
+
+  it('should refuse an archive whose digest is not the one OIAnalytics sent, and delete it', async () => {
+    useHttpsRegistration();
+    const unlinkMock = mock.method(fs, 'unlink', async () => undefined);
+    utilsExports.getFileSha256.mock.mockImplementation(async () => 'f'.repeat(64));
+
+    await executeCommand(updateVersionCommand);
+
+    assert.strictEqual(utilsExports.unzip.mock.calls.length, 0);
+    assert.strictEqual(unlinkMock.mock.calls.length, 1);
+    assertErrored(
+      updateVersionCommand,
+      `Update to OIBus v3.5.0-beta refused: the SHA-256 digest of the downloaded archive (${'f'.repeat(64)}) is not the one ` +
+        `OIAnalytics checked (${ARCHIVE_SHA256}). The archive was altered or replaced after OIAnalytics checked it`
+    );
+    assert.strictEqual(oIBusService.stopAndExit.mock.calls.length, 0);
+  });
+
+  for (const { title, assetSha256, refusal } of [
+    {
+      title: 'without digest',
+      assetSha256: null,
+      refusal:
+        'OIAnalytics sent no SHA-256 digest of the release archive: OIBus installs only an archive whose digest OIAnalytics ' +
+        'checked. Update OIAnalytics to a version that checks the build provenance of the OIBus releases'
+    },
+    {
+      title: 'with a digest that is not a sha-256 one',
+      assetSha256: 'abc',
+      refusal: 'The SHA-256 digest OIAnalytics sent for the release archive (abc) is not a SHA-256 digest'
+    }
+  ]) {
+    it(`should refuse an update ${title} before downloading it`, async () => {
+      useHttpsRegistration();
+
+      await executeCommand({ ...updateVersionCommand, commandContent: { ...updateVersionCommand.commandContent, assetSha256 } });
+
+      assert.strictEqual(oIAnalyticsClient.downloadFile.mock.calls.length, 0);
+      assertErrored(updateVersionCommand, `Update to OIBus v3.5.0-beta refused: ${refusal}`);
+    });
+  }
+
+  for (const { title, registration, refusal } of [
+    {
+      title: 'on an http:// host',
+      registration: { ...httpsRegistration, host: 'http://oia.example.com' },
+      refusal:
+        'OIBus talks to OIAnalytics on an http:// host (http://oia.example.com): the update and its digest could be altered on ' +
+        'the network. Register on an https:// host to receive updates'
+    },
+    {
+      title: 'when the certificate of OIAnalytics is to be validated against a trusted certificate not selected',
+      registration: { ...httpsRegistration, certificateValidation: 'trusted' as const, trustedCertificateId: null },
+      refusal:
+        'The registration validates the certificate of OIAnalytics against a trusted certificate, but none is selected: review ' +
+        'the identity of OIAnalytics from the registration to receive updates'
+    }
+  ]) {
+    it(`should refuse an update ${title} before downloading it`, async () => {
+      oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => registration);
+
+      await executeCommand(updateVersionCommand);
+
+      assert.strictEqual(oIAnalyticsClient.downloadFile.mock.calls.length, 0);
+      assertErrored(updateVersionCommand, `Update to OIBus v3.5.0-beta refused: ${refusal}`);
+      assert.ok(logged(logger.error).some(message => message.includes(refusal)));
+    });
+  }
+
   it('should delete the zip file even when unzip fails', async () => {
+    useHttpsRegistration();
     const unlinkMock = mock.method(fs, 'unlink', async () => undefined);
     utilsExports.unzip.mock.mockImplementationOnce(() => {
       throw new Error('unzip error');
@@ -1454,6 +1567,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should clean the update directory and propagate the error when writeFile fails after unzip', async () => {
+    useHttpsRegistration();
     mock.method(fs, 'unlink', async () => undefined);
     const rmMock = mock.method(fs, 'rm', async () => undefined);
     mock.method(fs, 'writeFile', async () => {
@@ -1469,6 +1583,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should restore the launcher backup and clean the update directory when the launcher swap fails', async () => {
+    useHttpsRegistration();
     mock.method(fs, 'unlink', async () => undefined);
     const rmMock = mock.method(fs, 'rm', async () => undefined);
     mock.method(os, 'type', () => 'Linux');
@@ -1503,6 +1618,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should not execute update-version command if a command is already being executed', async () => {
+    useHttpsRegistration();
     oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => updateVersionCommand);
     mock.method(process, 'exit', () => undefined as never);
     // Mock fs operations so they resolve as microtasks rather than real I/O,

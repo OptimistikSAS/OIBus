@@ -40,6 +40,12 @@
                 translate="oia-module.commands.details-modal.command-content.update-version.asset-id"
                 [translateParams]="{ assetId: cmd.commandContent.assetId }"
               ></li>
+              @if (cmd.commandContent.assetSha256) {
+                <li
+                  translate="oia-module.commands.details-modal.command-content.update-version.asset-sha256"
+                  [translateParams]="{ assetSha256: cmd.commandContent.assetSha256 }"
+                ></li>
+              }
               <li
                 translate="oia-module.commands.details-modal.command-content.update-version.update-launcher"
                 [translateParams]="{ updateLauncher: cmd.commandContent.updateLauncher | booleanEnum }"

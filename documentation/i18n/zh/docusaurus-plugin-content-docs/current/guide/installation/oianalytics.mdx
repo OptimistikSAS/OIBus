@@ -152,7 +152,9 @@ OIBus 使用**拉取模式**——它主动发起与 OIAnalytics 的所有通信
 
 升级包通过 OIAnalytics 下载，因此 OIBus 所在机器无需直接访问 GitHub。
 
-1. OIBus 接收到包含目标版本的升级命令，并通过 OIAnalytics 下载发行包。
+1. OIAnalytics 在提供发行包之前会检查其[构建来源证明](../advanced/oibus-security.md#software-integrity)。OIBus 接收到包含目标版本和
+   发行包 SHA-256 摘要的升级命令，并通过 OIAnalytics 下载发行包。如果 OIBus 不是通过 `https://` 主机访问 OIAnalytics 并验证其证书，
+   或者下载的发行包摘要与 OIAnalytics 发送的不一致，它会拒绝升级：命令失败，日志中会说明原因。
 2. OIBus 将包解压到一个临时的 `update` 文件夹，然后关闭自身。此时 OIBus 本身的工作已完成——
    其余流程在启动器一侧进行，一旦它注意到进程已停止即会开始处理。
 3. **OIBus 启动器**（`oibus-launcher`）在下一次启动周期检测到 `update` 文件夹中的新二进制文件。

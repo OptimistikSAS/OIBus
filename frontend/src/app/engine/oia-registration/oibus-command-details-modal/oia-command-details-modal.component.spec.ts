@@ -6,7 +6,7 @@ import { page } from 'vitest/browser';
 
 import { CacheContentUpdateCommand, CacheSearchParam } from '@oibus/shared/domain/engine.model';
 import { SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
-import { OIBusCommandDTO, OIBusCommandType } from '@oibus/shared/oia/command.model';
+import { OIBusCommandDTO, OIBusCommandType, OIBusUpdateVersionCommandDTO } from '@oibus/shared/oia/command.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
 import testData from '../../../../test/test-data';
@@ -77,11 +77,25 @@ describe('OiaCommandDetailsModalComponent', () => {
   test('should display a version update', async () => {
     const tester = new OiaCommandDetailsModalComponentTester(commandOfType('update-version'));
 
-    await expect.element(tester.contentLines).toHaveLength(5);
+    await expect.element(tester.contentLines).toHaveLength(6);
     await expect.element(tester.contentLines.nth(1)).toHaveTextContent('Update to version: v3.5.0-beta');
     await expect.element(tester.contentLines.nth(2)).toMatchTextContent(/^Asset to download: /);
+    await expect
+      .element(tester.contentLines.nth(3))
+      .toHaveTextContent('SHA-256 digest of the archive: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    await expect.element(tester.contentLines.nth(4)).toMatchTextContent(/^Update launcher: (Yes|No)$/);
+    await expect.element(tester.contentLines.nth(5)).toMatchTextContent(/^Backup folders according to this pattern: /);
+  });
+
+  test('should display a version update received without the digest of its archive', async () => {
+    const command = commandOfType('update-version') as OIBusUpdateVersionCommandDTO;
+    const tester = new OiaCommandDetailsModalComponentTester({
+      ...command,
+      commandContent: { ...command.commandContent, assetSha256: null }
+    });
+
+    await expect.element(tester.contentLines).toHaveLength(5);
     await expect.element(tester.contentLines.nth(3)).toMatchTextContent(/^Update launcher: (Yes|No)$/);
-    await expect.element(tester.contentLines.nth(4)).toMatchTextContent(/^Backup folders according to this pattern: /);
   });
 
   test.each<[OIBusCommandType, RegExp]>([

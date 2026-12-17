@@ -268,6 +268,7 @@ export default class OIAnalyticsCommandRepository {
           JSON.stringify({
             version: command.version,
             assetId: command.assetId,
+            assetSha256: command.assetSha256 ?? null,
             updateLauncher: command.updateLauncher,
             backupFolders: command.backupFoldersPattern
           })
@@ -445,7 +446,8 @@ export default class OIAnalyticsCommandRepository {
         return {
           ...baseCommandFields(command),
           type: 'update-version',
-          commandContent: JSON.parse(command.command_content as string)
+          // the commands received before OIAnalytics sent the digest of the archive have none
+          commandContent: { assetSha256: null, ...JSON.parse(command.command_content as string) }
         };
       case 'restart-engine':
         return {

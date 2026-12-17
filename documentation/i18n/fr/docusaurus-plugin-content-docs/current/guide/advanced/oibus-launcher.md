@@ -41,7 +41,8 @@ par défaut, tout ce qui se trouve sous `cache/`. Il ne s'agit pas d'un instanta
 être remplacé par une entrée `backupFolders` dans `update.json`, déposée à côté de la mise à jour préparée.
 :::
 
-Lorsqu'une commande de mise à jour est reçue depuis OIAnalytics, le nouveau binaire est placé dans `update/binaries/`.
+Lorsqu'une commande de mise à jour est reçue depuis OIAnalytics, OIBus [vérifie l'archive de la release](./oibus-security.md#software-integrity)
+qu'il télécharge, puis place le nouveau binaire dans `update/binaries/`.
 Le launcher le détecte au démarrage suivant.
 
 ## Séquence de démarrage {#startup-sequence}
