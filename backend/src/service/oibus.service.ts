@@ -34,6 +34,7 @@ import type {
   FileCacheContent,
   OIBusConnectionTestResult,
   SecurityWarning,
+  StandardCertificateAuthorities,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
@@ -51,7 +52,7 @@ import type {
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import type { CertificateKeyPair } from '../model/certificate.model';
+import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
 import type { EngineLoggerCommand, EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
@@ -95,7 +96,7 @@ import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { toSecurityWarningReference } from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
-import { assertTlsCredentials } from './utils-certificate';
+import { assertTlsCredentials, certificationAuthorityKeyFingerprint } from './utils-certificate';
 import {
   applyStandardCertificateAuthorities,
   getAppliedCertificateAuthorities,
@@ -374,8 +375,28 @@ export default class OIBusService {
     if (before.standardCertificateAuthorities === after.standardCertificateAuthorities) {
       return false;
     }
-    logCertificateAuthorities(applyStandardCertificateAuthorities(after.standardCertificateAuthorities), this.logger);
+    this.applyStandardCertificateAuthorities(after.standardCertificateAuthorities);
     await this.engine.restartServerIdentityCheckers();
+    return true;
+  }
+
+  /** Applies and logs the certification authorities the standard validation trusts, but the ones revoked in the store */
+  private applyStandardCertificateAuthorities(standardCertificateAuthorities: StandardCertificateAuthorities): CertificateAuthoritiesDTO {
+    const status = applyStandardCertificateAuthorities(standardCertificateAuthorities, this.certificateService.getRevocationList());
+    logCertificateAuthorities(status, this.logger);
+    return status;
+  }
+
+  /**
+   * After a certificate of the store is revoked or reinstated: when it is a certification authority (of the store, of Node.js
+   * or of the operating system), the ones the standard validation trusts are applied again, without it once revoked
+   * @returns whether it is a certification authority, the clients of the standard validation then having to reconnect
+   */
+  refreshStandardCertificateAuthorities(certificate: Certificate): boolean {
+    if (certificate.format !== 'x509' || !certificationAuthorityKeyFingerprint(certificate.certificate)) {
+      return false;
+    }
+    this.applyStandardCertificateAuthorities(this.getEngineSettings().general.standardCertificateAuthorities);
     return true;
   }
 
@@ -383,7 +404,7 @@ export default class OIBusService {
   getCertificateAuthorities(): CertificateAuthoritiesDTO {
     return (
       getAppliedCertificateAuthorities() ??
-      applyStandardCertificateAuthorities(this.getEngineSettings().general.standardCertificateAuthorities)
+      this.applyStandardCertificateAuthorities(this.getEngineSettings().general.standardCertificateAuthorities)
     );
   }
 

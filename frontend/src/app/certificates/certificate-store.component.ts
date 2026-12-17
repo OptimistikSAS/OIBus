@@ -41,6 +41,7 @@ import {
   UrlState
 } from '../shared/url-state';
 import { UsageSummaryComponent } from '../shared/usages/usage-summary.component';
+import { CertificateAuthoritiesComponent } from './certificate-authorities/certificate-authorities.component';
 import { CertificateCreator } from './certificate-creator.service';
 import { CertificateDetailModalComponent } from './certificate-detail-modal/certificate-detail-modal.component';
 import { certificateDisplayKind, certificateUsages, needsRenewal, VALIDITY_BADGES } from './certificate-display';
@@ -84,7 +85,8 @@ const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'vali
 
 /**
  * The certificate store: the certificates OIBus presents, the certificates and SSH host keys it trusts, what uses them,
- * and their validity
+ * and their validity. Below, the certification authorities of Node.js and of the operating system, in one list, which
+ * OIBus can only revoke.
  */
 @Component({
   selector: 'oi-certificate-store',
@@ -100,7 +102,8 @@ const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'vali
     LoadingSpinnerComponent,
     ListFiltersComponent,
     UsageSummaryComponent,
-    AuditInfoComponent
+    AuditInfoComponent,
+    CertificateAuthoritiesComponent
   ],
   templateUrl: './certificate-store.component.html',
   styleUrl: './certificate-store.component.scss',
@@ -127,6 +130,9 @@ export class CertificateStoreComponent {
   private readonly certificatesResource = rxResource({ stream: () => this.certificateService.list() });
   /** All the certificates, null while they are loaded for the first time (or if loading failed) */
   readonly allCertificates = computed(() => (this.certificatesResource.hasValue() ? this.certificatesResource.value() : null));
+  private readonly authoritiesResource = rxResource({ stream: () => this.certificateService.listAuthorities() });
+  /** The certification authorities of Node.js and of the operating system, null while they are loaded */
+  readonly authorities = computed(() => (this.authoritiesResource.hasValue() ? this.authoritiesResource.value() : null));
   /** What uses each certificate, by id, as every list shows it */
   readonly usages = computed(
     () => new Map((this.allCertificates() ?? []).map(certificate => [certificate.id, certificateUsages(certificate)]))

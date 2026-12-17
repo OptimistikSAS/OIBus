@@ -322,6 +322,7 @@ export default class ConfigTransferBuilderService {
         name: certificate.name,
         description: certificate.description,
         format: certificate.format,
+        origin: certificate.origin,
         publicKey: certificate.publicKey,
         certificate: certificate.certificate,
         certificateChain: certificate.certificateChain,

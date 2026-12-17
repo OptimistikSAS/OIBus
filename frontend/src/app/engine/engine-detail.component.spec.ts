@@ -207,6 +207,7 @@ describe('EngineDetailComponent', () => {
       systemNotBundled: 0,
       systemStore: 'openssl',
       systemLocations: ['/etc/ssl/cert.pem', '/etc/ssl/certs'],
+      revoked: 0,
       error: null
     };
 
@@ -230,6 +231,15 @@ describe('EngineDetailComponent', () => {
         .toMatchTextContent(
           'The 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs)'
         );
+    });
+
+    test('should tell how many of them are revoked in the certificate store', async () => {
+      engineService.getCertificateAuthorities.mockReturnValue(of({ ...authorities, revoked: 2 }));
+      const tester = new EngineDetailComponentTester();
+
+      await expect
+        .element(tester.root.getByCss('#standard-certificate-authorities'))
+        .toMatchTextContent('The 118 certification authorities of Node.js (2 revoked in the certificate store)');
     });
 
     test('should tell when the ones of the operating system could not be read', async () => {

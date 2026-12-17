@@ -384,6 +384,7 @@ describe('EngineService', () => {
         systemNotBundled: 2,
         systemStore: 'macos',
         systemLocations: [],
+        revoked: 0,
         error: null
       }
     }

@@ -1,4 +1,5 @@
 import type {
+  CertificateAuthorityDTO,
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
@@ -9,8 +10,14 @@ import type { GetUserInfo } from '../../shared/model/common/types';
 import type { OIBusAttribute, OIBusCertificateAttribute, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { ProxySettings } from '../../shared/model/connector/proxy.model';
 import { getApplicableProxyKeys, toProxyObjectAttribute } from '../../shared/model/connector/proxy.model';
-import type { CertificateKeyType, CertificatePurpose, CertificateUsage } from '../../shared/model/domain/certificate.model';
+import type {
+  CertificateKeyType,
+  CertificateOrigin,
+  CertificatePurpose,
+  CertificateUsage
+} from '../../shared/model/domain/certificate.model';
 import { KEY_PAIR_CERTIFICATE_PURPOSES } from '../../shared/model/domain/certificate.model';
+import type { StandardCertificateAuthorities } from '../../shared/model/domain/engine.model';
 import type {
   ServerIdentity,
   SshHostKeyServerIdentityDetails,
@@ -36,6 +43,7 @@ import {
   assertKeyMatchesCertificate,
   certificateContentToPem,
   certificatePemToDer,
+  certificationAuthorityKeyFingerprint,
   describeCertificate,
   describeCertificateSubject,
   describeSshPublicKey,
@@ -51,13 +59,18 @@ import {
   splitPemChain,
   toRevocationList
 } from './utils-certificate';
+import { listCertificateAuthorities } from './utils-certificate-authorities';
 import type { RevocationList } from './utils-server-identity';
 import { sameFingerprint } from './utils-server-identity';
+import { findServersReachedThrough } from './utils-tls';
 
 export default class CertificateService {
   // restarts what uses a certificate revoked or reinstated, so that it stops or starts again presenting or trusting it (set
   // by the engine, see `index.ts`)
-  private revocationListener: ((usages: Array<CertificateUsage>, revoked: boolean) => Promise<void>) | null = null;
+  private revocationListener: ((usages: Array<CertificateUsage>, revoked: boolean, certificate: Certificate) => Promise<void>) | null =
+    null;
+  // the host name of OIAnalytics for the registration, `null` when OIBus is not registered (set in `index.ts`)
+  private getRegistrationHost: () => string | null = () => null;
 
   protected readonly validator: JoiValidator;
   private certificateRepository: CertificateRepository;
@@ -89,8 +102,122 @@ export default class CertificateService {
     return this.certificateRepository.findUsages(certificateId);
   }
 
-  setRevocationListener(listener: (usages: Array<CertificateUsage>, revoked: boolean) => Promise<void>): void {
+  setRevocationListener(listener: (usages: Array<CertificateUsage>, revoked: boolean, certificate: Certificate) => Promise<void>): void {
     this.revocationListener = listener;
+  }
+
+  setRegistrationHost(getRegistrationHost: () => string | null): void {
+    this.getRegistrationHost = getRegistrationHost;
+  }
+
+  /**
+   * The certification authorities bundled with Node.js and the ones of the operating system, which the standard validation can
+   * trust (see `listCertificateAuthorities`): whether it trusts each one now, the entry of the store revoking it, and the
+   * servers reached through it since OIBus started
+   * @param standardCertificateAuthorities the ones the standard validation trusts (see the engine general settings)
+   */
+  listAuthorities(standardCertificateAuthorities: StandardCertificateAuthorities): Array<CertificateAuthorityDTO> {
+    const revocationList = this.getRevocationList();
+    const revoked = this.certificateRepository
+      .list()
+      .filter(certificate => certificate.status === 'revoked' && certificate.format === 'x509');
+    return listCertificateAuthorities().map(authority => {
+      const revokedBy = revocationList.findRevoked(authority.fingerprint) ?? revocationList.findRevokedKey?.(authority.keyFingerprint);
+      const revokingEntry = revokedBy
+        ? (revoked.find(certificate => sameFingerprint(fingerprintOf(certificate), authority.fingerprint)) ??
+          revoked.find(certificate => certificationAuthorityKeyFingerprint(certificate.certificate) === authority.keyFingerprint))
+        : undefined;
+      return {
+        fingerprint: authority.fingerprint,
+        subject: authority.subject,
+        issuer: authority.issuer,
+        expiry: authority.expiry,
+        sources: authority.sources,
+        trusted: !revokingEntry && (authority.sources.includes('nodejs') || standardCertificateAuthorities === 'bundled-and-system'),
+        revokedCertificateId: revokingEntry?.id ?? null,
+        reachedHosts: findServersReachedThrough(authority.fingerprint, authority.keyFingerprint)
+      };
+    });
+  }
+
+  /** A certification authority of Node.js or of the operating system, by its fingerprint (see `listAuthorities`) */
+  private findAuthority(fingerprint: string) {
+    const authority = listCertificateAuthorities().find(entry => sameFingerprint(entry.fingerprint, fingerprint));
+    if (!authority) {
+      throw new NotFoundError(`Certification authority "${fingerprint}" not found in Node.js nor in the operating system`);
+    }
+    return authority;
+  }
+
+  /** A certification authority of Node.js or of the operating system (see `listAuthorities`), PEM */
+  exportAuthority(fingerprint: string): string {
+    return this.findAuthority(fingerprint).certificate;
+  }
+
+  /**
+   * Revokes a certification authority of Node.js or of the operating system in OIBus: neither list changes, but an entry of
+   * the store revokes it, so that the standard validation no longer trusts it and every validation refuses a server it issued
+   * (by its fingerprint or by its key). Reinstating this entry removes it. When the store already holds this certificate, this
+   * entry is revoked instead.
+   */
+  async revokeAuthority(fingerprint: string, reason: string | null, revokedBy: string): Promise<void> {
+    await this.validator.validate(certificateRevokeSchema, { reason });
+    const authority = this.findAuthority(fingerprint);
+    const inStore = this.certificateRepository
+      .list()
+      .find(certificate => certificate.format === 'x509' && sameFingerprint(fingerprintOf(certificate), authority.fingerprint));
+    if (inStore) {
+      return this.revoke(inStore.id, reason, revokedBy);
+    }
+    this.assertNotCuttingRegistration(authority.fingerprint, authority.keyFingerprint);
+    const origin: CertificateOrigin = authority.sources.includes('nodejs') ? 'nodejs' : 'system';
+    const trusted = readTrustedCertificate(authority.certificate);
+    const entry = this.createCertificate(
+      {
+        name: toCommonName(authority.subject),
+        description:
+          origin === 'nodejs'
+            ? 'Certification authority bundled with Node.js, revoked in OIBus'
+            : 'Certification authority of the operating system, revoked in OIBus',
+        kind: 'trusted',
+        format: 'x509',
+        origin,
+        purposes: ['trust'],
+        status: 'revoked',
+        revokedAt: null,
+        revokedBy: null,
+        revocationReason: null,
+        publicKey: trusted.publicKeyPem,
+        privateKey: '',
+        certificate: trusted.pem,
+        certificateChain: null,
+        expiry: trusted.expiry
+      },
+      revokedBy
+    );
+    // when and by whom, as a revocation of the store
+    this.certificateRepository.revoke(entry.id, reason?.trim() || null, revokedBy);
+    this.logger.warn(
+      `Certification authority "${authority.subject}" (${authority.fingerprint}) of ${origin === 'nodejs' ? 'Node.js' : 'the operating system'} ` +
+        `revoked by ${revokedBy}: the servers it issued are refused`
+    );
+    if (this.revocationListener) {
+      await this.revocationListener([], true, this.findById(entry.id));
+    }
+  }
+
+  /**
+   * Refuses to revoke a certification authority through which the registration reached OIAnalytics at its last connection:
+   * OIBus would be cut from OIAnalytics, which could then not reinstate it
+   */
+  private assertNotCuttingRegistration(fingerprint: string, keyFingerprint: string | null): void {
+    const registrationHost = this.getRegistrationHost();
+    if (registrationHost && findServersReachedThrough(fingerprint, keyFingerprint).includes(registrationHost)) {
+      throw new OIBusValidationError(
+        `The registration reached OIAnalytics (${registrationHost}) through this certification authority at its last connection: ` +
+          'revoking it would cut OIBus from OIAnalytics'
+      );
+    }
   }
 
   /** The entry of the store with this id, `null` when there is none (a connector selecting an entry deleted since) */
@@ -207,6 +334,7 @@ export default class CertificateService {
       description,
       kind: 'key-pair',
       format: 'x509',
+      origin: 'oibus',
       purposes,
       ...ACTIVE,
       publicKey: cert.public,
@@ -391,6 +519,9 @@ export default class CertificateService {
           'before revoking it'
       );
     }
+    if (certificate.format === 'x509') {
+      this.assertNotCuttingRegistration(fingerprintOf(certificate), certificationAuthorityKeyFingerprint(certificate.certificate));
+    }
     this.certificateRepository.revoke(certificate.id, reason?.trim() || null, revokedBy);
     this.logger.warn(
       `Certificate "${certificate.name}" (${certificate.id}) revoked by ${revokedBy}` +
@@ -399,12 +530,13 @@ export default class CertificateService {
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     // what uses it, and what may be connected to a server presenting it
     if (this.revocationListener) {
-      await this.revocationListener(usages, true);
+      await this.revocationListener(usages, true, this.findById(certificate.id));
     }
   }
 
   /**
-   * Reinstates a certificate revoked by mistake: it is active again, and what still selects it is restarted to use it
+   * Reinstates a certificate revoked by mistake: it is active again, and what still selects it is restarted to use it. A
+   * certification authority of Node.js or of the operating system is no longer revoked: its entry is removed from the store.
    */
   async reinstate(certificateId: string, reinstatedBy: string): Promise<void> {
     const certificate = this.findById(certificateId);
@@ -412,14 +544,18 @@ export default class CertificateService {
       throw new OIBusValidationError(`Certificate "${certificate.name}" is not revoked`);
     }
     const usages = this.certificateRepository.findUsages(certificate.id);
-    this.certificateRepository.reinstate(certificate.id, reinstatedBy);
+    if (certificate.origin === 'oibus') {
+      this.certificateRepository.reinstate(certificate.id, reinstatedBy);
+    } else {
+      this.certificateRepository.delete(certificate.id, reinstatedBy);
+    }
     this.logger.warn(
       `Certificate "${certificate.name}" (${certificate.id}), revoked on ${certificate.revokedAt} by ${certificate.revokedBy}, ` +
         `reinstated by ${reinstatedBy}`
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
-    if (usages.length > 0 && this.revocationListener) {
-      await this.revocationListener(usages, false);
+    if (this.revocationListener) {
+      await this.revocationListener(usages, false, certificate);
     }
   }
 
@@ -531,10 +667,18 @@ export default class CertificateService {
   }
 
   private createCertificate(
-    certificate: Omit<Certificate, 'id' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'>,
+    certificate: Omit<Certificate, 'id' | 'origin' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'> & {
+      origin?: CertificateOrigin;
+    },
     createdBy: string
   ): Certificate {
-    const created = this.certificateRepository.create({ ...certificate, id: generateRandomId(6), createdBy, updatedBy: createdBy });
+    const created = this.certificateRepository.create({
+      origin: 'oibus',
+      ...certificate,
+      id: generateRandomId(6),
+      createdBy,
+      updatedBy: createdBy
+    });
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     return created;
   }
@@ -661,6 +805,9 @@ const toTrustedEntry = (
 /** The fingerprint of an entry of the store, in the format of its kind */
 const fingerprintOf = fingerprintOfEntry;
 
+/** The common name of a distinguished name (most specific attribute first), the whole name without one */
+const toCommonName = (distinguishedName: string): string => /(?:^|, )CN=([^,]+)/.exec(distinguishedName)?.[1] ?? distinguishedName;
+
 export const toCertificateDTO = (
   certificate: Certificate,
   getUserInfo: GetUserInfo,
@@ -671,6 +818,7 @@ export const toCertificateDTO = (
     name: certificate.name,
     description: certificate.description,
     format: certificate.format,
+    origin: certificate.origin,
     publicKey: certificate.publicKey,
     certificate: certificate.certificate,
     certificateChain: certificate.certificateChain,

@@ -61,7 +61,7 @@ function makeRepositoryServiceMock(engineSettings: unknown, cryptoSettings: unkn
     oianalyticsMessageRepository: {},
     scanModeRepository: {},
     ipFilterRepository: {},
-    certificateRepository: {},
+    certificateRepository: { list: mock.fn(() => []) },
     userRepository: {},
     logRepository: {},
     southConnectorRepository: {},
@@ -297,6 +297,7 @@ describe('index.ts bootstrap()', () => {
       __esModule: true,
       default: class FakeCertificateService {
         setRevocationListener = mock.fn();
+        setRegistrationHost = mock.fn();
       }
     });
 

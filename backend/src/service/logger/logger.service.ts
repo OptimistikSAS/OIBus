@@ -221,13 +221,14 @@ class LoggerService {
           port: syslog.port,
           protocol: syslog.protocol,
           appName: engineSettings.general.name,
-          // whatever the protocol: every transport sets the certification authorities of the thread they share
+          // whatever the protocol: every transport sets the certification authorities of the thread they share, without the ones
+          // revoked in the store of oibus.db
           standardCertificateAuthorities,
+          configDatabasePath: this._configDatabasePath,
           // over TLS, the certificate of the syslog server is validated against the store of oibus.db, which also holds the
           // client certificate, whose private key is decrypted with the crypto settings
           ...(syslog.protocol === 'tls'
             ? {
-                configDatabasePath: this._configDatabasePath,
                 certificateValidation: syslog.certificateValidation,
                 trustedCertificateId: syslog.trustedCertificateId,
                 clientCertificateId: syslog.clientCertificateId,
