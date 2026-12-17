@@ -161,6 +161,9 @@ importers:
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
+      ssh2:
+        specifier: 1.17.0
+        version: 1.17.0
       ssh2-sftp-client:
         specifier: 13.0.1
         version: 13.0.1
@@ -210,6 +213,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      '@types/ssh2':
+        specifier: 1.15.6
+        version: 1.15.6
       '@types/yauzl':
         specifier: 3.4.0
         version: 3.4.0

@@ -66,7 +66,8 @@ RSA 主机密钥或私钥仍可使用，以 `rsa-sha2-512` 或 `rsa-sha2-256` �
 当服务器未提供某一类别中的任何算法时，连接会失败，错误信息会列出服务器提供的算法以及 OIBus 接受的算法，例如
 `No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`。请在服务器上
 启用 OIBus 接受的算法之一（OpenSSH：`sshd_config` 中的 `HostKeyAlgorithms`、`KexAlgorithms`、`Ciphers`、`MACs` 和
-`PubkeyAcceptedAlgorithms`），或为其添加 Ed25519 或 ECDSA 主机密钥：OIBus 没有接受基于 SHA-1 算法的设置。
+`PubkeyAcceptedAlgorithms`（OpenSSH 8.5 之前为 `PubkeyAcceptedKeyTypes`）），或为其添加 Ed25519 或 ECDSA 主机密钥：
+OIBus 没有接受基于 SHA-1 算法的设置。
 
 ## 文件检索设置 {#file-retrieval-settings}
 
