@@ -8,4 +8,10 @@
     [creator]="certificateCreator()"
   />
   <val-errors [controlName]="certificateAttribute().key" />
+  @if (warnedMissing()) {
+    <div class="alert alert-warning d-flex align-items-baseline gap-2 py-1 px-2 mt-1 mb-0 small missing-certificate" role="status">
+      <span class="fa-solid fa-triangle-exclamation" aria-hidden="true"></span>
+      <span [translate]="certificateAttribute().translationKey + '-missing-warning'"></span>
+    </div>
+  }
 </div>

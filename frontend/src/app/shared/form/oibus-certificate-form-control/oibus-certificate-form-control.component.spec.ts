@@ -207,4 +207,59 @@ describe('OibusCertificateFormControlComponent', () => {
       expect(control.value).toBe('created');
     });
   });
+
+  describe('with a certificate the form warns about when none is selected', () => {
+    beforeEach(async () => {
+      tester = await renderOIBusFormControl(
+        OibusCertificateFormControlComponent,
+        {
+          certificateAttribute: {
+            ...certificateAttribute,
+            translationKey: 'configuration.oibus.manifest.south.opcua.certificate-id',
+            warnedWhenEmpty: true
+          },
+          certificates
+        },
+        'fieldName',
+        control
+      );
+    });
+
+    test('should warn while no certificate is selected', async () => {
+      const warning = tester.root.getByRole('status');
+      await expect
+        .element(warning)
+        .toHaveTextContent(
+          'No certificate selected: OIBus presents one generated at each of its starts, and the server refuses it after each ' +
+            'restart until it trusts the new one. Select or create a certificate, and have the server trust it.'
+        );
+
+      await chooseSelectOrCreateEntry(tester.root.getByLabelText('OIBus client certificate'), 'Certificate 2');
+      await expect.element(warning).not.toBeInTheDocument();
+
+      // patched from outside, like the settings loaded in the form
+      control.setValue(null);
+      await expect.element(warning).toBeInTheDocument();
+    });
+
+    test('should not warn while the control is disabled, as its value is not used', async () => {
+      // disabled by its enabling condition: the security mode None
+      control.disable();
+      await expect.element(tester.root.getByRole('status')).not.toBeInTheDocument();
+
+      control.enable();
+      await expect.element(tester.root.getByRole('status')).toBeInTheDocument();
+    });
+  });
+
+  test('should not warn about no certificate selected when the attribute does not', async () => {
+    tester = await renderOIBusFormControl(
+      OibusCertificateFormControlComponent,
+      { certificateAttribute, certificates },
+      'fieldName',
+      control
+    );
+    await expect.element(tester.root.getByLabelText('Field name')).toBeInTheDocument();
+    await expect.element(tester.root.getByRole('status')).not.toBeInTheDocument();
+  });
 });

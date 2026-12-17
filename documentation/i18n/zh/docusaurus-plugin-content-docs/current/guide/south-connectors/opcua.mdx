@@ -102,7 +102,7 @@ OIBus 会将其视为已丢失并重新连接。**读取超时**不用于订阅�
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | **安全模式**           | 连接的安全模式，新连接器为 `Sign and encrypt`。                                                                                                                           | `None`、`Sign`、`Sign and encrypt`                  |
 | **安全策略**           | 连接的安全策略，新连接器为 `Basic256-SHA256`。完整列表见下方说明。                                                                                                        | `None`、`Basic256-SHA256`、`AES128-SHA256-RSA-OAEP` |
-| **证书**               | OIBus 向服务器出示的证书，从证书存储中选择。当**安全模式**为 `Sign` 或 `Sign and encrypt` 时必填。参见[通信证书](#communication-certificate)。                            | `OIBus OPC UA`                                      |
+| **证书**               | OIBus 向服务器出示的证书，从证书存储中选择。当**安全模式**为 `Sign` 或 `Sign and encrypt` 时应选择。参见[通信证书](#communication-certificate)。                          | `OIBus OPC UA`                                      |
 | **受信任的服务器证书** | OIBus 用来验证服务器证书的存储中的证书：证书颁发机构，或服务器本身的证书。仅在**安全模式**为 `Sign` 或 `Sign and encrypt` 时使用。参见[服务器证书](#server-certificate)。 | `OPC UA server`                                     |
 
 除非服务器不支持，否则请保留 `Sign and encrypt` 和较新的策略。
@@ -239,10 +239,18 @@ The connection may have been rejected by the server
 要授权该证书，请从证书存储中[下载证书](../engine/certificates.md#downloading-a-certificate)，并将其导入服务器的
 可信证书存储中。在存储中重新生成证书会替换它：服务器随后必须信任新证书。
 
-在这些模式下，**证书**设置为必填：在其中选择**创建新证书……**，即可在不离开连接器的情况下生成证书。证书存储生成的证书适用于
+在这些模式下，请在**证书**设置中选择证书：在其中选择**创建新证书……**，即可在不离开连接器的情况下生成证书。证书存储生成的证书适用于
 OPC UA：RSA 密钥、OPC UA 应用程序的密钥用法，以及 OIBus 向服务器声明的应用程序 URI `urn:<主机名>:OIBus`。
 
-当**安全模式**为 `None` 时，服务器不会检查 OIBus 的证书：若未选择证书，OIBus 会出示其启动时在内存中生成的证书。
+若未选择证书，OIBus 会出示其启动时在内存中生成的证书。当**安全模式**为 `None` 时，服务器不会检查该证书。
+
+:::warning 未选择证书
+
+在安全模式 `Sign` 和 `Sign and encrypt` 下，服务器根据证书信任 OIBus。未选择证书时 OIBus 生成的证书在每次启动 OIBus 时都会
+改变：每次重启后，服务器都会拒绝 OIBus，直到它信任新证书为止。该设置不是必填项，以便接受导入时不含私钥的配置，但只要未选择证书，
+OIBus 就会发出警告：在表单中该设置下方、连接器连接时的日志中，以及主页上（参见[安全警告](../advanced/oibus-security.md#security-warnings)）。
+
+:::
 
 ![Prosys 证书示例](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 

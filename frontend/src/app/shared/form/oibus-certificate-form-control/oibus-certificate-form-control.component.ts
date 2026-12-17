@@ -30,6 +30,8 @@ export class OibusCertificateFormControlComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   /** The id of the certificate the control holds */
   private readonly selectedId = signal<string | null>(null);
+  /** Whether the control is enabled: a disabled control is not used, and the form does not warn about it */
+  private readonly enabled = signal(false);
 
   readonly certificateAttribute = input.required<OIBusCertificateAttribute>();
   readonly certificates = input.required<Array<CertificateDTO>>();
@@ -63,14 +65,21 @@ export class OibusCertificateFormControlComponent implements OnInit {
    * another certificate (the OPC UA certificate and the certificate authenticating the user are both `certificateId`)
    */
   readonly inputId = computed(() => [...(this.controlContainer.path ?? []).slice(1), this.certificateAttribute().key].join('-'));
+  /** Whether to warn that no certificate is selected: the attribute warns about it, and the control is enabled */
+  readonly warnedMissing = computed(() => !!this.certificateAttribute().warnedWhenEmpty && this.enabled() && !this.selectedId());
 
   ngOnInit(): void {
     const control = this.controlContainer.control?.get(this.certificateAttribute().key);
     if (!control) {
       return;
     }
-    this.selectedId.set(control.value);
-    control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => this.selectedId.set(value));
+    const update = () => {
+      this.selectedId.set(control.value);
+      this.enabled.set(control.enabled);
+    };
+    update();
+    // the value, and whether the control is enabled, also change from outside (loading the settings, enabling conditions)
+    control.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
   }
 
   /** Whether the attribute can select the certificate: of its purpose and format, not revoked, of a key type it accepts */

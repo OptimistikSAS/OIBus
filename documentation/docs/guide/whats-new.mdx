@@ -116,10 +116,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   present a certificate of the certificate store, its private key encrypted, instead of reading the certificate and its
   key from files on disk: it is revoked like any certificate of the store, and its usages list the connectors.
 - A new [**OPC UA connector**](./south-connectors/opcua.mdx#security-settings) uses the security mode Sign and encrypt
-  with the policy Basic256-SHA256, instead of None. With the security modes Sign and Sign and encrypt, the certificate
-  OIBus presents to the server is required: the one OIBus generated in memory changed at each start, and the server no
-  longer trusted it. Its select creates a certificate of the store in place. OIBus warns about an OPC UA connector using the security mode None or
-  a deprecated policy (Basic256, Basic128-RSA15) in its form, in its logs, and on the home page (see
+  with the policy Basic256-SHA256, instead of None. With the security modes Sign and Sign and encrypt, select the
+  certificate OIBus presents to the server: the one OIBus generates in memory without it changes at each start, and the
+  server no longer trusts it. Its select creates a certificate of the store in place. OIBus warns about an OPC UA connector using the security mode None,
+  a deprecated policy (Basic256, Basic128-RSA15), or Sign modes without certificate, in its form, in its logs, and on the home page (see
   [**Security Warnings**](./advanced/oibus-security.md#security-warnings)): the existing connectors keep their settings.
 - The OPC UA and SFTP connectors only connect to a server presenting the
   [**identity they trust**](./advanced/oibus-security.md#server-identity): a certificate (a certification authority or

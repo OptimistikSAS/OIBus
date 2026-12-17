@@ -115,9 +115,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   les connecteurs.
 - Un nouveau [**connecteur OPC UA**](./south-connectors/opcua.mdx#security-settings) utilise le mode de sécurité Signer
   et chiffrer avec la politique Basic256-SHA256, au lieu d'Aucun. Avec les modes de sécurité Signer et Signer et
-  chiffrer, le certificat qu'OIBus présente au serveur est requis : celui qu'OIBus générait en mémoire changeait à chaque
-  démarrage, et le serveur ne lui faisait plus confiance. Sa liste crée sur place un certificat du magasin. OIBus avertit lorsqu'un connecteur OPC UA utilise le
-  mode de sécurité Aucun ou une politique obsolète (Basic256, Basic128-RSA15) dans son formulaire, dans ses journaux, et
+  chiffrer, sélectionnez le certificat qu'OIBus présente au serveur : celui qu'OIBus génère en mémoire sans lui change à
+  chaque démarrage, et le serveur ne lui fait plus confiance. Sa liste crée sur place un certificat du magasin. OIBus avertit lorsqu'un connecteur OPC UA utilise le
+  mode de sécurité Aucun, une politique obsolète (Basic256, Basic128-RSA15), ou les modes Signer sans certificat, dans son formulaire, dans ses journaux, et
   sur la page d'accueil (voir [**Avertissements de sécurité**](./advanced/oibus-security.md#security-warnings)) : les
   connecteurs existants gardent leurs paramètres.
 - Les connecteurs OPC UA et SFTP ne se connectent qu'à un serveur présentant
