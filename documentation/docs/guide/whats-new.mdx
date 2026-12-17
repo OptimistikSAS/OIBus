@@ -367,7 +367,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Check the TLS clients of OIBus**: the web server and the proxy server only accept TLS 1.2 and TLS 1.3, with
   cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
   longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
-  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it.
+  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it. See the
+  [TLS Inventory](./advanced/tls-inventory.md#servers).
 - **Switch your FTP connectors to FTPS**: the FTP connectors keep plain FTP on upgrade, their username, password and
   files crossing the network in clear. Select [explicit or implicit FTPS](./south-connectors/ftp.mdx#encryption) in
   those whose server offers it.

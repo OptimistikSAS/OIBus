@@ -271,6 +271,8 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 2. 如果改为在**反向代理**（nginx、Apache、Caddy）中终止 TLS，请将其请求转发到 OIBus，并防止从主机外部直接访问 2223 端口。
 3. 对于外部访问，优先使用 **VPN**，而不是将 OIBus 或反向代理暴露到公共互联网。
 
+[TLS 清单](./tls-inventory.md)列出 OIBus 接受或发起的每一个连接，以及每个连接的 TLS 版本、密码套件和证书验证方式。
+
 ## 安全警告 {#security-warnings}
 
 只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 或其某个连接器在没有 TLS 的情况下
@@ -402,3 +404,8 @@ OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
   并且只接受来自通过 `https://` 主机访问、且其证书经过验证（标准验证或基于受信任证书验证）的 OIAnalytics 的更新。
   否则它会拒绝更新，命令失败，日志中会说明原因。可以使用 `gh attestation verify <archive> --repo OptimistikSAS/OIBus`
   自行验证归档。参见[版本升级流程](../installation/oianalytics.mdx#version-upgrade-process)。
+
+## 报告漏洞 {#reporting-a-vulnerability}
+
+请私下报告漏洞，切勿在公开的 GitHub issue 中报告。有关如何报告、后续流程以及如何获知安全修复，请参见
+[漏洞报告与安全更新](./vulnerability-disclosure.md)。
