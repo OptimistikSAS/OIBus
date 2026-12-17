@@ -4805,9 +4805,9 @@ describe('Entity migration v4.0.0: addDatabaseConnectionSettings', () => {
       connectionSettings: { host: 'h', port: 1433, domain: null, idleTimeout: 30_000 },
       maxParallelRun: 1
     });
-    // No connection pool for InfluxDB
+    // No connection pool for InfluxDB, the standard validation of the certificate of an https:// server
     assert.deepStrictEqual(await settingsOf('south_connectors', 'settings', 'influxdb'), {
-      connectionSettings: { version: '3', url: 'u' },
+      connectionSettings: { version: '3', url: 'u', certificateValidation: 'standard', trustedCertificateId: null },
       maxParallelRun: 1
     });
     assert.deepStrictEqual(await settingsOf('south_connectors', 'settings', 'odbc'), { remoteAgent: true, maxParallelRun: 1 });

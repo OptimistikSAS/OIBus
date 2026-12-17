@@ -142,6 +142,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   valide le certificat de son serveur avec la validation standard, ou avec un certificat approuvé du magasin de
   certificats, au lieu de l'option **Faire confiance au certificat du serveur**. **Aucune validation (non sécurisé)**
   accepte tout certificat.
+- Le [**connecteur InfluxDB**](./south-connectors/influxdb.mdx#common) valide aussi le certificat d'un serveur
+  `https://` avec un certificat approuvé du magasin de certificats, comme celui d'une autorité de certification interne.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le

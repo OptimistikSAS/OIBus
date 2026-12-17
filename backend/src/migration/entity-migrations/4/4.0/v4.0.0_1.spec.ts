@@ -497,6 +497,72 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
+  describe('InfluxDB certificate validation', () => {
+    const settingsOf = async (table: string, id: string, column = 'settings') =>
+      JSON.parse((await db(table).where('id', id).first())[column]);
+    const influxDBSouth = (id: string, connectionSettings: Record<string, unknown>) => ({
+      id,
+      name: id,
+      type: 'influxdb',
+      description: '',
+      enabled: 1,
+      settings: JSON.stringify({ connectionSettings, maxParallelRun: 1 }),
+      ...AUDIT
+    });
+
+    beforeEach(async () => {
+      await db('south_connectors').insert([
+        influxDBSouth('south-influxdb', { version: '2', url: 'https://influxdb:8086' }),
+        influxDBSouth('south-influxdb-converted', {
+          version: '1',
+          protocol: 'https',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'c1'
+        })
+      ]);
+      await db('history_queries').insert({
+        id: 'history-influxdb',
+        name: 'history',
+        description: '',
+        status: 'PENDING',
+        start_time: '2026-01-01T00:00:00.000Z',
+        end_time: '2026-01-02T00:00:00.000Z',
+        south_type: 'influxdb',
+        north_type: 'console',
+        south_settings: JSON.stringify({ connectionSettings: { version: '3', url: 'https://influxdb:8181' }, maxParallelRun: 1 }),
+        north_settings: '{}',
+        caching_trigger_schedule: 'sm-item',
+        caching_trigger_number_of_elements: 1000,
+        caching_trigger_number_of_files: 1,
+        caching_throttling_cache_max_size: 0,
+        caching_throttling_max_number_of_elements: 10000,
+        caching_error_retry_interval: 1000,
+        caching_error_retry_count: 3,
+        caching_archive_enabled: 0,
+        caching_archive_retention_duration: 72,
+        ...AUDIT
+      });
+    });
+
+    it('keeps the standard validation of the InfluxDB connectors and history queries, leaving the converted ones', async () => {
+      await up(db);
+
+      const standard = { certificateValidation: 'standard', trustedCertificateId: null };
+      assert.deepEqual(await settingsOf('south_connectors', 'south-influxdb'), {
+        connectionSettings: { version: '2', url: 'https://influxdb:8086', ...standard },
+        maxParallelRun: 1
+      });
+      assert.deepEqual(await settingsOf('history_queries', 'history-influxdb', 'south_settings'), {
+        connectionSettings: { version: '3', url: 'https://influxdb:8181', ...standard },
+        maxParallelRun: 1
+      });
+      assert.deepEqual(await settingsOf('south_connectors', 'south-influxdb-converted'), {
+        connectionSettings: { version: '1', protocol: 'https', certificateValidation: 'trusted', trustedCertificateId: 'c1' },
+        maxParallelRun: 1
+      });
+    });
+  });
+
   describe('API tokens', () => {
     const token = (id: string, name: string) => ({
       id,

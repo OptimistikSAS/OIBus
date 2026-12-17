@@ -1252,6 +1252,11 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["1"]},{"dataType":"enum","enums":["2"]},{"dataType":"enum","enums":["3"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SouthInfluxDBSettingsConnectionSettingsCertificateValidation": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["standard"]},{"dataType":"enum","enums":["trusted"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "SouthInfluxDBSettingsConnectionSettingsProtocol": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["http"]},{"dataType":"enum","enums":["https"]}],"validators":{}},
@@ -1261,6 +1266,8 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "version": {"ref":"SouthInfluxDBSettingsConnectionSettingsVersion","required":true},
+            "certificateValidation": {"ref":"SouthInfluxDBSettingsConnectionSettingsCertificateValidation","required":true},
+            "trustedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},
             "host": {"dataType":"string"},
             "port": {"dataType":"double"},
             "protocol": {"ref":"SouthInfluxDBSettingsConnectionSettingsProtocol"},

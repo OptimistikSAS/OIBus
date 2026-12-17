@@ -1581,7 +1581,15 @@ describe('OIBus Service', () => {
           test: { testMethod: 'GET', testEndpoint: '/', testSuccessCode: 200 }
         };
         const influxDB: SouthInfluxDBSettings = {
-          connectionSettings: { version: '1', protocol: 'http', host: 'influx', port: 8086, username: 'user', password: '' },
+          connectionSettings: {
+            version: '1',
+            certificateValidation: 'standard',
+            protocol: 'http',
+            host: 'influx',
+            port: 8086,
+            username: 'user',
+            password: ''
+          },
           maxParallelRun: 1
         };
         southService.list.mock.mockImplementation(() => [

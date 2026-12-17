@@ -100,30 +100,32 @@ describe('Clear text utils', () => {
 
     it('should tell the InfluxDB connectors with credentials over HTTP', () => {
       const v1: SouthInfluxDBSettings = {
-        connectionSettings: { version: '1', host: 'influx', port: 8086, username: 'user', password: '' },
+        connectionSettings: { version: '1', certificateValidation: 'standard', host: 'influx', port: 8086, username: 'user', password: '' },
         maxParallelRun: 1
       };
       const v2: SouthInfluxDBSettings = {
-        connectionSettings: { version: '2', url: 'http://influx:8086', token: 'encrypted', organisation: 'org', bucket: 'bucket' },
+        connectionSettings: {
+          version: '2',
+          certificateValidation: 'standard',
+          url: 'http://influx:8086',
+          token: 'encrypted',
+          organisation: 'org',
+          bucket: 'bucket'
+        },
         maxParallelRun: 1
       };
+      const influxDB = (connectionSettings: SouthInfluxDBSettings['connectionSettings']): SouthInfluxDBSettings => ({
+        connectionSettings,
+        maxParallelRun: 1
+      });
       // version 1 without protocol: http, its default
       assert.strictEqual(southSendsCredentialsInClear('influxdb', v1), true);
-      assert.strictEqual(
-        southSendsCredentialsInClear('influxdb', { ...v1, connectionSettings: { ...v1.connectionSettings, protocol: 'https' } }),
-        false
-      );
-      assert.strictEqual(
-        southSendsCredentialsInClear('influxdb', { ...v1, connectionSettings: { ...v1.connectionSettings, username: '' } }),
-        false
-      );
+      assert.strictEqual(southSendsCredentialsInClear('influxdb', influxDB({ ...v1.connectionSettings, protocol: 'https' })), false);
+      assert.strictEqual(southSendsCredentialsInClear('influxdb', influxDB({ ...v1.connectionSettings, username: '' })), false);
       assert.strictEqual(southSendsCredentialsInClear('influxdb', v2), true);
+      assert.strictEqual(southSendsCredentialsInClear('influxdb', influxDB({ ...v2.connectionSettings, version: '3' })), true);
       assert.strictEqual(
-        southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, version: '3' } }),
-        true
-      );
-      assert.strictEqual(
-        southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, url: 'https://influx:8086' } }),
+        southSendsCredentialsInClear('influxdb', influxDB({ ...v2.connectionSettings, url: 'https://influx:8086' })),
         false
       );
       assert.strictEqual(

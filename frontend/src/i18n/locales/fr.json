@@ -863,6 +863,12 @@
                 "3": "v3 (InfluxDB 3.x – SQL)",
                 "title": "Version"
               },
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
               "host": "Hôte",
               "port": "Port",
               "protocol": {
