@@ -7,20 +7,19 @@ export interface IOdbc {
 
 let odbc: IOdbc | null = null;
 
-export function importOdbc(): IOdbc | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('odbc') as IOdbc | null) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export function loadOdbc(): IOdbc | null {
+/**
+ * Load the odbc native module, once. Throw with the reason of the failure (missing DLL, module built for another
+ * platform…) when it cannot be loaded: a failed load is tried again at the next call.
+ */
+export function loadOdbc(): IOdbc {
   if (odbc) {
     return odbc;
   }
-
-  odbc = importOdbc();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    odbc = require('odbc') as IOdbc;
+  } catch (error: unknown) {
+    throw new Error(`ODBC library not available: ${(error as Error).message}`, { cause: error });
+  }
   return odbc;
 }
