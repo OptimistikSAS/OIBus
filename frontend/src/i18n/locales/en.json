@@ -1679,7 +1679,7 @@
             "client-id": "Client ID",
             "client-secret": "Client secret",
             "certificate-validation": {
-              "title": "Storage certificate validation",
+              "title": "Storage certificate validation (https)",
               "standard": "Standard",
               "trusted": "Trusted certificate"
             },
