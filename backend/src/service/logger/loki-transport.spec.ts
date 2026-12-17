@@ -21,7 +21,10 @@ let mockSelectCertificate: ReturnType<typeof mock.fn>;
 let mockSelectRevoked: ReturnType<typeof mock.fn>;
 let mockPinoLoki: ReturnType<typeof mock.fn>;
 let mockUndiciFetch: ReturnType<typeof mock.fn>;
-let agents: Array<{ options: { connect: TlsTrust & { maxCachedSessions?: number } }; close: ReturnType<typeof mock.fn> }>;
+let agents: Array<{
+  options: { connect: TlsTrust & { maxCachedSessions?: number }; keepAliveTimeout?: number; keepAliveMaxTimeout?: number };
+  close: ReturnType<typeof mock.fn>;
+}>;
 let transport: EventEmitter;
 let globalFetch: typeof fetch;
 let mockGlobalFetch: ReturnType<typeof mock.fn>;
@@ -117,6 +120,9 @@ describe('Loki transport', () => {
     ]);
     // no TLS session resumed, the certificates revoked in the store refused
     assert.strictEqual(agents[0].options.connect.maxCachedSessions, 0);
+    // no connection kept from one push to the next, which would skip the check of the revocations
+    assert.strictEqual(agents[0].options.keepAliveTimeout, 1000);
+    assert.strictEqual(agents[0].options.keepAliveMaxTimeout, 1000);
     assert.strictEqual(agents[0].options.connect.ca, undefined);
     assert.ok(agents[0].options.connect.checkServerIdentity);
 
@@ -130,6 +136,45 @@ describe('Loki transport', () => {
     assert.deepStrictEqual(await fetch('https://elsewhere/api'), { ok: true, global: true });
     assert.strictEqual(mockGlobalFetch.mock.calls.length, 1);
     assert.strictEqual(mockUndiciFetch.mock.calls.length, 1);
+  });
+
+  it('should leave an address which is not a URL to pino-loki, the other log transports going on', () => {
+    const result = createTransport(options({ host: '192.168.1.10:3100' }));
+
+    assert.strictEqual(result, transport);
+    assert.strictEqual((mockPinoLoki.mock.calls[0].arguments[0] as { host: string }).host, '192.168.1.10:3100');
+    assert.strictEqual(mockDatabase.mock.calls.length, 0);
+    assert.strictEqual(globalThis.fetch, mockGlobalFetch);
+  });
+
+  it('should refuse every certificate when the store cannot be opened', () => {
+    const consoleError = mock.method(console, 'error', () => undefined);
+    mockDatabase.mock.mockImplementation(() => {
+      throw new Error('unable to open database file');
+    });
+
+    const result = createTransport(options());
+
+    assert.strictEqual(result, transport);
+    assert.deepStrictEqual(agents[0].options.connect.ca, []);
+    assert.strictEqual(
+      consoleError.mock.calls[0].arguments[0],
+      'The certificate of the Loki server https://loki:3100 cannot be validated, no log is sent: unable to open database file'
+    );
+    transport.emit('close');
+    assert.strictEqual(agents[0].close.mock.calls.length, 1);
+  });
+
+  it('should send a request given as a Request with its method, headers and body', async () => {
+    createTransport(options());
+
+    await fetch(new Request('https://loki:3100/loki/api/v1/push', { method: 'POST', headers: { 'x-scope': 'a' }, body: '{}' }));
+
+    const [url, init] = mockUndiciFetch.mock.calls[0].arguments as [URL, { method: string; headers: Headers; body: unknown }];
+    assert.deepStrictEqual(url, new URL('https://loki:3100/loki/api/v1/push'));
+    assert.strictEqual(init.method, 'POST');
+    assert.strictEqual(init.headers.get('x-scope'), 'a');
+    assert.ok(init.body);
   });
 
   it('should validate the certificate of the Loki server against the trusted certificate of the store', () => {
