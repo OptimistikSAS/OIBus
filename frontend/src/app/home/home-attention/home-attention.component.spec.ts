@@ -312,6 +312,33 @@ describe('HomeAttentionComponent', () => {
     });
   });
 
+  test('should list the OPC UA connectors in a Sign mode without certificate, linking to the doc to select one', async () => {
+    engineService.getSecurityWarnings.mockReturnValue(
+      of([
+        {
+          warning: 'opcua-certificate-missing',
+          certificateId: null,
+          certificateName: null,
+          connector: { type: 'north', id: 'northId', name: 'Setpoints', side: null },
+          ignored: false
+        }
+      ])
+    );
+    const tester = new HomeAttentionComponentTester();
+
+    await expect
+      .element(tester.securityWarnings)
+      .toHaveTextContent(
+        'North Setpoints: uses the OPC UA security mode Sign or Sign and encrypt without a certificate selected, so it presents ' +
+          'one generated at each start of OIBus: the server refuses OIBus after each restart until it trusts the new one. Select ' +
+          'a certificate of the certificate store in its Certificate setting, and have the server trust it. How to select itIgnore'
+      );
+    await expect.element(tester.securityWarnings.getByRole('link', { name: 'North Setpoints' })).toHaveAttribute('href', '/north/northId');
+    await expect
+      .element(tester.securityWarnings.getByRole('link', { name: 'How to select it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/south-connectors/opcua#communication-certificate');
+  });
+
   test('should list the connectors sending their credentials without TLS', async () => {
     engineService.getSecurityWarnings.mockReturnValue(
       of([

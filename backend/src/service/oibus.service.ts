@@ -873,8 +873,8 @@ export default class OIBusService {
   /**
    * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
    * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
-   * security mode None or a deprecated security policy, a connector sending its credentials without TLS, an MQTT connector
-   * authenticating with a certificate it does not select. Only the settings
+   * security mode None, a deprecated security policy or no certificate to present, a connector sending its credentials
+   * without TLS, an MQTT connector authenticating with a certificate it does not select. Only the settings
    * of the types checked are read, not the items, and a connector deleted meanwhile has no warning.
    */
   private toConnectorSecurityWarnings(): Array<Omit<SecurityWarningDTO, 'ignored'>> {

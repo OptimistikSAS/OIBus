@@ -427,6 +427,15 @@ export interface OIBusCertificateAttribute extends BaseOIBusDisplayableAttribute
    * @example ["rsa"]
    */
   keyTypes?: Array<'rsa' | 'ec'>;
+
+  /**
+   * Whether the form warns while the attribute is enabled and selects no certificate, when it is not required but should
+   * be selected (OPC UA presents a certificate generated at each start of OIBus instead, which the server no longer trusts
+   * after a restart): the warning is the translation `<translationKey>-missing-warning`. Absent when the form does not warn.
+   *
+   * @example true
+   */
+  warnedWhenEmpty?: boolean;
 }
 
 /**

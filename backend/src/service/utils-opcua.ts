@@ -91,15 +91,24 @@ const DEPRECATED_SECURITY_POLICIES: ReadonlyArray<string> = ['basic256', 'basic1
 
 /**
  * The security warnings of the settings of an OPC UA connector: the security mode None (no signature, no encryption, the
- * server not authenticated), or a deprecated security policy. The policy is not used with the security mode None.
+ * server not authenticated), or else a deprecated security policy, and no certificate selected for OIBus to present: the
+ * one generated in memory instead changes at each start of OIBus, and the server, which trusts a client by its
+ * certificate, refuses OIBus after each restart. The policy and the certificate are not used with the security mode None.
  */
 export const getOPCUASecurityWarnings = (
-  settings: Pick<SouthOPCUASettings | NorthOPCUASettings, 'securityMode' | 'securityPolicy'>
-): Array<Extract<SecurityWarning, 'opcua-security-none' | 'opcua-deprecated-policy'>> => {
+  settings: Pick<SouthOPCUASettings | NorthOPCUASettings, 'securityMode' | 'securityPolicy' | 'certificateId'>
+): Array<Extract<SecurityWarning, 'opcua-security-none' | 'opcua-deprecated-policy' | 'opcua-certificate-missing'>> => {
   if (settings.securityMode === 'none') {
     return ['opcua-security-none'];
   }
-  return settings.securityPolicy && DEPRECATED_SECURITY_POLICIES.includes(settings.securityPolicy) ? ['opcua-deprecated-policy'] : [];
+  const warnings: Array<Extract<SecurityWarning, 'opcua-deprecated-policy' | 'opcua-certificate-missing'>> = [];
+  if (settings.securityPolicy && DEPRECATED_SECURITY_POLICIES.includes(settings.securityPolicy)) {
+    warnings.push('opcua-deprecated-policy');
+  }
+  if (!settings.certificateId) {
+    warnings.push('opcua-certificate-missing');
+  }
+  return warnings;
 };
 
 /** Logs the security warnings of the settings of an OPC UA connector (see `getOPCUASecurityWarnings`), once connected */
@@ -116,6 +125,13 @@ export const logOPCUASecurityWarnings = (settings: SouthOPCUASettings | NorthOPC
         logger.warn(
           `Connected with the deprecated security policy "${toOPCUASecurityPolicy(settings.securityPolicy)}" (SHA-1): select ` +
             'Basic256Sha256, Aes128_Sha256_RsaOaep or Aes256_Sha256_RsaPss if the server supports it'
+        );
+        break;
+      case 'opcua-certificate-missing':
+        logger.warn(
+          'Connected with a certificate generated at the start of OIBus, as the connector selects none: it changes at each ' +
+            'restart, and the server refuses OIBus until it trusts the new one. Select a certificate of the certificate ' +
+            'store in the Certificate setting, and have the server trust it'
         );
         break;
     }
