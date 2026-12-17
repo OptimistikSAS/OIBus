@@ -388,7 +388,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Check the TLS clients of OIBus**: the web server and the proxy server only accept TLS 1.2 and TLS 1.3, with
   cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
   longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
-  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it.
+  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it. See the
+  [TLS Inventory](./advanced/tls-inventory.md#servers).
 - **Check the SSH algorithms of your SFTP servers**: the SFTP connectors and history queries refuse the
   [SSH algorithms](./south-connectors/sftp.mdx#ssh-algorithms) based on SHA-1. A server offering only the `ssh-rsa` host
   key signature, `hmac-sha1` or a `diffie-hellman-*-sha1` key exchange (OpenSSH older than 7.2, some embedded or legacy
