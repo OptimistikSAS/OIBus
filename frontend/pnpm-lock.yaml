@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  odbc>node-addon-api: 4.3.0
+
 importers:
 
   .:
