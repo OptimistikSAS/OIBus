@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
+import https from 'node:https';
 
-import { Agent, ProxyAgent, request } from 'undici';
+import { Agent, getGlobalDispatcher, ProxyAgent, request, setGlobalDispatcher } from 'undici';
 
 import { version } from '../../package.json';
 import { BoundedCache } from './bounded-cache';
@@ -16,6 +17,20 @@ const tlsTrustAgentCache = new BoundedCache<string, Agent>(MAX_CACHED_PROXY_AGEN
 export function clearProxyAgentCache(): void {
   proxyAgentCache.clear();
   tlsTrustAgentCache.clear();
+}
+
+/**
+ * Replaces the default agents of undici (the requests without TLS options: the standard validation) and of `node:https` (the
+ * forward proxy), closing the connections they keep open and dropping their TLS sessions, after a change of the certification
+ * authorities the standard validation trusts: the next requests validate the certificate of their server with the new ones
+ */
+export function resetDefaultAgents(): void {
+  const dispatcher = getGlobalDispatcher();
+  setGlobalDispatcher(new Agent());
+  dispatcher.destroy().catch(() => undefined);
+  const agent = https.globalAgent;
+  https.globalAgent = new https.Agent(agent.options);
+  agent.destroy();
 }
 
 export type ReqURL = Parameters<typeof request>['0'];

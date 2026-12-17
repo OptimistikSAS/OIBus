@@ -165,7 +165,7 @@ const fireCron = () => mocks.cron.CronJob.mock.calls[0].arguments[1]();
 
 before(() => {
   mockModule(nodeRequire, 'cron', mocks.cron);
-  mockModule(nodeRequire, '../service/http-request.utils', { clearProxyAgentCache: mock.fn() });
+  mockModule(nodeRequire, '../service/http-request.utils', { clearProxyAgentCache: mock.fn(), resetDefaultAgents: mock.fn() });
   mockModule(nodeRequire, '../service/metrics/north-connector-metrics.service', {
     __esModule: true,
     default: function () {
@@ -929,18 +929,23 @@ describe('DataStreamEngine', () => {
       mockedSouth1.connectorConfiguration = { ...mockedSouth1.connectorConfiguration, type: 'mqtt', enabled: true };
       mockedSouth2.connectorConfiguration = { ...mockedSouth2.connectorConfiguration, type: 'folder-scanner', enabled: true };
       mockedNorth1.connectorConfiguration = { ...mockedNorth1.connectorConfiguration, type: 'rest', enabled: true };
-      mockedNorth2.connectorConfiguration = { ...mockedNorth2.connectorConfiguration, type: 'console', enabled: true };
+      // validates its server with the standard validation only, its SDK keeping its own connections
+      mockedNorth2.connectorConfiguration = { ...mockedNorth2.connectorConfiguration, type: 'aws-s3', enabled: true };
       historyQueryRepository.findHistoryById.mock.mockImplementation(id => ({
         ...testData.historyQueries.list.find(history => history.id === id)!,
         status: 'PENDING'
       }));
-      const clearProxyAgentCache = (nodeRequire('../service/http-request.utils') as { clearProxyAgentCache: Mock<() => void> })
-        .clearProxyAgentCache;
-      clearProxyAgentCache.mock.resetCalls();
+      const httpRequestUtils = nodeRequire('../service/http-request.utils') as {
+        clearProxyAgentCache: Mock<() => void>;
+        resetDefaultAgents: Mock<() => void>;
+      };
+      httpRequestUtils.clearProxyAgentCache.mock.resetCalls();
+      httpRequestUtils.resetDefaultAgents.mock.resetCalls();
 
       await engine.restartServerIdentityCheckers();
 
-      assert.strictEqual(clearProxyAgentCache.mock.callCount(), 1);
+      assert.strictEqual(httpRequestUtils.clearProxyAgentCache.mock.callCount(), 1);
+      assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 1);
       assert.deepStrictEqual(
         reloadSouth.mock.calls.map(call => call.arguments[0]?.id),
         [testData.south.list[0].id]
@@ -948,7 +953,7 @@ describe('DataStreamEngine', () => {
       // the failure of a connector is logged, the others restart
       assert.deepStrictEqual(
         reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
-        [testData.north.list[0].id]
+        [testData.north.list[0].id, testData.north.list[1].id]
       );
       assert.ok(loggedError('after the change of the certification authorities of the standard validation: restart failed'));
     });

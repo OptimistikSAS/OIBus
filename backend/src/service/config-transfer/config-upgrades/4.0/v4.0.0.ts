@@ -2428,7 +2428,7 @@ export const upgrade: ConfigUpgrade = {
     'replace the IP filters by the allowed addresses (IP addresses and CIDR ranges) of the web server, content endpoints and proxy ' +
     'server, each one allowing the former filters; ' +
     'give the error and archive folders of the North connectors and history queries their own maximum size; ' +
-    'add the description of the engine, and the certification authorities of its standard certificate validation (the ones of Node.js); ' +
+    'add the description of the engine; ' +
     'validate the certificate of an https:// Loki server the logs are exported to with the standard validation; ' +
     'keep the protocol of the export of the logs to syslog, with the standard validation and no client certificate for TLS; ' +
     'remove the paths of the user certificate of the OPC UA connectors, which select it in the certificate store, as their ' +
@@ -2491,12 +2491,7 @@ export const upgrade: ConfigUpgrade = {
         maxConcurrentCustomTransformers: 3,
         customTransformerMemory: 256
       });
-      if (engineSettings.general) {
-        setMissing(engineSettings.general as JsonObject, 'description', null);
-        // The standard validation trusts the certification authorities of Node.js, as before (mirrors
-        // `addStandardCertificateAuthorities`)
-        setMissing(engineSettings.general as JsonObject, 'standardCertificateAuthorities', 'bundled');
-      }
+      if (engineSettings.general) setMissing(engineSettings.general as JsonObject, 'description', null);
       // The proxy server can serve HTTPS, and the forward proxy validate the certificate of an https:// upstream proxy
       const proxyServer = engineSettings.proxyServer as JsonObject | undefined;
       if (proxyServer) {

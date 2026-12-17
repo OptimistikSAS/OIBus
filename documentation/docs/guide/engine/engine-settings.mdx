@@ -26,8 +26,7 @@ server trusts (the TLS connectors, the registration with OIAnalytics, the export
   Servers whose certificate an internal certification authority issued are then validated without importing it in the
   [certificate store](./certificates.md#importing-a-trusted-certificate).
 
-An OIBus upgraded from a version before 4.0 trusts the certification authorities of Node.js only. The change applies
-without restart: the connectors validating the certificate of their server reconnect. The certification authorities of
+The change applies without restart: the connectors validating the certificate of their server reconnect. The certification authorities of
 the operating system are read once, when OIBus starts: restart OIBus after adding one to the operating system. The
 general settings of the engine page show how many were loaded and where they were read, which OIBus also logs at
 startup. The setting is not imported with a [configuration](./config-export-import.mdx): it depends on the machine.

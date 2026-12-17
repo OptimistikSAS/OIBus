@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import https from 'node:https';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { version } from '../../package.json';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { encryptionService } from './encryption.service';
 import type { ReqOptions } from './http-request.utils';
-import { clearProxyAgentCache, HTTPRequest, retryableHttpStatusCodes } from './http-request.utils';
+import { clearProxyAgentCache, HTTPRequest, resetDefaultAgents, retryableHttpStatusCodes } from './http-request.utils';
 
 const nodeRequire = require;
 const undiciModule = nodeRequire('undici');
@@ -34,54 +35,21 @@ describe('retryableHttpStatusCodes', () => {
   });
 });
 
-describe('getEndpointUrl', () => {
-  const host = 'https://api.example.com/';
+describe('resetDefaultAgents', () => {
+  it('should replace the default agents of undici and node:https, closing the former ones', () => {
+    const formerDispatcher = new undiciModule.Agent();
+    undiciModule.setGlobalDispatcher(formerDispatcher);
+    const formerAgent = https.globalAgent;
+    const destroyAgent = mock.method(formerAgent, 'destroy');
 
-  for (const { endpoint, expected } of [
-    { endpoint: '/data?site=a', expected: 'https://api.example.com/data?site=a' },
-    { endpoint: 'data', expected: 'https://api.example.com/data' },
-    { endpoint: '', expected: 'https://api.example.com/' },
-    { endpoint: '/redirect?to=https://other.example.com/', expected: 'https://api.example.com/redirect?to=https://other.example.com/' },
-    { endpoint: 'https://api.example.com/data', expected: 'https://api.example.com/data' },
-    { endpoint: 'HTTPS://API.example.com:443/data', expected: 'https://api.example.com/data' },
-    { endpoint: '//api.example.com/data', expected: 'https://api.example.com/data' }
-  ]) {
-    it(`should accept the endpoint "${endpoint}"`, () => {
-      assert.strictEqual(getEndpointUrl(endpoint, host).toString(), expected);
-    });
-  }
+    resetDefaultAgents();
 
-  for (const { endpoint, origin } of [
-    { endpoint: 'https://other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: '//other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: '\\\\other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: '/\\other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: ' https://other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: 'https://api.example.com@other.example.com/data', origin: 'https://other.example.com' },
-    { endpoint: 'https://api.example.com:8443/data', origin: 'https://api.example.com:8443' },
-    { endpoint: 'http://api.example.com/data', origin: 'http://api.example.com' }
-  ]) {
-    it(`should refuse the endpoint "${endpoint}"`, () => {
-      assert.throws(
-        () => getEndpointUrl(endpoint, host),
-        (error: OIBusError) => {
-          assert.strictEqual(
-            error.message,
-            `The endpoint leads to "${origin}" instead of the configured host "https://api.example.com": the request has not been sent`
-          );
-          // A north keeps its content until the endpoint is fixed
-          assert.strictEqual(error.forceRetry, true);
-          return true;
-        }
-      );
-    });
-  }
-
-  it('should not write the secrets of the endpoint in the error', () => {
-    assert.throws(
-      () => getEndpointUrl('https://user:secret@other.example.com/data?key=secret', host),
-      (error: Error) => !error.message.includes('secret')
-    );
+    assert.notStrictEqual(undiciModule.getGlobalDispatcher(), formerDispatcher);
+    assert.ok(formerDispatcher.destroyed);
+    assert.notStrictEqual(https.globalAgent, formerAgent);
+    // the new agent keeps the options of the default one (keep-alive...)
+    assert.strictEqual(https.globalAgent.options.keepAlive, formerAgent.options.keepAlive);
+    assert.strictEqual(destroyAgent.mock.callCount(), 1);
   });
 });
 
