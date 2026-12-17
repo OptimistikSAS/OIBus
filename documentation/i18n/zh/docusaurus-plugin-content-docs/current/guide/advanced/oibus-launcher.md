@@ -40,7 +40,7 @@ OIBus/
 通过与暂存更新一同放置的 `update.json` 中的 `backupFolders` 条目来覆盖。
 :::
 
-当从 OIAnalytics 收到升级命令时，新的二进制文件会被放置到 `update/binaries/` 中。
+当从 OIAnalytics 收到升级命令时，OIBus 会先[验证下载的发布归档](./oibus-security.md#software-integrity)，然后将新的二进制文件放置到 `update/binaries/` 中。
 launcher 会在下次启动时检测到它。
 
 ## 启动流程 {#startup-sequence}

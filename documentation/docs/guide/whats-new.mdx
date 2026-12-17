@@ -198,6 +198,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
   by what they put at risk (data flow, certificates, connection to the data sources, cache, diagnostics, setpoints…) instead of one
   per command. On upgrade, a permission is granted only if every former permission it gathers was.
+- The updates sent from OIAnalytics are [**verified**](./advanced/oibus-security.md#software-integrity): OIAnalytics
+  checks the build provenance attestation of the release archive and sends its SHA-256 digest, and OIBus installs the
+  archive only if its digest matches, received from OIAnalytics on an `https://` host whose certificate it validates.
 - A new installation runs OIBus under an [**account of its own**](./advanced/oibus-security.md#service-account): a
   system user per instance on Linux, a virtual account on Windows and a non-root user (65532) in Docker. On Linux and
   Windows, an existing instance keeps its account (root, LocalSystem) when installed again or updated, and moves only
@@ -246,6 +249,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 ## Before Upgrading {#before-upgrading}
 
 - **Back up the data folder** of OIBus: the migrations are not reversible.
+- **Register on an `https://` host to keep receiving updates from OIAnalytics**: OIBus refuses an update from
+  OIAnalytics on an `http://` host, or from an OIAnalytics that does not send the digest of the release archive.
 - **Check the command line of OIBus**, in its service or Docker command. The options turning something on or off
   (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--ignoreRemoteConfig`, `--version`, `--reset-password`) are on when
   given alone or with `true`, `1`, `yes` or `y`, and off with `false`, `0`, `no` or `n`: `--ignoreIpFilters false`

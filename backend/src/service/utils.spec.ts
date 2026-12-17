@@ -520,6 +520,29 @@ describe('Service utils', () => {
     });
   });
 
+  describe('getFileSha256', () => {
+    let tmpDir: string;
+
+    beforeEach(async () => {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-sha256-'));
+    });
+
+    afterEach(async () => {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    });
+
+    it('should return the sha-256 digest of a file in lower case hexadecimal', async () => {
+      const filePath = path.join(tmpDir, 'archive.zip');
+      await fs.writeFile(filePath, 'abc');
+
+      assert.strictEqual(await utils.getFileSha256(filePath), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    });
+
+    it('should reject when the file cannot be read', async () => {
+      await assert.rejects(() => utils.getFileSha256(path.join(tmpDir, 'missing.zip')), /ENOENT/);
+    });
+  });
+
   describe('zipFile', () => {
     it('should zip a single file under the given entry name', async () => {
       zipOutputStream = new PassThrough();

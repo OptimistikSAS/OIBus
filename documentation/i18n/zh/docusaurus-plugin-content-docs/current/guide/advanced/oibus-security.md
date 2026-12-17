@@ -395,3 +395,9 @@ OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
 - **软件物料清单**：每个稳定版本都会附带一份 CycloneDX SBOM（`oibus-sbom.json`），
   列出所有组件及其版本，可用于漏洞扫描或许可证合规
   检查。详情参见[软件物料清单](./oibus-sbom.md)。
+- **经过验证的更新**：每个发布归档都有一份使用 Sigstore 签名的[构建来源证明](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds)，
+  证明它是由 OIBus 代码仓库的发布工作流从其版本标签构建的。OIBus 信任 OIAnalytics 只提供真实的发布版本：在发送更新之前，
+  OIAnalytics 会检查归档的证明，并随更新命令发送其 SHA-256 摘要。OIBus 只有在下载的归档摘要与之一致时才会安装它，
+  并且只接受来自通过 `https://` 主机访问、且其证书经过验证（标准验证或基于受信任证书验证）的 OIAnalytics 的更新。
+  否则它会拒绝更新，命令失败，日志中会说明原因。可以使用 `gh attestation verify <archive> --repo OptimistikSAS/OIBus`
+  自行验证归档。参见[版本升级流程](../installation/oianalytics.mdx#version-upgrade-process)。

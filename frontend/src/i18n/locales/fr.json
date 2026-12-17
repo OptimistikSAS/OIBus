@@ -3992,6 +3992,7 @@
           "update-version": {
             "version": "Mise à jour vers la version : {{ version }}",
             "asset-id": "Élément à télécharger : {{ assetId }}",
+            "asset-sha256": "Empreinte SHA-256 de l'archive : {{ assetSha256 }}",
             "update-launcher": "Mettre à jour le lanceur : {{ updateLauncher }}",
             "backup-folders-patterns": "Sauvegarder les dossiers selon ce motif : {{ backupFoldersPattern }}"
           },

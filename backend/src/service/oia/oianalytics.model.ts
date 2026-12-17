@@ -107,6 +107,11 @@ export interface OIAnalyticsFetchUpdateVersionCommandDTO extends BaseOIAnalytics
   type: 'update-version';
   version: string;
   assetId: string;
+  /**
+   * The SHA-256 digest of the release archive, in hexadecimal, once OIAnalytics has checked its build provenance attestation.
+   * Missing from an OIAnalytics that does not check it: the update is then refused.
+   */
+  assetSha256?: string | null;
   updateLauncher: boolean;
   backupFoldersPattern: string;
 }
