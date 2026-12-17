@@ -394,7 +394,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   des suites de chiffrement offrant la confidentialité persistante et le chiffrement authentifié (ECDHE avec AES-GCM
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
   proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
-  à la négociation TLS : mettez-le à jour.
+  à la négociation TLS : mettez-le à jour. Voir
+  l'[inventaire TLS](./advanced/tls-inventory.md#servers).
 - **Vérifiez les algorithmes SSH de vos serveurs SFTP** : les connecteurs et requêtes d'historique SFTP refusent les
   [algorithmes SSH](./south-connectors/sftp.mdx#ssh-algorithms) basés sur SHA-1. Un serveur ne proposant que la
   signature de clé d'hôte `ssh-rsa`, `hmac-sha1` ou un échange de clés `diffie-hellman-*-sha1` (OpenSSH antérieur à
