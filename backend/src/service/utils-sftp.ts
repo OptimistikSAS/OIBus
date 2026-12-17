@@ -43,22 +43,19 @@ export const SSH_ALGORITHMS = {
 
 type SshAlgorithmCategory = keyof typeof SSH_ALGORITHMS;
 
-/** What ssh2 reports when no algorithm of a category is common to both sides, and how to name that category */
-const HANDSHAKE_FAILURES: Array<{ failure: RegExp; category: SshAlgorithmCategory; name: string }> = [
-  { failure: /no matching key exchange algorithm/, category: 'kex', name: 'key exchange' },
-  { failure: /no matching host key format/, category: 'serverHostKey', name: 'host key' },
-  { failure: /no matching (C->S|S->C) cipher/, category: 'cipher', name: 'cipher' },
-  { failure: /no matching (C->S|S->C) MAC/, category: 'hmac', name: 'MAC' }
+/**
+ * What ssh2 reports when no algorithm of a category is common to both sides, the line where its `debug` callback logs the
+ * algorithms the server offers for it, and how to name that category
+ */
+const HANDSHAKE_FAILURES: Array<{ failure: string; line: string; category: SshAlgorithmCategory; name: string }> = [
+  { failure: 'no matching key exchange algorithm', line: 'KEX method', category: 'kex', name: 'key exchange' },
+  { failure: 'no matching host key format', line: 'Host key format', category: 'serverHostKey', name: 'host key' },
+  { failure: 'no matching C->S cipher', line: 'C->S cipher', category: 'cipher', name: 'cipher' },
+  { failure: 'no matching S->C cipher', line: 'S->C cipher', category: 'cipher', name: 'cipher' },
+  { failure: 'no matching C->S MAC', line: 'C->S MAC', category: 'hmac', name: 'MAC' },
+  { failure: 'no matching S->C MAC', line: 'S->C MAC', category: 'hmac', name: 'MAC' }
 ];
-
-/** The lines where ssh2 logs, in its `debug` callback, the algorithms the server offers */
-const REMOTE_OFFER: Record<string, SshAlgorithmCategory> = {
-  'KEX method': 'kex',
-  'Host key format': 'serverHostKey',
-  'C->S cipher': 'cipher',
-  'C->S MAC': 'hmac'
-};
-const REMOTE_OFFER_LINE = /^Handshake: \(remote\) (KEX method|Host key format|C->S cipher|C->S MAC): (.*)$/;
+const REMOTE_OFFER_LINE = /^Handshake: \(remote\) ([^:]+): (.*)$/;
 
 /**
  * The key of the authentication with a private key, which never signs with SHA-1: ssh2 signs with `ssh-rsa` (RSA with SHA-1)
@@ -93,20 +90,8 @@ export const toSha2OnlyKey = (privateKey: string | Buffer, passphrase?: string |
  * what the server offers and what OIBus accepts.
  */
 export const connectSftp = async (client: sftpClient, options: SftpConnectConfig): Promise<void> => {
-  const offer: Partial<Record<SshAlgorithmCategory, Array<string>>> = {};
   const { privateKey, passphrase, ...connectOptions } = options;
-  const config: SftpConnectConfig = {
-    ...connectOptions,
-    algorithms: SSH_ALGORITHMS,
-    // ssh2 logs the algorithms the server offers only here: the error of a failed negotiation does not name them
-    debug: (message: string) => {
-      const line = REMOTE_OFFER_LINE.exec(message);
-      if (line) {
-        // the pseudo-algorithms of the extensions (ext-info-s, kex-strict-s-v00@openssh.com) are not offers
-        offer[REMOTE_OFFER[line[1]]] = line[2].split(',').filter(name => name && !/^(ext-info-|kex-strict-)/.test(name));
-      }
-    }
-  };
+  const config: SftpConnectConfig = { ...connectOptions, algorithms: SSH_ALGORITHMS };
   if (privateKey) {
     const publicKey: PublicKeyAuthMethod = { type: 'publickey', username: options.username!, key: toSha2OnlyKey(privateKey, passphrase) };
     config.authHandler = [publicKey];
@@ -114,23 +99,54 @@ export const connectSftp = async (client: sftpClient, options: SftpConnectConfig
   try {
     await client.connect(config);
   } catch (error: unknown) {
-    throw explainHandshakeError(error, offer);
+    const message = error instanceof Error ? error.message : String(error);
+    const failure = HANDSHAKE_FAILURES.find(({ failure }) => message.includes(failure));
+    if (!failure) {
+      throw error;
+    }
+    const offered = await readServerOffer(options, failure.line);
+    throw new Error(
+      `No SSH ${failure.name} algorithm in common with the server: it offers ${offered.length ? offered.join(', ') : 'none OIBus could read'}, ` +
+        `OIBus accepts ${SSH_ALGORITHMS[failure.category].join(', ')}. OIBus refuses the algorithms based on SHA-1: ` +
+        `let the server offer one of those it accepts (${message})`,
+      { cause: error }
+    );
   }
 };
 
-/** The error of a failed connection, which names what the server offers when no algorithm of a category is common */
-const explainHandshakeError = (error: unknown, offer: Partial<Record<SshAlgorithmCategory, Array<string>>>): unknown => {
-  const message = error instanceof Error ? error.message : String(error);
-  const failure = HANDSHAKE_FAILURES.find(({ failure }) => failure.test(message));
-  if (!failure) {
-    return error;
+/**
+ * The algorithms the server offers on this line of the negotiation (see `HANDSHAKE_FAILURES`), read on a connection of its
+ * own after a failed one: ssh2 only logs them in its `debug` callback, left off on the connections used since it logs every
+ * packet. This connection fails at the same negotiation, and refuses any host key: it never authenticates.
+ */
+const readServerOffer = async (options: SftpConnectConfig, line: string): Promise<Array<string>> => {
+  let offered: Array<string> = [];
+  // Without callbacks, ssh2-sftp-client writes to the console the end and close of the connection failing as expected
+  const probe = new sftpClient('sftp-offer', { error: () => undefined, end: () => undefined, close: () => undefined });
+  try {
+    await probe.connect({
+      host: options.host,
+      port: options.port,
+      username: options.username,
+      readyTimeout: options.readyTimeout,
+      algorithms: SSH_ALGORITHMS,
+      hostVerifier: () => false,
+      debug: (message: string) => {
+        const remote = REMOTE_OFFER_LINE.exec(message);
+        if (remote?.[1] === line) {
+          // the pseudo-algorithms of the extensions (ext-info-s, kex-strict-s-v00@openssh.com) are not offers
+          offered = remote[2].split(',').filter(name => name && !/^(ext-info-|kex-strict-)/.test(name));
+        }
+      }
+    });
+  } catch {
+    // the negotiation fails again: only the offer it logged matters
+  } finally {
+    await probe.end().catch(() => {
+      /* the connection is already closed by the failed negotiation */
+    });
   }
-  const offered = offer[failure.category];
-  return new Error(
-    `No SSH ${failure.name} algorithm in common with the server: it offers ${offered?.length ? offered.join(', ') : 'none OIBus could read'}, ` +
-      `OIBus accepts ${SSH_ALGORITHMS[failure.category].join(', ')}. OIBus refuses the algorithms based on SHA-1: ` +
-      `let the server offer one of those it accepts (${message})`
-  );
+  return offered;
 };
 
 /**

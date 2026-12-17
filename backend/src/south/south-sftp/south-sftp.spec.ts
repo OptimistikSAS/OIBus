@@ -769,7 +769,7 @@ describe('SouthSFTP', () => {
         username: '',
         password: undefined
       });
-      readFile = mock.fn(async () => ssh2Utils.generateKeyPairSync('ed25519').private);
+      readFile = mock.fn(async () => ssh2Utils.generateKeyPairSync('ecdsa', { bits: 256 }).private);
       mock.method(fs, 'readFile', readFile);
       south = createSouth(configuration);
     });
@@ -801,7 +801,7 @@ describe('SouthSFTP', () => {
       assert.strictEqual((hostVerifier as HostVerifier)(sshHostKey('ssh-ed25519')), false);
       // The key is given parsed, to never sign with SHA-1 (see toSha2OnlyKey)
       const [publicKey] = authHandler as Array<PublicKeyAuthMethod>;
-      assert.deepStrictEqual([publicKey.type, (publicKey.key as ParsedKey).type], ['publickey', 'ssh-ed25519']);
+      assert.deepStrictEqual([publicKey.type, (publicKey.key as ParsedKey).type], ['publickey', 'ecdsa-sha2-nistp256']);
       assert.strictEqual(south.isServerNotTrusted(), true);
       // testConnection() always closes its own local client.
       assert.strictEqual(sftpClient.end.mock.calls.length, 1);
