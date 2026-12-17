@@ -2430,6 +2430,7 @@ export const upgrade: ConfigUpgrade = {
     'give the error and archive folders of the North connectors and history queries their own maximum size; ' +
     'add the description of the engine; ' +
     'validate the certificate of an https:// Loki server the logs are exported to with the standard validation; ' +
+    'keep the protocol of the export of the logs to syslog, with the standard validation and no client certificate for TLS; ' +
     'remove the paths of the user certificate of the OPC UA connectors, which select it in the certificate store, as their ' +
     'communication certificate; ' +
     'add the trust in the identity of the server of the connectors and history queries, none yet: a user trusts the ' +
@@ -2508,6 +2509,13 @@ export const upgrade: ConfigUpgrade = {
         if (loki) {
           setMissing(loki, 'certificateValidation', 'standard');
           setMissing(loki, 'trustedCertificateId', null);
+        }
+        // The export of the logs to syslog may use TLS: the settings keep their protocol (UDP or TCP)
+        const syslog = (engineSettings.logger as JsonObject).syslog as JsonObject | undefined;
+        if (syslog) {
+          setMissing(syslog, 'certificateValidation', 'standard');
+          setMissing(syslog, 'trustedCertificateId', null);
+          setMissing(syslog, 'clientCertificateId', null);
         }
         // The stored logs were limited by number, they are now kept for a number of days by level
         const database = (engineSettings.logger as JsonObject).database as JsonObject | undefined;

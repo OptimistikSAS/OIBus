@@ -610,7 +610,9 @@ const USAGE_LABELS: Record<CertificateUsage['type'], string> = {
   'web-server': 'the web server (HTTPS)',
   'proxy-server': 'the proxy server (HTTPS)',
   'forward-proxy': 'the forward proxy',
-  registration: 'the registration with OIAnalytics'
+  registration: 'the registration with OIAnalytics',
+  loki: 'the export of the logs to Loki',
+  syslog: 'the export of the logs to syslog'
 };
 
 const PURPOSE_LABELS: Record<CertificatePurpose, string> = {

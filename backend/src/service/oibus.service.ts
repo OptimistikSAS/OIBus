@@ -37,7 +37,7 @@ import type {
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
-import type { PresentedServerIdentity } from '../../shared/model/domain/server-identity.model';
+import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 import type {
   DataFlowLinkDTO,
   DataFlowTransformerDTO,
@@ -80,6 +80,7 @@ import {
 import type HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
 import { testLokiConnection, toLokiTrust } from './logger/loki-connection';
+import { testSyslogConnection, toSyslogTrust } from './logger/syslog-connection';
 import type NorthService from './north.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
@@ -106,6 +107,11 @@ export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';
 export const UPSTREAM_PROXY_CERTIFICATE_NAME = 'Upstream proxy';
 /** The name of the certificate of the Loki server trusted in the logging settings, added to the store */
 export const LOKI_CERTIFICATE_NAME = 'Loki server';
+/** The name of the certificate of the syslog server trusted in the logging settings, added to the store */
+export const SYSLOG_CERTIFICATE_NAME = 'Syslog server';
+
+/** Adds the certificate of a server trusted in a form to the certificate store, under this name */
+export type TrustNamedCertificate = (identity: ServerIdentity, name: string) => { id: string };
 
 /**
  * Where the forward proxy settings select the certificate of the store the certificate of the upstream proxy is validated
@@ -115,6 +121,12 @@ export const LOKI_CERTIFICATE_NAME = 'Loki server';
 const toLokiTrustSettings = (loki: EngineLoggerCommandDTO['loki']): StoreTrustSettings | null =>
   loki.address && usesTls(loki.address)
     ? { values: loki as unknown as Record<string, unknown>, entryKey: 'trustedCertificateId', withValidation: true }
+    : null;
+
+/** The settings of a syslog server reached over TLS the logs are exported to, where the identity trusted in the form is selected */
+const toSyslogTrustSettings = (syslog: EngineLoggerCommandDTO['syslog']): StoreTrustSettings | null =>
+  syslog.protocol === 'tls' && syslog.host
+    ? { values: syslog as unknown as Record<string, unknown>, entryKey: 'trustedCertificateId', withValidation: true }
     : null;
 
 const toUpstreamProxyTrustSettings = (forward: NonNullable<EngineProxyCommandDTO['forward']>): StoreTrustSettings | null =>
@@ -307,6 +319,7 @@ export default class OIBusService {
     }
     this.assertProxyServerCanStart(engineCommand.proxyServer);
     this.assertLokiCanExport(engineCommand.logger.loki);
+    this.assertSyslogCanExport(engineCommand.logger.syslog);
 
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
@@ -555,18 +568,24 @@ export default class OIBusService {
   }
 
   /**
-   * @param trustCertificate adds the certificate of the Loki server trusted in the form (`loki.serverTrust`) to the
-   * certificate store: the export to Loki then validates the certificate of the Loki server against it
+   * @param trustCertificate adds the certificates of the Loki server and of the syslog server trusted in the form
+   * (`loki.serverTrust`, `syslog.serverTrust`) to the certificate store: the export of the logs then validates the certificate
+   * of the server against it
    */
   async updateEngineLogger(
     command: EngineLoggerCommandDTO,
     updatedBy: string,
-    trustCertificate: TrustCertificate | null = null
+    trustCertificate: TrustNamedCertificate | null = null
   ): Promise<void> {
     await this.validator.validate(engineLoggerSchema, command);
     const oldEngineSettings = this.getEngineSettings();
     if (trustCertificate) {
-      trustFormIdentityInStore(toLokiTrustSettings(command.loki), command.loki.serverTrust, trustCertificate);
+      trustFormIdentityInStore(toLokiTrustSettings(command.loki), command.loki.serverTrust, identity =>
+        trustCertificate(identity, LOKI_CERTIFICATE_NAME)
+      );
+      trustFormIdentityInStore(toSyslogTrustSettings(command.syslog), command.syslog.serverTrust, identity =>
+        trustCertificate(identity, SYSLOG_CERTIFICATE_NAME)
+      );
     }
     const loggerCommand = toEngineLoggerCommand(
       // An OIAnalytics not aware of the metrics retention yet does not send it: the current one is kept
@@ -579,6 +598,7 @@ export default class OIBusService {
       oldEngineSettings.logger
     );
     this.assertLokiCanExport(loggerCommand.loki);
+    this.assertSyslogCanExport(loggerCommand.syslog);
     this.engineRepository.updateLogger(loggerCommand, updatedBy);
     const settings = this.getEngineSettings();
     await this.resetLogger(settings);
@@ -604,7 +624,7 @@ export default class OIBusService {
     const loki = toEngineLoggerCommand(
       { ...command, metricsRetentionDuration: null },
       { lokiPassword: encryptedOrCurrent(command.loki.password, sameLoki ? current.password : null) },
-      { loki: current }
+      { loki: current, syslog: this.getEngineSettings().logger.syslog }
     ).loki;
     const trust = toLokiTrust(
       { address: command.loki.address, certificateValidation: loki.certificateValidation, trustedCertificateId: loki.trustedCertificateId },
@@ -639,6 +659,96 @@ export default class OIBusService {
         throw new OIBusValidationError(`Certificate "${loki.trustedCertificateId}" not found`);
       }
       throw error;
+    }
+  }
+
+  /**
+   * Tests the export of the logs to syslog with the logging settings (not saved yet), over TCP or TLS (UDP tells nothing
+   * back): with TLS, the identity the syslog server presents is compared with the trusted one first (see
+   * `testConnectionWithServerIdentity`), and nothing is sent to it until it is trusted. Then a test message is sent, which the
+   * syslog server keeps as an informational log of OIBus.
+   */
+  async testSyslog(command: EngineLoggerCommandDTO, withServerIdentity = false): Promise<OIBusConnectionTestResult> {
+    await this.validator.validate(engineLoggerSchema, command);
+    if (!command.syslog.host) {
+      throw new OIBusValidationError('The host of the syslog server is not set');
+    }
+    const protocol = command.syslog.protocol;
+    if (protocol === 'udp4') {
+      throw new OIBusValidationError('The export to syslog over UDP cannot be tested: the syslog server answers nothing over UDP');
+    }
+    const settings = this.getEngineSettings();
+    const syslog = toEngineLoggerCommand({ ...command, metricsRetentionDuration: null }, { lokiPassword: null }, settings.logger).syslog;
+    const trust = toSyslogTrust(
+      {
+        host: command.syslog.host,
+        port: syslog.port,
+        protocol,
+        certificateValidation: syslog.certificateValidation,
+        trustedCertificateId: syslog.trustedCertificateId
+      },
+      this.certificateService,
+      command.syslog.serverTrust?.identity ?? null
+    );
+    return await testConnectionWithServerIdentity(
+      {
+        retrieveServerIdentity: () => trust.retrieveServerIdentity(),
+        getServerIdentityTrustStatus: identity => trust.status(identity),
+        testConnection: async () => {
+          const clientCertificate =
+            protocol === 'tls' && syslog.clientCertificateId ? this.getSyslogClientCertificate(syslog.clientCertificateId) : null;
+          await testSyslogConnection(
+            { host: command.syslog.host!, port: syslog.port, protocol, appName: settings.general.name },
+            protocol === 'tls' ? trust.tls() : {},
+            clientCertificate
+          );
+          return { items: [] };
+        }
+      },
+      withServerIdentity
+    );
+  }
+
+  /** The certificate of the store OIBus presents to the syslog server, with its chain and its private key */
+  private getSyslogClientCertificate(certificateId: string): { cert: string; key: string } {
+    try {
+      const keyPair = this.certificateService.getKeyPair(certificateId, 'client-authentication');
+      if (!keyPair.privateKey) {
+        // imported from another OIBus, whose configuration exports no private key
+        throw new OIBusValidationError(`Certificate "${keyPair.name}" has no private key: import its private key to present it`);
+      }
+      return { cert: [keyPair.certificate, keyPair.certificateChain].filter(Boolean).join('\n'), key: keyPair.privateKey };
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        throw new OIBusValidationError(`Certificate "${certificateId}" not found`);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Checks that the logs can be exported to syslog over TLS with these settings: the certificate the syslog server is
+   * validated against, and the certificate presented to it
+   */
+  private assertSyslogCanExport(syslog: EngineLoggerCommand['syslog']): void {
+    if (syslog.level === 'silent' || !syslog.host || syslog.protocol !== 'tls') {
+      return;
+    }
+    if (syslog.certificateValidation === 'trusted') {
+      if (!syslog.trustedCertificateId) {
+        throw new OIBusValidationError('Select the certificate the syslog server is validated against');
+      }
+      try {
+        this.certificateService.getTrustedCertificate(syslog.trustedCertificateId);
+      } catch (error: unknown) {
+        if (error instanceof NotFoundError) {
+          throw new OIBusValidationError(`Certificate "${syslog.trustedCertificateId}" not found`);
+        }
+        throw error;
+      }
+    }
+    if (syslog.clientCertificateId) {
+      this.getSyslogClientCertificate(syslog.clientCertificateId);
     }
   }
 
@@ -1126,7 +1236,10 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
         level: engineSettings.logger.syslog.level,
         host: engineSettings.logger.syslog.host,
         port: engineSettings.logger.syslog.port,
-        protocol: engineSettings.logger.syslog.protocol
+        protocol: engineSettings.logger.syslog.protocol,
+        certificateValidation: engineSettings.logger.syslog.certificateValidation,
+        trustedCertificateId: engineSettings.logger.syslog.trustedCertificateId,
+        clientCertificateId: engineSettings.logger.syslog.clientCertificateId
       }
     }
   };

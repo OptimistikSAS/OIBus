@@ -103,6 +103,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * `addLokiCertificateValidation`).
  * The Azure Blob North connectors and history queries validate the certificate of their storage endpoint with the standard
  * validation or against a trusted certificate of the store (see `addAzureBlobCertificateValidation`).
+ * The export of the logs to syslog gains TLS (RFC 5425), validating the certificate of the syslog server, and a client
+ * certificate (see `addSyslogTls`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -142,6 +144,7 @@ export async function up(knex: Knex): Promise<void> {
   await addInfluxDBCertificateValidation(knex);
   await addLokiCertificateValidation(knex);
   await addAzureBlobCertificateValidation(knex);
+  await addSyslogTls(knex);
 }
 
 /**
@@ -173,6 +176,20 @@ export async function addLokiCertificateValidation(knex: Knex): Promise<void> {
   await knex.schema.alterTable(ENGINES_TABLE, table => {
     table.string('log_loki_certificate_validation').notNullable().defaultTo('standard');
     table.string('log_loki_trusted_certificate_id');
+  });
+}
+
+/**
+ * The export of the logs to syslog gains the `tls` protocol (RFC 5425), which validates the certificate of the syslog server
+ * with the standard validation or against a trusted certificate of the store (`engines.log_syslog_trusted_certificate_id`),
+ * and may present a certificate of the store (`engines.log_syslog_client_certificate_id`). The existing settings keep their
+ * protocol (UDP or TCP), with the standard validation and no client certificate for when they switch to TLS.
+ */
+export async function addSyslogTls(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(ENGINES_TABLE, table => {
+    table.string('log_syslog_certificate_validation').notNullable().defaultTo('standard');
+    table.string('log_syslog_trusted_certificate_id');
+    table.string('log_syslog_client_certificate_id');
   });
 }
 
@@ -635,6 +652,9 @@ export async function down(knex: Knex): Promise<void> {
     table.dropColumn('proxy_allowed_destinations');
     table.dropColumn('log_loki_certificate_validation');
     table.dropColumn('log_loki_trusted_certificate_id');
+    table.dropColumn('log_syslog_certificate_validation');
+    table.dropColumn('log_syslog_trusted_certificate_id');
+    table.dropColumn('log_syslog_client_certificate_id');
   });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
     table.dropColumn('api_token_name');

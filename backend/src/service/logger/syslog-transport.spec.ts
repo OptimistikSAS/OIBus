@@ -2,16 +2,34 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import { reloadModule } from '../../tests/utils/test-utils';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
+import { mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { TlsTrust } from '../utils-tls';
+import type { SyslogClientCertificate, SyslogTlsSenderOptions } from './syslog-connection';
 import type { SyslogTransportOptions } from './syslog-transport';
 
 const nodeRequire = require;
 
 type CreateTransport = (opts: SyslogTransportOptions) => Promise<unknown>;
 type ToSyslogField = (value: string | undefined | null) => string;
+type ToSyslogTlsTrust = (
+  options: SyslogTransportOptions,
+  store: { getTrustedCertificate: (id: string) => { certificate: string } }
+) => TlsTrust;
 
 let createTransport: CreateTransport;
 let toSyslogField: ToSyslogField;
+let toSyslogTlsTrust: ToSyslogTlsTrust;
+// the certificate of the syslog server, trusted as is
+let trustedPem: string;
+
+// Over TLS: the sender, oibus.db, its certificate store and the encryption of the private keys
+let senders: Array<{ options: SyslogTlsSenderOptions; send: ReturnType<typeof mock.fn>; close: ReturnType<typeof mock.fn> }>;
+let mockDatabase: ReturnType<typeof mock.fn>;
+let mockDatabaseClose: ReturnType<typeof mock.fn>;
+let mockGetTrustedCertificate: ReturnType<typeof mock.fn>;
+let mockGetClientCertificate: ReturnType<typeof mock.fn>;
+let mockEncryptionInit: ReturnType<typeof mock.fn>;
 let expectedHostname: string;
 
 // Per-test mocks initialised in beforeEach
@@ -29,7 +47,8 @@ let capturedCloseFn: (() => Promise<void>) | null = null;
 // Captured `socket.on('error', ...)` handler registered by SyslogTransport.connect()
 let capturedSocketErrorHandler: ((error: Error) => void) | null = null;
 
-before(() => {
+before(async () => {
+  trustedPem = (await createTestCertificate('syslog', { dnsNames: ['syslog'] })).certificate;
   // Mock pino-syslog/lib/utils
   nodeRequire('pino-syslog/lib/utils');
   const utilsPath = nodeRequire.resolve('pino-syslog/lib/utils');
@@ -59,9 +78,42 @@ before(() => {
   const pinoAbstractPath = nodeRequire.resolve('pino-abstract-transport');
   nodeRequire.cache[pinoAbstractPath]!.exports = { __esModule: true, default: buildMock };
 
-  const syslogTransportModule = reloadModule<{ default: CreateTransport; toSyslogField: ToSyslogField }>(nodeRequire, './syslog-transport');
+  mockModule(nodeRequire, 'better-sqlite3', {
+    __esModule: true,
+    default: function Database(...args: Array<unknown>) {
+      return mockDatabase(...args);
+    }
+  });
+  mockModule(nodeRequire, './config-trust-store', {
+    __esModule: true,
+    toConfigTrustStore: () => ({
+      getTrustedCertificate: (id: string) => mockGetTrustedCertificate(id),
+      getRevocationList: () => ({ findRevoked: () => null })
+    }),
+    toConfigClientCertificates: () => (id: string) => mockGetClientCertificate(id)
+  });
+  mockModule(nodeRequire, '../encryption.service', {
+    __esModule: true,
+    encryptionService: { init: (...args: Array<unknown>) => mockEncryptionInit(...args) }
+  });
+  mockModule(nodeRequire, './syslog-connection', {
+    ...nodeRequire('./syslog-connection'),
+    SyslogTlsSender: function SyslogTlsSender(this: (typeof senders)[number], options: SyslogTlsSenderOptions) {
+      this.options = options;
+      this.send = mock.fn();
+      this.close = mock.fn(async () => undefined);
+      senders.push(this);
+    }
+  });
+
+  const syslogTransportModule = reloadModule<{
+    default: CreateTransport;
+    toSyslogField: ToSyslogField;
+    toSyslogTlsTrust: ToSyslogTlsTrust;
+  }>(nodeRequire, './syslog-transport');
   createTransport = syslogTransportModule.default;
   toSyslogField = syslogTransportModule.toSyslogField;
+  toSyslogTlsTrust = syslogTransportModule.toSyslogTlsTrust;
   expectedHostname = toSyslogField(os.hostname());
 });
 
@@ -79,6 +131,12 @@ beforeEach(() => {
   mockBuildOptions = mock.fn((opts: unknown) => opts);
   capturedSourceFn = null;
   capturedCloseFn = null;
+  senders = [];
+  mockDatabaseClose = mock.fn();
+  mockDatabase = mock.fn(() => ({ close: mockDatabaseClose }));
+  mockGetTrustedCertificate = mock.fn(() => ({ certificate: trustedPem }));
+  mockGetClientCertificate = mock.fn((): SyslogClientCertificate => ({ cert: 'CERT', key: 'KEY' }));
+  mockEncryptionInit = mock.fn();
 });
 
 afterEach(() => {
@@ -296,6 +354,119 @@ describe('SyslogTransport (createTransport)', () => {
     await capturedCloseFn!(); // second call — socket is null, should not throw
 
     assert.strictEqual(mockSocketDestroy.mock.calls.length, 1);
+  });
+});
+
+describe('SyslogTransport over TLS (createTransport)', () => {
+  const tlsOpts: SyslogTransportOptions = {
+    host: 'syslog.example.com',
+    port: 6514,
+    protocol: 'tls',
+    appName: 'OIBus',
+    configDatabasePath: '/data/oibus.db',
+    certificateValidation: 'standard',
+    trustedCertificateId: null,
+    clientCertificateId: null
+  };
+
+  it('should send the messages framed by their length (RFC 5425) through the TLS sender, not pino-socket', async () => {
+    await createTransport(tlsOpts);
+
+    assert.deepStrictEqual(mockBuildOptions.mock.calls[0].arguments[0], { appname: 'OIBus', newline: false, enablePipelining: false });
+    assert.strictEqual(mockSocketTransport.mock.calls.length, 0);
+    assert.deepStrictEqual(mockDatabase.mock.calls[0].arguments, ['/data/oibus.db', { readonly: true, fileMustExist: true }]);
+    assert.strictEqual(senders.length, 1);
+    assert.strictEqual(senders[0].options.host, 'syslog.example.com');
+    assert.strictEqual(senders[0].options.port, 6514);
+
+    const log: Record<string, unknown> = { level: 30, msg: 'hello', time: '2026-07-27T09:20:41.228Z' };
+    async function* makeSource() {
+      yield log;
+    }
+    await capturedSourceFn!(makeSource());
+    const message = `formatted:${JSON.stringify(log)}`;
+    assert.deepStrictEqual(senders[0].send.mock.calls[0].arguments, [`${Buffer.byteLength(message)} ${message}`]);
+
+    await capturedCloseFn!();
+    assert.strictEqual(senders[0].close.mock.calls.length, 1);
+    assert.strictEqual(mockDatabaseClose.mock.calls.length, 1);
+  });
+
+  it('should validate the certificate of the syslog server with the store, presenting no client certificate', async () => {
+    await createTransport(tlsOpts);
+
+    const { trust, clientCertificate } = senders[0].options.getTlsOptions();
+    assert.strictEqual(trust.ca, undefined);
+    assert.ok(trust.checkServerIdentity);
+    assert.strictEqual(clientCertificate, null);
+    assert.strictEqual(mockEncryptionInit.mock.calls.length, 0);
+  });
+
+  it('should read the trusted certificate and the client certificate of the store at each connection', async () => {
+    const cryptoSettings = { securityKey: 'key', tokenSecret: 'secret' };
+    await createTransport({
+      ...tlsOpts,
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'trusted-id',
+      clientCertificateId: 'client-id',
+      cryptoSettings
+    });
+
+    assert.deepStrictEqual(mockEncryptionInit.mock.calls[0].arguments, [cryptoSettings]);
+    senders[0].options.getTlsOptions();
+    const { trust, clientCertificate } = senders[0].options.getTlsOptions();
+    assert.deepStrictEqual(trust.ca, [trustedPem]);
+    assert.deepStrictEqual(clientCertificate, { cert: 'CERT', key: 'KEY' });
+    assert.strictEqual(mockGetTrustedCertificate.mock.calls.length, 2);
+    assert.deepStrictEqual(mockGetClientCertificate.mock.calls[1].arguments, ['client-id']);
+  });
+
+  it('should send no log while the trusted certificate is not selected or cannot be read', async () => {
+    await createTransport({ ...tlsOpts, certificateValidation: 'trusted', trustedCertificateId: null });
+    assert.throws(() => senders[0].options.getTlsOptions(), /the validation of its certificate selects no trusted certificate/);
+
+    mockGetTrustedCertificate.mock.mockImplementation(() => {
+      throw new Error('Certificate "revoked-id" was revoked');
+    });
+    await createTransport({ ...tlsOpts, certificateValidation: 'trusted', trustedCertificateId: 'revoked-id' });
+    assert.throws(() => senders[1].options.getTlsOptions(), /Certificate "revoked-id" was revoked/);
+  });
+
+  it('should refuse every certificate when oibus.db cannot be read', async () => {
+    mockDatabase.mock.mockImplementation(() => {
+      throw new Error('unable to open database file');
+    });
+    const consoleSpy = mock.method(console, 'error', () => undefined);
+
+    await createTransport(tlsOpts);
+
+    assert.match(
+      consoleSpy.mock.calls[0].arguments[0] as string,
+      /^The certificate of the syslog server syslog\.example\.com:6514 cannot be validated, no log is sent: unable to open database file/
+    );
+    assert.deepStrictEqual(senders[0].options.getTlsOptions(), { trust: { ca: [] }, clientCertificate: null });
+    await capturedCloseFn!();
+    mock.restoreAll();
+  });
+
+  it('should report through the console why the logs cannot be sent', async () => {
+    const consoleSpy = mock.method(console, 'error', () => undefined);
+    await createTransport(tlsOpts);
+
+    senders[0].options.report('The certificate of the syslog server does not validate');
+
+    assert.deepStrictEqual(consoleSpy.mock.calls[0].arguments, ['The certificate of the syslog server does not validate']);
+    mock.restoreAll();
+  });
+});
+
+describe('toSyslogTlsTrust', () => {
+  it('should validate with the standard validation when none is given', () => {
+    const trust = toSyslogTlsTrust(
+      { host: 'syslog', port: 6514, protocol: 'tls', appName: 'OIBus' },
+      { getTrustedCertificate: () => ({ certificate: trustedPem }) }
+    );
+    assert.strictEqual(trust.ca, undefined);
   });
 });
 

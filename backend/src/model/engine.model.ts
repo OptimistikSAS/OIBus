@@ -5,6 +5,7 @@ import type {
   AuthTokenDuration,
   ContentEndpointSettings,
   EngineTransformationSettings,
+  SyslogProtocol,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../shared/model/domain/logs.model';
@@ -82,7 +83,13 @@ export interface EngineSettings extends BaseEntity {
       level: LogLevel;
       host: string;
       port: number;
-      protocol: 'udp4' | 'tcp';
+      protocol: SyslogProtocol;
+      /** How the certificate of the syslog server is validated, with the `tls` protocol */
+      certificateValidation: ServerCertificateValidation;
+      /** The trusted certificate of the store it is validated against, with the `trusted` validation */
+      trustedCertificateId: string | null;
+      /** The certificate of the store OIBus presents to the syslog server (mutual TLS), `null` for none */
+      clientCertificateId: string | null;
     };
   };
 }
@@ -116,7 +123,15 @@ export interface EngineLoggerCommand {
     password: string | null;
   };
   oia: { level: LogLevel; interval: number };
-  syslog: { level: LogLevel; host: string | null; port: number; protocol: 'udp4' | 'tcp' };
+  syslog: {
+    level: LogLevel;
+    host: string | null;
+    port: number;
+    protocol: SyslogProtocol;
+    certificateValidation: ServerCertificateValidation;
+    trustedCertificateId: string | null;
+    clientCertificateId: string | null;
+  };
 }
 
 export interface EngineSettingsCommand {

@@ -370,7 +370,16 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.strictEqual(afterEngine.proxyServer.port, 8888);
     assert.strictEqual(afterEngine.logger.console.level, 'debug');
     assert.deepStrictEqual(afterEngine.logger.file, { level: 'error', maxFileSize: 12, numberOfFiles: 7 });
-    assert.deepStrictEqual(afterEngine.logger.syslog, { level: 'warn', host: 'syslog.example.com', port: 1514, protocol: 'tcp' });
+    // a configuration without the TLS settings of syslog keeps the local ones
+    assert.deepStrictEqual(afterEngine.logger.syslog, {
+      level: 'warn',
+      host: 'syslog.example.com',
+      port: 1514,
+      protocol: 'tcp',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      clientCertificateId: null
+    });
     assert.strictEqual(afterEngine.auditRetentionDuration, 30);
     // The UI must be reached on the new port once OIBus restarts
     assert.strictEqual(result.newPort, beforeEngine.webServer.port + 1);
@@ -764,6 +773,45 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       result.warnings.some(warning => warning.includes('https://loki:3100') && warning.includes('not in the certificate store')),
       `expected a Loki certificate warning, got ${JSON.stringify(result.warnings)}`
     );
+  });
+
+  it('warns when a syslog server over TLS is validated against, or presented, a certificate missing from the store', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.logger.syslog = {
+      level: 'info',
+      host: 'syslog.example.com',
+      port: 6514,
+      protocol: 'tls',
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'missing-certificate',
+      clientCertificateId: 'missing-client-certificate'
+    };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.logger.syslog.trustedCertificateId, 'missing-certificate');
+    assert.strictEqual(engineRepository.get()!.logger.syslog.clientCertificateId, 'missing-client-certificate');
+    const syslogWarnings = result.warnings.filter(
+      warning => warning.includes('syslog server "syslog.example.com"') && warning.includes('not in the certificate store')
+    );
+    assert.strictEqual(syslogWarnings.length, 2, `expected two syslog certificate warnings, got ${JSON.stringify(result.warnings)}`);
+  });
+
+  it('does not warn about the certificates of a syslog server reached over TCP', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.logger.syslog = {
+      level: 'info',
+      host: 'syslog.example.com',
+      port: 514,
+      protocol: 'tcp',
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'missing-certificate',
+      clientCertificateId: 'missing-client-certificate'
+    };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.ok(!result.warnings.some(warning => warning.includes('syslog server')));
   });
 
   it('rejects engine settings that fail validation without writing anything', async () => {

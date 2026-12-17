@@ -1183,7 +1183,31 @@
         "hint": "Logs sent to a syslog server.",
         "host": "Host",
         "port": "Port",
-        "protocol": "Protocol"
+        "protocol": "Protocol",
+        "clear-text-hint": "Over UDP or TCP, the logs cross the network in clear: use TLS, unless OIBus reaches the syslog server through a trusted network.",
+        "tls-hint": "Syslog over TLS (RFC 5425), usually on port 6514.",
+        "certificate-validation": {
+          "title": "Server certificate validation",
+          "standard": "Standard",
+          "trusted": "Trusted certificate"
+        },
+        "trusted-certificate-id": "Trusted certificate",
+        "trusted-certificate-hint": "A certification authority of the certificate store, against which the certificate of the syslog server and its host name are validated, or the certificate of the syslog server itself.",
+        "client-certificate-id": "Client certificate",
+        "no-client-certificate": "None",
+        "client-certificate-hint": "The certificate of the certificate store OIBus presents to a syslog server requiring one (mutual TLS).",
+        "test": "Test syslog",
+        "test-hint": "Sends a test message: tells whether the syslog server is reached and accepts the connection.",
+        "test-success": "The syslog server accepted the connection and the test message",
+        "test-error": "Error when testing syslog",
+        "server-trust": {
+          "title": "Identity of the syslog server",
+          "status-message": {
+            "unknown": "The certificate of the syslog server does not validate: OIBus sends no log to it until its identity is trusted.",
+            "changed": "The certificate of the syslog server does not validate against the trusted certificate: it may have been renewed, or another server may impersonate the syslog server. OIBus sends no log to it until this identity is trusted."
+          },
+          "trusted-in-form": "Identity of the syslog server trusted: its certificate is added to the certificate store and selected when the settings are saved."
+        }
       },
       "loggers": "Loggers",
       "all-silent": "All loggers are silent",
@@ -1434,7 +1458,9 @@
           "web-server": "Web server",
           "proxy-server": "Proxy server",
           "forward-proxy": "Upstream proxy",
-          "registration": "OIAnalytics registration"
+          "registration": "OIAnalytics registration",
+          "loki": "Loki log export",
+          "syslog": "Syslog log export"
         }
       },
       "renewal": {

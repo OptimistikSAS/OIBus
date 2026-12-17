@@ -124,7 +124,10 @@
             "level": "info",
             "host": "syslog.example.com",
             "port": 514,
-            "protocol": "udp4"
+            "protocol": "udp4",
+            "certificateValidation": "standard",
+            "trustedCertificateId": null,
+            "clientCertificateId": null
           }
         }
       }

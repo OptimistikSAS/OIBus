@@ -165,6 +165,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**export of the logs to Loki**](./engine/engine-settings.mdx#loki) validates the certificate of an `https://`
   Loki server with the standard validation, or against a trusted certificate of the certificate store. **Test Loki**
   checks the Loki server and its credentials, and shows its certificate to trust it.
+- The [**export of the logs to syslog**](./engine/engine-settings.mdx#syslog) can use TLS (RFC 5425, port 6514), with
+  the standard validation of the certificate of the syslog server or a trusted certificate of the certificate store, and
+  an optional client certificate for mutual TLS. **Test syslog** checks the syslog server over TCP or TLS, and shows its
+  certificate to trust it. The settings saved before keep their protocol.
 - The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
   scan modes, transformers, certificates, engine settings and registration, exports the configuration, reads the
   metrics and their history, searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses

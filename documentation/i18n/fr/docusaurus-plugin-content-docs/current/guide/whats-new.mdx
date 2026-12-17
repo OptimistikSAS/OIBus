@@ -165,6 +165,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - L'[**envoi des journaux à Loki**](./engine/engine-settings.mdx#loki) valide le certificat d'un serveur Loki
   `https://` avec la validation standard, ou avec un certificat approuvé du magasin de certificats. **Tester Loki**
   vérifie le serveur Loki et ses identifiants, et affiche son certificat pour lui faire confiance.
+- L'[**envoi des journaux à syslog**](./engine/engine-settings.mdx#syslog) peut utiliser TLS (RFC 5425, port 6514),
+  avec la validation standard du certificat du serveur syslog ou un certificat approuvé du magasin de certificats, et un
+  certificat client facultatif pour le TLS mutuel. **Tester syslog** vérifie le serveur syslog en TCP ou en TLS, et
+  affiche son certificat pour lui faire confiance. Les paramètres enregistrés auparavant conservent leur protocole.
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
   règlent dans les paramètres du serveur web.

@@ -85,6 +85,12 @@ export class EngineService {
     });
   }
 
+  testSyslog(command: EngineLoggerCommandDTO): Observable<OIBusConnectionTestResult> {
+    return this.http.post<OIBusConnectionTestResult>(`/internal/api/engine/logger/test-syslog`, command, {
+      params: { withServerIdentity: true }
+    });
+  }
+
   updateEngineTransformation(command: EngineTransformationCommandDTO): Observable<void> {
     return this.http.put<void>(`/api/engine/transformation`, command);
   }

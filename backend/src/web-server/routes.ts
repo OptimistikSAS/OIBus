@@ -7596,6 +7596,11 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SyslogProtocol": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["udp4"]},{"dataType":"enum","enums":["tcp"]},{"dataType":"enum","enums":["tls"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "EngineSettingsDTO": {
         "dataType": "refObject",
         "properties": {
@@ -7612,7 +7617,7 @@ const models: TsoaRoute.Models = {
             "webServer": {"dataType":"nestedObjectLiteral","nestedProperties":{"contentEndpoint":{"ref":"ContentEndpointSettings","required":true},"allowedAddresses":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},"strictTransportSecurity":{"dataType":"boolean","required":true},"https":{"ref":"WebServerHttpsSettings","required":true},"authTokenDuration":{"ref":"AuthTokenDuration","required":true},"port":{"dataType":"double","required":true}},"required":true},
             "transformation": {"ref":"EngineTransformationSettings","required":true},
             "proxyServer": {"dataType":"nestedObjectLiteral","nestedProperties":{"allowedDestinations":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedDestination"},"required":true},"allowedAddresses":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},"password":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"username":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"forward":{"dataType":"nestedObjectLiteral","nestedProperties":{"password":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"username":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"certificateValidation":{"ref":"ServerCertificateValidation","required":true},"url":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"enabled":{"dataType":"boolean","required":true}},"required":true},"https":{"ref":"WebServerHttpsSettings","required":true},"port":{"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},"enabled":{"dataType":"boolean","required":true}},"required":true},
-            "logger": {"dataType":"nestedObjectLiteral","nestedProperties":{"syslog":{"dataType":"nestedObjectLiteral","nestedProperties":{"protocol":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["udp4"]},{"dataType":"enum","enums":["tcp"]}],"required":true},"port":{"dataType":"double","required":true},"host":{"dataType":"string","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"oia":{"dataType":"nestedObjectLiteral","nestedProperties":{"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"loki":{"dataType":"nestedObjectLiteral","nestedProperties":{"password":{"dataType":"string","required":true},"username":{"dataType":"string","required":true},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"certificateValidation":{"ref":"ServerCertificateValidation","required":true},"address":{"dataType":"string","required":true},"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"database":{"dataType":"nestedObjectLiteral","nestedProperties":{"retention":{"ref":"LogRetention","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"file":{"dataType":"nestedObjectLiteral","nestedProperties":{"numberOfFiles":{"dataType":"double","required":true},"maxFileSize":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"console":{"dataType":"nestedObjectLiteral","nestedProperties":{"level":{"ref":"LogLevel","required":true}},"required":true}},"required":true},
+            "logger": {"dataType":"nestedObjectLiteral","nestedProperties":{"syslog":{"dataType":"nestedObjectLiteral","nestedProperties":{"clientCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"certificateValidation":{"ref":"ServerCertificateValidation","required":true},"protocol":{"ref":"SyslogProtocol","required":true},"port":{"dataType":"double","required":true},"host":{"dataType":"string","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"oia":{"dataType":"nestedObjectLiteral","nestedProperties":{"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"loki":{"dataType":"nestedObjectLiteral","nestedProperties":{"password":{"dataType":"string","required":true},"username":{"dataType":"string","required":true},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"certificateValidation":{"ref":"ServerCertificateValidation","required":true},"address":{"dataType":"string","required":true},"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"database":{"dataType":"nestedObjectLiteral","nestedProperties":{"retention":{"ref":"LogRetention","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"file":{"dataType":"nestedObjectLiteral","nestedProperties":{"numberOfFiles":{"dataType":"double","required":true},"maxFileSize":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},"console":{"dataType":"nestedObjectLiteral","nestedProperties":{"level":{"ref":"LogLevel","required":true}},"required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -7701,7 +7706,7 @@ const models: TsoaRoute.Models = {
             "database": {"dataType":"nestedObjectLiteral","nestedProperties":{"retention":{"ref":"LogRetention","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},
             "loki": {"dataType":"nestedObjectLiteral","nestedProperties":{"password":{"dataType":"string"},"username":{"dataType":"string"},"serverTrust":{"ref":"ServerTrustCommandDTO"},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},"certificateValidation":{"ref":"ServerCertificateValidation"},"address":{"dataType":"string"},"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},
             "oia": {"dataType":"nestedObjectLiteral","nestedProperties":{"interval":{"dataType":"double","required":true},"level":{"ref":"LogLevel","required":true}},"required":true},
-            "syslog": {"dataType":"nestedObjectLiteral","nestedProperties":{"protocol":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["udp4"]},{"dataType":"enum","enums":["tcp"]}],"required":true},"port":{"dataType":"double","required":true},"host":{"dataType":"string"},"level":{"ref":"LogLevel","required":true}},"required":true},
+            "syslog": {"dataType":"nestedObjectLiteral","nestedProperties":{"clientCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},"serverTrust":{"ref":"ServerTrustCommandDTO"},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}]},"certificateValidation":{"ref":"ServerCertificateValidation"},"protocol":{"ref":"SyslogProtocol","required":true},"port":{"dataType":"double","required":true},"host":{"dataType":"string"},"level":{"ref":"LogLevel","required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -7796,7 +7801,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateUsageType": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["web-server"]},{"dataType":"enum","enums":["proxy-server"]},{"dataType":"enum","enums":["forward-proxy"]},{"dataType":"enum","enums":["registration"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["south"]},{"dataType":"enum","enums":["north"]},{"dataType":"enum","enums":["history-query"]},{"dataType":"enum","enums":["web-server"]},{"dataType":"enum","enums":["proxy-server"]},{"dataType":"enum","enums":["forward-proxy"]},{"dataType":"enum","enums":["registration"]},{"dataType":"enum","enums":["loki"]},{"dataType":"enum","enums":["syslog"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateUsage": {
@@ -17809,6 +17814,38 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
               await templateService.apiHandler({
                 methodName: 'testLoki',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineInternalController_testSyslog: Record<string, TsoaRoute.ParameterSchema> = {
+                command: {"in":"body","name":"command","required":true,"ref":"EngineLoggerCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                withServerIdentity: {"in":"query","name":"withServerIdentity","dataType":"boolean"},
+        };
+        app.post('/internal/api/engine/logger/test-syslog',
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.testSyslog)),
+
+            async function EngineInternalController_testSyslog(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_testSyslog, request, response });
+
+                const controller = new EngineInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'testSyslog',
                 controller,
                 response,
                 next,

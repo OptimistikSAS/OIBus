@@ -17,7 +17,7 @@ import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
 import { DefaultValidationErrorsComponent } from '../../shared/default-validation-errors/default-validation-errors.component';
-import { chooseSelectOrCreateEntry } from '../../shared/form/select-or-create/select-or-create.testing';
+import { chooseSelectOrCreateEntry, selectOrCreateEntryNames } from '../../shared/form/select-or-create/select-or-create.testing';
 import { provideModalTesting } from '../../shared/mock-modal.service.testing';
 import { NotificationService } from '../../shared/notification.service';
 import { EditEngineLoggerModalComponent } from './edit-engine-logger-modal.component';
@@ -42,12 +42,27 @@ class EditEngineLoggerModalTester {
   readonly notTrusted = this.root.getByCss('#loki-not-trusted');
   readonly trustButton = this.root.getByRole('button', { name: 'Trust this identity' });
   readonly trustedInForm = this.root.getByCss('#loki-trusted-in-form');
+  readonly syslogHost = this.root.getByLabelText('Syslog Host');
+  readonly syslogPort = this.root.getByLabelText('Syslog Port');
+  readonly syslogProtocol = this.root.getByLabelText('Syslog Protocol');
+  readonly syslogCertificateValidation = this.root.getByLabelText('Syslog Server certificate validation');
+  readonly syslogTrustedCertificate = this.root.getByLabelText('Syslog Trusted certificate');
+  readonly syslogClientCertificate = this.root.getByLabelText('Syslog Client certificate');
+  readonly syslogClearTextHint = this.root.getByCss('#syslog-clear-text-hint');
+  readonly testSyslogButton = this.root.getByRole('button', { name: 'Test syslog' });
+  readonly testSyslogSuccess = this.root.getByCss('#test-syslog-success');
+  readonly testSyslogError = this.root.getByCss('#test-syslog-error');
+  readonly syslogNotTrusted = this.root.getByCss('#syslog-not-trusted');
+  readonly syslogTrustedInForm = this.root.getByCss('#syslog-trusted-in-form');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
-  constructor(loki: Partial<EngineSettingsDTO['logger']['loki']> = {}) {
+  constructor(loki: Partial<EngineSettingsDTO['logger']['loki']> = {}, syslog: Partial<EngineSettingsDTO['logger']['syslog']> = {}) {
     const settings = buildEngineSettings();
-    this.fixture.componentInstance.initialize({ ...settings, logger: { ...settings.logger, loki: { ...settings.logger.loki, ...loki } } });
+    this.fixture.componentInstance.initialize({
+      ...settings,
+      logger: { ...settings.logger, loki: { ...settings.logger.loki, ...loki }, syslog: { ...settings.logger.syslog, ...syslog } }
+    });
   }
 }
 
@@ -79,6 +94,7 @@ describe('EditEngineLoggerModalComponent', () => {
     certificateService.list.mockReturnValue(of(testData.certificates.store));
     engineService.updateEngineLogger.mockReturnValue(of(undefined));
     engineService.testLoki.mockReturnValue(of({ items: [] }));
+    engineService.testSyslog.mockReturnValue(of({ items: [] }));
 
     TestBed.configureTestingModule({
       providers: [
@@ -424,6 +440,178 @@ describe('EditEngineLoggerModalComponent', () => {
       await expect.element(tester.notTrusted).toBeInTheDocument();
       await tester.lokiAddress.fill('https://another:3100');
       await expect.element(tester.notTrusted).not.toBeInTheDocument();
+    });
+  });
+
+  describe('syslog over TLS', () => {
+    const x509: ServerIdentity = { ...testData.serverTrust.identities.x509 };
+    // a key pair authenticating OIBus as a client
+    const clientCertificate = testData.certificates.list[0];
+    const exported = { level: 'info' as const, host: 'syslog.example.com' };
+
+    beforeEach(() => {
+      certificateService.list.mockReturnValue(of([...testData.certificates.store, clientCertificate]));
+    });
+
+    test('should tell that the logs cross the network in clear over UDP or TCP, and switch to the TLS port', async () => {
+      const tester = new EditEngineLoggerModalTester({}, exported);
+
+      await expect.element(tester.syslogClearTextHint).toBeInTheDocument();
+      await expect.element(tester.syslogCertificateValidation).not.toBeInTheDocument();
+      await expect.element(tester.syslogPort).toHaveValue(514);
+
+      await tester.syslogProtocol.selectOptions('TLS');
+      await expect.element(tester.syslogClearTextHint).not.toBeInTheDocument();
+      await expect.element(tester.syslogCertificateValidation).toHaveDisplayValue('Standard');
+      await expect.element(tester.syslogClientCertificate).toBeInTheDocument();
+      await expect.element(tester.syslogPort).toHaveValue(6514);
+
+      await tester.syslogProtocol.selectOptions('TCP');
+      await expect.element(tester.syslogPort).toHaveValue(514);
+      await expect.element(tester.syslogClearTextHint).toBeInTheDocument();
+    });
+
+    test('should keep the saved port whatever the protocol', async () => {
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, protocol: 'tcp', port: 6514 });
+
+      await expect.element(tester.syslogPort).toHaveValue(6514);
+      await tester.syslogPort.fill('1514');
+      await tester.syslogProtocol.selectOptions('TLS');
+      await expect.element(tester.syslogPort).toHaveValue(1514);
+    });
+
+    test('should save the validation of the certificate of the syslog server, and the client certificate', async () => {
+      const tester = new EditEngineLoggerModalTester({}, exported);
+
+      await tester.syslogProtocol.selectOptions('TLS');
+      await tester.syslogCertificateValidation.selectOptions('Trusted certificate');
+      await tester.saveButton.click();
+      await expect.element(tester.root.getByText('This field is required').first()).toBeInTheDocument();
+      expect(engineService.updateEngineLogger).not.toHaveBeenCalled();
+
+      await chooseSelectOrCreateEntry(tester.syslogTrustedCertificate, trustedCertificate.name);
+      await chooseSelectOrCreateEntry(tester.syslogClientCertificate, clientCertificate.name);
+      await tester.saveButton.click();
+
+      expect(engineService.updateEngineLogger).toHaveBeenCalledWith({
+        ...expectedCommand,
+        syslog: {
+          level: 'info',
+          host: 'syslog.example.com',
+          port: 6514,
+          protocol: 'tls',
+          certificateValidation: 'trusted',
+          trustedCertificateId: trustedCertificate.id,
+          clientCertificateId: clientCertificate.id
+        }
+      });
+    });
+
+    test('should only offer the certificates of the store it can trust, or present', async () => {
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, protocol: 'tls', port: 6514, certificateValidation: 'trusted' });
+
+      expect(await selectOrCreateEntryNames(tester.syslogClientCertificate)).toEqual([
+        'None',
+        clientCertificate.name,
+        'Create a new certificate...'
+      ]);
+    });
+
+    test('should keep the saved TLS settings while syslog is reached over UDP or TCP, or not exported to', async () => {
+      const tester = new EditEngineLoggerModalTester(
+        {},
+        {
+          ...exported,
+          protocol: 'tls',
+          port: 6514,
+          certificateValidation: 'trusted',
+          trustedCertificateId: trustedCertificate.id,
+          clientCertificateId: clientCertificate.id
+        }
+      );
+      await expect.element(tester.syslogCertificateValidation).toHaveDisplayValue('Trusted certificate');
+
+      await tester.syslogProtocol.selectOptions('TCP');
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[0][0].syslog).toEqual({
+        level: 'info',
+        host: 'syslog.example.com',
+        port: 514,
+        protocol: 'tcp'
+      });
+
+      await tester.syslogProtocol.selectOptions('TLS');
+      await tester.syslogLevel.selectOptions('Silent');
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[1][0].syslog.certificateValidation).toBeUndefined();
+    });
+
+    test('should test syslog over TCP or TLS, not over UDP', async () => {
+      const tester = new EditEngineLoggerModalTester({}, exported);
+      await expect.element(tester.testSyslogButton).not.toBeInTheDocument();
+
+      await tester.syslogProtocol.selectOptions('TCP');
+      await tester.testSyslogButton.click();
+
+      await expect.element(tester.testSyslogSuccess).toBeInTheDocument();
+      expect(engineService.testSyslog).toHaveBeenCalledWith({
+        ...expectedCommand,
+        syslog: { level: 'info', host: 'syslog.example.com', port: 514, protocol: 'tcp' }
+      });
+    });
+
+    test('should not test syslog without a host', async () => {
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, host: '', protocol: 'tcp' });
+
+      await tester.testSyslogButton.click();
+
+      expect(engineService.testSyslog).not.toHaveBeenCalled();
+    });
+
+    test('should show why the test of syslog failed', async () => {
+      engineService.testSyslog.mockReturnValue(throwError(() => ({ error: { message: 'ECONNREFUSED' } })));
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, protocol: 'tcp' });
+
+      await tester.testSyslogButton.click();
+
+      await expect.element(tester.testSyslogError).toMatchTextContent(/ECONNREFUSED/);
+      await expect.element(tester.testSyslogSuccess).not.toBeInTheDocument();
+    });
+
+    test('should show the identity the syslog server presents when its certificate does not validate, and trust it in the form', async () => {
+      engineService.testSyslog.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'unknown' } }));
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, protocol: 'tls', port: 6514 });
+
+      await tester.testSyslogButton.click();
+      await expect.element(tester.syslogNotTrusted).toHaveClass('alert-warning');
+      await expect.element(tester.syslogNotTrusted).toMatchTextContent(/The certificate of the syslog server does not validate/);
+      await tester.trustButton.click();
+
+      expect(engineService.testSyslog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ syslog: expect.objectContaining({ serverTrust: { identity: x509 } }) })
+      );
+      await expect.element(tester.testSyslogSuccess).toBeInTheDocument();
+      await expect.element(tester.syslogTrustedInForm).toBeInTheDocument();
+
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger).toHaveBeenCalledWith(
+        expect.objectContaining({ syslog: expect.objectContaining({ serverTrust: { identity: x509 } }) })
+      );
+    });
+
+    test('should drop the identity trusted when the settings export to another syslog server', async () => {
+      engineService.testSyslog.mockReturnValueOnce(of({ items: [], serverIdentity: { identity: x509, status: 'changed' } }));
+      const tester = new EditEngineLoggerModalTester({}, { ...exported, protocol: 'tls', port: 6514 });
+
+      await tester.testSyslogButton.click();
+      await expect.element(tester.syslogNotTrusted).toHaveClass('alert-danger');
+      await tester.trustButton.click();
+      await expect.element(tester.syslogTrustedInForm).toBeInTheDocument();
+
+      await tester.syslogHost.fill('other.example.com');
+      await expect.element(tester.syslogTrustedInForm).not.toBeInTheDocument();
+      await tester.saveButton.click();
+      expect(engineService.updateEngineLogger.mock.calls[0][0].syslog.serverTrust).toBeUndefined();
     });
   });
 

@@ -196,7 +196,14 @@ describe('engine-command utils', () => {
   });
 
   describe('toEngineLoggerCommand', () => {
-    const current = { loki: { certificateValidation: 'trusted' as const, trustedCertificateId: 'current-certificate' } };
+    const current = {
+      loki: { certificateValidation: 'trusted' as const, trustedCertificateId: 'current-certificate' },
+      syslog: {
+        certificateValidation: 'trusted' as const,
+        trustedCertificateId: 'current-syslog-certificate',
+        clientCertificateId: 'current-client-certificate'
+      }
+    };
 
     it('should map every logger section and store the given Loki secret', () => {
       assert.deepStrictEqual(
@@ -207,12 +214,14 @@ describe('engine-command utils', () => {
         ),
         {
           ...loggerCommand,
-          loki: { ...loggerCommand.loki, certificateValidation: 'standard', trustedCertificateId: null, password: 'encrypted' }
+          loki: { ...loggerCommand.loki, certificateValidation: 'standard', trustedCertificateId: null, password: 'encrypted' },
+          // the command predates the TLS settings of syslog: the current ones are kept
+          syslog: { ...loggerCommand.syslog, ...current.syslog }
         }
       );
     });
 
-    it('should turn omitted values into nulls, keeping the current certificate validation of Loki', () => {
+    it('should turn omitted values into nulls, keeping the current certificate validation of Loki and syslog', () => {
       const command: EngineLoggerCommandDTO = {
         ...loggerCommand,
         loki: { level: 'silent', interval: 60 },
@@ -228,7 +237,47 @@ describe('engine-command utils', () => {
         username: null,
         password: null
       });
-      assert.deepStrictEqual(result.syslog, { level: 'silent', host: null, port: 514, protocol: 'tcp' });
+      assert.deepStrictEqual(result.syslog, {
+        level: 'silent',
+        host: null,
+        port: 514,
+        protocol: 'tcp',
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'current-syslog-certificate',
+        clientCertificateId: 'current-client-certificate'
+      });
+    });
+
+    it('should map the TLS settings of syslog, the trusted certificate only with the trusted validation', () => {
+      const tls = { ...loggerCommand.syslog, protocol: 'tls' as const, host: 'syslog' };
+      const trusted = toEngineLoggerCommand(
+        {
+          ...loggerCommand,
+          syslog: { ...tls, certificateValidation: 'trusted', trustedCertificateId: 'certificate', clientCertificateId: 'client' }
+        },
+        { lokiPassword: null },
+        current
+      );
+      assert.deepStrictEqual(trusted.syslog, {
+        ...tls,
+        certificateValidation: 'trusted',
+        trustedCertificateId: 'certificate',
+        clientCertificateId: 'client'
+      });
+      const standard = toEngineLoggerCommand(
+        {
+          ...loggerCommand,
+          syslog: { ...tls, certificateValidation: 'standard', trustedCertificateId: 'certificate', clientCertificateId: '' }
+        },
+        { lokiPassword: null },
+        current
+      );
+      assert.deepStrictEqual(standard.syslog, {
+        ...tls,
+        certificateValidation: 'standard',
+        trustedCertificateId: null,
+        clientCertificateId: null
+      });
     });
 
     it('should keep the trusted certificate of Loki only with the trusted validation', () => {

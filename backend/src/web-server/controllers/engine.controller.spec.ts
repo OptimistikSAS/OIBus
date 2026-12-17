@@ -162,12 +162,12 @@ describe('EngineController', () => {
 
     assert.strictEqual(oIBusService.updateEngineLogger.mock.calls.length, 1);
     assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments.slice(0, 2), [command, testData.users.list[0].id]);
-    // the certificate of the Loki server trusted in the form is added to the store, by the user of the request
+    // the certificates of the Loki and syslog servers trusted in the form are added to the store, by the user of the request
     const trustCertificate = oIBusService.updateEngineLogger.mock.calls[0].arguments[2]!;
-    assert.strictEqual(trustCertificate(identity), trustedCertificate);
+    assert.strictEqual(trustCertificate(identity, 'Syslog server'), trustedCertificate);
     assert.deepStrictEqual(certificateService.trustServerIdentity.mock.calls[0].arguments, [
       identity,
-      'Loki server',
+      'Syslog server',
       testData.users.list[0].id
     ]);
   });

@@ -76,7 +76,15 @@ const engineSettings: EngineSettingsDTO = {
       password: ''
     },
     oia: { level: 'silent', interval: 10 },
-    syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }
+    syslog: {
+      level: 'silent',
+      host: '',
+      port: 514,
+      protocol: 'udp4',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      clientCertificateId: null
+    }
   }
 };
 const homeMetrics: HomeMetrics = {
@@ -201,6 +209,14 @@ describe('EngineService', () => {
       call: s => s.testLoki(testData.engine.loggerCommand),
       method: 'POST',
       url: '/internal/api/engine/logger/test-loki?withServerIdentity=true',
+      body: testData.engine.loggerCommand,
+      response: { items: [] }
+    },
+    {
+      name: 'test the export to syslog',
+      call: s => s.testSyslog(testData.engine.loggerCommand),
+      method: 'POST',
+      url: '/internal/api/engine/logger/test-syslog?withServerIdentity=true',
       body: testData.engine.loggerCommand,
       response: { items: [] }
     },

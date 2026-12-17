@@ -11,6 +11,9 @@ const CERTIFICATES_TABLE = 'certificates';
 /**
  * Repository used for managing certificates within OIBus
  */
+/** The engine exports its logs to syslog over TLS */
+const SYSLOG_OVER_TLS = "log_syslog_level != 'silent' AND log_syslog_protocol = 'tls' AND COALESCE(log_syslog_host, '') != ''";
+
 export default class CertificateRepository {
   private readonly database: Database;
   private readonly auditService: AuditService;
@@ -88,6 +91,15 @@ export default class CertificateRepository {
       `UNION SELECT 'registration' AS type, NULL AS id, host AS name, 'trust' AS purpose, proxy_trusted_certificate_id AS certificate_id ` +
       `FROM registrations WHERE use_proxy = 1 AND proxy_certificate_validation = 'trusted' AND proxy_trusted_certificate_id IS NOT NULL ` +
       `AND proxy_url LIKE 'https://%' ` +
+      // the export of the logs to Loki validates no certificate without TLS (an http:// address), nor when it is off
+      `UNION SELECT 'loki' AS type, NULL AS id, name, 'trust' AS purpose, log_loki_trusted_certificate_id AS certificate_id FROM engines ` +
+      `WHERE log_loki_level != 'silent' AND log_loki_certificate_validation = 'trusted' AND log_loki_trusted_certificate_id IS NOT NULL ` +
+      `AND log_loki_address LIKE 'https://%' ` +
+      // nor the export of the logs to syslog over UDP or TCP
+      `UNION SELECT 'syslog' AS type, NULL AS id, name, 'trust' AS purpose, log_syslog_trusted_certificate_id AS certificate_id ` +
+      `FROM engines WHERE ${SYSLOG_OVER_TLS} AND log_syslog_certificate_validation = 'trusted' AND log_syslog_trusted_certificate_id IS NOT NULL ` +
+      `UNION SELECT 'syslog' AS type, NULL AS id, name, 'client-authentication' AS purpose, log_syslog_client_certificate_id AS certificate_id ` +
+      `FROM engines WHERE ${SYSLOG_OVER_TLS} AND log_syslog_client_certificate_id IS NOT NULL ` +
       `ORDER BY type, name;`;
     const usages = new Map<string, Array<CertificateUsage>>();
     for (const row of this.database.prepare(query).all() as Array<CertificateUsage & { certificate_id: string }>) {

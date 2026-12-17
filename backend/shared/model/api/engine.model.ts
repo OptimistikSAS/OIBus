@@ -9,6 +9,7 @@ import type {
   EngineTransformationSettings,
   RegistrationCommandPermissions,
   RegistrationStatus,
+  SyslogProtocol,
   WebServerHttpsSettings,
   WebServerProtocol
 } from '../domain/engine.model';
@@ -336,10 +337,31 @@ export interface EngineSettingsDTO extends BaseEntity {
       port: number;
 
       /**
-       * The transport protocol.
-       * @example "udp4"
+       * The transport protocol: `udp4` or `tcp` (in clear), or `tls` (RFC 5425, usually on port 6514).
+       * @example "tls"
        */
-      protocol: 'udp4' | 'tcp';
+      protocol: SyslogProtocol;
+
+      /**
+       * How the certificate of the syslog server is validated with the `tls` protocol: `standard` (the public certification
+       * authorities), or `trusted` (against `trustedCertificateId`).
+       * @example "standard"
+       */
+      certificateValidation: ServerCertificateValidation;
+
+      /**
+       * The id of the trusted certificate of the store the certificate of the syslog server is validated against (a
+       * certification authority, or the certificate of the server itself), with the `trusted` validation.
+       * @example null
+       */
+      trustedCertificateId: string | null;
+
+      /**
+       * The id of the certificate of the store OIBus presents to a syslog server requiring a client certificate (mutual TLS),
+       * with the `tls` protocol: `null` to present none.
+       * @example null
+       */
+      clientCertificateId: string | null;
     };
   };
 }
@@ -957,10 +979,39 @@ export interface EngineLoggerCommandDTO {
     port: number;
 
     /**
-     * The transport protocol.
-     * @example "udp4"
+     * The transport protocol: `udp4` or `tcp` (in clear), or `tls` (RFC 5425, usually on port 6514).
+     * @example "tls"
      */
-    protocol: 'udp4' | 'tcp';
+    protocol: SyslogProtocol;
+
+    /**
+     * How the certificate of the syslog server is validated with the `tls` protocol: `standard` (the public certification
+     * authorities), or `trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current
+     * one is kept.
+     * @example "standard"
+     */
+    certificateValidation?: ServerCertificateValidation;
+
+    /**
+     * The id of the trusted certificate of the store the certificate of the syslog server is validated against, with the
+     * `trusted` validation. When omitted (callers predating this setting), the current one is kept.
+     * @example null
+     */
+    trustedCertificateId?: string | null;
+
+    /**
+     * The identity of the syslog server trusted in the form, after a connection test: its certificate is added to the
+     * certificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted.
+     */
+    serverTrust?: ServerTrustCommandDTO;
+
+    /**
+     * The id of the certificate of the store (with the `client-authentication` purpose) OIBus presents to a syslog server
+     * requiring a client certificate, with the `tls` protocol: `null` to present none. When omitted (callers predating this
+     * setting), the current one is kept.
+     * @example null
+     */
+    clientCertificateId?: string | null;
   };
 }
 
