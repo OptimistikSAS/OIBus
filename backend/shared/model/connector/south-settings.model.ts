@@ -337,7 +337,7 @@ export interface SouthMQTTSettingsAuthentication {
   type: SouthMQTTSettingsAuthenticationType;
   username?: string;
   password?: string | null;
-  certificateId?: string;
+  certificateId?: string | null;
 }
 
 export interface SouthMSSQLSettingsConnectionSettings {
@@ -588,7 +588,7 @@ export interface SouthOPCUASettings {
   securityMode: SouthOPCUASettingsSecurityMode;
   securityPolicy?: SouthOPCUASettingsSecurityPolicy;
   trustedCertificateId?: string | null;
-  certificateId?: string;
+  certificateId?: string | null;
   maxParallelRun: number;
   readTimeout: number;
   authentication: SouthOPCUASettingsAuthentication;

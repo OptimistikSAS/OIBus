@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import type { ConfigurationWorkflowCommandDTO } from '../../../shared/model/api/configuration-workflow.model';
+import type { SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
 import type { ConfigExportDTO, OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
 import type { OIAnalyticsSouthCommandDTO } from '../../../shared/model/oia/oianalytics-configuration.model';
 
@@ -375,6 +376,38 @@ describe('Config Import Service', () => {
   });
 
   describe('settings validation', () => {
+    it('accepts the MQTT and OPC UA connectors selecting no client certificate, as the upgrade of an older export leaves them', async () => {
+      const file = { ...validFile(), oibusVersion: '4.0.0-beta-0' };
+      const opcua = findSouth(file.config, 'opcua');
+      Object.assign(opcua.settings.settings, { securityMode: 'sign', securityPolicy: 'basic256-sha256' });
+      delete (opcua.settings.settings as { certificateId?: string }).certificateId;
+      const mqtt: OIAnalyticsSouthCommandDTO = structuredClone(opcua);
+      mqtt.oIBusInternalId = 'mqttSouth';
+      mqtt.type = 'mqtt';
+      mqtt.settings.name = 'mqtt';
+      mqtt.settings.settings = {
+        url: 'mqtts://localhost:8883',
+        qos: '1',
+        persistent: true,
+        authentication: { type: 'cert', certFilePath: 'client.pem', keyFilePath: 'client.key' },
+        connectTimeout: 1000,
+        reconnectPeriod: 1000,
+        certificateValidation: 'standard',
+        trustedCertificateId: null,
+        maxNumberOfMessages: 1,
+        flushMessageTimeout: 1000
+      } as unknown as OIAnalyticsSouthCommandDTO['settings']['settings'];
+      file.config.southConnectors.push(mqtt);
+
+      const result = await service.validateAndUpgrade(file, CURRENT_VERSION);
+
+      assert.deepStrictEqual((findSouth(result.config, 'mqtt').settings.settings as SouthMQTTSettings).authentication, {
+        type: 'cert',
+        certificateId: null
+      });
+      assert.strictEqual((findSouth(result.config, 'opcua').settings.settings as { certificateId?: string | null }).certificateId, null);
+    });
+
     it('rejects settings that do not match their manifest', async () => {
       const file = validFile();
       const opcua = findSouth(file.config, 'opcua');

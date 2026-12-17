@@ -217,9 +217,10 @@ const manifest: SouthConnectorManifest = {
         translationKey: 'configuration.oibus.manifest.south.opcua.certificate-id',
         purpose: 'client-authentication',
         keyTypes: ['rsa'],
-        // required with the security modes Sign and Sign and encrypt (its enabling condition): the certificate generated in
-        // memory without one changes at each start, and the server would no longer trust it
-        validators: [{ type: 'REQUIRED', arguments: [] }],
+        // to select with the security modes Sign and Sign and encrypt (its enabling condition): the certificate generated in
+        // memory without one changes at each start, and the server would no longer trust it. Not required: a configuration
+        // imported (without private keys) selects none
+        validators: [],
         displayProperties: {
           row: 2,
           columns: 3,

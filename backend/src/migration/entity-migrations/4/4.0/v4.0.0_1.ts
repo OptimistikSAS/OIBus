@@ -15,8 +15,7 @@ import {
   assertKeyMatchesCertificate,
   certificateContentToPem,
   privateKeyContentToPem,
-  readCertificate,
-  splitPemChain
+  readCertificate
 } from '../../../../service/utils-certificate';
 
 const SOUTH_ITEMS_TABLE = 'south_items';
@@ -33,6 +32,9 @@ const NORTH_CONNECTORS_TABLE = 'north_connectors';
 const HISTORY_QUERIES_TABLE = 'history_queries';
 const ENGINES_TABLE = 'engines';
 const CERTIFICATES_TABLE = 'certificates';
+
+/** The certificates of a PEM file, without anything else it holds (a private key) */
+const PEM_CERTIFICATE_BLOCKS = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
 
 /** The OPC UA security policies node-opcua cannot open a secure channel with, removed */
 const UNSUPPORTED_OPCUA_SECURITY_POLICIES = [
@@ -213,8 +215,9 @@ export async function useMSSQLCertificateValidation(knex: Knex): Promise<void> {
  * key from two files, unencrypted, out of the certificate store: they now present a certificate of the store, with the
  * `client-authentication` purpose (see `toMQTTClientCertificateSettings`). The files are imported into the store, the
  * private key encrypted, as a certificate named after the first connector using them, and selected by every connector
- * using the same files. A certificate already in the store, with its private key, is selected instead (gaining the
- * purpose); a revoked one is not.
+ * using the same files. A certificate already in the store as a key pair is selected instead (gaining the purpose, and the
+ * private key of the files when imported without it); a revoked one is not. Only the certificates of the certificate file
+ * are imported, not a private key it may hold too.
  *
  * When the files cannot be imported (missing, unreadable, a key not matching the certificate, a certificate revoked...),
  * the connector selects no certificate, and cannot connect until a user selects one: it was not connecting anyway when
@@ -222,8 +225,8 @@ export async function useMSSQLCertificateValidation(knex: Knex): Promise<void> {
  * migration warns about it, and so do its logs at each connection and the security warnings of the home page.
  */
 export async function moveMQTTClientCertificatesToStore(knex: Knex): Promise<void> {
-  // the certificates imported, by their files (several connectors may use the same files)
-  const imported = new Map<string, string | null>();
+  // the certificates imported, by their files (several connectors may use the same files), or why they could not be
+  const imported = new Map<string, { certificateId: string } | { error: string }>();
   let securityKey: Buffer | null | undefined;
   for (const [table, typeColumn, settingsColumn, owner] of [
     [SOUTH_CONNECTORS_TABLE, 'type', 'settings', 'South connector'],
@@ -240,17 +243,24 @@ export async function moveMQTTClientCertificatesToStore(knex: Knex): Promise<voi
         if (!imported.has(key)) {
           try {
             if (securityKey === undefined) securityKey = await readSecurityKey(knex);
-            imported.set(key, await importClientCertificate(knex, files, `${row.name} (MQTT client certificate)`, securityKey));
+            imported.set(key, {
+              certificateId: await importClientCertificate(knex, files, `${row.name} (MQTT client certificate)`, securityKey)
+            });
           } catch (error: unknown) {
-            console.warn(
-              `The certificate files of the MQTT certificate authentication of ${owner} "${row.name}" (${files.certFilePath}, ` +
-                `${files.keyFilePath}) could not be imported into the certificate store (${(error as Error).message}): ` +
-                'it cannot connect until a certificate of the store is selected in its authentication settings'
-            );
-            imported.set(key, null);
+            imported.set(key, { error: (error as Error).message });
           }
         }
-        certificateId = imported.get(key)!;
+        const result = imported.get(key)!;
+        if ('certificateId' in result) {
+          certificateId = result.certificateId;
+        } else {
+          // each connector using these files is named, not only the first one
+          console.warn(
+            `The certificate files of the MQTT certificate authentication of ${owner} "${row.name}" (${files.certFilePath}, ` +
+              `${files.keyFilePath}) could not be imported into the certificate store (${result.error}): ` +
+              'it cannot connect until a certificate of the store is selected in its authentication settings'
+          );
+        }
       } else if (settings.authentication?.type === 'cert' && 'certFilePath' in settings.authentication) {
         console.warn(
           `${owner} "${row.name}" authenticates with a certificate without its files: select a certificate of the store in ` +
@@ -269,7 +279,7 @@ export async function moveMQTTClientCertificatesToStore(knex: Knex): Promise<voi
 
 /**
  * Imports the certificate (followed by its chain or not) and the private key of an MQTT connector into the store, as
- * `CertificateService.import` does: its id, or the one of the same certificate already in the store with its private key.
+ * `CertificateService.import` does: its id, or the one of the same certificate already in the store as a key pair.
  * Throws when the files cannot be read or do not match, or the certificate is revoked in the store.
  */
 async function importClientCertificate(
@@ -278,28 +288,41 @@ async function importClientCertificate(
   name: string,
   securityKey: Buffer | null
 ): Promise<string> {
-  const [leaf, ...chain] = splitPemChain(certificateContentToPem(readFileSync(path.resolve(files.certFilePath))));
+  // only the certificate blocks: a file holding the private key too (the same file for both) must not leave it in the chain
+  const [leaf, ...chain] = certificateContentToPem(readFileSync(path.resolve(files.certFilePath))).match(PEM_CERTIFICATE_BLOCKS) ?? [];
+  if (!leaf) {
+    throw new Error(`no certificate in ${files.certFilePath}`);
+  }
   const certificate = readCertificate(leaf);
   const privateKey = privateKeyContentToPem(readFileSync(path.resolve(files.keyFilePath)), null);
   assertKeyMatchesCertificate(certificate.pem, privateKey);
 
   const fingerprint = new crypto.X509Certificate(certificate.pem).fingerprint256;
   const entries = await knex(CERTIFICATES_TABLE)
-    .select<Array<Record<string, string>>>('id', 'name', 'kind', 'status', 'purposes', 'certificate')
+    .select<Array<Record<string, string | null>>>('id', 'name', 'kind', 'status', 'purposes', 'certificate', 'private_key')
     .where('format', 'x509');
   for (const entry of entries) {
-    if (fingerprintOf(entry.certificate) !== fingerprint) continue;
+    if (fingerprintOf(entry.certificate!) !== fingerprint) continue;
     if (entry.status === 'revoked') {
       throw new Error(`the certificate is revoked in the store, as "${entry.name}"`);
     }
     if (entry.kind === 'key-pair') {
-      const purposes: Array<string> = JSON.parse(entry.purposes);
+      const purposes: Array<string> = JSON.parse(entry.purposes!);
+      const update: Record<string, string> = {};
       if (!purposes.includes('client-authentication')) {
-        await knex(CERTIFICATES_TABLE)
-          .where('id', entry.id)
-          .update({ purposes: JSON.stringify([...purposes, 'client-authentication']) });
+        update.purposes = JSON.stringify([...purposes, 'client-authentication']);
       }
-      return entry.id;
+      // an entry imported without its private key (a configuration import) gains the one of the files
+      if (!entry.private_key) {
+        if (!securityKey) {
+          throw new Error('no crypto settings to encrypt the private key');
+        }
+        update.private_key = encryptWithAesGcm(securityKey, privateKey);
+      }
+      if (Object.keys(update).length > 0) {
+        await knex(CERTIFICATES_TABLE).where('id', entry.id).update(update);
+      }
+      return entry.id!;
     }
   }
 

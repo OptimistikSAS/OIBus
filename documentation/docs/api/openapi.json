@@ -5368,7 +5368,8 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string"
+						"type": "string",
+						"nullable": true
 					}
 				},
 				"required": [
@@ -8379,7 +8380,8 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string"
+						"type": "string",
+						"nullable": true
 					},
 					"maxParallelRun": {
 						"type": "number",
@@ -19588,7 +19590,8 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string"
+						"type": "string",
+						"nullable": true
 					}
 				},
 				"required": [
@@ -20284,7 +20287,8 @@
 						"nullable": true
 					},
 					"certificateId": {
-						"type": "string"
+						"type": "string",
+						"nullable": true
 					},
 					"authentication": {
 						"$ref": "#/components/schemas/NorthOPCUASettingsAuthentication"
