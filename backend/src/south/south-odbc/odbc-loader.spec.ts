@@ -14,15 +14,12 @@ interface ModuleWithLoad {
 describe('odbc-loader', () => {
   let odbcLoader: typeof OdbcLoaderType;
   // What require('odbc') does: returns the module, or throws (not installed, or native module failing to load)
-  let requireOdbc: () => unknown;
+  let requireOdbc: ReturnType<typeof mock.fn<() => unknown>>;
 
   const fakeOdbc = { connect: async () => ({ query: async () => [], close: async () => undefined }) };
-  const notInstalled = () => {
-    throw new Error("Cannot find module 'odbc'");
-  };
 
   beforeEach(() => {
-    requireOdbc = notInstalled;
+    requireOdbc = mock.fn(() => fakeOdbc);
     // Intercept require('odbc') so the tests do not depend on the optional native module being installed
     const moduleLoader = Module as unknown as ModuleWithLoad;
     const originalLoad = moduleLoader._load;
@@ -37,36 +34,35 @@ describe('odbc-loader', () => {
     mock.restoreAll();
   });
 
-  it('should return null when odbc module is not installed', () => {
-    assert.strictEqual(odbcLoader.importOdbc(), null);
+  it('should load the odbc module once and cache it', () => {
+    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
+    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
+    assert.strictEqual(requireOdbc.mock.callCount(), 1);
   });
 
-  it('should not cache a null result and import odbc again on the next load', () => {
-    assert.strictEqual(odbcLoader.loadOdbc(), null);
+  it('should throw with the reason the odbc module cannot be loaded, and try again at the next call', () => {
+    const loadError = new Error('The specified module could not be found.');
+    requireOdbc.mock.mockImplementationOnce(() => {
+      throw loadError;
+    });
 
-    requireOdbc = () => fakeOdbc;
-
+    assert.throws(
+      () => odbcLoader.loadOdbc(),
+      (error: Error) => {
+        assert.strictEqual(error.message, 'ODBC library not available: The specified module could not be found.');
+        assert.strictEqual(error.cause, loadError);
+        return true;
+      }
+    );
     assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
+    assert.strictEqual(requireOdbc.mock.callCount(), 2);
   });
 
-  it('should return null when requiring odbc throws', () => {
-    requireOdbc = () => {
-      throw new Error('boom');
-    };
+  it('should throw when the odbc module is not installed', () => {
+    requireOdbc.mock.mockImplementation(() => {
+      throw new Error("Cannot find module 'odbc'");
+    });
 
-    assert.strictEqual(odbcLoader.importOdbc(), null);
-  });
-
-  it('should cache the loaded odbc module and not re-import on subsequent calls', () => {
-    requireOdbc = () => fakeOdbc;
-
-    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
-
-    // If loadOdbc() re-imported, this would surface as null
-    requireOdbc = () => {
-      throw new Error('should not be called again');
-    };
-
-    assert.strictEqual(odbcLoader.loadOdbc(), fakeOdbc);
+    assert.throws(() => odbcLoader.loadOdbc(), { message: "ODBC library not available: Cannot find module 'odbc'" });
   });
 });

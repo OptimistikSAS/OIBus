@@ -76,7 +76,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
 
   async testOdbcConnection(): Promise<void> {
     const odbc = loadOdbc();
-    let connection: IOdbcConnection;
+    let connection;
     try {
       const connectionConfig = this.createConnectionConfig(this.connector.settings);
       connection = await odbc.connect(connectionConfig);
@@ -184,10 +184,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
   }
 
   async queryOdbcData(item: SouthConnectorItemEntity<SouthODBCItemSettings>, query: string): Promise<Array<OIBusRecord>> {
-    const odbc = await loadOdbc();
-    if (!odbc) {
-      throw new Error('ODBC library not available');
-    }
+    const odbc = loadOdbc();
 
     let connection;
     try {
