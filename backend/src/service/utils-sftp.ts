@@ -99,6 +99,7 @@ export const connectSftp = async (client: sftpClient, options: SftpConnectConfig
   try {
     await client.connect(config);
   } catch (error: unknown) {
+    await closeFailedConnection(client);
     const message = error instanceof Error ? error.message : String(error);
     const failure = HANDSHAKE_FAILURES.find(({ failure }) => message.includes(failure));
     if (!failure) {
@@ -111,6 +112,25 @@ export const connectSftp = async (client: sftpClient, options: SftpConnectConfig
         `let the server offer one of those it accepts (${message})`,
       { cause: error }
     );
+  }
+};
+
+/**
+ * Closes the SSH connection of a client whose SFTP connection failed. A failure once the SSH session is open (the SFTP
+ * subsystem refused by the server, for instance) leaves it open, and `end()` closes nothing without an SFTP connection.
+ * `end()` comes first all the same: ssh2-sftp-client then takes the close of the connection for an expected one, and
+ * calls no `close` callback (one which reconnects, for instance). Without a socket still open, ssh2 does nothing. A client
+ * with an SFTP connection already (refused by `connect()`) keeps it.
+ */
+const closeFailedConnection = async (client: sftpClient): Promise<void> => {
+  if (client.sftp) {
+    return;
+  }
+  try {
+    await client.end();
+    client.client.end();
+  } catch {
+    // the connection already failed: its error is the one which matters
   }
 };
 
