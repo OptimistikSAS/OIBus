@@ -906,18 +906,70 @@ describe('Entity migration v4.0.0_1: moveMQTTClientCertificatesToStore', () => {
     assert.strictEqual((await settingsOf('south_connectors', 'south-cert')).authentication.certificateId, 'existing');
   });
 
+  it('imports only the certificates of a file holding the private key too', async () => {
+    const combined = path.join(dataFolder, 'client.pem');
+    await fs.writeFile(combined, `${client.certificate}\n${ca.certificate}\n${client.privateKey}`);
+    for (const [table, id, column] of [
+      ['south_connectors', 'south-cert', 'settings'],
+      ['north_connectors', 'north-cert', 'settings'],
+      ['history_queries', 'history-cert', 'north_settings']
+    ]) {
+      await db(table)
+        .where('id', id)
+        .update({ [column]: mqttSettings({ type: 'cert', certFilePath: combined, keyFilePath: combined }) });
+    }
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    const [certificate] = await db('certificates').select();
+    assert.strictEqual(certificate.certificate, client.certificate.trim() + '\n');
+    // no private key left in the chain, stored in clear
+    assert.strictEqual(certificate.certificate_chain, ca.certificate.trim());
+    assert.strictEqual(encryptionService.decryptText(certificate.private_key), client.privateKey);
+    assert.strictEqual((await settingsOf('south_connectors', 'south-cert')).authentication.certificateId, certificate.id);
+    assert.strictEqual(warn.mock.calls.length, 0);
+  });
+
+  it('gives the private key of the files to the certificate already in the store without it', async () => {
+    await db('certificates').insert({
+      id: 'imported',
+      name: 'Imported',
+      description: '',
+      kind: 'key-pair',
+      format: 'x509',
+      purposes: JSON.stringify(['client-authentication']),
+      status: 'active',
+      public_key: '',
+      private_key: '',
+      certificate: client.certificate,
+      expiry: '2027-01-01T00:00:00Z',
+      ...AUDIT
+    });
+
+    await moveMQTTClientCertificatesToStore(db);
+
+    assert.strictEqual((await db('certificates').select('id')).length, 1);
+    const certificate = await db('certificates').where('id', 'imported').first();
+    assert.strictEqual(encryptionService.decryptText(certificate.private_key), client.privateKey);
+    assert.deepStrictEqual(JSON.parse(certificate.purposes), ['client-authentication']);
+    assert.strictEqual((await settingsOf('south_connectors', 'south-cert')).authentication.certificateId, 'imported');
+  });
+
   const assertNotImported = async (reason: string) => {
     const authentication = { type: 'cert', certificateId: null };
     assert.deepStrictEqual((await settingsOf('south_connectors', 'south-cert')).authentication, authentication);
     assert.deepStrictEqual((await settingsOf('north_connectors', 'north-cert')).authentication, authentication);
     assert.deepStrictEqual((await settingsOf('history_queries', 'history-cert', 'north_settings')).authentication, authentication);
-    // the connectors stay as they were, warned about once for the files
+    // the connectors stay as they were, each warned about
     assert.strictEqual((await db('south_connectors').where('id', 'south-cert').first()).enabled, 1);
-    assert.strictEqual(warn.mock.calls.length, 1);
-    const message = warn.mock.calls[0].arguments[0] as string;
-    assert.ok(message.startsWith('The certificate files of the MQTT certificate authentication of South connector "Broker"'), message);
-    assert.ok(message.includes(reason), message);
-    assert.ok(message.endsWith('it cannot connect until a certificate of the store is selected in its authentication settings'), message);
+    const owners = ['South connector "Broker"', 'North connector "Publisher"', 'North of the history query "History"'];
+    assert.strictEqual(warn.mock.calls.length, owners.length);
+    owners.forEach((owner, index) => {
+      const message = warn.mock.calls[index].arguments[0] as string;
+      assert.ok(message.startsWith(`The certificate files of the MQTT certificate authentication of ${owner}`), message);
+      assert.ok(message.includes(reason), message);
+      assert.ok(message.endsWith('it cannot connect until a certificate of the store is selected in its authentication settings'), message);
+    });
   };
 
   it('selects no certificate when a file cannot be read', async () => {

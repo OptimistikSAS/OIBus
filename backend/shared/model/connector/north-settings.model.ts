@@ -77,7 +77,7 @@ export interface NorthMQTTSettingsAuthentication {
   type: NorthMQTTSettingsAuthenticationType;
   username?: string;
   password?: string | null;
-  certificateId?: string;
+  certificateId?: string | null;
 }
 
 export interface NorthOIAnalyticsSettingsSpecificSettings {
@@ -218,7 +218,7 @@ export interface NorthOPCUASettings {
   securityMode: NorthOPCUASettingsSecurityMode;
   securityPolicy?: NorthOPCUASettingsSecurityPolicy;
   trustedCertificateId?: string | null;
-  certificateId?: string;
+  certificateId?: string | null;
   authentication: NorthOPCUASettingsAuthentication;
 }
 

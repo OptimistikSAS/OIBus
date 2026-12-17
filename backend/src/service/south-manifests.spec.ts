@@ -202,7 +202,7 @@ describe('southManifestList', () => {
     );
   });
 
-  it('opcua requires the certificate of OIBus with the security modes Sign and Sign and encrypt only', async () => {
+  it('opcua takes the certificate of OIBus with the security modes Sign and Sign and encrypt only, none as an import leaves it', async () => {
     const manifest = southManifestList.find(element => element.id === 'opcua')!;
     const settings = testData.south.list.find(element => element.type === 'opcua')!.settings;
     const validate = (securityMode: string, certificateId: string | null) =>
@@ -215,8 +215,9 @@ describe('southManifestList', () => {
       });
     await assert.doesNotReject(validate('none', null));
     await assert.doesNotReject(validate('sign-and-encrypt', 'certificateId'));
-    await assert.rejects(validate('sign-and-encrypt', null), /"certificateId" must be a string/);
-    await assert.rejects(validate('sign', ''), /"certificateId" is not allowed to be empty/);
+    // a configuration imported (without private keys) selects none: OIBus then generates one in memory
+    await assert.doesNotReject(validate('sign-and-encrypt', null));
+    await assert.doesNotReject(validate('sign', ''));
   });
 
   it('oianalytics shows the scope for both AAD authentications', () => {
