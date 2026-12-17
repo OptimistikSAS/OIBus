@@ -81,7 +81,11 @@ runs:
     # script for those native modules, which resolves the prebuild (or builds
     # from source) for the current host platform/arch. Backend additionally
     # needs isolated-vm rebuilt on macOS x64, hence the platform-specific
-    # internal:build:lib-macos-x64 script there.
+    # internal:build:lib-macos-x64 script there. odbc publishes no binary at
+    # all: internal:build:lib downloads (or builds) it, then fails if it is
+    # missing, since pkg would silently leave it out of the binary.
+    # The build:<platform> scripts run internal:build:lib again, so the
+    # binaries get it even when node_modules comes from the cache.
 
     - name: Install backend dependencies
       if: ${{ steps.cache-backend.outputs.cache-hit != 'true' }}
