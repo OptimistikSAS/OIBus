@@ -461,8 +461,7 @@ La validation **Standard** vérifie le certificat du serveur, sa chaîne jusqu'�
 confiance, ses dates de validité et son nom d'hôte, comme un navigateur. Le
 [paramètre du moteur](../engine/engine-settings.mdx#standard-certificate-validation) **Autorités de confiance de la
 validation standard** choisit les autorités de certification auxquelles elle fait confiance : celles fournies avec
-Node.js (la liste de Mozilla, la même sur toutes les machines), ou celles-ci et celles du système d'exploitation (par
-défaut pour un nouvel OIBus, un OIBus mis à jour gardant celles de Node.js seulement). Les autorités de certification du
+Node.js (la liste de Mozilla, la même sur toutes les machines), ou celles-ci et celles du système d'exploitation (par défaut pour un nouvel OIBus). Les autorités de certification du
 système d'exploitation sont lues depuis :
 
 | Système d'exploitation | Où                                                                                                                                                                                                                                                                                                                                                                                    |

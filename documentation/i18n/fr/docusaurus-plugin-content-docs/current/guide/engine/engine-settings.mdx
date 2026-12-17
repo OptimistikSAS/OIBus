@@ -29,8 +29,7 @@ l'envoi des journaux à Loki ou syslog, un proxy `https://`) :
   certification interne sont alors validés sans l'importer dans le
   [magasin de certificats](./certificates.md#importing-a-trusted-certificate).
 
-Un OIBus mis à jour depuis une version antérieure à 4.0 fait confiance aux autorités de certification de Node.js
-seulement. Le changement s'applique sans redémarrage : les connecteurs qui valident le certificat de leur serveur se
+Le changement s'applique sans redémarrage : les connecteurs qui valident le certificat de leur serveur se
 reconnectent. Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus :
 redémarrez OIBus après en avoir ajouté une au système d'exploitation. Les paramètres généraux de la page du moteur
 indiquent combien ont été chargées et où elles ont été lues, ce qu'OIBus journalise aussi au démarrage. Le paramètre
