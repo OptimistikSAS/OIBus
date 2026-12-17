@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
+import type { Client, ParsedKey, PublicKeyAuthMethod, SFTPWrapper } from 'ssh2';
 import { utils as ssh2Utils } from 'ssh2';
 import type SftpClient from 'ssh2-sftp-client';
 import type { SftpConnectConfig } from 'ssh2-sftp-client';
@@ -43,7 +43,8 @@ describe('Service utils SFTP', () => {
   });
 
   beforeEach(() => {
-    sftpClient = createMock<SftpClient>({ end: async () => true });
+    // no SFTP connection yet, and the ssh2 client under it
+    sftpClient = createMock<SftpClient>({ end: async () => true, sftp: undefined, client: createMock<Client>() });
     sftpClientConstructor = mock.fn(function () {
       return sftpClient;
     });
@@ -212,7 +213,8 @@ describe('Service utils SFTP', () => {
       assert.deepStrictEqual([probe.host, probe.port, probe.username, probe.readyTimeout], ['localhost', 22, 'user', 5000]);
       assert.strictEqual(probe.algorithms, utilsSftp.SSH_ALGORITHMS);
       assert.strictEqual((probe.hostVerifier as (key: Buffer) => boolean)(Buffer.from('key')), false);
-      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      // the failed connection is closed, then the probe (the same mock here)
+      assert.strictEqual(sftpClient.end.mock.calls.length, 2);
     });
 
     it('should name the key exchanges the server offers, without the pseudo-algorithms of the extensions', async () => {
@@ -265,6 +267,59 @@ describe('Service utils SFTP', () => {
         utilsSftp.connectSftp(sftpClient, options),
         /^Error: No SSH MAC algorithm in common with the server: it offers none OIBus could read,/
       );
+    });
+
+    it('should close the SSH connection a failed SFTP connection leaves open, as an expected close', async () => {
+      const calls: Array<string> = [];
+      sftpClient.end.mock.mockImplementation(async () => {
+        calls.push('end');
+        return true;
+      });
+      (sftpClient.client as Mocked<Client>).end.mock.mockImplementation(() => {
+        calls.push('ssh end');
+        return sftpClient.client;
+      });
+      const error = new Error('connect: Failed to open SFTP subsystem');
+      sftpClient.connect.mock.mockImplementation(async () => {
+        throw error;
+      });
+
+      await assert.rejects(utilsSftp.connectSftp(sftpClient, options), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
+      // end() first: ssh2-sftp-client then calls no close callback of the client for the close of the connection
+      assert.deepStrictEqual(calls, ['end', 'ssh end']);
+    });
+
+    it('should keep the SFTP connection the client already has', async () => {
+      sftpClient.sftp = {} as SFTPWrapper;
+      const error = new Error('connect: An existing SFTP connection is already defined');
+      sftpClient.connect.mock.mockImplementation(async () => {
+        throw error;
+      });
+
+      await assert.rejects(utilsSftp.connectSftp(sftpClient, options), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
+      assert.strictEqual(sftpClient.end.mock.calls.length, 0);
+      assert.strictEqual((sftpClient.client as Mocked<Client>).end.mock.calls.length, 0);
+    });
+
+    it('should not hide the connection error behind an error while closing the connection', async () => {
+      const error = new Error('connect: Failed to open SFTP subsystem');
+      sftpClient.connect.mock.mockImplementation(async () => {
+        throw error;
+      });
+      sftpClient.end.mock.mockImplementation(async () => {
+        throw new Error('end: unexpected');
+      });
+
+      await assert.rejects(utilsSftp.connectSftp(sftpClient, options), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
     });
 
     it('should rethrow any other error as it is, and read a failure which is not an error', async () => {
@@ -436,7 +491,8 @@ describe('Service utils SFTP', () => {
       assert.strictEqual(options.port, 2222);
       assert.strictEqual(options.username, 'user');
       assert.strictEqual((options.hostVerifier as (key: Buffer) => boolean)(hostKey), false);
-      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      // closed by connectSftp after the failed connection, then by retrieveSshServerIdentity
+      assert.strictEqual(sftpClient.end.mock.calls.length, 2);
     });
 
     it('should ignore the error of closing the connection already closed', async () => {
@@ -448,7 +504,8 @@ describe('Service utils SFTP', () => {
       const identity = await utilsSftp.retrieveSshServerIdentity('localhost', 22, 'user');
 
       assert.strictEqual(identity.type, 'ssh-host-key');
-      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      // closed by connectSftp after the failed connection, then by retrieveSshServerIdentity
+      assert.strictEqual(sftpClient.end.mock.calls.length, 2);
     });
 
     it('should throw the connection error when the server presented no host key', async () => {
@@ -461,7 +518,8 @@ describe('Service utils SFTP', () => {
         assert.strictEqual(thrown, error);
         return true;
       });
-      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      // closed by connectSftp after the failed connection, then by retrieveSshServerIdentity
+      assert.strictEqual(sftpClient.end.mock.calls.length, 2);
     });
 
     it('should throw when the connection succeeds without any host key', async () => {
