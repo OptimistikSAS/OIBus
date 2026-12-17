@@ -160,6 +160,47 @@ describe('NorthSFTP', () => {
       assert.strictEqual(encryptionService.decryptText.mock.calls.length, 0);
     });
 
+    it('should close the connection when the upload fails', async () => {
+      const error = new Error('Permission denied');
+      sftpClient.put.mock.mockImplementation(async () => {
+        throw error;
+      });
+
+      await assert.rejects(north.sendToSftpServer(mockStream, 'remoteFolder/target'), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
+      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+    });
+
+    it('should not hide the error of the upload behind an error while closing the connection', async () => {
+      const error = new Error('Permission denied');
+      sftpClient.put.mock.mockImplementation(async () => {
+        throw error;
+      });
+      sftpClient.end.mock.mockImplementation(async () => {
+        throw new Error('No response from server');
+      });
+
+      await assert.rejects(north.sendToSftpServer(mockStream, 'remoteFolder/target'), (thrown: unknown) => {
+        assert.strictEqual(thrown, error);
+        return true;
+      });
+      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Error while closing SFTP connection: No response from server']);
+    });
+
+    it('should log an error while closing the connection after a successful upload', async () => {
+      sftpClient.end.mock.mockImplementation(async () => {
+        throw new Error('No response from server');
+      });
+
+      await north.sendToSftpServer(mockStream, 'remoteFolder/target');
+
+      assert.strictEqual(sftpClient.put.mock.calls.length, 1);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Error while closing SFTP connection: No response from server']);
+    });
+
     describe('server identity trust', () => {
       const getHostVerifier = (): HostVerifier =>
         (sftpClient.connect.mock.calls[0].arguments[0] as { hostVerifier: HostVerifier }).hostVerifier;
@@ -256,6 +297,7 @@ describe('NorthSFTP', () => {
         assert.strictEqual(north.isServerNotTrusted(), true);
         assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: identityOf(hostKey, 'ssh-ed25519'), status: 'unknown' });
         assert.strictEqual(sftpClient.put.mock.calls.length, 0);
+        assert.strictEqual(sftpClient.end.mock.calls.length, 1);
       });
 
       it('should rethrow a connection error when the server is trusted', async () => {
@@ -269,6 +311,7 @@ describe('NorthSFTP', () => {
           return true;
         });
         assert.strictEqual(sftpClient.put.mock.calls.length, 0);
+        assert.strictEqual(sftpClient.end.mock.calls.length, 1);
       });
     });
   });
@@ -342,7 +385,30 @@ describe('NorthSFTP', () => {
       });
 
       await assert.rejects(north.testConnection(), /Access error on .* sftp error/);
-      assert.strictEqual(sftpClient.end.mock.calls.length, 0);
+      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+    });
+
+    it('should close the test connection when the connection fails', async () => {
+      sftpClient.connect.mock.mockImplementation(async () => {
+        throw new Error('connection refused');
+      });
+
+      await assert.rejects(north.testConnection(), new Error('Access error on "remoteFolder" on "127.0.0.1:2222": connection refused'));
+      assert.strictEqual(sftpClient.exists.mock.calls.length, 0);
+      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+    });
+
+    it('should not hide the SFTP error behind an error while closing the test connection', async () => {
+      sftpClient.exists.mock.mockImplementation(async () => {
+        throw new Error('sftp error');
+      });
+      sftpClient.end.mock.mockImplementation(async () => {
+        throw new Error('No response from server');
+      });
+
+      await assert.rejects(north.testConnection(), new Error('Access error on "remoteFolder" on "127.0.0.1:2222": sftp error'));
+      assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Error while closing SFTP test connection: No response from server']);
     });
   });
 });

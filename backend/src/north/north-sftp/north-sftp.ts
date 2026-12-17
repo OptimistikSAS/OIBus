@@ -14,6 +14,7 @@ import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { getErrorMessage } from '../../service/utils';
 import { connectSftp, SshServerTrust } from '../../service/utils-sftp';
 import NorthConnector from '../north-connector';
 
@@ -53,15 +54,16 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
   async testConnection(): Promise<OIBusConnectionTestResult> {
     let folderExists: false | 'd' | '-' | 'l';
     const connectionOptions = await this.createConnectionOptions();
+    const client = new sftpClient();
     try {
-      const client = new sftpClient();
       await connectSftp(client, connectionOptions);
       folderExists = await client.exists(this.connector.settings.remoteFolder);
-      await client.end();
     } catch (error: unknown) {
       throw new Error(
         `Access error on "${this.connector.settings.remoteFolder}" on "${this.connector.settings.host}:${this.connector.settings.port}": ${(error as Error).message}`
       );
+    } finally {
+      await this.endClient(client, 'test connection');
     }
 
     if (!folderExists) {
@@ -94,16 +96,29 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
 
     const client = new sftpClient();
     try {
-      await connectSftp(client, connectionOptions);
-    } catch (error: unknown) {
-      if (this.isServerNotTrusted()) {
-        // Kept in the cache, not moved to the error folder: trusting the identity of the server restarts the connector
-        throw new OIBusError(`The server is not trusted: ${(error as Error).message}`, true);
+      try {
+        await connectSftp(client, connectionOptions);
+      } catch (error: unknown) {
+        if (this.isServerNotTrusted()) {
+          // Kept in the cache, not moved to the error folder: trusting the identity of the server restarts the connector
+          throw new OIBusError(`The server is not trusted: ${(error as Error).message}`, true);
+        }
+        throw error;
       }
-      throw error;
+      await client.put(contentStream, target);
+    } finally {
+      // Also after a failed upload: each file of the cache is sent again, and every connection left open keeps a session on the server
+      await this.endClient(client, 'connection');
     }
-    await client.put(contentStream, target);
-    await client.end();
+  }
+
+  /** Ends the connection (without one, `end()` does nothing), logging an error rather than hiding the one of the operation */
+  private async endClient(client: sftpClient, connection: string): Promise<void> {
+    try {
+      await client.end();
+    } catch (error: unknown) {
+      this.logger.error(`Error while closing SFTP ${connection}: ${getErrorMessage(error)}`);
+    }
   }
 
   private async createConnectionOptions(): Promise<SftpConnectConfig> {
