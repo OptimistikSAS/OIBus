@@ -176,6 +176,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   certificats. Un nouvel OIBus leur fait confiance ; un OIBus mis à jour continue de ne faire confiance qu'aux autorités
   de certification de Node.js tant que **Autorités de confiance de la validation standard** n'est pas changé dans les
   paramètres généraux du moteur.
+- Le [magasin de certificats](./engine/certificates.md#certification-authorities) liste les autorités de certification
+  de Node.js et du système d'exploitation, avec les serveurs atteints par chacune : l'une d'elles peut être révoquée dans
+  OIBus, sans modifier Node.js ni le système d'exploitation, pour que tous les serveurs qu'elle a certifiés soient
+  refusés, puis rétablie.
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
   règlent dans les paramètres du serveur web.

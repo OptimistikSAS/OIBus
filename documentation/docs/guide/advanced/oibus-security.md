@@ -454,9 +454,11 @@ of Mozilla, the same on every machine), or these and the ones of the operating s
   bundle (the internal ones), and where they were read. When none can be read, OIBus logs it and trusts the
   certification authorities of Node.js only.
 - **Revocation**: a certificate [revoked](../engine/certificates.md#revoking-a-certificate) in the certificate store of
-  OIBus is refused, whatever the certification authority which issued it. The certificates the operating system
-  distrusts (the **Untrusted Certificates** store of Windows, **Never Trust** in a keychain) are not refused for it:
-  revoke them in the store.
+  OIBus is refused, whatever the certification authority which issued it. A certification authority of Node.js or of the
+  operating system is [revoked](../engine/certificates.md#certification-authorities) from the store page: the standard
+  validation no longer trusts it, and a server it issued is refused. The certificates the operating system distrusts
+  (the **Untrusted Certificates** store of Windows, **Never Trust** in a keychain) are not refused for it: revoke them
+  there.
 - **Trusted certificate**: the **Trusted certificate** validation trusts the selected certificate only, never the
   certification authorities of Node.js or of the operating system.
 - **Environment**: the certification authorities of the `NODE_EXTRA_CA_CERTS` environment variable are trusted in both

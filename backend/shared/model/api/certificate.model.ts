@@ -1,9 +1,11 @@
 import type { BaseEntity, Instant, UserInfo } from '../common/types';
 import type {
+  CertificateAuthoritySource,
   CertificateChainEntry,
   CertificateFormat,
   CertificateKeyType,
   CertificateKind,
+  CertificateOrigin,
   CertificatePurpose,
   CertificateStatus,
   CertificateUsage,
@@ -32,6 +34,13 @@ export interface CertificateDTO extends BaseEntity {
    * @example "x509"
    */
   format: CertificateFormat;
+
+  /**
+   * Where the entry comes from: added to the store (`oibus`), or a certification authority of Node.js (`nodejs`) or of the
+   * operating system (`system`) revoked in OIBus, the entry being removed when it is reinstated.
+   * @example "oibus"
+   */
+  origin: CertificateOrigin;
 
   /**
    * The public key of the certificate in PEM format, or the host key of an SSH server in the OpenSSH format.
@@ -286,6 +295,63 @@ export interface CertificateRevokeCommandDTO {
    * @example "Private key leaked"
    */
   reason: string | null;
+}
+
+/**
+ * A certification authority the standard validation of the certificate of a server can trust: bundled with Node.js, or read
+ * from the operating system. OIBus never changes these lists: it can only revoke one of them, which the standard validation
+ * then no longer trusts, and refuses in any chain whatever the validation.
+ */
+export interface CertificateAuthorityDTO {
+  /**
+   * The SHA-256 fingerprint of the certificate, colon-separated hexadecimal: it identifies the certification authority.
+   * @example "C3:5D:A2:4A:30:F6:52:27:1F:C4:30:16:79:99:DD:60:8A:D4:43:9C:EA:12:94:D7:F4:88:63:CE:A4:73:B6:1A"
+   */
+  fingerprint: string;
+
+  /**
+   * The distinguished name of the certification authority, most specific attribute first.
+   * @example "CN=ISRG Root X1, O=Internet Security Research Group, C=US"
+   */
+  subject: string;
+
+  /**
+   * The distinguished name of the certification authority which issued the certificate (the same for a root).
+   * @example "CN=ISRG Root X1, O=Internet Security Research Group, C=US"
+   */
+  issuer: string;
+
+  /**
+   * When the certificate expires.
+   * @example "2035-06-04T11:04:38.000Z"
+   */
+  expiry: Instant;
+
+  /**
+   * Where it comes from: Node.js, the operating system, or both.
+   * @example ["nodejs", "system"]
+   */
+  sources: Array<CertificateAuthoritySource>;
+
+  /**
+   * Whether the standard validation trusts it now: not when it is revoked, nor for one of the operating system only when the
+   * engine trusts the certification authorities of Node.js only.
+   * @example true
+   */
+  trusted: boolean;
+
+  /**
+   * The entry of the store revoking it (the same certificate, or the same key), `null` when it is not revoked: reinstate
+   * this entry to trust it again.
+   * @example null
+   */
+  revokedCertificateId: string | null;
+
+  /**
+   * The host names of the servers whose certificate was validated through it since OIBus started.
+   * @example ["oia.example.com"]
+   */
+  reachedHosts: Array<string>;
 }
 
 /**

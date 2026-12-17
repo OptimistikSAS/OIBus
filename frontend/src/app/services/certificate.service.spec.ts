@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -108,6 +108,22 @@ describe('CertificateService', () => {
       response: null
     },
     {
+      name: 'list the certification authorities of Node.js and of the operating system',
+      call: s => s.listAuthorities(),
+      method: 'GET',
+      url: '/api/certificates/authorities',
+      body: null,
+      response: testData.certificates.authorities
+    },
+    {
+      name: 'revoke a certification authority of Node.js or of the operating system',
+      call: s => s.revokeAuthority('AB:CD', { reason: 'compromised' }),
+      method: 'POST',
+      url: '/api/certificates/authorities/AB%3ACD/revoke',
+      body: { reason: 'compromised' },
+      response: null
+    },
+    {
       name: 'reinstate a certificate',
       call: s => s.reinstate('id1'),
       method: 'POST',
@@ -127,6 +143,46 @@ describe('CertificateService', () => {
     const result = await expectHttp(http, call(service), { method, url }, { body, response });
 
     expect(result).toEqual(response);
+  });
+
+  test('should leave out of the certificates the entries revoking a certification authority of Node.js or of the operating system', async () => {
+    const list = firstValueFrom(service.list());
+
+    http.expectOne({ method: 'GET', url: '/api/certificates' }).flush([certificate, testData.certificates.revokedAuthority]);
+
+    await expect(list).resolves.toEqual([certificate]);
+  });
+
+  test('should load the certification authorities again after a revocation, with the certificates', async () => {
+    await expectHttp(
+      http,
+      service.listAuthorities(),
+      { method: 'GET', url: '/api/certificates/authorities' },
+      { response: testData.certificates.authorities }
+    );
+
+    await expectHttp(
+      http,
+      service.revokeAuthority('AB:CD', { reason: null }),
+      { method: 'POST', url: '/api/certificates/authorities/AB%3ACD/revoke' },
+      {
+        response: null
+      }
+    );
+
+    http.expectOne({ method: 'GET', url: '/api/certificates/authorities' }).flush([]);
+    await expect(firstValueFrom(service.listAuthorities())).resolves.toEqual([]);
+  });
+
+  test('should export a certification authority of Node.js or of the operating system', async () => {
+    const response = new HttpResponse({ body: new Blob(['PEM']) });
+    downloadService.download.mockReturnValue(undefined);
+
+    const exported = firstValueFrom(service.exportAuthority('AB:CD', 'Global Root.pem'));
+    http.expectOne({ method: 'GET', url: '/api/certificates/authorities/AB%3ACD/export' }).flush(response.body);
+    await exported;
+
+    expect(downloadService.download).toHaveBeenCalledWith(expect.any(HttpResponse), 'Global Root.pem');
   });
 
   test('should load the certificate list again when refreshed', async () => {
@@ -330,6 +386,11 @@ describe('CertificateService', () => {
 
   test.each<{ name: string; call: (service: CertificateService) => Observable<unknown>; url: string }>([
     { name: 'revoking a certificate', call: s => s.revoke('id1', { reason: null }), url: '/api/certificates/id1/revoke' },
+    {
+      name: 'revoking a certification authority',
+      call: s => s.revokeAuthority('AB:CD', { reason: null }),
+      url: '/api/certificates/authorities/AB%3ACD/revoke'
+    },
     {
       name: 'importing an SSH host key',
       call: s => s.importSshHostKey({ name: 'SFTP', description: '', publicKey: 'bad' }),

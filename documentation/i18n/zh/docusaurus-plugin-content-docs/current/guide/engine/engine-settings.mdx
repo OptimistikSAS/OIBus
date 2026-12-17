@@ -24,7 +24,8 @@ syslog、`https://` 代理）：
 
 更改无需重启即可生效：验证其服务器证书的连接器会重新连接。
 操作系统的证书颁发机构在 OIBus 启动时读取一次：向操作系统添加证书颁发机构后请重启 OIBus。引擎页面的常规设置会显示加载了
-多少个证书颁发机构以及从何处读取，OIBus 也会在启动时记录这些信息。导入[配置](./config-export-import.mdx)时不会导入此设置：
+多少个证书颁发机构、从何处读取，以及证书存储中[已吊销](./certificates.md#certification-authorities)多少个，OIBus 也会在
+启动时记录这些信息。导入[配置](./config-export-import.mdx)时不会导入此设置：
 它取决于机器。
 
 [服务器身份](../advanced/oibus-security.md#standard-validation)说明了每个操作系统将它们保存在何处，以及此设置不会改变的内容。

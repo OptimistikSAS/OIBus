@@ -192,7 +192,28 @@ export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string,
 export interface RevocationList {
   /** The entry of the store revoked with this fingerprint, `null` when none is */
   findRevoked(fingerprint: string): { name: string } | null;
+  /**
+   * The certification authority revoked in the store with this key (see `toKeyFingerprint`), `null` when none is: a
+   * certification authority re-issued or cross-signed with the same key has another fingerprint, but is refused too
+   */
+  findRevokedKey?(keyFingerprint: string): { name: string } | null;
 }
+
+/**
+ * The SHA-256 fingerprint of a public key (its DER SubjectPublicKeyInfo), colon-separated hexadecimal like the fingerprint of
+ * a certificate: the certificates of a certification authority re-issued or cross-signed with the same key share it
+ */
+export const toKeyFingerprint = (publicKeyDer: Buffer): string =>
+  crypto
+    .createHash('sha256')
+    .update(publicKeyDer)
+    .digest('hex')
+    .toUpperCase()
+    .replace(/(.{2})(?!$)/g, '$1:');
+
+/** The fingerprint of the key of a certificate (PEM), see `toKeyFingerprint` */
+export const toCertificateKeyFingerprint = (certificate: crypto.X509Certificate): string =>
+  toKeyFingerprint(certificate.publicKey.export({ type: 'spki', format: 'der' }));
 
 /**
  * Where the entries revoked are read from (the certificate store), at each check: an entry revoked since a client was built
@@ -212,9 +233,14 @@ export const SERVER_REVOKED_ERROR_CODE = 'ERR_OIBUS_SERVER_REVOKED';
  * standard validation of a TLS connector. `fingerprints` are the ones of the identity presented, the certificate of the
  * server first.
  */
-export const checkServerNotRevoked = (fingerprints: Array<string>, revocationList: RevocationList): Error | null => {
+export const checkServerNotRevoked = (
+  fingerprints: Array<string>,
+  revocationList: RevocationList,
+  keyFingerprints: Array<string | null> = []
+): Error | null => {
   for (const [index, fingerprint] of fingerprints.entries()) {
-    const revoked = revocationList.findRevoked(fingerprint);
+    const keyFingerprint = keyFingerprints[index];
+    const revoked = revocationList.findRevoked(fingerprint) ?? (keyFingerprint && revocationList.findRevokedKey?.(keyFingerprint)) ?? null;
     if (revoked) {
       const what = fingerprint.startsWith('SHA256:') ? 'host key' : index === 0 ? 'certificate' : 'certificate of the authority';
       return Object.assign(

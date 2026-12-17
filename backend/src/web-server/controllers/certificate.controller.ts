@@ -19,6 +19,7 @@ import {
 } from '@tsoa/runtime';
 
 import type {
+  CertificateAuthorityDTO,
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
@@ -59,6 +60,58 @@ export class CertificateController extends Controller {
       .map(certificate =>
         toCertificateDTO(certificate, id => request.services.userService.getUserInfo(id), usages.get(certificate.id) ?? [])
       );
+  }
+
+  /**
+   * Retrieves the certification authorities the standard validation of the certificate of a server can trust: the ones bundled
+   * with Node.js and the ones of the operating system, whether it trusts each one now (see the engine general settings), and
+   * the entry of the store revoking it. OIBus never changes these lists: it can only revoke one of them.
+   * @summary List the certification authorities of Node.js and of the operating system
+   * @returns {Array<CertificateAuthorityDTO>} The certification authorities, sorted by subject
+   */
+  @Get('/authorities')
+  @Security(SECURITY_SCHEME, ['read:config'])
+  listAuthorities(@Request() request: CustomExpressRequest): Array<CertificateAuthorityDTO> {
+    const certificateService: CertificateService = request.services.certificateService;
+    return certificateService.listAuthorities(request.services.oIBusService.getEngineSettings().general.standardCertificateAuthorities);
+  }
+
+  /**
+   * Revokes a certification authority of Node.js or of the operating system in OIBus: the standard validation no longer trusts
+   * it, and every validation refuses a server it issued. Neither list changes: an entry of the store revokes it, and
+   * reinstating this entry trusts it again. Refused for the certification authority through which the registration reached
+   * OIAnalytics at its last connection.
+   * @summary Revoke a certification authority of Node.js or of the operating system
+   * @param fingerprint The SHA-256 fingerprint of the certification authority, colon-separated hexadecimal
+   */
+  @Post('/authorities/{fingerprint}/revoke')
+  @Security(SECURITY_SCHEME, ['write:certificates'])
+  @SuccessResponse(204, 'Certification authority revoked successfully')
+  async revokeAuthority(
+    @Path() fingerprint: string,
+    @Body() command: CertificateRevokeCommandDTO,
+    @Request() request: CustomExpressRequest
+  ): Promise<void> {
+    const certificateService: CertificateService = request.services.certificateService;
+    await certificateService.revokeAuthority(fingerprint, command.reason, request.user.id);
+  }
+
+  /**
+   * Exports a certification authority of Node.js or of the operating system, in the PEM format
+   * @summary Export a certification authority of Node.js or of the operating system
+   * @param fingerprint The SHA-256 fingerprint of the certification authority, colon-separated hexadecimal
+   * @responseHeader Content-Type application/x-pem-file
+   * @responseHeader Content-Disposition attachment; filename=certification-authority.pem
+   */
+  @Get('/authorities/{fingerprint}/export')
+  @Security(SECURITY_SCHEME, ['read:config'])
+  @SuccessResponse(200, 'Certification authority exported successfully')
+  exportAuthority(@Path() fingerprint: string, @Request() request: CustomExpressRequest): void {
+    const certificateService: CertificateService = request.services.certificateService;
+    const content = certificateService.exportAuthority(fingerprint);
+    request.res!.attachment(`${fingerprint.replace(/:/g, '').slice(0, 16).toLowerCase()}.pem`);
+    request.res!.contentType('application/x-pem-file');
+    request.res!.status(200).send(content);
   }
 
   /**

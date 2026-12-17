@@ -475,9 +475,11 @@ système d'exploitation sont lues depuis :
   d'entre elles ne sont pas fournies avec Node.js (les internes), et où elles ont été lues. Quand aucune ne peut être
   lue, OIBus le journalise et fait confiance aux autorités de certification de Node.js seulement.
 - **Révocation** : un certificat [révoqué](../engine/certificates.md#revoking-a-certificate) dans le magasin de
-  certificats d'OIBus est refusé, quelle que soit l'autorité de certification qui l'a émis. Les certificats dont le
-  système d'exploitation se méfie (le magasin **Certificats non autorisés** de Windows, **Ne jamais approuver** dans un
-  trousseau) ne sont pas refusés pour autant : révoquez-les dans le magasin.
+  certificats d'OIBus est refusé, quelle que soit l'autorité de certification qui l'a émis. Une autorité de certification
+  de Node.js ou du système d'exploitation se [révoque](../engine/certificates.md#certification-authorities) depuis la
+  page du magasin : la validation standard ne lui fait plus confiance, et un serveur qu'elle a certifié est refusé. Les
+  certificats dont le système d'exploitation se méfie (le magasin **Certificats non autorisés** de Windows, **Ne jamais
+  approuver** dans un trousseau) ne sont pas refusés pour autant : révoquez-les là.
 - **Certificat approuvé** : la validation **Certificat approuvé** fait confiance au seul certificat sélectionné, jamais
   aux autorités de certification de Node.js ou du système d'exploitation.
 - **Environnement** : les autorités de certification de la variable d'environnement `NODE_EXTRA_CA_CERTS` sont

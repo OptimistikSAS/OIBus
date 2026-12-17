@@ -50,6 +50,33 @@ export type CertificatePurpose = (typeof CERTIFICATE_PURPOSES)[number];
 export const KEY_PAIR_CERTIFICATE_PURPOSES = ['server-authentication', 'client-authentication'] as const;
 
 /**
+ * Where an entry of the store comes from:
+ * - `oibus`: added to the store (imported, generated, or trusted from a connector)
+ * - `nodejs`: a certification authority bundled with Node.js, in the store only while it is revoked (reinstating it removes
+ *   the entry)
+ * - `system`: a certification authority of the operating system, in the store only while it is revoked, like `nodejs`
+ */
+export const CERTIFICATE_ORIGINS = ['oibus', 'nodejs', 'system'] as const;
+
+/**
+ * Where an entry of the store comes from (see `CERTIFICATE_ORIGINS`).
+ * @example "oibus"
+ */
+export type CertificateOrigin = (typeof CERTIFICATE_ORIGINS)[number];
+
+/**
+ * Where a certification authority the standard validation can trust comes from: bundled with Node.js (the list of
+ * Mozilla), or the operating system (see `StandardCertificateAuthorities`)
+ */
+export const CERTIFICATE_AUTHORITY_SOURCES = ['nodejs', 'system'] as const;
+
+/**
+ * Where a certification authority the standard validation can trust comes from (see `CERTIFICATE_AUTHORITY_SOURCES`).
+ * @example "nodejs"
+ */
+export type CertificateAuthoritySource = (typeof CERTIFICATE_AUTHORITY_SOURCES)[number];
+
+/**
  * The statuses of a certificate of the store:
  * - `active`: it can be selected and used
  * - `revoked`: a user revoked it: it stays in the store, but is never presented nor trusted any more, and cannot be

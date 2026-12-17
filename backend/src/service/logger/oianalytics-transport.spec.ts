@@ -15,7 +15,7 @@ import type { TlsTrust, TrustStore } from '../utils-tls';
 const nodeRequire = require;
 
 // the certification authorities the thread of the log transports trusts, set as a transport starts
-const certificateAuthorities = { applyStandardCertificateAuthorities: mock.fn() };
+const certificateAuthorities = { applyLogCertificateAuthorities: mock.fn() };
 
 interface OIAnalyticsOptions {
   registrationSettings: OIAnalyticsRegistration;
@@ -102,12 +102,15 @@ before(() => {
     }
   });
 
-  mockModule(nodeRequire, '../utils-certificate-authorities', certificateAuthorities);
+  mockModule(nodeRequire, './config-trust-store', {
+    ...nodeRequire('./config-trust-store'),
+    applyLogCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyLogCertificateAuthorities(...args)
+  });
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './oianalytics-transport').default;
 });
 
 beforeEach(() => {
-  Object.assign(certificateAuthorities, { applyStandardCertificateAuthorities: mock.fn() });
+  Object.assign(certificateAuthorities, { applyLogCertificateAuthorities: mock.fn() });
   mockHTTPRequest = mock.fn(async () => ({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } }));
   mockBuildHttpOptions = mock.fn(async () => ({ headers: {} as Record<string, string>, body: null }));
   mockGetUrl = mock.fn(() => 'http://example.com/api/oianalytics/oibus/logs');
@@ -154,13 +157,16 @@ async function* makeSource(logs: Array<PinoLog>): AsyncIterable<PinoLog> {
 }
 
 describe('OianalyticsTransport (createTransport)', () => {
-  it('should set the certification authorities of the standard validation of its thread', async () => {
+  it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db', async () => {
     await createTransport(defaultOpts);
     await createTransport({ ...defaultOpts, standardCertificateAuthorities: 'bundled-and-system' });
 
     assert.deepStrictEqual(
-      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [['bundled'], ['bundled-and-system']]
+      certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [
+        [undefined, '/data/oibus.db'],
+        ['bundled-and-system', '/data/oibus.db']
+      ]
     );
   });
 

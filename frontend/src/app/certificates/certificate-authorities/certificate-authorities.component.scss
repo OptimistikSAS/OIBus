@@ -1,0 +1,35 @@
+.section-toggle {
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+// in percents, so that the subject keeps the largest share on a narrow screen
+.source-column {
+  width: 9%;
+}
+
+.expiry-column,
+.status-column {
+  width: 10%;
+}
+
+.fingerprint-column {
+  width: 20%;
+}
+
+.hosts-column {
+  width: 15%;
+}
+
+// the subject, the fingerprint and the servers are shown whole, on several lines
+.oi-table tbody td.wrapping {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// a revoked certification authority is greyed: no server it issued is trusted any more
+.revoked-row td {
+  opacity: 0.55;
+}

@@ -1,0 +1,131 @@
+@let all = allAuthorities();
+<section class="oi-panel mt-3" data-testid="certificate-authorities">
+  <button
+    type="button"
+    class="btn btn-link p-0 section-toggle"
+    [attr.aria-expanded]="expanded()"
+    aria-controls="certificate-authorities-list"
+    (click)="toggle()"
+  >
+    <span class="fa-solid me-2 {{ expanded() ? 'fa-chevron-down' : 'fa-chevron-right' }}" aria-hidden="true"></span>
+    <span translate="engine.certificate.authorities.title"></span>
+    @if (authorities()) {
+      <span class="ms-1">({{ all.length }})</span>
+    }
+    @if (revokedCount()) {
+      <span
+        class="badge text-bg-secondary ms-2"
+        translate="engine.certificate.authorities.revoked-count"
+        [translateParams]="{ count: revokedCount() }"
+      ></span>
+    }
+  </button>
+  @if (expanded()) {
+    <div id="certificate-authorities-list">
+      <p class="text-muted small mt-2 mb-2" translate="engine.certificate.authorities.description"></p>
+      @if (all.length) {
+        <input
+          type="search"
+          class="form-control form-control-sm authorities-search"
+          [attr.aria-label]="'engine.certificate.authorities.search' | translate"
+          [placeholder]="'engine.certificate.authorities.search' | translate"
+          [formControl]="searchControl"
+        />
+        <table class="mt-2 table table-sm table-hover oi-table">
+          <thead>
+            <tr>
+              <th translate="engine.certificate.subject"></th>
+              <th class="source-column" translate="engine.certificate.authorities.source"></th>
+              <th class="expiry-column" translate="engine.certificate.expiry"></th>
+              <th class="fingerprint-column" translate="engine.certificate.fingerprint"></th>
+              <th class="status-column" translate="engine.certificate.authorities.status"></th>
+              <th class="hosts-column" translate="engine.certificate.authorities.reached-hosts"></th>
+              <th class="oi-actions-column-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (authority of displayedAuthorities(); track authority.fingerprint) {
+              @let authorityStatus = status(authority);
+              <tr
+                class="authority-row"
+                [class.revoked-row]="authorityStatus === 'revoked'"
+                [attr.data-testid]="'authority-' + authority.fingerprint"
+              >
+                <td class="wrapping">
+                  <div class="authority-name">{{ name(authority) }}</div>
+                  <div class="small text-muted">{{ authority.subject }}</div>
+                </td>
+                <td class="wrapping">
+                  @for (source of authority.sources; track source) {
+                    <span
+                      class="badge rounded-pill bg-body-tertiary text-body border me-1 authority-source"
+                      [translate]="'engine.certificate.authorities.sources.' + source"
+                    ></span>
+                  }
+                </td>
+                <td class="text-nowrap">{{ authority.expiry | datetime: 'mediumDate' }}</td>
+                <td class="font-monospace small wrapping">{{ authority.fingerprint }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.text-bg-success]="authorityStatus === 'trusted'"
+                    [class.text-bg-light]="authorityStatus === 'not-trusted'"
+                    [class.border]="authorityStatus === 'not-trusted'"
+                    [class.text-bg-secondary]="authorityStatus === 'revoked'"
+                    [translate]="'engine.certificate.authorities.statuses.' + authorityStatus"
+                    [ngbTooltip]="'engine.certificate.authorities.status-hints.' + authorityStatus | translate"
+                  ></span>
+                </td>
+                <td class="small wrapping">
+                  @for (host of authority.reachedHosts; track host) {
+                    <div>{{ host }}</div>
+                  } @empty {
+                    <span class="text-muted">-</span>
+                  }
+                </td>
+                <td class="oi-actions">
+                  <button
+                    type="button"
+                    class="btn btn-link"
+                    [ngbTooltip]="'engine.certificate.tooltips.export' | translate"
+                    [attr.aria-label]="'engine.certificate.authorities.export' | translate: { name: name(authority) }"
+                    (click)="export(authority)"
+                  >
+                    <span class="fa-solid fa-download" aria-hidden="true"></span>
+                  </button>
+                  @if (authorityStatus === 'revoked') {
+                    <button
+                      type="button"
+                      class="btn btn-link"
+                      [ngbTooltip]="'engine.certificate.tooltips.reinstate' | translate"
+                      [attr.aria-label]="'engine.certificate.authorities.reinstate' | translate: { name: name(authority) }"
+                      (click)="reinstate(authority)"
+                    >
+                      <span class="fa-solid fa-rotate-left" aria-hidden="true"></span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-link"
+                      [ngbTooltip]="'engine.certificate.tooltips.revoke' | translate"
+                      [attr.aria-label]="'engine.certificate.authorities.revoke' | translate: { name: name(authority) }"
+                      (click)="revoke(authority)"
+                    >
+                      <span class="fa-solid fa-ban" aria-hidden="true"></span>
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-muted" translate="engine.certificate.authorities.none-matching"></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (authorities()) {
+        <div class="oi-grey-container empty" translate="engine.certificate.authorities.none"></div>
+      }
+    </div>
+  }
+</section>

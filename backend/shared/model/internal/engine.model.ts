@@ -72,6 +72,13 @@ export interface CertificateAuthoritiesDTO {
   systemLocations: Array<string>;
 
   /**
+   * The number of these certification authorities revoked in the certificate store, which the standard validation does not
+   * trust.
+   * @example 0
+   */
+  revoked: number;
+
+  /**
    * Why the certification authorities of the operating system could not be trusted: the standard validation then trusts the
    * ones of Node.js only. Null when they are trusted, or not asked for.
    * @example null

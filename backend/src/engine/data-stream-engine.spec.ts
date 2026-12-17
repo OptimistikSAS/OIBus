@@ -919,6 +919,39 @@ describe('DataStreamEngine', () => {
       );
     });
 
+    it('should also reconnect the clients of the standard validation after a certification authority is revoked or reinstated', async () => {
+      const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
+      mock.method(engine, 'reloadSouth', async () => undefined);
+      mockedSouth1.connectorConfiguration = { ...mockedSouth1.connectorConfiguration, type: 'folder-scanner', enabled: true };
+      mockedSouth2.connectorConfiguration = { ...mockedSouth2.connectorConfiguration, type: 'folder-scanner', enabled: true };
+      mockedNorth1.connectorConfiguration = { ...mockedNorth1.connectorConfiguration, type: 'file-writer', enabled: true };
+      mockedNorth2.connectorConfiguration = { ...mockedNorth2.connectorConfiguration, type: 'aws-s3', enabled: true };
+      historyQueryRepository.findHistoryById.mock.mockImplementation(id => ({
+        ...testData.historyQueries.list.find(history => history.id === id)!,
+        status: 'PENDING'
+      }));
+      const httpRequestUtils = nodeRequire('../service/http-request.utils') as {
+        clearProxyAgentCache: Mock<() => void>;
+        resetDefaultAgents: Mock<() => void>;
+      };
+      httpRequestUtils.clearProxyAgentCache.mock.resetCalls();
+      httpRequestUtils.resetDefaultAgents.mock.resetCalls();
+
+      // a certificate of a server: the SDKs of the standard validation check no revocation, so they keep their connections
+      await engine.restartCertificateUsers([], true);
+      assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 0);
+      assert.strictEqual(reloadNorth.mock.callCount(), 0);
+
+      // a certification authority reinstated: trusted again by the standard validation
+      await engine.restartCertificateUsers([], false, true);
+      assert.strictEqual(httpRequestUtils.clearProxyAgentCache.mock.callCount(), 2);
+      assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 1);
+      assert.deepStrictEqual(
+        reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
+        [testData.north.list[1].id]
+      );
+    });
+
     it('should reconnect what checks the identity of its server when the certification authorities change', async () => {
       const reloadSouth = mock.method(engine, 'reloadSouth', async () => {
         throw new Error('restart failed');

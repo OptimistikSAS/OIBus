@@ -32,7 +32,9 @@ l'envoi des journaux à Loki ou syslog, un proxy `https://`) :
 Le changement s'applique sans redémarrage : les connecteurs qui valident le certificat de leur serveur se
 reconnectent. Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus :
 redémarrez OIBus après en avoir ajouté une au système d'exploitation. Les paramètres généraux de la page du moteur
-indiquent combien ont été chargées et où elles ont été lues, ce qu'OIBus journalise aussi au démarrage. Le paramètre
+indiquent combien ont été chargées, où elles ont été lues et combien sont
+[révoquées](./certificates.md#certification-authorities) dans le magasin de certificats, ce qu'OIBus journalise aussi au
+démarrage. Le paramètre
 n'est pas importé avec une [configuration](./config-export-import.mdx) : il dépend de la machine.
 
 [Identité des serveurs](../advanced/oibus-security.md#standard-validation) indique où chaque système d'exploitation les

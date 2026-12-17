@@ -117,6 +117,13 @@
                       <span id="system-certificate-locations"> ({{ authorities.systemLocations.join(', ') }})</span>
                     }
                   }
+                  @if (authorities.revoked) {
+                    <span
+                      id="revoked-certificate-authorities"
+                      translate="engine.general-settings.revoked-authorities"
+                      [translateParams]="{ count: authorities.revoked }"
+                    ></span>
+                  }
                 </dd>
               </div>
             }

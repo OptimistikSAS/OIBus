@@ -33,6 +33,7 @@ import type EngineMetricsRepository from '../repository/metrics/engine-metrics.r
 import type SouthConnector from '../south/south-connector';
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
@@ -470,6 +471,32 @@ describe('OIBus Service', () => {
       assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
       assert.strictEqual(engine.restartServerIdentityCheckers.mock.calls.length, 1);
       assert.strictEqual(loggerService.start.mock.calls.length, 1);
+    });
+
+    it('should apply them again without a certification authority revoked or reinstated in the store', async () => {
+      const authority = await createTestCertificate('Revoked CA', { ca: true });
+      const server = await createTestCertificate('server', { issuer: authority, ca: false });
+      const bundled = tls.getCACertificates('bundled')[0];
+      certificateService.getRevocationList.mock.mockImplementation(() =>
+        utilsCertificateExports.toRevocationList([{ name: 'Revoked', format: 'x509', certificate: bundled, publicKey: '' }])
+      );
+      const entry = (certificate: string, format: Certificate['format'] = 'x509'): Certificate => ({
+        ...testData.certificates.list[0],
+        format,
+        certificate
+      });
+
+      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry(authority.certificate)), true);
+      const applied = setDefaultCACertificates.mock.calls[0].arguments[0] as Array<string>;
+      assert.strictEqual(applied.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
+      assert.ok(!applied.includes(bundled));
+      assert.strictEqual(service.getCertificateAuthorities().revoked, 1);
+      assert.match(logger.info.mock.calls.at(-1)!.arguments[0] as string, /\(but 1 revoked in the certificate store\)$/);
+
+      // neither a certificate of a server nor a host key changes them
+      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
+      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry('', 'ssh')), false);
+      assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
     });
   });
 

@@ -10,7 +10,7 @@ import type { LokiTransportOptions } from './loki-transport';
 const nodeRequire = require;
 
 // the certification authorities the thread of the log transports trusts, set as a transport starts
-const certificateAuthorities = { applyStandardCertificateAuthorities: mock.fn() };
+const certificateAuthorities = { applyLogCertificateAuthorities: mock.fn() };
 
 type CreateTransport = (options: LokiTransportOptions) => EventEmitter;
 
@@ -64,12 +64,15 @@ before(async () => {
     },
     fetch: (...args: Array<unknown>) => mockUndiciFetch(...args)
   });
-  mockModule(nodeRequire, '../utils-certificate-authorities', certificateAuthorities);
+  mockModule(nodeRequire, './config-trust-store', {
+    ...nodeRequire('./config-trust-store'),
+    applyLogCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyLogCertificateAuthorities(...args)
+  });
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './loki-transport').default;
 });
 
 beforeEach(() => {
-  Object.assign(certificateAuthorities, { applyStandardCertificateAuthorities: mock.fn() });
+  Object.assign(certificateAuthorities, { applyLogCertificateAuthorities: mock.fn() });
   agents = [];
   transport = new EventEmitter();
   mockPinoLoki = mock.fn(() => transport);
@@ -96,13 +99,16 @@ afterEach(() => {
 });
 
 describe('Loki transport', () => {
-  it('should set the certification authorities of the standard validation of its thread, not passed to pino-loki', () => {
+  it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db, not passed to pino-loki', () => {
     createTransport(options());
     createTransport(options({ standardCertificateAuthorities: 'bundled-and-system' }));
 
     assert.deepStrictEqual(
-      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [['bundled'], ['bundled-and-system']]
+      certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [
+        [undefined, '/data/oibus.db'],
+        ['bundled-and-system', '/data/oibus.db']
+      ]
     );
     assert.ok(!('standardCertificateAuthorities' in (mockPinoLoki.mock.calls[1].arguments[0] as object)));
   });

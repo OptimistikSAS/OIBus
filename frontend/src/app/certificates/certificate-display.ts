@@ -1,4 +1,4 @@
-import { CertificateDTO } from '@oibus/shared/api/certificate.model';
+import { CertificateAuthorityDTO, CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { CertificateUsage, CertificateValidity } from '@oibus/shared/domain/certificate.model';
 
 import { groupUsages, Usage, usageLink } from '../shared/usages/usage';
@@ -87,3 +87,8 @@ export const VALIDITY_BADGES: Record<CertificateValidity, string> = {
   expired: 'text-bg-danger',
   'no-expiry': 'text-bg-secondary'
 };
+
+/** The name of a certification authority of Node.js or of the operating system: the common name of its subject, the subject without */
+export function authorityName(authority: CertificateAuthorityDTO): string {
+  return /(?:^|, )CN=([^,]+)/.exec(authority.subject)?.[1] ?? authority.subject;
+}
