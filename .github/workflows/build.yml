@@ -24,6 +24,15 @@ jobs:
       tag_name: ${{ steps.release_info.outputs.tag_name }}
       release_name: ${{ steps.release_info.outputs.release_name }}
     steps:
+      # The build provenance attestation of the archives names the ref the workflow runs from, not the one checked out:
+      # OIAnalytics sends an update only if it names the tag of its version. Rebuild a release by re-running the failed
+      # jobs of its run, or by running this workflow from its tag ("Use workflow from")
+      - name: Check the ref of a release rebuild
+        if: ${{ inputs.tag && github.ref != format('refs/tags/{0}', inputs.tag) }}
+        run: |
+          echo "::error::Run this workflow from the tag ${{ inputs.tag }} (Use workflow from), not from ${{ github.ref }}: the attestation of the archives names the ref the workflow runs from, and OIAnalytics refuses an archive not attested from the tag of its version"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -311,6 +320,8 @@ jobs:
         with:
           subject-path: ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
 
+      # Uploaded to the release once published: the repository must not enable immutable releases, which refuse a new
+      # asset on a published release, until the archives are uploaded to the draft before it is published
       - name: Upload Artifact ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
