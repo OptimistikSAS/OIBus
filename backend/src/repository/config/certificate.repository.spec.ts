@@ -105,6 +105,52 @@ describe('CertificateRepository', () => {
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'web-server' || usage.type === 'registration'));
   });
 
+  it('should find the export of the logs to Loki over https:// or to syslog over TLS using a certificate', () => {
+    const [trusted, client] = [testData.certificates.list[0].id, testData.certificates.list[1].id];
+    const engineName = (database.prepare('SELECT name FROM engines;').get() as { name: string }).name;
+    const logUsages = (certificateId: string) =>
+      repository.findUsages(certificateId).filter(usage => usage.type === 'loki' || usage.type === 'syslog');
+    const setLoki = (address: string, level = 'info', validation = 'trusted') =>
+      database
+        .prepare(
+          `UPDATE engines SET log_loki_address = ?, log_loki_level = ?, log_loki_certificate_validation = ?, log_loki_trusted_certificate_id = ?;`
+        )
+        .run(address, level, validation, trusted);
+    const setSyslog = (protocol: string, level = 'info', host = 'syslog', validation = 'trusted') =>
+      database
+        .prepare(
+          `UPDATE engines SET log_syslog_protocol = ?, log_syslog_level = ?, log_syslog_host = ?, log_syslog_certificate_validation = ?, ` +
+            `log_syslog_trusted_certificate_id = ?, log_syslog_client_certificate_id = ?;`
+        )
+        .run(protocol, level, host, validation, trusted, client);
+
+    setLoki('https://loki:3100');
+    setSyslog('tls');
+    assert.deepStrictEqual(logUsages(trusted), [
+      { type: 'loki', id: null, name: engineName, purpose: 'trust' },
+      { type: 'syslog', id: null, name: engineName, purpose: 'trust' }
+    ]);
+    assert.deepStrictEqual(logUsages(client), [{ type: 'syslog', id: null, name: engineName, purpose: 'client-authentication' }]);
+
+    // the standard validation validates against no certificate of the store, but syslog still presents its client certificate
+    setLoki('https://loki:3100', 'info', 'standard');
+    setSyslog('tls', 'info', 'syslog', 'standard');
+    assert.deepStrictEqual(logUsages(trusted), []);
+    assert.strictEqual(logUsages(client).length, 1);
+
+    // without TLS, or without exporting the logs, no certificate is used
+    setLoki('http://loki:3100');
+    setSyslog('tcp');
+    assert.deepStrictEqual([...logUsages(trusted), ...logUsages(client)], []);
+    setLoki('https://loki:3100', 'silent');
+    setSyslog('tls', 'silent');
+    assert.deepStrictEqual([...logUsages(trusted), ...logUsages(client)], []);
+    setSyslog('tls', 'info', '');
+    assert.deepStrictEqual([...logUsages(trusted), ...logUsages(client)], []);
+    setLoki('http://loki:3100', 'info', 'standard');
+    setSyslog('udp4', 'silent', '', 'standard');
+  });
+
   it('should find the registration using a certificate to validate its https:// proxy', () => {
     const certificateId = testData.certificates.list[0].id;
     const setProxy = (url: string, enabled = 1, validation = 'trusted') =>

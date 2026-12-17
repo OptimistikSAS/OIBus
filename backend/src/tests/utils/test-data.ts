@@ -1625,7 +1625,10 @@ const engineSettings: EngineSettings = {
       level: 'info',
       host: 'syslog.example.com',
       port: 514,
-      protocol: 'udp4'
+      protocol: 'udp4',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      clientCertificateId: null
     }
   },
   createdBy: '',
@@ -1697,7 +1700,10 @@ const engineLoggerCommand: EngineLoggerCommandDTO = {
     level: 'silent',
     host: '',
     port: 514,
-    protocol: 'udp4'
+    protocol: 'udp4',
+    certificateValidation: 'standard',
+    trustedCertificateId: null,
+    clientCertificateId: null
   }
 };
 const engineTransformationCommand: EngineTransformationCommandDTO = {

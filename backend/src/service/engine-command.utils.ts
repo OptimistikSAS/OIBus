@@ -6,6 +6,7 @@ import type {
   EngineWebServerCommandDTO
 } from '../../shared/model/api/engine.model';
 import type { AllowedAddress, AllowedDestination } from '../../shared/model/domain/engine.model';
+import type { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
 
 import type {
   EngineLoggerCommand,
@@ -114,14 +115,17 @@ export const toEngineProxyCommand = (
 });
 
 /**
- * The certificate validation of Loki is optional in the API command (callers predating it don't send it): the current one is
- * then kept. The identity trusted in the form (`loki.serverTrust`) is not persisted: the caller adds it to the store first,
- * and selects it.
+ * The certificate validation of Loki and syslog, and the client certificate of syslog, are optional in the API command
+ * (callers predating them don't send them): the current ones are then kept. The identity trusted in the form
+ * (`loki.serverTrust`, `syslog.serverTrust`) is not persisted: the caller adds it to the store first, and selects it.
  */
 export const toEngineLoggerCommand = (
   command: EngineLoggerCommandDTO,
   secrets: Pick<EngineSecrets, 'lokiPassword'>,
-  current: { loki: Pick<EngineLoggerCommand['loki'], 'certificateValidation' | 'trustedCertificateId'> }
+  current: {
+    loki: Pick<EngineLoggerCommand['loki'], 'certificateValidation' | 'trustedCertificateId'>;
+    syslog: Pick<EngineLoggerCommand['syslog'], 'certificateValidation' | 'trustedCertificateId' | 'clientCertificateId'>;
+  }
 ): EngineLoggerCommand => ({
   auditRetentionDuration: command.auditRetentionDuration,
   metricsRetentionDuration: command.metricsRetentionDuration,
@@ -132,24 +136,43 @@ export const toEngineLoggerCommand = (
     level: command.loki.level,
     interval: command.loki.interval,
     address: command.loki.address ?? null,
-    certificateValidation: command.loki.certificateValidation ?? current.loki.certificateValidation,
-    trustedCertificateId:
-      (command.loki.certificateValidation === undefined
-        ? current.loki.trustedCertificateId
-        : command.loki.certificateValidation === 'trusted'
-          ? command.loki.trustedCertificateId
-          : null) || null,
+    ...toCertificateValidation(command.loki, current.loki),
     username: command.loki.username ?? null,
     password: secrets.lokiPassword
   },
   oia: { level: command.oia.level, interval: command.oia.interval },
-  syslog: { level: command.syslog.level, host: command.syslog.host ?? null, port: command.syslog.port, protocol: command.syslog.protocol }
+  syslog: {
+    level: command.syslog.level,
+    host: command.syslog.host ?? null,
+    port: command.syslog.port,
+    protocol: command.syslog.protocol,
+    ...toCertificateValidation(command.syslog, current.syslog),
+    clientCertificateId:
+      (command.syslog.clientCertificateId === undefined ? current.syslog.clientCertificateId : command.syslog.clientCertificateId) || null
+  }
+});
+
+/**
+ * The certificate validation of a log export, the current one when the command omits it: the trusted certificate is only
+ * kept with the `trusted` validation
+ */
+const toCertificateValidation = (
+  command: { certificateValidation?: ServerCertificateValidation; trustedCertificateId?: string | null },
+  current: { certificateValidation: ServerCertificateValidation; trustedCertificateId: string | null }
+): { certificateValidation: ServerCertificateValidation; trustedCertificateId: string | null } => ({
+  certificateValidation: command.certificateValidation ?? current.certificateValidation,
+  trustedCertificateId:
+    (command.certificateValidation === undefined
+      ? current.trustedCertificateId
+      : command.certificateValidation === 'trusted'
+        ? command.trustedCertificateId
+        : null) || null
 });
 
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand; logger: Pick<EngineLoggerCommand, 'loki'> }
+  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand; logger: Pick<EngineLoggerCommand, 'loki' | 'syslog'> }
 ): EngineSettingsCommand => {
   const {
     auditRetentionDuration: _audit,

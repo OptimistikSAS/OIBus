@@ -261,7 +261,10 @@ export default class ConfigTransferBuilderService {
             level: engine.logger.syslog.level,
             host: engine.logger.syslog.host,
             port: engine.logger.syslog.port,
-            protocol: engine.logger.syslog.protocol
+            protocol: engine.logger.syslog.protocol,
+            certificateValidation: engine.logger.syslog.certificateValidation,
+            trustedCertificateId: engine.logger.syslog.trustedCertificateId,
+            clientCertificateId: engine.logger.syslog.clientCertificateId
           }
         }
       }

@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 
+import { encryptionService } from '../encryption.service';
 import { toRevocationList } from '../utils-certificate';
 import type { TrustStore } from '../utils-tls';
 
@@ -31,5 +32,50 @@ export const toConfigTrustStore = (configDatabase: Database.Database): TrustStor
       return row;
     },
     getRevocationList: () => toRevocationList(selectRevoked.all())
+  };
+};
+
+/**
+ * The certificate a log transport presents to its server (mutual TLS), read from the certificate store of oibus.db in its own
+ * thread at each connection, followed by its chain, with its private key decrypted (`encryptionService` initialized): refused
+ * once revoked, without its private key (imported from another OIBus), or not meant for authenticating OIBus as a client, as
+ * `CertificateService.getKeyPair` refuses them.
+ */
+export const toConfigClientCertificates = (
+  configDatabase: Database.Database
+): ((certificateId: string) => { cert: string; key: string }) => {
+  const selectCertificate = configDatabase.prepare<
+    [string],
+    {
+      name: string;
+      kind: string;
+      status: string;
+      purposes: string;
+      certificate: string;
+      certificateChain: string | null;
+      privateKey: string;
+    }
+  >(
+    'SELECT name, kind, status, purposes, certificate, certificate_chain AS certificateChain, private_key AS privateKey ' +
+      'FROM certificates WHERE id = ?;'
+  );
+  return certificateId => {
+    const row = selectCertificate.get(certificateId);
+    if (!row) {
+      throw new Error(`Certificate "${certificateId}" not found`);
+    }
+    if (row.kind === 'trusted' || !row.privateKey) {
+      throw new Error(`Certificate "${row.name}" has no private key: cannot present it`);
+    }
+    if (row.status === 'revoked') {
+      throw new Error(`Certificate "${row.name}" was revoked`);
+    }
+    if (!(JSON.parse(row.purposes || '[]') as Array<string>).includes('client-authentication')) {
+      throw new Error(`Certificate "${row.name}" is not meant for authenticating OIBus as a client`);
+    }
+    return {
+      cert: [row.certificate, row.certificateChain].filter(Boolean).join('\n'),
+      key: encryptionService.decryptText(row.privateKey)
+    };
   };
 };

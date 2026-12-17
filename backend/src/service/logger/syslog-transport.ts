@@ -1,53 +1,82 @@
 import os from 'node:os';
 import type { Writable } from 'node:stream';
 
+import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 import socketTransport from 'pino-socket';
-import { messageBuilderFactory } from 'pino-syslog/lib/rfc5424';
-import { buildOptions } from 'pino-syslog/lib/utils';
+
+import type { CryptoSettings, SyslogProtocol } from '../../../shared/model/domain/engine.model';
+import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
 import type { PinoLog } from '../../model/logs.model';
+import { encryptionService } from '../encryption.service';
+import { getTrustedCertificate, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust, type TrustStore } from '../utils-tls';
+import { toConfigClientCertificates, toConfigTrustStore } from './config-trust-store';
+import { createSyslogFormatter, type SyslogClientCertificate, SyslogTlsSender, toSyslogAddress, toSyslogField } from './syslog-connection';
+
+export { toSyslogField } from './syslog-connection';
 
 export interface SyslogTransportOptions {
   host: string;
   port: number;
-  protocol: 'udp4' | 'tcp';
+  protocol: SyslogProtocol;
   appName: string;
+  /** With TLS: the path of oibus.db, where the trusted certificate, the certificates revoked and the client certificate are read */
+  configDatabasePath?: string;
+  /** With TLS: how the certificate of the syslog server is validated */
+  certificateValidation?: ServerCertificateValidation;
+  trustedCertificateId?: string | null;
+  /** With TLS: the certificate of the store presented to the syslog server, `null` for none */
+  clientCertificateId?: string | null;
+  /** With a client certificate: decrypts its private key */
+  cryptoSettings?: CryptoSettings;
 }
 
 /**
- * RFC 5424 HOSTNAME/APP-NAME/PROCID/MSGID header fields must each be a single
- * PRINTUSASCII token (no spaces), 1-48 characters, or the NILVALUE "-". `appName`
- * comes from the user-editable engine name, which may contain spaces, so it (and
- * the OS hostname, just in case) must be sanitized before going in the header —
- * otherwise it shifts every field after it, as seen with "OIBus dev macOS ARM".
+ * The TLS options validating the certificate of the syslog server, as the TLS connectors validate the certificate of their
+ * server: with the standard validation, or against the trusted certificate of the store, the certificates revoked in the
+ * store being refused whatever the validation. A trusted certificate that cannot be read (not selected, removed, revoked)
+ * fails, instead of falling back on the standard validation: no log is sent.
  */
-export const toSyslogField = (value: string | undefined | null): string => {
-  if (!value) return '-';
-  const sanitized = value
-    .replace(/\s+/g, '-')
-    .replace(/[^\x21-\x7e]/g, '')
-    .slice(0, 48);
-  return sanitized || '-';
+export const toSyslogTlsTrust = (options: SyslogTransportOptions, store: TrustStore): TlsTrust => {
+  const trustedCertificate = getTrustedCertificate(
+    { certificateValidation: options.certificateValidation ?? 'standard', trustedCertificateId: options.trustedCertificateId },
+    null,
+    certificateId => store.getTrustedCertificate(certificateId)
+  );
+  if (trustedCertificate === undefined) {
+    throw new Error('the validation of its certificate selects no trusted certificate');
+  }
+  return resolveTlsTrust(trustedCertificate, store);
 };
+
+/** Sends the messages over UDP or TCP (pino-socket), or over TLS (see `SyslogTlsSender`) */
+interface SyslogSender {
+  send(frame: string): void;
+  close(): Promise<void> | void;
+}
 
 class SyslogTransport {
   private readonly formatMessage: (log: unknown) => string;
   private readonly hostname = toSyslogField(os.hostname());
   private readonly pid = process.pid;
-  private socket: Writable | null = null;
+  private sender: SyslogSender | null = null;
+  private configDatabase: Database.Database | null = null;
 
   private readonly options: SyslogTransportOptions;
 
   constructor(options: SyslogTransportOptions) {
     this.options = options;
-    const syslogOpts = buildOptions({ appname: toSyslogField(options.appName), newline: true, enablePipelining: false });
-    this.formatMessage = messageBuilderFactory(syslogOpts);
+    this.formatMessage = createSyslogFormatter(options.appName, options.protocol);
   }
 
   async connect(): Promise<void> {
+    if (this.options.protocol === 'tls') {
+      this.connectTls();
+      return;
+    }
     try {
-      this.socket = await socketTransport({
+      const socket: Writable = await socketTransport({
         address: this.options.host,
         port: this.options.port,
         mode: this.options.protocol,
@@ -58,16 +87,53 @@ class SyslogTransport {
       // listening) straight to the write callback, which makes this Writable emit a genuine 'error'
       // event. With no listener, Node's default behavior is to throw and crash the whole process —
       // a down/unreachable syslog server must never take OIBus down with it, so this only logs it.
-      this.socket.on('error', (error: Error) => {
+      socket.on('error', (error: Error) => {
         console.error(`Syslog socket error at ${this.options.host}:${this.options.port}: ${error.message}`);
       });
+      this.sender = {
+        send: frame => socket.write(frame),
+        close: () => {
+          socket.destroy();
+        }
+      };
     } catch (error: unknown) {
       console.error(`Failed to connect to syslog server at ${this.options.host}:${this.options.port}: ${(error as Error).message}`);
     }
   }
 
+  /**
+   * Over TLS, the certificate of the syslog server is validated against the store of oibus.db, read at each connection (the
+   * client certificate too). When the store cannot be read, no log is sent: falling back on the standard validation would
+   * trust what the settings do not.
+   */
+  private connectTls(): void {
+    const address = toSyslogAddress(this.options.host, this.options.port);
+    let getTlsOptions: () => { trust: TlsTrust; clientCertificate: SyslogClientCertificate | null };
+    try {
+      this.configDatabase = new Database(this.options.configDatabasePath!, { readonly: true, fileMustExist: true });
+      const store = toConfigTrustStore(this.configDatabase);
+      const getClientCertificate = toConfigClientCertificates(this.configDatabase);
+      if (this.options.clientCertificateId && this.options.cryptoSettings) {
+        encryptionService.init(this.options.cryptoSettings);
+      }
+      getTlsOptions = () => ({
+        trust: toSyslogTlsTrust(this.options, store),
+        clientCertificate: this.options.clientCertificateId ? getClientCertificate(this.options.clientCertificateId) : null
+      });
+    } catch (error: unknown) {
+      console.error(`The certificate of the syslog server ${address} cannot be validated, no log is sent: ${(error as Error).message}`);
+      getTlsOptions = () => ({ trust: REFUSE_EVERY_CERTIFICATE, clientCertificate: null });
+    }
+    this.sender = new SyslogTlsSender({
+      host: this.options.host,
+      port: this.options.port,
+      getTlsOptions,
+      report: message => console.error(message)
+    });
+  }
+
   send(log: PinoLog): void {
-    if (!this.socket) return;
+    if (!this.sender) return;
     try {
       // pino is configured with `timestamp: pino.stdTimeFunctions.isoTime`, so `log.time` is an ISO
       // string here. pino-syslog's rfc5424 formatter calls `DateTime.fromMillis(data.time)`, which
@@ -84,17 +150,19 @@ class SyslogTransport {
       record.time = Date.parse(log.time);
       record.hostname = this.hostname;
       record.pid = this.pid;
-      this.socket.write(this.formatMessage(record));
+      this.sender.send(this.formatMessage(record));
     } catch (error: unknown) {
       console.error(`Failed to write message to syslog server at ${this.options.host}:${this.options.port}: ${(error as Error).message}`);
     }
   }
 
-  end(): void {
-    if (this.socket) {
-      this.socket.destroy();
-      this.socket = null;
+  async end(): Promise<void> {
+    if (this.sender) {
+      await this.sender.close();
+      this.sender = null;
     }
+    this.configDatabase?.close();
+    this.configDatabase = null;
   }
 }
 

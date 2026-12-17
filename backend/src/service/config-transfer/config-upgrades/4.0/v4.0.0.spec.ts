@@ -271,6 +271,29 @@ describe('4.0.0 config upgrade', () => {
     assert.deepStrictEqual((((kept.engine as JsonObject).settings as JsonObject).logger as JsonObject).loki, loki);
   });
 
+  it('keeps the syslog protocol, with the standard validation and no client certificate, keeping the TLS settings set', () => {
+    const upgraded = upgrade.apply({ engine: { settings: { logger: { syslog: { level: 'info', host: 'syslog', protocol: 'tcp' } } } } });
+    assert.deepStrictEqual((((upgraded.engine as JsonObject).settings as JsonObject).logger as JsonObject).syslog, {
+      level: 'info',
+      host: 'syslog',
+      protocol: 'tcp',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      clientCertificateId: null
+    });
+
+    const syslog = {
+      level: 'info',
+      host: 'syslog',
+      protocol: 'tls',
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'trusted-id',
+      clientCertificateId: 'client-id'
+    };
+    const kept = upgrade.apply({ engine: { settings: { logger: { syslog: structuredClone(syslog) } } } });
+    assert.deepStrictEqual((((kept.engine as JsonObject).settings as JsonObject).logger as JsonObject).syslog, syslog);
+  });
+
   it('keeps the allowed addresses of a configuration exported by a 4.0.0 pre-release', () => {
     const webServer = { port: 2223, allowedAddresses: [], contentEndpoint: { enabled: false, allowedAddresses: [] } };
     const upgraded = upgrade.apply({

@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 
-import type { AllowedAddress, AllowedDestination, AuthTokenDuration } from '../../../shared/model/domain/engine.model';
+import type { AllowedAddress, AllowedDestination, AuthTokenDuration, SyslogProtocol } from '../../../shared/model/domain/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
 import { DEFAULT_LOG_RETENTION } from '../../../shared/model/domain/logs.model';
@@ -168,7 +168,10 @@ export const DEFAULT_ENGINE_SETTINGS: Omit<
       level: 'silent',
       host: '',
       port: 514,
-      protocol: 'udp4'
+      protocol: 'udp4',
+      certificateValidation: 'standard',
+      trustedCertificateId: null,
+      clientCertificateId: null
     }
   }
 };
@@ -219,6 +222,7 @@ export default class EngineRepository {
       'log_loki_username, log_loki_password, ' +
       'log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
+      'log_syslog_certificate_validation, log_syslog_trusted_certificate_id, log_syslog_client_certificate_id, ' +
       `created_by, updated_by, created_at, updated_at FROM ${ENGINES_TABLE};`;
     const results: Array<Record<string, string | number>> = this.database.prepare(query).all() as Array<Record<string, string | number>>;
 
@@ -259,6 +263,7 @@ export default class EngineRepository {
       'log_syslog_host = ?, ' +
       'log_syslog_port = ?, ' +
       'log_syslog_protocol = ?, ' +
+      'log_syslog_certificate_validation = ?, log_syslog_trusted_certificate_id = ?, log_syslog_client_certificate_id = ?, ' +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
 
@@ -313,6 +318,9 @@ export default class EngineRepository {
         command.logger.syslog.host,
         command.logger.syslog.port,
         command.logger.syslog.protocol,
+        command.logger.syslog.certificateValidation,
+        command.logger.syslog.trustedCertificateId,
+        command.logger.syslog.clientCertificateId,
         updatedBy
       );
     this.recordSectionChanges(before, this.get(), updatedBy, ALL_ENGINE_SECTIONS);
@@ -411,6 +419,7 @@ export default class EngineRepository {
       'log_syslog_host = ?, ' +
       'log_syslog_port = ?, ' +
       'log_syslog_protocol = ?, ' +
+      'log_syslog_certificate_validation = ?, log_syslog_trusted_certificate_id = ?, log_syslog_client_certificate_id = ?, ' +
       'log_loki_level = ?, ' +
       'log_loki_interval = ?, ' +
       'log_loki_address = ?, ' +
@@ -436,6 +445,9 @@ export default class EngineRepository {
         command.syslog.host,
         command.syslog.port,
         command.syslog.protocol,
+        command.syslog.certificateValidation,
+        command.syslog.trustedCertificateId,
+        command.syslog.clientCertificateId,
         command.loki.level,
         command.loki.interval,
         command.loki.address,
@@ -475,8 +487,9 @@ export default class EngineRepository {
       'log_database_error_retention, log_database_info_retention, log_database_debug_retention, log_database_trace_retention, log_loki_level, log_loki_interval, log_loki_address, ' +
       'log_loki_certificate_validation, log_loki_trusted_certificate_id, log_loki_username, log_loki_password, log_oia_level, log_oia_interval, ' +
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
+      'log_syslog_certificate_validation, log_syslog_trusted_certificate_id, log_syslog_client_certificate_id, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
@@ -531,6 +544,9 @@ export default class EngineRepository {
         command.logger.syslog.host,
         command.logger.syslog.port,
         command.logger.syslog.protocol,
+        command.logger.syslog.certificateValidation,
+        command.logger.syslog.trustedCertificateId,
+        command.logger.syslog.clientCertificateId,
         'system',
         'system'
       );
@@ -654,7 +670,10 @@ export default class EngineRepository {
           level: result.log_syslog_level as LogLevel,
           host: result.log_syslog_host as string,
           port: result.log_syslog_port as number,
-          protocol: result.log_syslog_protocol as 'udp4' | 'tcp'
+          protocol: result.log_syslog_protocol as SyslogProtocol,
+          certificateValidation: result.log_syslog_certificate_validation as ServerCertificateValidation,
+          trustedCertificateId: (result.log_syslog_trusted_certificate_id as string) || null,
+          clientCertificateId: (result.log_syslog_client_certificate_id as string) || null
         }
       }
     };

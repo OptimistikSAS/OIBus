@@ -18,6 +18,7 @@ import {
   CONTENT_ENDPOINT_MAX_FILE_SIZE,
   getAllowedAddressFamily,
   isValidDestinationHost,
+  SYSLOG_PROTOCOLS,
   TRANSFORMATION_SETTINGS_BOUNDS
 } from '../../../../shared/model/domain/engine.model';
 import type { ScanModeInterval } from '../../../../shared/model/domain/scan-mode.model';
@@ -170,7 +171,15 @@ const engineLoggerSchema = Joi.object({
     level: Joi.string().required().allow('silent', 'error', 'warning', 'info', 'debug', 'trace'),
     host: Joi.string().allow('', null),
     port: Joi.number().integer().required().min(1).max(65535),
-    protocol: Joi.string().valid('udp4', 'tcp').required()
+    protocol: Joi.string()
+      .valid(...SYSLOG_PROTOCOLS)
+      .required(),
+    certificateValidation: Joi.string()
+      .optional()
+      .valid(...SERVER_CERTIFICATE_VALIDATIONS),
+    trustedCertificateId: Joi.string().optional().allow(null, ''),
+    serverTrust: Joi.object().optional(),
+    clientCertificateId: Joi.string().optional().allow(null, '')
   })
 });
 

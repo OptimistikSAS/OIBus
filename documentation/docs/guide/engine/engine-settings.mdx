@@ -448,8 +448,29 @@ Logs sent to Loki are identified by the **OIBus ID** and name. Ensure the name i
 Send logs to a remote **Syslog** server (RFC 5424). Configure:
 
 - **Host**
-- **Port** (default: 514)
-- **Protocol**: UDP or TCP
+- **Port** (default: 514, or 6514 with TLS)
+- **Protocol**: UDP, TCP or TLS (RFC 5425)
+
+Over UDP or TCP, the logs cross the network in clear: use TLS, unless OIBus reaches the syslog server through a trusted
+network. Syslog carries no credentials, so OIBus raises no security warning about it; the logging settings remind it.
+
+With TLS, OIBus validates the certificate of the syslog server with the **Server certificate validation**:
+
+- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
+- **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
+  [certificate store](./certificates.md) selected (a certification authority), or be that certificate itself.
+
+A certificate revoked in the store is refused whatever the validation, also on a connection already open: OIBus checks
+it again every minute. To authenticate to a syslog server requiring a client certificate (mutual TLS), select a
+**Client certificate** of the certificate store, with its private key and the _client authentication_ purpose.
+
+**Test syslog** sends a test message over TCP or TLS: it tells whether the syslog server is reached and accepts the
+connection, including a client certificate it requires (a syslog server answers nothing over UDP, which cannot be tested). When the certificate of the syslog server
+is not trusted, the test shows it before sending anything: once you have compared it with the certificate of the syslog
+server, **Trust** it to add it to the certificate store when saving, and select it as the trusted certificate. While its
+certificate does not validate, no log is sent to the syslog server, and the error is written to the console of OIBus
+with a hint to run this test. The logs which cannot be sent (the connection down, or a syslog server slower than the
+logs) are kept up to 1 MB, then the oldest are dropped.
 
 #### Console {#console}
 

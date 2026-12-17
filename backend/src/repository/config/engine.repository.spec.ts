@@ -512,7 +512,15 @@ describe('EngineRepository with empty database', () => {
           password: ''
         },
         oia: { level: 'silent', interval: 10 },
-        syslog: { level: 'silent', host: '', port: 514, protocol: 'udp4' }
+        syslog: {
+          level: 'silent',
+          host: '',
+          port: 514,
+          protocol: 'udp4',
+          certificateValidation: 'standard',
+          trustedCertificateId: null,
+          clientCertificateId: null
+        }
       });
     });
 

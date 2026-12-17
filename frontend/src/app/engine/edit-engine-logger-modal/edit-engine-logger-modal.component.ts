@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, Signal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, Signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 
@@ -9,35 +8,47 @@ import { map, merge } from 'rxjs';
 
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 import { EngineLoggerCommandDTO, EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { isClearTextUrl, usesTls } from '@oibus/shared/domain/engine.model';
+import { isClearTextUrl, SyslogProtocol, usesTls } from '@oibus/shared/domain/engine.model';
 import { DEFAULT_LOG_RETENTION, LOG_LEVELS, LogLevel, LogRetention } from '@oibus/shared/domain/logs.model';
-import {
-  PresentedServerIdentity,
-  SERVER_CERTIFICATE_VALIDATIONS,
-  ServerCertificateValidation,
-  ServerIdentity
-} from '@oibus/shared/domain/server-identity.model';
+import { SERVER_CERTIFICATE_VALIDATIONS, ServerCertificateValidation, ServerIdentity } from '@oibus/shared/domain/server-identity.model';
 
 import { CertificateCreator } from '../../certificates/certificate-creator.service';
 import { CertificateService } from '../../services/certificate.service';
 import { EngineService } from '../../services/engine.service';
-import { extractErrorMessage } from '../../shared/extract-error-message';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
 import { SelectOrCreateComponent } from '../../shared/form/select-or-create/select-or-create.component';
 import { isLogRetentionUsed, LOG_RETENTIONS } from '../../shared/log-retention';
 import { NotificationService } from '../../shared/notification.service';
-import { ObservableState, SaveButtonComponent } from '../../shared/save-button/save-button.component';
+import { SaveButtonComponent } from '../../shared/save-button/save-button.component';
 import { ServerIdentityComponent } from '../../shared/server-trust/server-identity/server-identity.component';
+import { LogExportTest } from './log-export-test';
 
 type LoggerOutput = 'console' | 'file' | 'database' | 'loki' | 'oia' | 'syslog';
 /** The outputs that have settings besides their level */
-const LEVEL_DEPENDENT_OUTPUTS = ['oia', 'file', 'loki'] as const;
+const LEVEL_DEPENDENT_OUTPUTS = ['oia', 'file', 'loki', 'syslog'] as const;
 type LevelDependentOutput = (typeof LEVEL_DEPENDENT_OUTPUTS)[number];
 const LOG_RETENTION_VALIDATORS = [Validators.required, Validators.min(1), Validators.max(3650)];
 
-/** Whether the certificate of the Loki server can be validated against a certificate: an active X.509 certificate trusted */
+/** The ports of syslog: over UDP or TCP, and over TLS (RFC 5425) */
+const SYSLOG_PORT = 514;
+const SYSLOG_TLS_PORT = 6514;
+
+/**
+ * Whether the certificate of the Loki or syslog server can be validated against a certificate: an active X.509 certificate
+ * trusted
+ */
 function isTrustedCertificate(certificate: CertificateDTO): boolean {
   return certificate.status === 'active' && certificate.format === 'x509' && certificate.purposes.includes('trust');
+}
+
+/** Whether OIBus can present a certificate to a syslog server requiring one: an active X.509 key pair authenticating a client */
+function isClientCertificate(certificate: CertificateDTO): boolean {
+  return (
+    certificate.status === 'active' &&
+    certificate.format === 'x509' &&
+    certificate.kind === 'key-pair' &&
+    certificate.purposes.includes('client-authentication')
+  );
 }
 
 @Component({
@@ -61,17 +72,19 @@ export class EditEngineLoggerModalComponent {
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly certificateService = inject(CertificateService);
-  /** Imports a certificate trusted to validate the certificate of the Loki server */
-  readonly trustedCertificateCreator = inject(CertificateCreator).creatorFor({ purpose: 'trust' }, isTrustedCertificate);
+  private readonly certificateCreator = inject(CertificateCreator);
+  /** Imports a certificate trusted to validate the certificate of the Loki or syslog server */
+  readonly trustedCertificateCreator = this.certificateCreator.creatorFor({ purpose: 'trust' }, isTrustedCertificate);
+  /** Creates or imports the certificate OIBus presents to a syslog server requiring one */
+  readonly clientCertificateCreator = this.certificateCreator.creatorFor({ purpose: 'client-authentication' }, isClientCertificate);
 
   readonly logLevels = LOG_LEVELS;
   readonly logRetentions = LOG_RETENTIONS;
   readonly certificateValidations = SERVER_CERTIFICATE_VALIDATIONS;
-  // the certificate of the Loki server is validated against a certificate OIBus trusts, which has no private key
-  readonly trustedCertificates = toSignal(
-    this.certificateService.list().pipe(map(certificates => certificates.filter(isTrustedCertificate))),
-    { initialValue: [] }
-  );
+  private readonly certificates = toSignal(this.certificateService.list(), { initialValue: [] });
+  // the certificate of the Loki or syslog server is validated against a certificate OIBus trusts, which has no private key
+  readonly trustedCertificates = computed(() => this.certificates().filter(isTrustedCertificate));
+  readonly clientCertificates = computed(() => this.certificates().filter(isClientCertificate));
 
   readonly form = this.fb.group({
     auditRetentionDuration: [0 as number | null, [Validators.required, Validators.min(0)]],
@@ -111,8 +124,12 @@ export class EditEngineLoggerModalComponent {
       syslog: this.fb.group({
         level: ['silent' as LogLevel, Validators.required],
         host: ['' as string],
-        port: [514 as number | null, [Validators.required, Validators.min(1), Validators.max(65535)]],
-        protocol: ['udp4' as 'udp4' | 'tcp', Validators.required]
+        port: [SYSLOG_PORT as number | null, [Validators.required, Validators.min(1), Validators.max(65535)]],
+        protocol: ['udp4' as SyslogProtocol, Validators.required],
+        // the validation of the certificate of a syslog server reached over TLS, and the certificate presented to it
+        certificateValidation: ['standard' as ServerCertificateValidation, Validators.required],
+        trustedCertificateId: [{ value: null as string | null, disabled: true }, Validators.required],
+        clientCertificateId: [null as string | null]
       })
     })
   });
@@ -152,19 +169,24 @@ export class EditEngineLoggerModalComponent {
     }
   );
 
-  readonly testState = new ObservableState();
-  readonly testSuccess = signal(false);
-  readonly testError = signal<string | null>(null);
-  /** The identity the Loki server presented at the last test when its certificate does not validate, to review and trust */
-  readonly testServerIdentity = signal<PresentedServerIdentity | null>(null);
-  /**
-   * The identity of the Loki server trusted in the form, not saved yet: the tests trust it, and saving the settings adds its
-   * certificate to the store and selects it. Dropped when the settings export the logs to another Loki server.
-   */
-  readonly trustedIdentity = signal<ServerIdentity | null>(null);
-  private trustedEndpoint: string | null = null;
-  /** The Loki server the last test connected to: the identity it presented is only reviewed for this one */
-  private testedEndpoint: string | null = null;
+  /** Whether the form is being filled with the saved settings */
+  private initializing = false;
+
+  /** The test of the export to Loki, and the identity of the Loki server reviewed and trusted in the form */
+  readonly lokiTest = new LogExportTest(() => this.lokiEndpoint());
+
+  /** The protocol of the export to syslog: the certificate of the syslog server is only validated over TLS */
+  readonly syslogProtocol = toSignal(this.form.controls.logParameters.controls.syslog.controls.protocol.valueChanges, {
+    initialValue: this.form.controls.logParameters.controls.syslog.controls.protocol.value
+  });
+  readonly syslogCertificateValidation = toSignal(
+    this.form.controls.logParameters.controls.syslog.controls.certificateValidation.valueChanges,
+    {
+      initialValue: this.form.controls.logParameters.controls.syslog.controls.certificateValidation.value
+    }
+  );
+  /** The test of the export to syslog, and the identity of the syslog server reviewed and trusted in the form */
+  readonly syslogTest = new LogExportTest(() => this.syslogEndpoint());
 
   /** Settings only used (and validated) when the level of their output is not silent */
   private readonly levelDependentControls: Record<
@@ -187,6 +209,12 @@ export class EditEngineLoggerModalComponent {
     loki: [
       { control: this.form.controls.logParameters.controls.loki.controls.interval, validators: [Validators.required, Validators.min(10)] },
       { control: this.form.controls.logParameters.controls.loki.controls.address, validators: [Validators.pattern(/http.*/)] }
+    ],
+    syslog: [
+      {
+        control: this.form.controls.logParameters.controls.syslog.controls.port,
+        validators: [Validators.required, Validators.min(1), Validators.max(65535)]
+      }
     ]
   };
 
@@ -203,14 +231,15 @@ export class EditEngineLoggerModalComponent {
     merge(loki.address.valueChanges, loki.certificateValidation.valueChanges)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.applyLokiTls());
-    this.form.controls.logParameters.controls.loki.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (this.trustedIdentity() && this.lokiEndpoint() !== this.trustedEndpoint) {
-        this.trustedIdentity.set(null);
-      }
-      if (this.testServerIdentity() && this.lokiEndpoint() !== this.testedEndpoint) {
-        this.testServerIdentity.set(null);
-      }
-    });
+    this.form.controls.logParameters.controls.loki.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.lokiTest.settingsChanged());
+    const syslog = this.form.controls.logParameters.controls.syslog.controls;
+    syslog.protocol.valueChanges.pipe(takeUntilDestroyed()).subscribe(protocol => this.switchSyslogPort(protocol));
+    merge(syslog.protocol.valueChanges, syslog.certificateValidation.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.applySyslogTls());
+    this.form.controls.logParameters.controls.syslog.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.syslogTest.settingsChanged());
   }
 
   private levelSignal(output: LoggerOutput): Signal<LogLevel> {
@@ -228,6 +257,8 @@ export class EditEngineLoggerModalComponent {
   }
 
   initialize(settings: EngineSettingsDTO) {
+    // the saved port is kept whatever the protocol: only a protocol changed in the form switches the usual port
+    this.initializing = true;
     this.form.patchValue({
       auditRetentionDuration: settings.auditRetentionDuration ?? 0,
       metricsRetentionDuration: settings.metricsRetentionDuration ?? 0,
@@ -237,6 +268,7 @@ export class EditEngineLoggerModalComponent {
       this.applyLevel(output, this.form.controls.logParameters.controls[output].controls.level.value);
     }
     this.applyLogRetentionLevel(this.form.controls.logParameters.controls.database.controls.level.value);
+    this.initializing = false;
   }
 
   /**
@@ -277,6 +309,9 @@ export class EditEngineLoggerModalComponent {
     if (output === 'loki') {
       this.applyLokiTls();
     }
+    if (output === 'syslog') {
+      this.applySyslogTls();
+    }
   }
 
   /**
@@ -292,6 +327,34 @@ export class EditEngineLoggerModalComponent {
     toggle(loki.trustedCertificateId, tls && loki.certificateValidation.value === 'trusted');
   }
 
+  /**
+   * The validation of the certificate of the syslog server, and the certificate presented to it, are only enabled (and
+   * validated) when the logs are exported to syslog over TLS, its trusted certificate with the trusted validation. The values
+   * of the others are kept.
+   */
+  private applySyslogTls() {
+    const syslog = this.form.controls.logParameters.controls.syslog.controls;
+    const tls = syslog.level.value !== 'silent' && syslog.protocol.value === 'tls';
+    const toggle = (control: AbstractControl, on: boolean) =>
+      on ? control.enable({ emitEvent: false }) : control.disable({ emitEvent: false });
+    toggle(syslog.certificateValidation, tls);
+    toggle(syslog.trustedCertificateId, tls && syslog.certificateValidation.value === 'trusted');
+    toggle(syslog.clientCertificateId, tls);
+  }
+
+  /** Switches between the usual ports of syslog (514, 6514 over TLS) when the protocol changes, leaving another port as is */
+  private switchSyslogPort(protocol: SyslogProtocol) {
+    if (this.initializing) {
+      return;
+    }
+    const port = this.form.controls.logParameters.controls.syslog.controls.port;
+    if (protocol === 'tls' && port.value === SYSLOG_PORT) {
+      port.setValue(SYSLOG_TLS_PORT);
+    } else if (protocol !== 'tls' && port.value === SYSLOG_TLS_PORT) {
+      port.setValue(SYSLOG_PORT);
+    }
+  }
+
   /** Tests the export to Loki, showing the identity of the Loki server when its certificate does not validate */
   testLoki() {
     const address = this.form.controls.logParameters.controls.loki.controls.address;
@@ -299,37 +362,43 @@ export class EditEngineLoggerModalComponent {
       address.markAsTouched();
       return;
     }
-    this.testSuccess.set(false);
-    this.testError.set(null);
-    this.testServerIdentity.set(null);
-    this.testedEndpoint = this.lokiEndpoint();
-    this.engineService
-      .testLoki(this.buildCommand())
-      .pipe(this.testState.pendingUntilFinalization())
-      .subscribe({
-        next: result => {
-          if (result.serverIdentity && result.serverIdentity.status !== 'trusted') {
-            // nothing was sent to the Loki server: the user reviews its identity first
-            this.testServerIdentity.set(result.serverIdentity);
-            return;
-          }
-          this.testSuccess.set(true);
-        },
-        error: (httpError: HttpErrorResponse) => this.testError.set(extractErrorMessage(httpError))
-      });
+    this.lokiTest.run(this.engineService.testLoki(this.buildCommand()));
   }
 
   /** Trusts the identity the Loki server presented in the form (saved with the settings), and tests it again */
-  trustServerIdentity(identity: ServerIdentity) {
-    this.trustedIdentity.set(identity);
-    this.trustedEndpoint = this.lokiEndpoint();
+  trustLokiIdentity(identity: ServerIdentity) {
+    this.lokiTest.trust(identity);
     this.testLoki();
+  }
+
+  /** Tests the export to syslog (over TCP or TLS), showing the identity of the syslog server when its certificate does not validate */
+  testSyslog() {
+    const { host, port } = this.form.controls.logParameters.controls.syslog.controls;
+    if (!host.value || port.invalid) {
+      host.markAsTouched();
+      port.markAsTouched();
+      return;
+    }
+    this.syslogTest.run(this.engineService.testSyslog(this.buildCommand()));
+  }
+
+  /** Trusts the identity the syslog server presented in the form (saved with the settings), and tests it again */
+  trustSyslogIdentity(identity: ServerIdentity) {
+    this.syslogTest.trust(identity);
+    this.testSyslog();
   }
 
   /** The Loki server the settings export the logs to, and how its certificate is validated */
   private lokiEndpoint(): string {
     const { address, certificateValidation, trustedCertificateId } = this.form.controls.logParameters.controls.loki.getRawValue();
     return JSON.stringify([address, certificateValidation, trustedCertificateId]);
+  }
+
+  /** The syslog server the settings export the logs to, and how its certificate is validated */
+  private syslogEndpoint(): string {
+    const { host, port, protocol, certificateValidation, trustedCertificateId } =
+      this.form.controls.logParameters.controls.syslog.getRawValue();
+    return JSON.stringify([host, port, protocol, certificateValidation, trustedCertificateId]);
   }
 
   private buildCommand(): EngineLoggerCommandDTO {
@@ -341,7 +410,18 @@ export class EditEngineLoggerModalComponent {
       ? {
           certificateValidation: loki.certificateValidation,
           trustedCertificateId: loki.certificateValidation === 'trusted' ? loki.trustedCertificateId : null,
-          ...(this.trustedIdentity() ? { serverTrust: { identity: this.trustedIdentity()! } } : {})
+          ...(this.lokiTest.trustedIdentity() ? { serverTrust: { identity: this.lokiTest.trustedIdentity()! } } : {})
+        }
+      : {};
+    const syslogControls = this.form.controls.logParameters.controls.syslog.controls;
+    const syslog = formValue.logParameters.syslog;
+    // the TLS settings of syslog over UDP or TCP, or not exported to, are left out: the saved ones are kept
+    const syslogTls = syslogControls.certificateValidation.enabled
+      ? {
+          certificateValidation: syslog.certificateValidation,
+          trustedCertificateId: syslog.certificateValidation === 'trusted' ? syslog.trustedCertificateId : null,
+          ...(this.syslogTest.trustedIdentity() ? { serverTrust: { identity: this.syslogTest.trustedIdentity()! } } : {}),
+          clientCertificateId: syslog.clientCertificateId || null
         }
       : {};
     return {
@@ -375,10 +455,11 @@ export class EditEngineLoggerModalComponent {
         interval: formValue.logParameters.oia.interval!
       },
       syslog: {
-        level: formValue.logParameters.syslog.level,
-        host: formValue.logParameters.syslog.host,
-        port: formValue.logParameters.syslog.port!,
-        protocol: formValue.logParameters.syslog.protocol
+        level: syslog.level,
+        host: syslog.host,
+        port: syslog.port!,
+        protocol: syslog.protocol,
+        ...syslogTls
       }
     };
   }

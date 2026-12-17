@@ -83,8 +83,9 @@ export const CERTIFICATE_EXPIRING_DAYS = 30;
 
 /**
  * What uses a certificate of the store: a connector, a history query, the web server or the proxy server (HTTPS), the
- * forward proxy (validating the certificate of an `https://` upstream proxy) or the registration of OIBus with OIAnalytics
- * (validating the certificate of OIAnalytics)
+ * forward proxy (validating the certificate of an `https://` upstream proxy), the registration of OIBus with OIAnalytics
+ * (validating the certificate of OIAnalytics), or the export of the logs to Loki (validating the certificate of an `https://`
+ * Loki server) or to syslog over TLS (validating the certificate of the syslog server, and presenting a client certificate)
  */
 export const CERTIFICATE_USAGE_TYPES = [
   'south',
@@ -93,7 +94,9 @@ export const CERTIFICATE_USAGE_TYPES = [
   'web-server',
   'proxy-server',
   'forward-proxy',
-  'registration'
+  'registration',
+  'loki',
+  'syslog'
 ] as const;
 
 /**

@@ -677,7 +677,7 @@ describe('Entity migration v4.0.0_1', () => {
     });
   });
 
-  describe('proxy server allowed destinations, Strict-Transport-Security and Loki certificate validation', () => {
+  describe('proxy server allowed destinations, Strict-Transport-Security, Loki certificate validation and syslog TLS', () => {
     const insertEngine = (proxyEnabled: number) =>
       db('engines').insert({
         id: 'engine1',
@@ -758,6 +758,30 @@ describe('Entity migration v4.0.0_1', () => {
       const columns = await db('engines').columnInfo();
       assert.equal('log_loki_certificate_validation' in columns, false);
       assert.equal('log_loki_trusted_certificate_id' in columns, false);
+    });
+
+    it('keeps the syslog protocol, with the standard validation and no client certificate', async () => {
+      await insertEngine(0);
+      await db('engines').where('id', 'engine1').update({ log_syslog_protocol: 'tcp' });
+      await up(db);
+
+      const engine = await db('engines').where('id', 'engine1').first();
+      assert.equal(engine.log_syslog_protocol, 'tcp');
+      assert.equal(engine.log_syslog_certificate_validation, 'standard');
+      assert.equal(engine.log_syslog_trusted_certificate_id, null);
+      assert.equal(engine.log_syslog_client_certificate_id, null);
+    });
+
+    it('drops the syslog TLS columns on down', async () => {
+      await insertEngine(0);
+      await up(db);
+      await down(db);
+
+      const columns = await db('engines').columnInfo();
+      assert.equal('log_syslog_certificate_validation' in columns, false);
+      assert.equal('log_syslog_trusted_certificate_id' in columns, false);
+      assert.equal('log_syslog_client_certificate_id' in columns, false);
+      assert.equal('log_syslog_protocol' in columns, true);
     });
   });
 

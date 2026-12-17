@@ -2521,7 +2521,31 @@
         "hint": "Logs envoyés à un serveur syslog.",
         "host": "Hôte",
         "port": "Port",
-        "protocol": "Protocole"
+        "protocol": "Protocole",
+        "clear-text-hint": "En UDP ou en TCP, les logs circulent en clair sur le réseau : utilisez TLS, sauf si OIBus atteint le serveur syslog par un réseau de confiance.",
+        "tls-hint": "Syslog sur TLS (RFC 5425), habituellement sur le port 6514.",
+        "certificate-validation": {
+          "title": "Validation du certificat serveur",
+          "standard": "Standard",
+          "trusted": "Certificat approuvé"
+        },
+        "trusted-certificate-id": "Certificat approuvé",
+        "trusted-certificate-hint": "Une autorité de certification du magasin de certificats, avec laquelle le certificat du serveur syslog et son nom d'hôte sont validés, ou le certificat du serveur syslog lui-même.",
+        "client-certificate-id": "Certificat client",
+        "no-client-certificate": "Aucun",
+        "client-certificate-hint": "Le certificat du magasin de certificats qu'OIBus présente à un serveur syslog qui en exige un (TLS mutuel).",
+        "test": "Tester syslog",
+        "test-hint": "Envoie un message de test : indique si le serveur syslog est joignable et accepte la connexion.",
+        "test-success": "Le serveur syslog a accepté la connexion et le message de test",
+        "test-error": "Erreur lors du test de syslog",
+        "server-trust": {
+          "title": "Identité du serveur syslog",
+          "status-message": {
+            "unknown": "Le certificat du serveur syslog n'est pas valide : OIBus ne lui envoie aucun log tant que son identité n'est pas approuvée.",
+            "changed": "Le certificat du serveur syslog n'est pas valide pour le certificat approuvé : il a pu être renouvelé, ou un autre serveur se fait passer pour le serveur syslog. OIBus ne lui envoie aucun log tant que cette identité n'est pas approuvée."
+          },
+          "trusted-in-form": "Identité du serveur syslog approuvée : son certificat est ajouté au magasin de certificats et sélectionné à l'enregistrement des paramètres."
+        }
       },
       "loggers": "Journaux",
       "all-silent": "Tous les journaux sont silencieux",
@@ -2772,7 +2796,9 @@
           "web-server": "Serveur web",
           "proxy-server": "Serveur proxy",
           "forward-proxy": "Proxy amont",
-          "registration": "Enregistrement OIAnalytics"
+          "registration": "Enregistrement OIAnalytics",
+          "loki": "Export des logs vers Loki",
+          "syslog": "Export des logs vers syslog"
         }
       },
       "renewal": {
