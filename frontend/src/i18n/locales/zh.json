@@ -864,7 +864,7 @@
                 "title": "版本"
               },
               "certificate-validation": {
-                "title": "服务器证书验证",
+                "title": "服务器证书验证（https）",
                 "standard": "标准",
                 "trusted": "受信任的证书"
               },

@@ -119,6 +119,8 @@ describe('SouthInfluxDB', () => {
   // The options each client was built with, and the gRPC credentials the v3 client would create for an https:// server
   let clientOptions: Array<Record<string, unknown>>;
   let v3Credentials: Array<unknown>;
+  // whether the v3 client creates its TLS credentials while it is built (as @influxdata/influxdb3-client does)
+  let v3CreatesCredentials: boolean;
 
   before(() => {
     mockModule(nodeRequire, 'influx', {
@@ -136,7 +138,7 @@ describe('SouthInfluxDB', () => {
     mockModule(nodeRequire, '@influxdata/influxdb3-client', {
       InfluxDBClient: function (options: Record<string, unknown>) {
         clientOptions.push(options);
-        v3Credentials.push(grpcCredentials.createSsl());
+        if (v3CreatesCredentials) v3Credentials.push(grpcCredentials.createSsl());
         return influxV3;
       }
     });
@@ -156,6 +158,7 @@ describe('SouthInfluxDB', () => {
     certificateService = createMock<CertificateService>();
     clientOptions = [];
     v3Credentials = [];
+    v3CreatesCredentials = true;
     addContentCallback = mock.fn(async () => undefined);
     influxV1 = {
       query: mock.fn(async () => [{ time: '2020-02-01T00:00:00Z', value: 1 }]),
@@ -649,6 +652,36 @@ describe('SouthInfluxDB', () => {
 
       assert.throws(() => south['createV3Client']());
       assert.strictEqual(grpcCredentials.createSsl, createSsl);
+    });
+
+    it('should refuse to build a v3 client of an https:// server that did not create its credentials with the trust', () => {
+      const createSsl = grpcCredentials.createSsl;
+      const south = v3('https://influxdb:8181');
+      // another copy of @grpc/grpc-js, or credentials created later: the swapped createSsl is not called
+      mock.method(grpcCredentials, 'createFromSecureContext');
+      v3CreatesCredentials = false;
+
+      assert.throws(() => south['createV3Client'](), /did not create its TLS credentials as expected/);
+      assert.strictEqual(grpcCredentials.createSsl, createSsl);
+    });
+
+    it('should probe the certificate of a v3 server reported unavailable at most once a minute', async () => {
+      influxV3.query.mock.mockImplementation(async function* () {
+        yield* [];
+        throw unavailableError();
+      });
+      const south = v3('https://influxdb:8181');
+      const probe = mock.method(south['tlsServerTrust'], 'refuseIfServerNotTrusted', async () => false);
+      const query = () => south.queryData(baseItem, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+      const now = mock.method(Date, 'now', () => 1_000_000);
+
+      await assert.rejects(query(), { code: 'UNAVAILABLE' });
+      await assert.rejects(query(), { code: 'UNAVAILABLE' });
+      assert.strictEqual(probe.mock.callCount(), 1);
+
+      now.mock.mockImplementation(() => 1_060_000);
+      await assert.rejects(query(), { code: 'UNAVAILABLE' });
+      assert.strictEqual(probe.mock.callCount(), 2);
     });
 
     it('should keep the certificate refused by a v1 or v2 request as pending, and tell how to trust it', async () => {

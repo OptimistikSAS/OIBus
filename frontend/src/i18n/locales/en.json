@@ -2463,7 +2463,7 @@
                 "3": "v3 (InfluxDB 3.x – SQL)"
               },
               "certificate-validation": {
-                "title": "Server certificate validation",
+                "title": "Server certificate validation (https)",
                 "standard": "Standard",
                 "trusted": "Trusted certificate"
               },
