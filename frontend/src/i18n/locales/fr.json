@@ -2344,6 +2344,17 @@
       "title": "Paramètres généraux",
       "name": "Nom",
       "description": "Description",
+      "certificate-validation": "Validation des certificats",
+      "standard-certificate-authorities": "Autorités de confiance de la validation standard",
+      "standard-certificate-authorities-hint": "La validation standard du certificat d’un serveur (connecteurs TLS, enregistrement auprès d’OIAnalytics, export des logs) fait confiance à ces autorités de certification. Celles du système d’exploitation incluent une autorité de certification interne déployée sur cette machine (magasin de certificats Windows, trousseau macOS, /etc/ssl/certs sous Linux). Un certificat révoqué dans le magasin de certificats est toujours refusé. Appliqué sans redémarrage : les connecteurs qui valident leur serveur se reconnectent. Une autorité de certification ajoutée au système d’exploitation est lue au prochain démarrage d’OIBus.",
+      "bundled-authorities": "Les {{ bundled }} autorités de certification de Node.js",
+      "bundled-and-system-authorities": "Les {{ bundled }} autorités de certification de Node.js, et les {{ system }} {{ store }} ({{ notBundled }} absentes de Node.js)",
+      "system-authorities-error": "Les {{ bundled }} autorités de certification de Node.js seulement : celles du système d’exploitation n’ont pas pu être lues ({{ error }})",
+      "system-stores": {
+        "windows": "du magasin de certificats Windows",
+        "macos": "des trousseaux macOS",
+        "openssl": "du fichier et du répertoire de certificats d’OpenSSL"
+      },
       "port": "Port",
       "console": "Console : {{ level }}",
       "file": "Fichier : {{ level }}",
@@ -3251,6 +3262,10 @@
       "write:certificates": "Certificats",
       "write:registration": "Enregistrement OIAnalytics",
       "push:content": "Envoi de contenu"
+    },
+    "standard-certificate-authorities": {
+      "bundled": "Autorités de certification de Node.js",
+      "bundled-and-system": "Autorités de certification de Node.js et du système d’exploitation"
     }
   },
   "history-query": {

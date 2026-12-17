@@ -15,6 +15,30 @@ Une description libre et facultative de l'instance OIBus, par exemple son emplac
 Elle est affichée dans les paramètres généraux de la page du moteur, et envoyée à OIAnalytics avec la configuration lorsque OIBus est
 enregistré.
 
+## Validation standard des certificats {#standard-certificate-validation}
+
+**Autorités de confiance de la validation standard** choisit les autorités de certification auxquelles la validation
+**Standard** du certificat d'un serveur fait confiance (les connecteurs TLS, l'enregistrement auprès d'OIAnalytics,
+l'envoi des journaux à Loki ou syslog, un proxy `https://`) :
+
+- **Autorités de certification de Node.js** : les autorités de certification publiques fournies avec OIBus (la liste de
+  Mozilla), les mêmes sur toutes les machines.
+- **Autorités de certification de Node.js et du système d'exploitation** (par défaut pour un nouvel OIBus) : celles-ci,
+  et celles auxquelles le système d'exploitation de la machine fait confiance, comme une autorité de certification
+  interne déployée par le service informatique. Les serveurs dont le certificat a été émis par une autorité de
+  certification interne sont alors validés sans l'importer dans le
+  [magasin de certificats](./certificates.md#importing-a-trusted-certificate).
+
+Un OIBus mis à jour depuis une version antérieure à 4.0 fait confiance aux autorités de certification de Node.js
+seulement. Le changement s'applique sans redémarrage : les connecteurs qui valident le certificat de leur serveur se
+reconnectent. Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus :
+redémarrez OIBus après en avoir ajouté une au système d'exploitation. Les paramètres généraux de la page du moteur
+indiquent combien ont été chargées et où elles ont été lues, ce qu'OIBus journalise aussi au démarrage. Le paramètre
+n'est pas importé avec une [configuration](./config-export-import.mdx) : il dépend de la machine.
+
+[Identité des serveurs](../advanced/oibus-security.md#standard-validation) indique où chaque système d'exploitation les
+conserve, et ce que le paramètre ne change pas.
+
 ## Serveur web {#web-server}
 
 ### Port {#port}
@@ -293,7 +317,8 @@ fournissez :
 Lorsque l'URL du proxy en amont commence par `https://`, OIBus valide son certificat selon la
 **Validation du certificat du proxy amont** :
 
-- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
 - **Certificat de confiance** : le certificat doit être émis par le **Certificat de confiance** du
   [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat
   lui-même.
@@ -474,7 +499,8 @@ des journaux, dans ses journaux et sur la page d'accueil (voir
 
 Avec une URL `https://`, OIBus valide le certificat du serveur Loki selon la **Validation du certificat serveur** :
 
-- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
 - **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
   [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
 
@@ -504,7 +530,8 @@ paramètres des journaux le rappellent.
 
 En TLS, OIBus valide le certificat du serveur syslog selon la **Validation du certificat serveur** :
 
-- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
 - **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
   [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
 

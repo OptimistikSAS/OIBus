@@ -1,4 +1,12 @@
-import type { DataFolderType, EngineMetrics, NorthConnectorMetrics, SecurityWarning, SouthConnectorMetrics } from '../domain/engine.model';
+import type {
+  DataFolderType,
+  EngineMetrics,
+  NorthConnectorMetrics,
+  SecurityWarning,
+  SouthConnectorMetrics,
+  StandardCertificateAuthorities,
+  SystemCertificateStore
+} from '../domain/engine.model';
 import type { DataSourceType } from '../domain/transformer.model';
 
 /**
@@ -11,6 +19,64 @@ export interface EngineMemoryDumpDTO {
    * @example "oibus-memory-dump-2026-09-28_14-30-00.heapsnapshot"
    */
   filename: string;
+}
+
+/**
+ * The certification authorities the standard validation of the certificate of a server trusts in this OIBus, as applied at
+ * its start or at the last change of the setting.
+ */
+export interface CertificateAuthoritiesDTO {
+  /**
+   * The certification authorities the setting asks the standard validation to trust.
+   * @example "bundled-and-system"
+   */
+  standardCertificateAuthorities: StandardCertificateAuthorities;
+
+  /**
+   * The number of certification authorities bundled with Node.js (the list of Mozilla).
+   * @example 118
+   */
+  bundled: number;
+
+  /**
+   * The number of certification authorities added by the `NODE_EXTRA_CA_CERTS` environment variable, trusted whatever the
+   * setting.
+   * @example 0
+   */
+  extra: number;
+
+  /**
+   * The number of distinct certification authorities read from the operating system, 0 when they are not trusted.
+   * @example 142
+   */
+  system: number;
+
+  /**
+   * The certification authorities read from the operating system which are not bundled with Node.js: the internal
+   * certification authorities, among others.
+   * @example 2
+   */
+  systemNotBundled: number;
+
+  /**
+   * Where the certification authorities of the operating system are read.
+   * @example "windows"
+   */
+  systemStore: SystemCertificateStore;
+
+  /**
+   * The certificate file and directory read with the `openssl` store (the `SSL_CERT_FILE` and `SSL_CERT_DIR` environment
+   * variables when set), empty otherwise.
+   * @example ["/etc/ssl/cert.pem", "/etc/ssl/certs"]
+   */
+  systemLocations: Array<string>;
+
+  /**
+   * Why the certification authorities of the operating system could not be trusted: the standard validation then trusts the
+   * ones of Node.js only. Null when they are trusted, or not asked for.
+   * @example null
+   */
+  error: string | null;
 }
 
 /**

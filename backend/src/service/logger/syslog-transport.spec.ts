@@ -10,6 +10,9 @@ import type { SyslogTransportOptions } from './syslog-transport';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyStandardCertificateAuthorities: mock.fn() };
+
 type CreateTransport = (opts: SyslogTransportOptions) => Promise<unknown>;
 type ToSyslogField = (value: string | undefined | null) => string;
 type ToSyslogTlsTrust = (
@@ -106,6 +109,7 @@ before(async () => {
     }
   });
 
+  mockModule(nodeRequire, '../utils-certificate-authorities', certificateAuthorities);
   const syslogTransportModule = reloadModule<{
     default: CreateTransport;
     toSyslogField: ToSyslogField;
@@ -118,6 +122,7 @@ before(async () => {
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyStandardCertificateAuthorities: mock.fn() });
   mockSocketWrite = mock.fn();
   mockSocketDestroy = mock.fn();
   capturedSocketErrorHandler = null;
@@ -150,6 +155,16 @@ describe('SyslogTransport (createTransport)', () => {
     protocol: 'udp4',
     appName: 'OIBus'
   };
+
+  it('should set the certification authorities of the standard validation of its thread', async () => {
+    await createTransport(defaultOpts);
+    await createTransport({ ...defaultOpts, standardCertificateAuthorities: 'bundled-and-system' });
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [['bundled'], ['bundled-and-system']]
+    );
+  });
 
   it('should initialise the formatter and connect the socket on creation', async () => {
     await createTransport(defaultOpts);

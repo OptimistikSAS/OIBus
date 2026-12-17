@@ -3,6 +3,7 @@ import { Body, Controller, Get, Hidden, Post, Query, Request, Route, SuccessResp
 import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../../../shared/model/api/engine.model';
 import type { OIBusConnectionTestResult } from '../../../../shared/model/domain/engine.model';
 import type {
+  CertificateAuthoritiesDTO,
   DataFlowLinkDTO,
   EngineMemoryDumpDTO,
   HomeMetrics,
@@ -108,6 +109,17 @@ export class EngineInternalController extends Controller {
   @Get('/engine/data-flow')
   getDataFlow(@Request() request: CustomExpressRequest): Array<DataFlowLinkDTO> {
     return request.services.oIBusService.getDataFlow();
+  }
+
+  /**
+   * Returns the certification authorities the standard validation of the certificate of a server trusts: the ones bundled
+   * with Node.js, and the ones read from the operating system when the engine settings ask for them
+   * @summary Retrieve the certification authorities of the standard validation
+   * @returns {CertificateAuthoritiesDTO} The certification authorities trusted, and where the ones of the operating system are read
+   */
+  @Get('/engine/certificate-authorities')
+  getCertificateAuthorities(@Request() request: CustomExpressRequest): CertificateAuthoritiesDTO {
+    return request.services.oIBusService.getCertificateAuthorities();
   }
 
   /**

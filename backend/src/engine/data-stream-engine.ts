@@ -691,7 +691,21 @@ export default class DataStreamEngine {
         }
       }
     }
-    for (const usage of toRestart) {
+    await this.restartUsages(toRestart, 'the revocation of a certificate');
+  }
+
+  /**
+   * Closes the HTTP connections kept open and restarts the connectors and history queries checking the identity of their
+   * server, after a change of the certification authorities the standard validation trusts: they validate the certificate of
+   * their server again, with the new ones, instead of keeping the connections (and the TLS sessions) opened before.
+   */
+  async restartServerIdentityCheckers(): Promise<void> {
+    clearProxyAgentCache();
+    await this.restartUsages(this.findServerIdentityCheckers(), 'the change of the certification authorities of the standard validation');
+  }
+
+  private async restartUsages(usages: Array<{ type: string; id: string; name: string }>, reason: string): Promise<void> {
+    for (const usage of usages) {
       try {
         if (usage.type === 'south' && this.hasSouth(usage.id)) {
           await this.reloadSouth(this.southConnectorRepository.findSouthById(usage.id)!);
@@ -701,9 +715,7 @@ export default class DataStreamEngine {
           await this.reloadHistoryQuery(this.historyQueryRepository.findHistoryById(usage.id)!, false);
         }
       } catch (error: unknown) {
-        this._logger.error(
-          `Error while restarting ${usage.type} "${usage.name}" after the revocation of a certificate: ${(error as Error).message}`
-        );
+        this._logger.error(`Error while restarting ${usage.type} "${usage.name}" after ${reason}: ${(error as Error).message}`);
       }
     }
   }

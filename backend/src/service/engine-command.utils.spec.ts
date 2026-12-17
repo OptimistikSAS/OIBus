@@ -5,6 +5,7 @@ import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../../shared
 
 import testData from '../tests/utils/test-data';
 import {
+  toEngineGeneralCommand,
   toEngineLoggerCommand,
   toEngineProxyCommand,
   toEngineSettingsCommand,
@@ -24,6 +25,22 @@ const loggerCommand: EngineLoggerCommandDTO = {
 };
 
 describe('engine-command utils', () => {
+  describe('toEngineGeneralCommand', () => {
+    it('should keep the current certification authorities of the standard validation when the command has none', () => {
+      const current = { name: 'OIBus', description: null, standardCertificateAuthorities: 'bundled-and-system' as const };
+
+      assert.deepStrictEqual(toEngineGeneralCommand({ name: 'renamed', description: 'plant' }, current), {
+        name: 'renamed',
+        description: 'plant',
+        standardCertificateAuthorities: 'bundled-and-system'
+      });
+      assert.deepStrictEqual(
+        toEngineGeneralCommand({ name: 'renamed', description: null, standardCertificateAuthorities: 'bundled' }, current),
+        { name: 'renamed', description: null, standardCertificateAuthorities: 'bundled' }
+      );
+    });
+  });
+
   describe('toEngineWebServerCommand', () => {
     const current = testData.engine.settings.webServer;
 
@@ -316,7 +333,11 @@ describe('engine-command utils', () => {
 
       assert.strictEqual(result.auditRetentionDuration, 45);
       assert.strictEqual(result.metricsRetentionDuration, 20);
-      assert.deepStrictEqual(result.general, { name: command.general.name, description: command.general.description });
+      assert.deepStrictEqual(result.general, {
+        name: command.general.name,
+        description: command.general.description,
+        standardCertificateAuthorities: testData.engine.settings.general.standardCertificateAuthorities
+      });
       assert.deepStrictEqual(result.webServer, toEngineWebServerCommand(command.webServer, testData.engine.settings.webServer));
       assert.deepStrictEqual(
         result.proxyServer,

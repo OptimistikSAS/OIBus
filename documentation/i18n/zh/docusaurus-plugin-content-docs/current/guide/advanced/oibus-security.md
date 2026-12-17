@@ -362,7 +362,7 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
   冒充它）时，连接器会拒绝连接并停止重试。连接器或历史查询的页面会显示所提供的身份：**查看并信任**会信任该身份并
   重启连接器。主页会列出拒绝其服务器的连接器、历史查询和注册，并附有指向各自页面的链接。OIBus 从不自行信任任何身份。
 - **TLS 连接器**：REST、OIAnalytics、MQTT 和 Azure Blob 连接器、启用 SSL 的 PostgreSQL 和 MySQL® / MariaDB™ 连接器、启用 SSL（TCPS，thin 模式）的 Oracle Database™ 连接器、使用 HTTPS 的 InfluxDB 连接器，以及 OIBus 在 OIAnalytics 的注册，
-  使用**标准**验证（公共证书颁发机构）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
+  使用**标准**验证（Node.js 的证书颁发机构，以及引擎信任时操作系统的证书颁发机构，参见[标准验证](#standard-validation)）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
   验证其服务器的证书。在连接测试后信任服务器提供的身份会将其证书添加到存储并选中。OIAnalytics 的身份在注册页面中审核和信任。
 - **将日志导出到 Loki**：`https://` Loki 服务器在[日志设置](../engine/engine-settings.mdx#loki)中以同样的方式验证，
   其测试会显示其证书以便信任。只要其证书未通过验证，就不会发送任何日志。
@@ -372,6 +372,29 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
   [导出和导入](../engine/config-export-import.mdx)配置时会保留证书存储以及选择其条目的设置。
 - **OIAnalytics**：OIAnalytics 测试连接时会显示服务器的身份，且只有在拥有
   [**数据流**、**管理证书**和**连接数据源**权限](../installation/oianalytics.mdx#command-permissions)时才能信任该身份。
+
+### 标准验证 {#standard-validation}
+
+**标准**验证像浏览器一样检查服务器的证书、其直到受信任证书颁发机构的证书链、有效期以及主机名。
+[引擎设置](../engine/engine-settings.mdx#standard-certificate-validation)**标准验证信任**选择其信任的证书颁发机构：Node.js
+自带的证书颁发机构（Mozilla 的列表，在每台机器上都相同），或这些证书颁发机构以及操作系统的证书颁发机构（新 OIBus 的默认值，
+升级的 OIBus 仅保留 Node.js 的证书颁发机构）。操作系统的证书颁发机构从以下位置读取：
+
+| 操作系统 | 位置                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | 本地计算机的**受信任的根证书颁发机构**、**中级证书颁发机构**和**受信任人**存储（包括通过组策略部署的证书和企业存储中的证书），以及运行 OIBus 的帐户（服务为 `LocalSystem`）的受信任根证书颁发机构和中级证书颁发机构 |
+| macOS    | 钥匙串中被信任用于 SSL（**始终信任**）的证书                                                                                                                                                                        |
+| Linux    | 文件 `/etc/ssl/cert.pem` 和目录 `/etc/ssl/certs`（在 Debian 和 Ubuntu 上由 `update-ca-certificates` 填充，在 Red Hat 上链接到 `/etc/pki/tls/certs`），或环境变量 `SSL_CERT_FILE` 和 `SSL_CERT_DIR` 指定的文件和目录 |
+
+- **读取时机**：它们在 OIBus 启动时读取一次（更改此设置无需重启即可生效，验证其服务器的连接器会重新连接）。引擎页面会显示
+  加载了多少个、其中有多少个不是 Node.js 自带的（内部证书颁发机构），以及从何处读取。当无法读取任何证书颁发机构时，OIBus
+  会记录此情况，并仅信任 Node.js 的证书颁发机构。
+- **吊销**：在 OIBus 证书存储中被[吊销](../engine/certificates.md#revoking-a-certificate)的证书会被拒绝，无论其由哪个证书
+  颁发机构签发。操作系统不信任的证书（Windows 的**不信任的证书**存储、钥匙串中的**永不信任**）不会因此被拒绝：请在存储中
+  吊销它们。
+- **受信任的证书**：**受信任的证书**验证只信任所选的证书，从不信任 Node.js 或操作系统的证书颁发机构。
+- **环境**：在两种情况下都会信任 `NODE_EXTRA_CA_CERTS` 环境变量中的证书颁发机构。无论 `NODE_USE_SYSTEM_CA` 如何，都由此设置
+  决定是否信任操作系统的证书颁发机构。证书错误可能会建议使用 `--use-system-ca` 运行 Node.js：在 OIBus 中，请改为更改此设置。
 
 ## 代理 {#proxy}
 
@@ -389,7 +412,7 @@ REST、OIAnalytics、Amazon S3、Azure Blob 和 Azure Data Explorer 连接器，
 使用 `https://` 代理时，OIBus 通过 TLS 连接代理本身：到代理的连接（包括凭据）是加密的，OIBus 根据**代理证书验证**
 验证代理提供的证书：
 
-- **标准**：像浏览器一样，根据公共证书颁发机构验证代理的证书。
+- **标准**：像浏览器一样，根据[标准验证](#standard-validation)的证书颁发机构验证代理的证书。
 - **受信任的证书**：根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中所选的**受信任的证书**
   进行验证：可以是代理的证书颁发机构（验证代理的证书和主机名），也可以是代理本身的证书（必须完全一致）。可以从选择器
   导入内部证书颁发机构或自签名证书。

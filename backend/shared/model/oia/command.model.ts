@@ -271,7 +271,7 @@ export interface OIBusRestartEngineCommandDTO extends BaseOIBusCommandDTO {
 }
 
 /**
- * Command DTO for updating only the engine's general settings (name and description).
+ * Command DTO for updating only the engine's general settings (name, description and standard certificate authorities).
  */
 export interface OIBusUpdateEngineGeneralCommandDTO extends BaseOIBusCommandDTO {
   /**
@@ -280,7 +280,7 @@ export interface OIBusUpdateEngineGeneralCommandDTO extends BaseOIBusCommandDTO 
   type: 'update-engine-general';
 
   /**
-   * The content of the command: the engine name and description.
+   * The content of the command: the engine name, description and standard certificate authorities.
    */
   commandContent: EngineGeneralCommandDTO;
 }

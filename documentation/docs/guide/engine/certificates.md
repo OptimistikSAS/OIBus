@@ -117,6 +117,12 @@ certificate (HTTPS, OPC UA), and it can be neither regenerated nor exported with
 The certificate a server presents can also be trusted when testing the connection of a connector: see
 [Server Identity](../advanced/oibus-security.md#server-identity).
 
+An internal certification authority the operating system already trusts (deployed by Group Policy on Windows, in a
+macOS keychain, or in `/etc/ssl/certs` on Linux) does not need to be imported: with the
+[engine setting](./engine-settings.mdx#standard-certificate-validation) **Standard validation trusts** set to the
+certification authorities of Node.js and of the operating system, the connectors keep the **Standard** validation. Import
+it to trust it on this OIBus only, whatever the machine, or to validate a connector against it alone.
+
 ### Adding an SSH Host Key {#adding-an-ssh-host-key}
 
 The SFTP connectors trust the host key of their server, an entry of the store too. Paste the host key of the SSH server,

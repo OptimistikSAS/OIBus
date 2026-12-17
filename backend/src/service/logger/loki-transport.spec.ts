@@ -9,6 +9,9 @@ import type { LokiTransportOptions } from './loki-transport';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyStandardCertificateAuthorities: mock.fn() };
+
 type CreateTransport = (options: LokiTransportOptions) => EventEmitter;
 
 let createTransport: CreateTransport;
@@ -61,10 +64,12 @@ before(async () => {
     },
     fetch: (...args: Array<unknown>) => mockUndiciFetch(...args)
   });
+  mockModule(nodeRequire, '../utils-certificate-authorities', certificateAuthorities);
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './loki-transport').default;
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyStandardCertificateAuthorities: mock.fn() });
   agents = [];
   transport = new EventEmitter();
   mockPinoLoki = mock.fn(() => transport);
@@ -91,6 +96,17 @@ afterEach(() => {
 });
 
 describe('Loki transport', () => {
+  it('should set the certification authorities of the standard validation of its thread, not passed to pino-loki', () => {
+    createTransport(options());
+    createTransport(options({ standardCertificateAuthorities: 'bundled-and-system' }));
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [['bundled'], ['bundled-and-system']]
+    );
+    assert.ok(!('standardCertificateAuthorities' in (mockPinoLoki.mock.calls[1].arguments[0] as object)));
+  });
+
   it('should export the logs to an http Loki server with pino-loki as it is', () => {
     const result = createTransport(options({ host: 'http://loki:3100' }));
 

@@ -741,6 +741,21 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal('strict_transport_security' in (await db('engines').columnInfo()), false);
     });
 
+    it('keeps the certification authorities of Node.js for the standard validation of an upgraded OIBus', async () => {
+      await insertEngine(1);
+      await up(db);
+
+      assert.equal((await db('engines').where('id', 'engine1').first()).standard_certificate_authorities, 'bundled');
+    });
+
+    it('drops the standard certificate authorities column on down', async () => {
+      await insertEngine(1);
+      await up(db);
+      await down(db);
+
+      assert.equal('standard_certificate_authorities' in (await db('engines').columnInfo()), false);
+    });
+
     it('validates the certificate of a Loki server with the standard validation', async () => {
       await insertEngine(0);
       await up(db);

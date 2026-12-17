@@ -96,6 +96,10 @@ OIBus 根据证书内容区分证书颁发机构和服务器证书，并在列�
 
 也可以在测试连接器的连接时信任服务器提供的证书：参见[服务器身份](../advanced/oibus-security.md#server-identity)。
 
+操作系统已信任的内部证书颁发机构（在 Windows 上通过组策略部署、在 macOS 钥匙串中，或在 Linux 的 `/etc/ssl/certs` 中）
+无需导入：将[引擎设置](./engine-settings.mdx#standard-certificate-validation)**标准验证信任**设置为 Node.js 和操作系统的
+证书颁发机构后，连接器可保留**标准**验证。如需仅在此 OIBus 上信任它（无论机器如何），或仅根据它验证某个连接器，请导入它。
+
 ### 添加 SSH 主机密钥 {#adding-an-ssh-host-key}
 
 SFTP 连接器信任其服务器的主机密钥，该主机密钥同样是存储中的一个条目。粘贴 SSH 服务器的主机密钥，写在一行中，与其 `.pub`

@@ -265,6 +265,20 @@ describe('Engine general validator', () => {
     await assert.doesNotReject(validator.validate(engineGeneralSchema, { name: 'OIBus', description: 'OIBus of the plant' }));
   });
 
+  it('should accept the certification authorities of the standard validation, optional', async () => {
+    for (const standardCertificateAuthorities of ['bundled', 'bundled-and-system']) {
+      await assert.doesNotReject(
+        validator.validate(engineGeneralSchema, { name: 'OIBus', description: null, standardCertificateAuthorities })
+      );
+    }
+    await assert.rejects(
+      validator.validate(engineGeneralSchema, { name: 'OIBus', description: null, standardCertificateAuthorities: 'system' }),
+      {
+        message: '"standardCertificateAuthorities" must be one of [bundled, bundled-and-system]'
+      }
+    );
+  });
+
   it('should accept an empty or null description', async () => {
     await assert.doesNotReject(validator.validate(engineGeneralSchema, { name: 'OIBus', description: '' }));
     await assert.doesNotReject(validator.validate(engineGeneralSchema, { name: 'OIBus', description: null }));

@@ -515,6 +515,25 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     assert.ok(!second.warnings.some(warning => warning.startsWith('Strict-Transport-Security')));
   });
 
+  it('keeps the local certification authorities of the standard validation, warning when the export trusts others', async () => {
+    const envelope = cloneEnvelope();
+    envelope.config.engine.settings.general = { name: 'Imported', description: null, standardCertificateAuthorities: 'bundled-and-system' };
+
+    const result = await service.importConfiguration(envelope, importerId());
+
+    assert.strictEqual(engineRepository.get()!.general.name, 'Imported');
+    assert.strictEqual(engineRepository.get()!.general.standardCertificateAuthorities, 'bundled');
+    const warning = 'The certification authorities the standard certificate validation trusts were not imported';
+    assert.ok(result.warnings.some(text => text.startsWith(warning)));
+
+    // the same ones, or none in an older export
+    envelope.config.engine.settings.general = { name: 'Imported', description: null, standardCertificateAuthorities: 'bundled' };
+    assert.ok(!(await service.importConfiguration(envelope, importerId())).warnings.some(text => text.startsWith(warning)));
+    envelope.config.engine.settings.general = { name: 'Imported', description: null };
+    assert.ok(!(await service.importConfiguration(envelope, importerId())).warnings.some(text => text.startsWith(warning)));
+    assert.strictEqual(engineRepository.get()!.general.standardCertificateAuthorities, 'bundled');
+  });
+
   it('reports no new port when the web server port is unchanged', async () => {
     const envelope = cloneEnvelope();
     envelope.config.engine.settings.webServer.port = engineRepository.get()!.webServer.port;

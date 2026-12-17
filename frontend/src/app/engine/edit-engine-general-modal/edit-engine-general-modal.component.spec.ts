@@ -20,11 +20,14 @@ class EditEngineGeneralModalTester {
   readonly title = this.root.getByRole('heading', { name: 'General settings' });
   readonly name = this.root.getByLabelText('Name');
   readonly description = this.root.getByLabelText('Description');
+  readonly standardCertificateAuthorities = this.root.getByLabelText('Standard validation trusts');
   readonly saveButton = this.root.getByRole('button', { name: 'Save' });
   readonly cancelButton = this.root.getByRole('button', { name: 'Cancel' });
 
   constructor() {
-    this.fixture.componentInstance.initialize(buildEngineSettings({ general: { name: 'OIBus', description: 'Plant A' } }));
+    this.fixture.componentInstance.initialize(
+      buildEngineSettings({ general: { name: 'OIBus', description: 'Plant A', standardCertificateAuthorities: 'bundled' } })
+    );
   }
 }
 
@@ -50,17 +53,20 @@ describe('EditEngineGeneralModalComponent', () => {
     TestBed.createComponent(DefaultValidationErrorsComponent).detectChanges();
   });
 
-  test('should initialize the form with the engine name and description', async () => {
+  test('should initialize the form with the engine name, description and standard certificate authorities', async () => {
     const tester = new EditEngineGeneralModalTester();
 
     await expect.element(tester.title).toBeInTheDocument();
     await expect.element(tester.name).toHaveValue('OIBus');
     await expect.element(tester.description).toHaveValue('Plant A');
+    await expect.element(tester.standardCertificateAuthorities).toHaveDisplayValue('Certification authorities of Node.js');
   });
 
   test('should initialize an empty description when the engine has none', async () => {
     const tester = new EditEngineGeneralModalTester();
-    tester.fixture.componentInstance.initialize(buildEngineSettings({ general: { name: 'OIBus', description: null } }));
+    tester.fixture.componentInstance.initialize(
+      buildEngineSettings({ general: { name: 'OIBus', description: null, standardCertificateAuthorities: 'bundled' } })
+    );
 
     await expect.element(tester.description).toHaveValue('');
   });
@@ -83,7 +89,11 @@ describe('EditEngineGeneralModalComponent', () => {
     await tester.description.fill('new description');
     await tester.saveButton.click();
 
-    expect(engineService.updateEngineGeneral).toHaveBeenCalledWith({ name: 'new name', description: 'new description' });
+    expect(engineService.updateEngineGeneral).toHaveBeenCalledWith({
+      name: 'new name',
+      description: 'new description',
+      standardCertificateAuthorities: 'bundled'
+    });
     expect(notificationService.success).toHaveBeenCalledWith('engine.updated');
     expect(activeModal.close).toHaveBeenCalled();
   });
@@ -95,7 +105,25 @@ describe('EditEngineGeneralModalComponent', () => {
     await tester.description.fill('  ');
     await tester.saveButton.click();
 
-    expect(engineService.updateEngineGeneral).toHaveBeenCalledWith({ name: 'OIBus', description: null });
+    expect(engineService.updateEngineGeneral).toHaveBeenCalledWith({
+      name: 'OIBus',
+      description: null,
+      standardCertificateAuthorities: 'bundled'
+    });
+  });
+
+  test('should save the certification authorities of the operating system', async () => {
+    engineService.updateEngineGeneral.mockReturnValue(of(undefined));
+    const tester = new EditEngineGeneralModalTester();
+
+    await tester.standardCertificateAuthorities.selectOptions('Certification authorities of Node.js and of the operating system');
+    await tester.saveButton.click();
+
+    expect(engineService.updateEngineGeneral).toHaveBeenCalledWith({
+      name: 'OIBus',
+      description: 'Plant A',
+      standardCertificateAuthorities: 'bundled-and-system'
+    });
   });
 
   test('should keep the modal open when the save fails', async () => {
