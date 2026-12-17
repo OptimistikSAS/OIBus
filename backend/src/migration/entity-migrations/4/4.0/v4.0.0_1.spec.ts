@@ -765,6 +765,15 @@ describe('Entity migration v4.0.0_1', () => {
       assert.equal('origin' in (await db('certificates').columnInfo()), false);
     });
 
+    it('keeps the certification authorities the registration last reached OIAnalytics through, and drops them on down', async () => {
+      await insertEngine(1);
+      await up(db);
+
+      assert.equal('reached_authorities' in (await db('registrations').columnInfo()), true);
+      await down(db);
+      assert.equal('reached_authorities' in (await db('registrations').columnInfo()), false);
+    });
+
     it('validates the certificate of a Loki server with the standard validation', async () => {
       await insertEngine(0);
       await up(db);

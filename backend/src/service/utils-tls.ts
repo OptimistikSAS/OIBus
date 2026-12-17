@@ -96,6 +96,16 @@ const toChainKeyFingerprints = (presented: tls.PeerCertificate): Array<string | 
 const MAX_REACHED_SERVERS = 500;
 /** By host name, the fingerprints (and the ones of their keys) of the certification authorities of its last chains */
 const reachedServers = new Map<string, Set<string>>();
+/** Told of each server reached (see `setReachedServerListener`) */
+let reachedServerListener: ((hostname: string, authorities: Array<string>) => void) | null = null;
+
+/**
+ * Tells `listener` of each server whose certificate was validated, with the fingerprints (and the ones of their keys) of the
+ * certification authorities of its chain: the registration keeps the ones of OIAnalytics across restarts
+ */
+export const setReachedServerListener = (listener: ((hostname: string, authorities: Array<string>) => void) | null): void => {
+  reachedServerListener = listener;
+};
 
 /**
  * Records the certification authorities through which the certificate of a server was validated (see
@@ -111,6 +121,7 @@ const recordReachedServer = (hostname: string, fingerprints: Array<string>, keyF
   if (reachedServers.size > MAX_REACHED_SERVERS) {
     reachedServers.delete(reachedServers.keys().next().value!);
   }
+  reachedServerListener?.(hostname, Array.from(authorities));
 };
 
 /**
@@ -172,12 +183,14 @@ const toTrust = (trustedCertificate: string | null, revocationSource: Revocation
   return {
     ca: [trustedCertificate],
     allowPartialTrustChain: true,
-    checkServerIdentity: (_hostname, presented) => {
+    checkServerIdentity: (hostname, presented) => {
       const revoked = checkNotRevoked(presented);
       if (revoked) {
         return revoked;
       }
       if (presented.fingerprint256 === fingerprint) {
+        // the certification authorities of the chain it presents are refused once revoked too
+        recordReachedServer(hostname, toChainFingerprints(presented), toChainKeyFingerprints(presented));
         return undefined;
       }
       return Object.assign(

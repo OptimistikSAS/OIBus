@@ -79,7 +79,8 @@ const certificateEntry = Joi.object({
     certificateChain: nullableString,
     expiry: nullableString,
     format: Joi.string().valid(...CERTIFICATE_FORMATS),
-    // a certification authority of Node.js or of the operating system revoked in OIBus, added to the store without
+    // where the entry comes from: `oibus` when added to the store (default), `nodejs` / `system` for a certification authority
+    // of Node.js or of the operating system revoked in OIBus
     origin: Joi.string().valid(...CERTIFICATE_ORIGINS),
     // a trusted certificate only trusts, a certificate with its private key is presented
     purposes: Joi.when('kind', {

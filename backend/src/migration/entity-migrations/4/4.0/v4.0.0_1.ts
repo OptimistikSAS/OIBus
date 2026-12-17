@@ -32,6 +32,7 @@ const NORTH_CONNECTORS_TABLE = 'north_connectors';
 const HISTORY_QUERIES_TABLE = 'history_queries';
 const ENGINES_TABLE = 'engines';
 const CERTIFICATES_TABLE = 'certificates';
+const REGISTRATIONS_TABLE = 'registrations';
 
 /** The certificates of a PEM file, without anything else it holds (a private key) */
 const PEM_CERTIFICATE_BLOCKS = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
@@ -150,6 +151,7 @@ export async function up(knex: Knex): Promise<void> {
   await addSyslogTls(knex);
   await addStandardCertificateAuthorities(knex);
   await addCertificateOrigin(knex);
+  await addRegistrationReachedAuthorities(knex);
 }
 
 /**
@@ -497,6 +499,16 @@ export async function addCertificateOrigin(knex: Knex): Promise<void> {
 }
 
 /**
+ * The certification authorities through which the registration last reached OIAnalytics
+ * (`registrations.reached_authorities`, JSON), so that they cannot be revoked even before it reaches it again after a restart
+ */
+export async function addRegistrationReachedAuthorities(knex: Knex): Promise<void> {
+  await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
+    table.text('reached_authorities').nullable();
+  });
+}
+
+/**
  * The web server sends the `Strict-Transport-Security` header only when `engines.strict_transport_security` is set: off for
  * every OIBus, as browsers then refuse to reach its host name without HTTPS, on any port.
  */
@@ -687,6 +699,9 @@ export async function down(knex: Knex): Promise<void> {
   // the certification authorities of Node.js or of the operating system revoked stay revoked entries of the store
   await knex.schema.alterTable(CERTIFICATES_TABLE, table => {
     table.dropColumn('origin');
+  });
+  await knex.schema.alterTable(REGISTRATIONS_TABLE, table => {
+    table.dropColumn('reached_authorities');
   });
   await knex.schema.alterTable(AUDIT_LOGS_TABLE, table => {
     table.dropColumn('api_token_name');
