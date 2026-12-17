@@ -47,6 +47,7 @@ import { NorthSettings } from '@oibus/shared/connector/north-settings.model';
 import { OIBusSouthType, SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
 import { SouthSettings } from '@oibus/shared/connector/south-settings.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '@oibus/shared/domain/clear-text-credentials.model';
+import { southConnectionStringWeakensTls } from '@oibus/shared/domain/connection-string-tls.model';
 
 import { compareLists, summarizeCaching, transformerName } from '../../north/north-summary';
 import { CertificateService } from '../../services/certificate.service';
@@ -321,6 +322,18 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     const manifest = this.southManifest();
     const form = this.form();
     return !!manifest && !!form && southSendsCredentialsInClear(manifest.id, extractFormValue(form.value.southSettings) as SouthSettings);
+  });
+  /**
+   * The options of the South connection string of the form (MongoDB, ODBC, OLE DB) turning off the validation of the
+   * certificate of the server or the encryption, joined (see `southConnectionStringWeakensTls`)
+   */
+  readonly southConnectionStringWeakeningOptions = computed(() => {
+    this.formEvent();
+    const manifest = this.southManifest();
+    const form = this.form();
+    return manifest && form
+      ? southConnectionStringWeakensTls(manifest.id, extractFormValue(form.value.southSettings) as SouthSettings).join(', ')
+      : '';
   });
   /** Whether the North settings of the form send credentials without TLS (see `southSendsCredentialsInClear`) */
   readonly northSendsCredentialsInClear = computed(() => {

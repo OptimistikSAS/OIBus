@@ -4162,6 +4162,8 @@
     "clear-text-credentials": "envoie ses identifiants sans TLS, donc ils circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://), sauf si le réseau est de confiance",
     "clear-text-credentials-hint": "Avec cette URL, les identifiants circulent en clair sur le réseau : utilisez une URL avec TLS (https://, mqtts://, wss://, ou le protocole https), sauf si OIBus joint le serveur par un réseau de confiance.",
     "client-certificate-missing": "s'authentifie par certificat mais n'en sélectionne aucun dans le magasin de certificats, et ne peut donc pas se connecter : sélectionnez le certificat qu'il présente au broker dans ses paramètres d'authentification",
+    "connection-string-weakens-tls": "sa chaîne de connexion désactive la validation du certificat du serveur, ou le chiffrement : retirez les options en cause et faites confiance au certificat du serveur sur l'hôte d'OIBus, sauf si le réseau est de confiance",
+    "connection-string-weakens-tls-hint": "Cette chaîne de connexion désactive la validation du certificat du serveur, ou le chiffrement ({{ options }}) : une autre machine pourrait se faire passer pour le serveur, ou lire les identifiants et les données sur le réseau. Retirez ces options et faites confiance au certificat du serveur sur l'hôte d'OIBus, sauf si OIBus joint le serveur par un réseau de confiance.",
     "this-connector": "Ce connecteur",
     "this-south": "Son connecteur South",
     "this-north": "Son connecteur North",

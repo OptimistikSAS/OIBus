@@ -21,6 +21,14 @@ Query MongoDB document databases with OIBus.
 | Username           | Authentication username. Optional.                                                                                | `db_user`                                                                                |
 | Password           | Authentication password.                                                                                          | `••••••••`                                                                               |
 
+:::caution TLS options
+`tlsAllowInvalidCertificates=true`, `tlsAllowInvalidHostnames=true`, `tlsInsecure=true`, `tls=false` or `ssl=false` turn
+off the validation of the certificate of the server, or TLS. OIBus warns while the connection string contains one of
+them, without refusing it (see [connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). To use TLS, add `tls=true` (implied by
+`mongodb+srv://`), and `tlsCAFile` when the certificate of the server is issued by an internal certification
+authority.
+:::
+
 :::tip Security Best Practices
 
 - Credentials are never embedded in the connection string. When a username is set, OIBus authenticates using the

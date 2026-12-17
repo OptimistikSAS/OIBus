@@ -76,6 +76,14 @@
               translate="security-warnings.clear-text-credentials-hint"
             ></div>
           }
+          @if (connectionStringWeakeningOptions(); as options) {
+            <div
+              class="alert alert-warning py-2 connection-string-weakens-tls-hint"
+              role="status"
+              translate="security-warnings.connection-string-weakens-tls-hint"
+              [translateParams]="{ options }"
+            ></div>
+          }
         </section>
         <!-- 2. Items -->
         <section class="oi-south-items" [hidden]="steps.current() !== 'items'">

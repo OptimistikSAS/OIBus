@@ -365,6 +365,33 @@ describe('HomeAttentionComponent', () => {
       .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#credentials-sent-in-clear');
   });
 
+  test('should list the connectors whose connection string weakens TLS', async () => {
+    engineService.getSecurityWarnings.mockReturnValue(
+      of([
+        {
+          warning: 'connection-string-weakens-tls',
+          certificateId: null,
+          certificateName: null,
+          connector: { type: 'south', id: 'southId', name: 'Historian', side: null },
+          ignored: false
+        }
+      ])
+    );
+    const tester = new HomeAttentionComponentTester();
+
+    await expect
+      .element(tester.securityWarnings)
+      .toHaveTextContent(
+        'South Historian: its connection string turns off the validation of the certificate of the server, or the encryption: ' +
+          'remove the options doing it and trust the certificate of the server on the host of OIBus, unless the network is ' +
+          'trusted. How to fix itIgnore'
+      );
+    await expect.element(tester.securityWarnings.getByRole('link', { name: 'South Historian' })).toHaveAttribute('href', '/south/southId');
+    await expect
+      .element(tester.securityWarnings.getByRole('link', { name: 'How to fix it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#connection-strings-weakening-tls');
+  });
+
   test('should still list what needs attention when the security warnings cannot be read', async () => {
     engineService.getSecurityWarnings.mockReturnValue(throwError(() => new Error('Internal Server Error')));
     certificateService.list.mockReturnValue(of([plantCa]));

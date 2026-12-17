@@ -43,6 +43,11 @@ import ItemSettings from './_south-record-list-item-settings.mdx';
 提供程序支持时由其应用请求超时，OIBus 也会取消运行时间更长的查询。该超时也适用于**浏览**的请求。
 :::
 
+:::caution TLS 选项
+提供程序使用其自身的信任存储（SQL Server 提供程序使用 Windows 证书存储，而不是 OIBus 的证书存储）验证服务器的证书。`Trust Server Certificate=True` 或
+`Use Encryption for Data=Optional` 等选项会关闭此验证或加密：只要连接字符串包含其中之一，OIBus 就会发出警告，但不会拒绝它（请参阅[削弱 TLS 的连接字符串](../advanced/oibus-security.md#connection-strings-weakening-tls)）。
+:::
+
 ## 浏览数据表 {#exploring-tables}
 
 点击 **浏览** 可浏览数据库的表和视图以及每个表的列，包括列的 OLE DB 类型、是否可为空，以及在提供程序给出时的主键。OIBus 通过

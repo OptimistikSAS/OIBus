@@ -21,6 +21,14 @@ Interrogez des bases de données de documents MongoDB avec OIBus.
 | Nom d'utilisateur   | Nom d'utilisateur d'authentification. Optionnel.                                                                                   | `db_user`                                                                                |
 | Mot de passe        | Mot de passe d'authentification.                                                                                                   | `••••••••`                                                                               |
 
+:::caution Options TLS
+`tlsAllowInvalidCertificates=true`, `tlsAllowInvalidHostnames=true`, `tlsInsecure=true`, `tls=false` ou `ssl=false`
+désactivent la validation du certificat du serveur, ou TLS. OIBus avertit tant que la chaîne de connexion contient l'une
+d'elles, sans la refuser (voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). Pour utiliser TLS, ajoutez
+`tls=true` (implicite avec `mongodb+srv://`), et `tlsCAFile` lorsque le certificat du serveur est émis par une autorité de
+certification interne.
+:::
+
 :::tip Bonnes pratiques de sécurité
 
 - Les identifiants ne sont jamais intégrés dans la chaîne de connexion. Lorsqu'un nom d'utilisateur est défini, OIBus s'authentifie en utilisant

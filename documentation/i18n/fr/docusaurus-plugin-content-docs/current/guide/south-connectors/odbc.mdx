@@ -29,6 +29,13 @@ Se connecter à des sources de données ODBC via un pilote ODBC installé sur la
 Chaque requête exécutée en parallèle ouvre sa propre connexion à la base de données et augmente la charge de la source. Les appels au pilote ODBC s'exécutent sur le pool de threads de Node.js (4 threads par défaut, partagés avec les accès aux fichiers) : une valeur supérieure à `4` ne les accélère pas.
 :::
 
+:::caution Options TLS
+Le pilote valide le certificat du serveur avec son propre magasin de confiance, pas avec le magasin de certificats
+d'OIBus. Des options comme `TrustServerCertificate=yes`, `Encrypt=no` ou `SSLMode=disable` désactivent cette
+validation, ou le chiffrement : OIBus avertit tant que la chaîne de connexion contient l'une d'elles, sans la refuser
+(voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
+:::
+
 ### Exemples de chaîne de connexion {#connection-string-examples}
 
 **Windows** :

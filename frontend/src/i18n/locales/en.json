@@ -754,6 +754,8 @@
     "clear-text-credentials": "sends its credentials without TLS, so they cross the network in clear: use a URL with TLS (https://, mqtts://, wss://), unless the network is trusted",
     "clear-text-credentials-hint": "With this URL, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or the https protocol), unless OIBus reaches the server through a trusted network.",
     "client-certificate-missing": "authenticates with a certificate but selects none in the certificate store, so it cannot connect: select the certificate it presents to the broker in its authentication settings",
+    "connection-string-weakens-tls": "its connection string turns off the validation of the certificate of the server, or the encryption: remove the options doing it and trust the certificate of the server on the host of OIBus, unless the network is trusted",
+    "connection-string-weakens-tls-hint": "This connection string turns off the validation of the certificate of the server, or the encryption ({{ options }}): another machine could impersonate the server, or read the credentials and the data on the network. Remove these options and trust the certificate of the server on the host of OIBus, unless OIBus reaches the server through a trusted network.",
     "this-connector": "This connector",
     "this-south": "Its South connector",
     "this-north": "Its North connector",

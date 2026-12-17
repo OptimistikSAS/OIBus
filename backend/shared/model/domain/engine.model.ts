@@ -1153,6 +1153,8 @@ export interface OIBusConnectionTestResult {
  * - `client-certificate-missing`: an MQTT connector authenticates with a certificate but selects none in the certificate
  *   store (its certificate files could not be imported when upgrading to OIBus 4.0, or its configuration was imported
  *   without private keys), so it cannot connect
+ * - `connection-string-weakens-tls`: the connection string of a MongoDB, ODBC or OLE DB connector turns off the
+ *   validation of the certificate of the server, or the encryption (see `southConnectionStringWeakensTls`)
  */
 export const SECURITY_WARNINGS = [
   'web-server-http',
@@ -1165,7 +1167,8 @@ export const SECURITY_WARNINGS = [
   'opcua-deprecated-policy',
   'opcua-certificate-missing',
   'clear-text-credentials',
-  'client-certificate-missing'
+  'client-certificate-missing',
+  'connection-string-weakens-tls'
 ] as const;
 /**
  * A security warning of the engine.

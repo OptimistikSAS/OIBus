@@ -325,8 +325,9 @@ Pour les environnements de production où l'interface est accédée à distance 
 OIBus avertit tant que l'un de ses serveurs laisse circuler en clair les identifiants et les données sur le réseau, ou
 présente un certificat dont aucune autorité de certification ne se porte garante, tant que lui ou l'un de ses
 connecteurs envoie des identifiants ou des jetons sans TLS, tant qu'un connecteur OPC UA® ne sécurise pas sa
-connexion ou présente un certificat qui change à chaque démarrage d'OIBus, et tant qu'il manque à un connecteur MQTT le
-certificat avec lequel il s'authentifie :
+connexion ou présente un certificat qui change à chaque démarrage d'OIBus, tant qu'il manque à un connecteur MQTT le
+certificat avec lequel il s'authentifie, et tant que la chaîne de connexion d'un connecteur désactive la validation du
+certificat de son serveur, ou le chiffrement :
 
 | Avertissement                                             | Cause                                                                                                                                                                                                                                                                                  | Correction                                                                                    |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -341,6 +342,7 @@ certificat avec lequel il s'authentifie :
 | Un connecteur OPC UA utilise une politique obsolète       | Basic256 ou Basic128-RSA15, rendues obsolètes par l'OPC Foundation (SHA-1, RSA PKCS#1 v1.5)                                                                                                                                                                                            | [Sélectionner une politique récente](../south-connectors/opcua.mdx#security-settings)         |
 | Un connecteur OPC UA ne sélectionne aucun certificat      | Avec le mode de sécurité Signer ou Signer et chiffrer, il ne sélectionne aucun certificat à présenter (par exemple, sa configuration a été importée sans clés privées) : il en présente un généré à chaque démarrage d'OIBus, et le serveur refuse donc OIBus après chaque redémarrage | [Sélectionner son certificat](../south-connectors/opcua.mdx#communication-certificate)        |
 | Un connecteur MQTT ne sélectionne aucun certificat client | Il s'authentifie par certificat mais n'en sélectionne aucun dans le magasin de certificats (par exemple, sa configuration a été importée sans clés privées) : il ne peut pas se connecter                                                                                              | [Sélectionner son certificat client](../south-connectors/mqtt.mdx#certificate-authentication) |
+| Une chaîne de connexion affaiblit TLS                     | La chaîne de connexion d'un connecteur MongoDB, ODBC ou OLE DB désactive la validation du certificat du serveur, ou le chiffrement                                                                                                                                                     | [Retirer ces options](#connection-strings-weakening-tls)                                      |
 
 OIBus journalise chaque avertissement au démarrage de son serveur, lorsqu'il commence à communiquer avec OIAnalytics ou
 à exporter ses journaux vers Loki, ou lorsque le connecteur se connecte, et la liste **À traiter** de la page
@@ -348,7 +350,7 @@ d'accueil le signale, avec un lien vers les paramètres et un vers la correction
 signalés pour les connecteurs South et North activés, et les requêtes d'historique en cours. Le formulaire
 d'enregistrement et les paramètres des journaux avertissent aussi pendant leur saisie avec une URL `http://` et des
 identifiants. La page d'un connecteur ou d'une requête d'historique affiche ses avertissements, et son formulaire
-avertit tant que ses paramètres envoient des identifiants sans TLS.
+avertit tant que ses paramètres envoient des identifiants sans TLS, ou que sa chaîne de connexion affaiblit TLS.
 
 OIBus ne fait qu'avertir des identifiants envoyés en clair et accepte ces paramètres : OIAnalytics, Loki ou le serveur
 d'un connecteur peuvent être joints par un réseau de confiance, ou à travers un proxy ou un tunnel qui chiffre la
@@ -375,6 +377,38 @@ Un connecteur envoie ses identifiants en clair lorsqu'il s'authentifie sur une c
 | [Azure Blob North](../north-connectors/azure-blob.md)                                   | Un jeton SAS sur une URL personnalisée `http://`                                   | Utiliser une URL personnalisée `https://` |
 
 Le connecteur journalise l'avertissement à chacune de ses connexions.
+
+### Chaînes de connexion affaiblissant TLS {#connection-strings-weakening-tls}
+
+Les connecteurs South [MongoDB](../south-connectors/mongodb.mdx), [ODBC](../south-connectors/odbc.mdx) et
+[OLE DB](../south-connectors/oledb.mdx) transmettent leur chaîne de connexion telle quelle à leur pilote : le pilote
+établit TLS et valide le certificat du serveur avec son propre magasin de confiance, pas avec le magasin de certificats
+d'OIBus. OIBus avertit tant que la chaîne de connexion contient l'une de ces options, quelle que soit la casse de la clé
+(et, pour ODBC et OLE DB, ses espaces, tirets et tirets bas) et de la valeur :
+
+| Connecteur et base de données                          | Option                                                                                                    | Effet                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| MongoDB                                                | `tlsAllowInvalidCertificates=true`, `tlsInsecure=true`                                                    | Le certificat du serveur n'est pas validé                                    |
+| MongoDB                                                | `tlsAllowInvalidHostnames=true`                                                                           | Le nom du serveur n'est pas vérifié par rapport à son certificat             |
+| MongoDB                                                | `tls=false`, `ssl=false`                                                                                  | Pas de TLS, même avec `mongodb+srv://`                                       |
+| ODBC, OLE DB : SQL Server                              | `TrustServerCertificate=yes` (ou `true`, `1`), `Trust Server Certificate=True`                            | Le certificat du serveur n'est pas validé                                    |
+| ODBC, OLE DB : SQL Server                              | `Encrypt=no` (ou `false`, `optional`, `0`), `Use Encryption for Data=Optional` (ou `False`)               | Pas de chiffrement, sauf si le serveur l'exige                               |
+| ODBC, OLE DB : PostgreSQL, MySQL                       | `SSLMode=disable`, `allow` ou `prefer` (`sslmode`, `SSL Mode`, `SSL-MODE` ; `DISABLED`, `PREFERRED`)      | Pas de TLS, ou TLS seulement si le serveur le propose, sans le valider       |
+| ODBC : pilotes Simba (Databricks, Spark, Hive, Impala) | `AllowSelfSignedServerCert=1`, `AllowHostNameCNMismatch=1`, `CAIssuedCertNamesMismatch=1`                 | Un certificat auto-signé est accepté, ou le nom du serveur n'est pas vérifié |
+| ODBC : Snowflake                                       | `insecure_mode=true`                                                                                      | La révocation du certificat du serveur n'est pas vérifiée                    |
+| ODBC, OLE DB : Oracle                                  | `SSL_SERVER_DN_MATCH=no` (ou `false`, `off`), dans une chaîne Easy Connect ou un descripteur de connexion | Le nom du serveur n'est pas vérifié par rapport à son certificat             |
+
+Retirez ces options, et faites plutôt confiance au certificat du serveur dans le pilote : installez le certificat de son
+autorité de certification dans le magasin de confiance que lit le pilote (le magasin de certificats du système pour les
+pilotes SQL Server, celui de Windows sous Windows, `tlsCAFile` pour MongoDB, `sslrootcert` avec `sslmode=verify-full` pour PostgreSQL...). OIBus ne
+fait qu'avertir et accepte ces options, car certains sites les utilisent avec un serveur interne sur un réseau de
+confiance. Le connecteur journalise l'avertissement, avec les options trouvées, à chacune de ses connexions, et son
+formulaire les affiche pendant la saisie de la chaîne de connexion.
+
+Une chaîne de connexion sans aucune de ces options n'est pas vérifiée davantage : OIBus ne détermine pas si le pilote
+utilise TLS (une chaîne de connexion `mongodb://` sans `tls=true`, un pilote qui ne chiffre pas par défaut), ni ne lit
+les paramètres d'une source de données nommée avec `DSN=`. `sslmode=require` (PostgreSQL) chiffre sans valider le
+certificat non plus, sauf si un certificat racine est installé : préférez `verify-full`.
 
 ## Identité des serveurs {#server-identity}
 

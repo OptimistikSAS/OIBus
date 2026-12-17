@@ -21,6 +21,12 @@ sidebar_position: 20
 | 用户名     | 认证用户名。可选。                                                                        | `db_user`                                                                                |
 | 密码       | 认证密码。                                                                                | `••••••••`                                                                               |
 
+:::caution TLS 选项
+`tlsAllowInvalidCertificates=true`、`tlsAllowInvalidHostnames=true`、`tlsInsecure=true`、`tls=false` 或 `ssl=false` 会关闭服务器证书验证或 TLS。
+只要连接字符串包含其中之一，OIBus 就会发出警告，但不会拒绝它（请参阅[削弱 TLS 的连接字符串](../advanced/oibus-security.md#connection-strings-weakening-tls)）。要使用 TLS，请添加 `tls=true`
+（`mongodb+srv://` 默认启用），当服务器证书由内部证书颁发机构签发时，再添加 `tlsCAFile`。
+:::
+
 :::tip 安全最佳实践
 
 - 凭据永远不会嵌入到连接字符串中。设置用户名后，OIBus 会使用
