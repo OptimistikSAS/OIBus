@@ -370,7 +370,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   des suites de chiffrement offrant la confidentialité persistante et le chiffrement authentifié (ECDHE avec AES-GCM
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
   proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
-  à la négociation TLS : mettez-le à jour.
+  à la négociation TLS : mettez-le à jour. Voir
+  l'[inventaire TLS](./advanced/tls-inventory.md#servers).
 - **Passez vos connecteurs FTP en FTPS** : les connecteurs FTP gardent le FTP en clair à la mise à jour, leur nom
   d'utilisateur, leur mot de passe et leurs fichiers traversant le réseau en clair. Sélectionnez le
   [FTPS explicite ou implicite](./south-connectors/ftp.mdx#encryption) dans ceux dont le serveur le propose.
