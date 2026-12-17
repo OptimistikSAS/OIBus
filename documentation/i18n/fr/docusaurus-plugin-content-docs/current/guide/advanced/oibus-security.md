@@ -473,3 +473,12 @@ Appliquez le principe du moindre privilège pour chaque système auquel OIBus se
 - **Nomenclature logicielle** : chaque release stable livre une SBOM CycloneDX (`oibus-sbom.json`)
   listant tous les composants et leurs versions, prête pour l'analyse de vulnérabilités ou la conformité des licences.
   Voir [Nomenclature logicielle (SBOM)](./oibus-sbom.md) pour plus de détails.
+- **Mises à jour vérifiées** : chaque archive de release a une [attestation de provenance de build](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds),
+  signée avec Sigstore, qui prouve qu'elle a été construite par le workflow de release du dépôt OIBus à partir du tag de
+  sa version. OIBus fait confiance à OIAnalytics pour ne proposer que des releases authentiques : avant d'envoyer une
+  mise à jour, OIAnalytics vérifie l'attestation de l'archive et envoie son empreinte SHA-256 avec la commande de mise à
+  jour. OIBus n'installe l'archive qu'il télécharge que si son empreinte est celle-ci, et seulement depuis un
+  OIAnalytics joint sur un hôte `https://` dont il valide le certificat, avec la validation standard ou avec un
+  certificat de confiance. Sinon, il refuse la mise à jour, la commande échoue et les logs en donnent la raison.
+  Vérifiez vous-même une archive avec `gh attestation verify <archive> --repo OptimistikSAS/OIBus`. Voir
+  [Processus de mise à niveau de version](../installation/oianalytics.mdx#version-upgrade-process).

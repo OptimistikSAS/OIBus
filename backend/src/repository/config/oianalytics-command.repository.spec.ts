@@ -12,6 +12,7 @@ import type { SouthItemSettings, SouthSettings } from '../../../shared/model/con
 import type { CacheSearchParam } from '../../../shared/model/domain/engine.model';
 import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
+import type { OIBusUpdateVersionCommand } from '../../model/oianalytics-command.model';
 import type {
   OIAnalyticsFetchCreateCertificateCommandDTO,
   OIAnalyticsFetchCreateCustomTransformerCommandDTO,
@@ -194,7 +195,42 @@ describe('OIAnalyticsCommandRepository', () => {
       retrievedDate: testData.constants.dates.FAKE_NOW,
       completedDate: null,
       result: null,
-      commandContent: { version: 'v3.5.0-beta', assetId: 'assetId', backupFolders: 'cache/*', updateLauncher: false }
+      commandContent: {
+        version: 'v3.5.0-beta',
+        assetId: 'assetId',
+        assetSha256: command.assetSha256,
+        backupFolders: 'cache/*',
+        updateLauncher: false
+      }
+    });
+  });
+
+  it('should read an update version command received without the digest of its archive', () => {
+    const { assetSha256: _assetSha256, ...command } = testData.oIAnalytics.commands
+      .oIAnalyticsList[0] as OIAnalyticsFetchUpdateVersionCommandDTO;
+    repository.create({ ...command, id: 'commandWithoutDigest' });
+
+    const created = repository.findById('commandWithoutDigest') as OIBusUpdateVersionCommand;
+    assert.strictEqual(created.commandContent.assetSha256, null);
+  });
+
+  it('should read an update version command stored before OIAnalytics sent the digest of its archive', () => {
+    const command = testData.oIAnalytics.commands.oIAnalyticsList[0] as OIAnalyticsFetchUpdateVersionCommandDTO;
+    repository.create({ ...command, id: 'legacyCommand' });
+    database
+      .prepare('UPDATE commands SET command_content = ? WHERE id = ?;')
+      .run(
+        JSON.stringify({ version: 'v3.5.0-beta', assetId: 'assetId', backupFolders: 'cache/*', updateLauncher: false }),
+        'legacyCommand'
+      );
+
+    const legacy = repository.findById('legacyCommand') as OIBusUpdateVersionCommand;
+    assert.deepStrictEqual(legacy.commandContent, {
+      version: 'v3.5.0-beta',
+      assetId: 'assetId',
+      assetSha256: null,
+      backupFolders: 'cache/*',
+      updateLauncher: false
     });
   });
 

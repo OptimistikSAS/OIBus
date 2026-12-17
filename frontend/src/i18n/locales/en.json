@@ -910,6 +910,7 @@
           "update-version": {
             "version": "Update to version: {{ version }}",
             "asset-id": "Asset to download: {{ assetId }}",
+            "asset-sha256": "SHA-256 digest of the archive: {{ assetSha256 }}",
             "update-launcher": "Update launcher: {{ updateLauncher }}",
             "backup-folders-patterns": "Backup folders according to this pattern: {{ backupFoldersPattern }}"
           },

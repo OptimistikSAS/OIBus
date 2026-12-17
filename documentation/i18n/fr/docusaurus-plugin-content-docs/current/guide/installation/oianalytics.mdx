@@ -174,8 +174,11 @@ requise.
 Les mises à niveau sont téléchargées via OIAnalytics, de sorte que la machine OIBus n'a pas besoin d'un accès direct
 à GitHub.
 
-1. OIBus reçoit une commande de mise à niveau avec la version cible et télécharge le paquet de la version via
-   OIAnalytics.
+1. OIAnalytics vérifie l'[attestation de provenance de build](../advanced/oibus-security.md#software-integrity) du
+   paquet de la version avant de le proposer. OIBus reçoit une commande de mise à niveau avec la version cible et
+   l'empreinte SHA-256 du paquet, et télécharge le paquet via OIAnalytics. Il refuse la mise à niveau s'il ne joint pas
+   OIAnalytics sur un hôte `https://` dont il valide le certificat, ou si l'empreinte du paquet téléchargé n'est pas
+   celle qu'OIAnalytics a envoyée : la commande échoue alors, avec la raison dans les logs.
 2. OIBus extrait le paquet dans un dossier temporaire `update`, puis s'arrête. À ce stade, OIBus lui-même a terminé
    — le reste se passe côté launcher une fois que celui-ci constate que le processus s'est arrêté.
 3. Le **launcher OIBus** (`oibus-launcher`) détecte les nouveaux binaires dans le dossier `update` lors de son

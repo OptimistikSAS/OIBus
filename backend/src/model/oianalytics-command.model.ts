@@ -43,6 +43,8 @@ export interface OIBusUpdateVersionCommand extends BaseOIBusCommand {
   commandContent: {
     version: string;
     assetId: string;
+    /** The SHA-256 digest of the release archive (see `OIBusUpdateVersionCommandDTO`), `null` when OIAnalytics did not send it */
+    assetSha256: string | null;
     updateLauncher: boolean;
     backupFolders: string;
   };

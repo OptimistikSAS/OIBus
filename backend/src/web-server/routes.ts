@@ -8451,7 +8451,7 @@ const models: TsoaRoute.Models = {
             "completedDate": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
             "result": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "targetVersion": {"dataType":"string","required":true},
-            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"backupFolders":{"dataType":"string","required":true},"updateLauncher":{"dataType":"boolean","required":true},"assetId":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}},"required":true},
+            "commandContent": {"dataType":"nestedObjectLiteral","nestedProperties":{"backupFolders":{"dataType":"string","required":true},"updateLauncher":{"dataType":"boolean","required":true},"assetSha256":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"assetId":{"dataType":"string","required":true},"version":{"dataType":"string","required":true}},"required":true},
         },
         "additionalProperties": false,
     },

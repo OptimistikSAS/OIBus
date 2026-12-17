@@ -454,3 +454,12 @@ Apply the principle of least privilege for every system OIBus connects to:
 - **Software Bill of Materials**: Every stable release ships a CycloneDX SBOM (`oibus-sbom.json`)
   listing all components and their versions, ready for vulnerability scanning or licence compliance
   checks. See [Software Bill of Materials](./oibus-sbom.md) for details.
+- **Verified updates**: every release archive has a [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), signed
+  with Sigstore, proving it was built by the release workflow of the OIBus repository from the tag of its version.
+  OIBus trusts OIAnalytics to offer only genuine releases: before sending an update, OIAnalytics checks the
+  attestation of the archive and sends its SHA-256 digest with the update command. OIBus installs the archive it
+  downloads only if its digest is that one, and only from an OIAnalytics reached on an `https://` host whose certificate
+  it validates, with the standard validation or against a trusted certificate. Otherwise it refuses the update, the
+  command fails and the logs tell why. Check an archive yourself with
+  `gh attestation verify <archive> --repo OptimistikSAS/OIBus`. See
+  [Version Upgrade Process](../installation/oianalytics.mdx#version-upgrade-process).

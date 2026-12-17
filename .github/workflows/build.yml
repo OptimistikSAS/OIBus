@@ -111,6 +111,13 @@ jobs:
     name: Build for ${{ matrix.config['friendlyName'] }}
     needs: [ prepare, build-documentation ]
     runs-on: ${{ matrix.config['os'] }}
+    # The permissions of the workflow, plus what the build provenance attestation of the archives needs: an OIDC
+    # token for its Sigstore signing certificate, and the right to store it in the attestations of the repository
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -295,6 +302,14 @@ jobs:
         run: |
           cd build/bin/${{ matrix.config['platform'] }}
           ${{ matrix.config['zip'] }} ../${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip .
+
+      # The archive is also the package of the updates sent by OIAnalytics: before offering one, OIAnalytics looks up
+      # the attestation of its SHA-256 and checks it was built by this workflow from the tag of its version. Attest the
+      # very file uploaded below, and change nothing in it afterwards
+      - name: Attest build provenance of ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
 
       - name: Upload Artifact ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
         env:

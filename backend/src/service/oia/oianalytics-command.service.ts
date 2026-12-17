@@ -100,7 +100,17 @@ import type ScanModeService from '../scan-mode.service';
 import type SouthService from '../south.service';
 import { toSouthConnectorItemDTO } from '../south-connector-dto.utils';
 import type TransformerService from '../transformer.service';
-import { delay, getErrorMessage, getOIBusInfo, makeExecutable, sanitizeFilename, unzip, withTimeout, zipFile } from '../utils';
+import {
+  delay,
+  getErrorMessage,
+  getFileSha256,
+  getOIBusInfo,
+  makeExecutable,
+  sanitizeFilename,
+  unzip,
+  withTimeout,
+  zipFile
+} from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
 import { OIANALYTICS_FETCH_COMMAND_TYPES } from './oianalytics.model';
 import type OIAnalyticsClient from './oianalytics-client.service';
@@ -108,6 +118,7 @@ import type OIAnalyticsMessageService from './oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
 import { getPrivateCipherKeys } from './oianalytics-registration.service';
 import type OIAnalyticsSessionService from './oianalytics-session.service';
+import { getUpdateChannelRefusal, getUpdateDigestRefusal, isExpectedDigest } from './update-verification.utils';
 
 const UPDATE_SETTINGS_FILE = 'update.json';
 
@@ -677,6 +688,14 @@ export default class OIAnalyticsCommandService {
       throw new Error(`OIBus is not set up to execute remote update`);
     }
 
+    // OIBus trusts OIAnalytics to offer only a genuine release, whose build provenance it checked: the archive and its
+    // digest must come from OIAnalytics over an authenticated channel, and the archive must be the one OIAnalytics checked
+    const refusal = getUpdateChannelRefusal(registration) ?? getUpdateDigestRefusal(command.commandContent.assetSha256);
+    if (refusal) {
+      throw new Error(`Update to OIBus ${command.commandContent.version} refused: ${refusal}`);
+    }
+    const expectedSha256 = command.commandContent.assetSha256!;
+
     const runStart = DateTime.now();
     const engineSettings = this.oIBusService.getEngineSettings()!;
     const oibusInfo = getOIBusInfo(engineSettings);
@@ -690,6 +709,14 @@ export default class OIAnalyticsCommandService {
     await this.oIAnalyticsClient.downloadFile(registration, command.commandContent.assetId, filename);
     this.logger.trace(`File ${filename} downloaded`);
     try {
+      const sha256 = await getFileSha256(filename);
+      if (!isExpectedDigest(sha256, expectedSha256)) {
+        throw new Error(
+          `Update to OIBus ${command.commandContent.version} refused: the SHA-256 digest of the downloaded archive (${sha256}) is ` +
+            `not the one OIAnalytics checked (${expectedSha256}). The archive was altered or replaced after OIAnalytics checked it`
+        );
+      }
+      this.logger.info(`SHA-256 digest of the archive of OIBus ${command.commandContent.version} verified (${sha256})`);
       await unzip(filename, updateDir);
       this.logger.trace(`File ${filename} unzipped`);
     } finally {

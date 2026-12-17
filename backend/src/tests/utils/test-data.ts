@@ -2002,6 +2002,7 @@ const oIBusCommands: Array<OIBusCommand> = [
     commandContent: {
       version: 'v3.5.0-beta',
       assetId: 'assetId',
+      assetSha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
       backupFolders: 'cache/*',
       updateLauncher: false
     },
@@ -2268,6 +2269,7 @@ const oIAnalyticsCommands: Array<OIAnalyticsFetchCommandDTO> = [
     targetVersion: engineSettings.version,
     version: 'v3.5.0-beta',
     assetId: 'assetId',
+    assetSha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     backupFoldersPattern: 'cache/*',
     updateLauncher: false
   },

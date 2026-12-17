@@ -168,8 +168,11 @@ Only **outbound HTTPS (TCP 443)** to the OIAnalytics domain needs to be allowed.
 
 Upgrades are downloaded through OIAnalytics, so the OIBus machine does not need direct access to GitHub.
 
-1. OIBus receives an upgrade command with the target version and downloads the release package through
-   OIAnalytics.
+1. OIAnalytics checks the [build provenance attestation](../advanced/oibus-security.md#software-integrity) of the
+   release package before offering it. OIBus receives an upgrade command with the target version and the SHA-256
+   digest of the package, and downloads the package through OIAnalytics. It refuses the upgrade unless it reaches
+   OIAnalytics on an `https://` host whose certificate it validates, and unless the digest of the package it downloaded
+   is the one OIAnalytics sent: the command then fails, with the reason in the logs.
 2. OIBus extracts the package into a temporary `update` folder, then shuts down. At this point OIBus itself
    is done — the rest happens on the launcher's side once it notices the process has stopped.
 3. The **OIBus launcher** (`oibus-launcher`) detects the new binaries in the `update` folder on its next
