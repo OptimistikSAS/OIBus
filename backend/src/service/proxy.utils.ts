@@ -1,5 +1,5 @@
 import { HttpProxyAgent } from 'http-proxy-agent';
-import { HttpsProxyAgent } from 'https-proxy-agent';
+import { HttpsProxyAgent, type HttpsProxyAgentOptions } from 'https-proxy-agent';
 
 import type { ProxySettings } from '../../shared/model/connector/proxy.model';
 import { DEFAULT_PROXY_SETTINGS, getApplicableProxyKeys, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
@@ -105,23 +105,46 @@ export const toTlsProbeProxy = (proxy: ProxySettings | null | undefined, trustSt
 };
 
 /**
+ * An agent tunnelling the requests through a proxy (see `HttpsProxyAgent`), which validates the certificate of the server
+ * behind the proxy with these TLS options (see `toTlsTrust`): `HttpsProxyAgent` validates it with the options of the request,
+ * which the SDKs leave to the standard validation. The proxy itself is validated with the options of the agent.
+ */
+export class TrustingHttpsProxyAgent extends HttpsProxyAgent<string> {
+  private readonly serverTls: TlsTrust;
+
+  constructor(proxy: string, options: HttpsProxyAgentOptions<string> | undefined, serverTls: TlsTrust) {
+    super(proxy, options);
+    this.serverTls = serverTls;
+  }
+
+  override async connect(
+    ...[request, options]: Parameters<HttpsProxyAgent<string>['connect']>
+  ): ReturnType<HttpsProxyAgent<string>['connect']> {
+    return await super.connect(request, options.secureEndpoint ? { ...options, ...this.serverTls } : options);
+  }
+}
+
+/**
  * The agent sending the requests of the AWS and Azure SDKs through the proxy, as its settings tell: its credentials in its
  * URL, the TLS options validating the certificate of an `https://` proxy. The requests to an `https://` server go through a
  * tunnel the proxy opens (CONNECT), the ones to an `http://` server (`target`) are forwarded by the proxy, as the SDKs do it
  * themselves. The proxy agents connect to the proxy with these TLS options only: the server behind the proxy is validated as
- * the SDK validates it. `undefined` when the requests do not go through a proxy.
+ * the SDK validates it, or with the `serverTls` given (see `TrustingHttpsProxyAgent`). `undefined` when the requests do not
+ * go through a proxy.
  * @throws Error when the proxy is used without URL, or not an `http://` or `https://` one
  */
 export function createProxyAgent(proxy: ProxySettings | null | undefined, trustStore: TrustStore): HttpsProxyAgent<string> | undefined;
 export function createProxyAgent(
   proxy: ProxySettings | null | undefined,
   trustStore: TrustStore,
-  target: 'http' | 'https'
+  target: 'http' | 'https',
+  serverTls?: TlsTrust | null
 ): HttpsProxyAgent<string> | HttpProxyAgent<string> | undefined;
 export function createProxyAgent(
   proxy: ProxySettings | null | undefined,
   trustStore: TrustStore,
-  target: 'http' | 'https' = 'https'
+  target: 'http' | 'https' = 'https',
+  serverTls: TlsTrust | null = null
 ): HttpsProxyAgent<string> | HttpProxyAgent<string> | undefined {
   if (!proxy?.enabled) {
     return undefined;
@@ -133,5 +156,8 @@ export function createProxyAgent(
   }
   const tls = toProxyTlsTrust(proxy, trustStore);
   const options = tls ? { ...tls } : undefined;
-  return target === 'http' ? new HttpProxyAgent(url.toString(), options) : new HttpsProxyAgent(url.toString(), options);
+  if (target === 'http') {
+    return new HttpProxyAgent(url.toString(), options);
+  }
+  return serverTls ? new TrustingHttpsProxyAgent(url.toString(), options, serverTls) : new HttpsProxyAgent(url.toString(), options);
 }

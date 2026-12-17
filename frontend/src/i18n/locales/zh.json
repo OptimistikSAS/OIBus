@@ -58,7 +58,13 @@
             "sas-token": "共享访问签名令牌",
             "tenant-id": "租户 ID",
             "client-id": "客户端 ID",
-            "client-secret": "客户端密钥"
+            "client-secret": "客户端密钥",
+            "certificate-validation": {
+              "title": "存储证书验证",
+              "standard": "标准",
+              "trusted": "受信任的证书"
+            },
+            "trusted-certificate-id": "受信任的证书"
           },
           "azure-data-explorer": {
             "cluster-url": "集群 URL",

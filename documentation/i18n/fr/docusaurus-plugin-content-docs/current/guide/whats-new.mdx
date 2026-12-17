@@ -144,6 +144,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   accepte tout certificat.
 - Le [**connecteur InfluxDB**](./south-connectors/influxdb.mdx#common) valide aussi le certificat d'un serveur
   `https://` avec un certificat approuvé du magasin de certificats, comme celui d'une autorité de certification interne.
+- Le [**connecteur Azure Blob**](./north-connectors/azure-blob.md#certificate-validation) valide le certificat de son
+  point de terminaison de stockage (une URL personnalisée `https://`, ou celle d'Azure) avec la validation standard, ou
+  avec un certificat approuvé du magasin de certificats, à travers un proxy aussi. Le test de connexion affiche un
+  certificat qu'il n'approuve pas, pour lui faire confiance.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
   d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le

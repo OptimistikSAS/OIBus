@@ -386,6 +386,34 @@ describe('4.0.0 config upgrade', () => {
     assert.strictEqual((sftp as JsonObject).encryption, undefined);
   });
 
+  it('keeps the standard validation of the storage endpoint of the Azure Blob norths, and the validation they already have', () => {
+    const azureBlob = (settings: JsonObject = {}) => ({ useCustomUrl: true, customUrl: 'https://storage', ...settings });
+    const config: JsonObject = {
+      northConnectors: [
+        { type: 'azure-blob', settings: { settings: azureBlob(), caching: {}, transformers: [] } },
+        {
+          type: 'azure-blob',
+          settings: { settings: azureBlob({ certificateValidation: 'trusted', trustedCertificateId: 'c' }), caching: {}, transformers: [] }
+        },
+        { type: 'aws-s3', settings: { settings: { bucket: 'b' }, caching: {}, transformers: [] } }
+      ],
+      historyQueries: [
+        { settings: { southType: 'mqtt', northType: 'azure-blob', southSettings: {}, northSettings: azureBlob(), items: [] } }
+      ]
+    };
+
+    upgrade.apply(config);
+
+    const standard = { certificateValidation: 'standard', trustedCertificateId: null };
+    const [plain, trusted, s3] = (config.northConnectors as Array<JsonObject>).map(north => (north.settings as JsonObject).settings);
+    assert.deepStrictEqual(plain, azureBlob(standard));
+    assert.deepStrictEqual(trusted, azureBlob({ certificateValidation: 'trusted', trustedCertificateId: 'c' }));
+    assert.strictEqual((s3 as JsonObject).certificateValidation, undefined);
+    const historyQuery = (config.historyQueries as Array<JsonObject>)[0].settings as JsonObject;
+    assert.deepStrictEqual(historyQuery.northSettings, azureBlob(standard));
+    assert.strictEqual((historyQuery.southSettings as JsonObject).certificateValidation, undefined);
+  });
+
   it('adds an empty description to the south and history query items, keeping the existing ones', () => {
     const config: JsonObject = {
       southConnectors: [{ type: 'mqtt', settings: { items: [{ name: 'item1' }, { name: 'item2', description: 'Kept' }] } }],

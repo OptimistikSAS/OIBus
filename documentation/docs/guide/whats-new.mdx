@@ -145,6 +145,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   certificate.
 - The [**InfluxDB connector**](./south-connectors/influxdb.mdx#common) validates the certificate of an `https://` server
   against a trusted certificate of the certificate store too, such as the one of an internal certification authority.
+- The [**Azure Blob connector**](./north-connectors/azure-blob.md#certificate-validation) validates the certificate of
+  its storage endpoint (an `https://` custom URL, or the one of Azure) with the standard validation, or against a
+  trusted certificate of the certificate store, through a proxy too. The connection test shows a certificate it does not
+  trust, to trust it.
 - The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
   OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
   standard validation, or against a trusted certificate of the certificate store (a certification authority, or the

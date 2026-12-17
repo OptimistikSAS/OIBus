@@ -47,6 +47,24 @@ With **External** authentication, OIBus uses the Azure `DefaultAzureCredential`:
 environment of the OIBus process (environment variables, managed identity, Azure CLI login, …), so no secret is stored
 in OIBus.
 
+### Certificate Validation {#certificate-validation}
+
+OIBus validates the certificate of the storage endpoint (the custom URL when it starts with `https://`, or the URL of the
+account on Azure) with the **Storage certificate validation**:
+
+- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
+- **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
+  [certificate store](../engine/certificates.md#importing-a-trusted-certificate) selected (an internal certification
+  authority, such as the one of an Azure Stack Hub, Azurite or a TLS inspection proxy), or be that certificate itself.
+
+A certificate revoked in the store is refused whatever the validation. When the certificate of the storage endpoint does
+not validate, the connector sends nothing and keeps the certificate presented for review: the connection test shows it,
+to compare it with the certificate of the storage endpoint and trust it. A custom URL starting with `http://` sends the
+credentials and the files without TLS.
+
+The credentials of the **AAD** and **External** authentications are requested from Microsoft Entra ID, whose
+certificate is always validated with the standard validation.
+
 ### Proxy Configuration {#proxy-configuration}
 
 If your network infrastructure requires requests to pass through a proxy server to reach Azure Blob Storage, enable
