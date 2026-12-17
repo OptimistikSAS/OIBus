@@ -128,6 +128,11 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0"
   },
+  "overrides": {
+    "odbc": {
+      "node-addon-api": "4.3.0"
+    }
+  },
   "pkg": {
     "scripts": [
       "node_modules/vm2/lib/setup-sandbox.js",
