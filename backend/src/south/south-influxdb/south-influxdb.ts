@@ -52,15 +52,33 @@ const toHttpsAgent = (trust: TlsTrust): https.Agent => new https.Agent({ ...trus
 const withGrpcTlsTrust = <T>(trust: TlsTrust, build: () => T): T => {
   const createSsl = grpcCredentials.createSsl;
   const secureContext = tls.createSecureContext({ ca: trust.ca, allowPartialTrustChain: trust.allowPartialTrustChain });
-  const createSslWithTrust = () =>
-    grpcCredentials.createFromSecureContext(secureContext, { checkServerIdentity: trust.checkServerIdentity });
+  let swapped = false;
+  const createSslWithTrust = () => {
+    swapped = true;
+    return grpcCredentials.createFromSecureContext(secureContext, { checkServerIdentity: trust.checkServerIdentity });
+  };
   Object.assign(grpcCredentials, { createSsl: createSslWithTrust });
+  let client: T;
   try {
-    return build();
+    client = build();
   } finally {
     Object.assign(grpcCredentials, { createSsl });
   }
+  // the client may create its credentials with another copy of @grpc/grpc-js than the one swapped here, or later than when
+  // built: it would then validate the certificate of the server without the trust of the connector
+  if (!swapped) {
+    throw new Error(
+      'The InfluxDB 3 client did not create its TLS credentials as expected: the certificate of the server cannot be validated'
+    );
+  }
+  return client;
 };
+
+/**
+ * How long after a probe of the certificate of the server (see `toConnectionError`) the next query failing without its cause
+ * probes it again: a server down fails every query, which would each wait for a probe
+ */
+const PROBE_INTERVAL_MS = 60_000;
 
 /**
  * Whether a v3 query failed because its server is unavailable: gRPC reports a TLS connection refusing the certificate of the
@@ -133,11 +151,18 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     if (await this.tlsServerTrust.refuseIfNotTrusted(error)) {
       return toServerNotTrustedError(this, error);
     }
-    if (causeUnknown && this.getHttpsUrl() && (await this.tlsServerTrust.refuseIfServerNotTrusted())) {
+    if (!causeUnknown || !this.getHttpsUrl() || Date.now() - this.lastUnknownCauseProbe < PROBE_INTERVAL_MS) {
+      return error;
+    }
+    this.lastUnknownCauseProbe = Date.now();
+    if (await this.tlsServerTrust.refuseIfServerNotTrusted()) {
       return toServerNotTrustedError(this, error);
     }
     return error;
   }
+
+  /** When the certificate of the server was last probed after a failure without its cause (see `PROBE_INTERVAL_MS`) */
+  private lastUnknownCauseProbe = Number.NEGATIVE_INFINITY;
 
   override async connect(): Promise<void> {
     this.v3ClientEnabled = true;
