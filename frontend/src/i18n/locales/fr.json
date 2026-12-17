@@ -60,7 +60,7 @@
             "client-id": "ID client",
             "client-secret": "Secret client",
             "certificate-validation": {
-              "title": "Validation du certificat du stockage",
+              "title": "Validation du certificat du stockage (https)",
               "standard": "Standard",
               "trusted": "Certificat approuvé"
             },

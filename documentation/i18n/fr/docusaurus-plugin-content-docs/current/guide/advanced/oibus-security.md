@@ -364,12 +364,13 @@ sécurité ignorés**, où **Afficher à nouveau** en remet un dans la liste.
 
 Un connecteur envoie ses identifiants en clair lorsqu'il s'authentifie sur une connexion sans TLS :
 
-| Connecteur                                                                              | Envoie ses identifiants en clair avec                                              | Correction                              |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
-| [MQTT South](../south-connectors/mqtt.mdx) et [MQTT North](../north-connectors/mqtt.md) | Un nom d'utilisateur ou un mot de passe sur une URL `mqtt://`, `ws://` ou `tcp://` | Utiliser une URL `mqtts://` ou `wss://` |
-| [REST South](../south-connectors/rest.mdx) et [REST North](../north-connectors/rest.md) | Une authentification (basique, jeton bearer ou clé d'API) sur un hôte `http://`    | Utiliser un hôte `https://`             |
-| [InfluxDB South](../south-connectors/influxdb.mdx), version 1                           | Un nom d'utilisateur ou un mot de passe avec le protocole `http`, celui par défaut | Sélectionner le protocole `https`       |
-| [InfluxDB South](../south-connectors/influxdb.mdx), versions 2 et 3                     | Un jeton sur une URL `http://`                                                     | Utiliser une URL `https://`             |
+| Connecteur                                                                              | Envoie ses identifiants en clair avec                                              | Correction                                |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- |
+| [MQTT South](../south-connectors/mqtt.mdx) et [MQTT North](../north-connectors/mqtt.md) | Un nom d'utilisateur ou un mot de passe sur une URL `mqtt://`, `ws://` ou `tcp://` | Utiliser une URL `mqtts://` ou `wss://`   |
+| [REST South](../south-connectors/rest.mdx) et [REST North](../north-connectors/rest.md) | Une authentification (basique, jeton bearer ou clé d'API) sur un hôte `http://`    | Utiliser un hôte `https://`               |
+| [InfluxDB South](../south-connectors/influxdb.mdx), version 1                           | Un nom d'utilisateur ou un mot de passe avec le protocole `http`, celui par défaut | Sélectionner le protocole `https`         |
+| [InfluxDB South](../south-connectors/influxdb.mdx), versions 2 et 3                     | Un jeton sur une URL `http://`                                                     | Utiliser une URL `https://`               |
+| [Azure Blob North](../north-connectors/azure-blob.md)                                   | Un jeton SAS sur une URL personnalisée `http://`                                   | Utiliser une URL personnalisée `https://` |
 
 Le connecteur journalise l'avertissement à chacune de ses connexions.
 

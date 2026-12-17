@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { NorthMQTTSettings, NorthRESTSettings } from '../../shared/model/connector/north-settings.model';
+import type { NorthAzureBlobSettings, NorthMQTTSettings, NorthRESTSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthInfluxDBSettings, SouthMQTTSettings, SouthRestSettings } from '../../shared/model/connector/south-settings.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import { isClearTextUrl } from '../../shared/model/domain/engine.model';
@@ -96,6 +96,25 @@ describe('Clear text utils', () => {
       };
       assert.strictEqual(northSendsCredentialsInClear('rest', northRest), true);
       assert.strictEqual(northSendsCredentialsInClear('rest', { ...northRest, host: 'HTTPS://api' }), false);
+    });
+
+    it('should tell the Azure Blob connectors sending a SAS token to an http:// custom URL', () => {
+      const azure: NorthAzureBlobSettings = {
+        container: 'container',
+        path: '',
+        useADLS: false,
+        useCustomUrl: true,
+        customUrl: 'http://storage:10000/account',
+        authentication: 'sas-token',
+        sasToken: 'encrypted',
+        certificateValidation: 'standard',
+        trustedCertificateId: null,
+        proxy: { enabled: false }
+      };
+      assert.strictEqual(northSendsCredentialsInClear('azure-blob', azure), true);
+      assert.strictEqual(northSendsCredentialsInClear('azure-blob', { ...azure, customUrl: 'https://storage:10000/account' }), false);
+      assert.strictEqual(northSendsCredentialsInClear('azure-blob', { ...azure, useCustomUrl: false }), false);
+      assert.strictEqual(northSendsCredentialsInClear('azure-blob', { ...azure, authentication: 'access-key', accessKey: 'key' }), false);
     });
 
     it('should tell the InfluxDB connectors with credentials over HTTP', () => {

@@ -60,7 +60,7 @@
             "client-id": "客户端 ID",
             "client-secret": "客户端密钥",
             "certificate-validation": {
-              "title": "存储证书验证",
+              "title": "存储证书验证（https）",
               "standard": "标准",
               "trusted": "受信任的证书"
             },

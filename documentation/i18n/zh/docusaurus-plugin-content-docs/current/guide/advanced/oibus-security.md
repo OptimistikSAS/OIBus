@@ -312,6 +312,7 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 | [REST 南向](../south-connectors/rest.mdx)和 [REST 北向](../north-connectors/rest.md) | 在 `http://` 主机上进行认证（basic、bearer 令牌或 API 密钥） | 使用 `https://` 主机            |
 | [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                 | 选择 `https` 协议               |
 | [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                  | 使用 `https://` URL             |
+| [Azure Blob 北向](../north-connectors/azure-blob.md)                                 | 在 `http://` 自定义 URL 上使用 SAS 令牌                      | 使用 `https://` 自定义 URL      |
 
 连接器每次连接时都会记录该警告。
 

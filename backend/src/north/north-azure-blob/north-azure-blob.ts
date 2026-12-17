@@ -36,6 +36,8 @@ export const toStorageUrl = (settings: NorthAzureBlobSettings): string => {
 export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSettings> {
   private blobClient: BlobServiceClient | null = null;
   private dataLakeClient: DataLakeServiceClient | null = null;
+  /** The agent the storage clients send their requests with: destroyed when the clients are replaced, or the connector stops */
+  private agent: https.Agent | null = null;
 
   private readonly certificateService: CertificateService;
 
@@ -110,8 +112,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
     if (this.connector.settings.useADLS) {
       const fileSystemClient = this.dataLakeClient!.getFileSystemClient(this.connector.settings.container);
       const fileClient = fileSystemClient.getFileClient(blobPath);
+      // created, or already there: the file exists. Its `exists()` is not asked, as the Data Lake client sends it to the blob
+      // endpoint of the account (`.blob.` instead of `.dfs.`), which presents another certificate than the one validated
       await fileClient.createIfNotExists();
-      testSuccess = await fileClient.exists();
+      testSuccess = true;
       try {
         await fileClient.delete();
       } catch (error: unknown) {
@@ -149,11 +153,16 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
     // and forwards the requests to an http:// storage (a custom URL) as the proxy policy did, rather than tunnelling them.
     // The certificate of an https:// storage is validated as the settings tell (see `TlsServerTrust`), without TLS session
     // resumption: a resumed session would skip the check of the certificate
+    // Nor is a connection kept open from one request to the next: a request sent on it would skip the check of the
+    // certificates revoked in the store since it was opened
     const serverTls = /^https:\/\//i.test(url) ? this.tlsServerTrust.tls() : null;
-    const agent =
+    this.destroyAgent();
+    this.agent =
       createProxyAgent(settings.proxy, this.certificateService, /^http:\/\//i.test(url) ? 'http' : 'https', serverTls) ??
-      (serverTls ? new https.Agent({ ...serverTls, keepAlive: true, maxCachedSessions: 0 }) : undefined);
-    const proxyOptions: StoragePipelineOptions & DataLakePipelineOptions & Pick<PipelineOptions, 'agent'> = agent ? { agent } : {};
+      (serverTls ? new https.Agent({ ...serverTls, maxCachedSessions: 0 }) : null);
+    const proxyOptions: StoragePipelineOptions & DataLakePipelineOptions & Pick<PipelineOptions, 'agent'> = this.agent
+      ? { agent: this.agent }
+      : {};
     switch (settings.authentication) {
       case 'sas-token':
         const decryptedToken = encryptionService.decryptText(settings.sasToken!);
@@ -194,6 +203,16 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
         }
         break;
     }
+  }
+
+  override async stop(): Promise<void> {
+    await super.stop();
+    this.destroyAgent();
+  }
+
+  private destroyAgent(): void {
+    this.agent?.destroy();
+    this.agent = null;
   }
 
   /**

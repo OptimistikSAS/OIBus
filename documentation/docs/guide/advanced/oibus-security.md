@@ -354,6 +354,7 @@ A connector sends its credentials in clear when it authenticates on a connection
 | [REST South](../south-connectors/rest.mdx) and [REST North](../north-connectors/rest.md) | An authentication (basic, bearer token or API key) on an `http://` host | Use an `https://` host            |
 | [InfluxDB South](../south-connectors/influxdb.mdx), version 1                            | A username or a password over the `http` protocol, its default          | Select the `https` protocol       |
 | [InfluxDB South](../south-connectors/influxdb.mdx), versions 2 and 3                     | A token on an `http://` URL                                             | Use an `https://` URL             |
+| [Azure Blob North](../north-connectors/azure-blob.md)                                    | A SAS token on an `http://` custom URL                                  | Use an `https://` custom URL      |
 
 The connector logs the warning each time it connects.
 

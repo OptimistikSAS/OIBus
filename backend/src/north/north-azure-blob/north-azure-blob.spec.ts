@@ -230,16 +230,12 @@ describe('NorthAzureBlob', () => {
     const settings = north.connectorConfiguration.settings;
     const prepareConnectionMock = mock.method(north, 'prepareConnection', async () => undefined);
     const fileClient = createMock<DataLakeFileClient>({
-      exists: async () => false,
       delete: async () => {
         throw new Error('delete error');
       }
     });
     const { dataLakeClient, fileSystemClient } = setDataLakeClient(fileClient);
-    await assert.rejects(
-      north.testConnection(),
-      new Error(`Container ${settings.container} and path "oibus/oibus-azure-test.txt" does not exist`)
-    );
+    await north.testConnection();
     assert.strictEqual(prepareConnectionMock.mock.calls.length, 1);
     assert.deepStrictEqual(prepareConnectionMock.mock.calls[0].arguments, [settings]);
     assert.strictEqual(dataLakeClient.getFileSystemClient.mock.calls.length, 1);
@@ -247,7 +243,8 @@ describe('NorthAzureBlob', () => {
     assert.strictEqual(fileSystemClient.getFileClient.mock.calls.length, 1);
     assert.deepStrictEqual(fileSystemClient.getFileClient.mock.calls[0].arguments, ['oibus/oibus-azure-test.txt']);
     assert.strictEqual(fileClient.createIfNotExists.mock.calls.length, 1);
-    assert.strictEqual(fileClient.exists.mock.calls.length, 1);
+    // sent to the blob endpoint of the account, not the dfs one whose certificate is validated
+    assert.strictEqual(fileClient.exists.mock.calls.length, 0);
     assert.strictEqual(fileClient.delete.mock.calls.length, 1);
     assert.ok(
       (logger.error.mock.calls[0].arguments[0] as string).includes('Could not delete file "oibus/oibus-azure-test.txt": delete error')
@@ -426,7 +423,23 @@ describe('NorthAzureBlob', () => {
     assert.ok(agent instanceof https.Agent);
     assert.strictEqual(agent.options.checkServerIdentity, serverTls.checkServerIdentity);
     assert.strictEqual(agent.options.maxCachedSessions, 0);
-    assert.strictEqual(agent.options.keepAlive, true);
+    // no connection kept open, on which the certificates revoked since would not be checked
+    assert.notStrictEqual(agent.options.keepAlive, true);
+  });
+
+  it('should destroy the agent of the storage clients when they are replaced, and once stopped', async () => {
+    const settings = buildSettings({ useCustomUrl: true, customUrl: 'https://storage.example.com/account' });
+    north.prepareConnection(settings);
+    const { agent: first } = BlobServiceClientMock.mock.calls[0].arguments[2] as { agent: https.Agent };
+    const destroyFirst = mock.method(first, 'destroy');
+
+    north.prepareConnection(settings);
+    assert.strictEqual(destroyFirst.mock.calls.length, 1);
+
+    const { agent: second } = BlobServiceClientMock.mock.calls[1].arguments[2] as { agent: https.Agent };
+    const destroySecond = mock.method(second, 'destroy');
+    await north.stop();
+    assert.strictEqual(destroySecond.mock.calls.length, 1);
   });
 
   it('should connect to an http:// storage endpoint without proxy as is', () => {
