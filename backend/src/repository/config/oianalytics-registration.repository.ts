@@ -247,6 +247,23 @@ export default class OIAnalyticsRegistrationRepository {
    * @param privateKey the new private key, encrypted
    * @param rotationDate when the new key pair must be replaced
    */
+  /**
+   * The host name of OIAnalytics and the fingerprints (and the ones of their keys) of the certification authorities of the
+   * chain it presented at the last connection of the registration, kept across restarts (see `setReachedAuthorities`)
+   */
+  getReachedAuthorities(): { host: string; authorities: Array<string> } | null {
+    const result = this.database
+      .prepare(`SELECT reached_authorities FROM ${REGISTRATIONS_TABLE} WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`)
+      .get() as { reached_authorities: string | null } | undefined;
+    return result?.reached_authorities ? JSON.parse(result.reached_authorities) : null;
+  }
+
+  setReachedAuthorities(reached: { host: string; authorities: Array<string> }): void {
+    this.database
+      .prepare(`UPDATE ${REGISTRATIONS_TABLE} SET reached_authorities = ? WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`)
+      .run(JSON.stringify(reached));
+  }
+
   rotateKeys(publicKey: string, privateKey: string, rotationDate: Instant | null): void {
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET previous_private_key = private_key, private_key = ?, public_key = ?, cipher_key_rotation_date = ? ` +

@@ -339,9 +339,9 @@ export class CertificateController extends Controller {
   @Delete('/{certificateId}')
   @Security(SECURITY_SCHEME, ['write:certificates'])
   @SuccessResponse(204, 'Certificate deleted successfully')
-  delete(@Path() certificateId: string, @Request() request: CustomExpressRequest): void {
+  async delete(@Path() certificateId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const certificateService: CertificateService = request.services.certificateService;
-    certificateService.delete(certificateId, request.user.id);
+    await certificateService.delete(certificateId, request.user.id);
   }
 }
 

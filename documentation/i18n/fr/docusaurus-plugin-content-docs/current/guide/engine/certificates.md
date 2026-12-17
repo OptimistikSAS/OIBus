@@ -206,13 +206,14 @@ OIBus ne modifie jamais ces listes, ni le système d'exploitation. Les seules ac
   Data Explorer et MongoDB la refusent aussi, et toute validation refuse un serveur qu'elle a certifié, même par un
   certificat approuvé du magasin. Un certificat réémis ou certifié croisé avec la même clé est refusé aussi. Les
   connecteurs qui vérifient le certificat de leur serveur se reconnectent. Une autorité de certification par laquelle
-  l'enregistrement a atteint OIAnalytics à sa dernière connexion ne peut pas être révoquée : OIBus serait coupé
+  l'enregistrement a atteint OIAnalytics à sa dernière connexion, même avant un redémarrage, ne peut pas être révoquée : OIBus serait coupé
   d'OIAnalytics, qui ne pourrait alors plus la rétablir.
 - **Rétablir** : une autorité révoquée est de nouveau de confiance comme l'indiquent les paramètres généraux.
 
 Une révocation est conservée dans le magasin comme une entrée révoquée, que la liste du magasin n'affiche pas et qui est
 exportée avec la [configuration](./config-export-import.mdx) : un OIBus qui l'importe refuse la même autorité de
-certification. La rétablir supprime cette entrée. Chaque révocation et chaque rétablissement est journalisé, et
+certification. Une autorité révoquée qui n'est plus dans les listes de cette machine (retirée de Node.js, ou révoquée
+dans une configuration importée) reste listée, pour être rétablie. La rétablir supprime cette entrée. Chaque révocation et chaque rétablissement est journalisé, et
 enregistré dans la [piste d'audit](./audit-trail.mdx).
 
 ## Télécharger un certificat {#downloading-a-certificate}

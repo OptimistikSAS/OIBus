@@ -69,7 +69,7 @@ CREATE TABLE "registrations" (
     command_retry_interval integer,
     message_retry_interval integer,
     command_refresh_interval integer,
-    `use_api_gateway` boolean, `api_gateway_header_key` varchar(255), `api_gateway_header_value` varchar(255), `api_gateway_base_endpoint` varchar(255), `created_by` varchar(255), `updated_by` varchar(255), `refresh_token` text null, `token_expiration_date` varchar(255) null, `refresh_token_expiration_date` varchar(255) null, `previous_private_key` text null, `cipher_key_rotation_date` varchar(255) null, `certificate_validation` varchar(255) not null default 'standard', `trusted_certificate_id` varchar(255) null, `proxy_certificate_validation` varchar(255) not null default 'standard', `proxy_trusted_certificate_id` varchar(255) null);
+    `use_api_gateway` boolean, `api_gateway_header_key` varchar(255), `api_gateway_header_value` varchar(255), `api_gateway_base_endpoint` varchar(255), `created_by` varchar(255), `updated_by` varchar(255), `refresh_token` text null, `token_expiration_date` varchar(255) null, `refresh_token_expiration_date` varchar(255) null, `previous_private_key` text null, `cipher_key_rotation_date` varchar(255) null, `certificate_validation` varchar(255) not null default 'standard', `trusted_certificate_id` varchar(255) null, `proxy_certificate_validation` varchar(255) not null default 'standard', `proxy_trusted_certificate_id` varchar(255) null, `reached_authorities` text null);
 CREATE TABLE "commands" (
     id char(36) PRIMARY KEY,
     created_at datetime DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,

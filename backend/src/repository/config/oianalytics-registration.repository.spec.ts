@@ -58,6 +58,15 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
     assert.deepStrictEqual(repository.get(), testData.oIAnalytics.registration.completed);
   });
 
+  it('should keep the certification authorities the registration last reached OIAnalytics through', () => {
+    assert.strictEqual(repository.getReachedAuthorities(), null);
+
+    repository.setReachedAuthorities({ host: 'instance.oianalytics.fr', authorities: ['AA:BB', 'CC:DD'] });
+
+    assert.deepStrictEqual(repository.getReachedAuthorities(), { host: 'instance.oianalytics.fr', authorities: ['AA:BB', 'CC:DD'] });
+    assert.strictEqual(auditService.record.mock.callCount(), 0);
+  });
+
   it('should properly register', () => {
     const expectedResult = expectedRegistration({
       status: 'PENDING',

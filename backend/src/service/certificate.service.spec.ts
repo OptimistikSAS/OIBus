@@ -26,7 +26,8 @@ import CertificateService, { assertCertificateUsable, toCertificateDTO } from '.
 import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { certificateContentToPem, certificatePemToDer, readCertificate, splitPemChain } from './utils-certificate';
-import { toSshHostKeyServerIdentity, toX509ServerIdentity } from './utils-server-identity';
+import { applyStandardCertificateAuthorities } from './utils-certificate-authorities';
+import { toCertificateKeyFingerprint, toSshHostKeyServerIdentity, toX509ServerIdentity } from './utils-server-identity';
 import { clearReachedServers, toTlsTrust } from './utils-tls';
 
 /** The identity of a server presenting this certificate (PEM), as a connection test shows it */
@@ -384,7 +385,7 @@ describe('Certificate Service', () => {
     assert.strictEqual(certificateRepository.update.mock.callCount(), 0);
   });
 
-  it('should not delete a certificate in use', () => {
+  it('should not delete a certificate in use', async () => {
     certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
     certificateRepository.findUsages.mock.mockImplementation(() => [
       { type: 'south', id: 'southId', name: 'OPC UA', purpose: 'client-authentication' },
@@ -392,8 +393,8 @@ describe('Certificate Service', () => {
       { type: 'registration', id: null, name: 'https://oia', purpose: 'trust' }
     ]);
 
-    assert.throws(
-      () => service.delete(testData.certificates.list[0].id, 'userTest'),
+    await assert.rejects(
+      service.delete(testData.certificates.list[0].id, 'userTest'),
       new OIBusValidationError(
         `Certificate "${testData.certificates.list[0].name}" is used by the South connector "OPC UA", the web server (HTTPS), the registration with OIAnalytics: ` +
           'select another certificate there before deleting it'
@@ -402,22 +403,26 @@ describe('Certificate Service', () => {
     assert.strictEqual(certificateRepository.delete.mock.callCount(), 0);
   });
 
-  it('should keep a revoked certificate until it expires', () => {
+  it('should keep a revoked certificate until it expires', async () => {
     const revoked: Certificate = { ...testData.certificates.list[0], status: 'revoked', expiry: '2100-01-01T00:00:00.000Z' };
     certificateRepository.findById.mock.mockImplementation(() => revoked);
-    assert.throws(() => service.delete(revoked.id, 'userTest'), {
+    await assert.rejects(service.delete(revoked.id, 'userTest'), {
       message: `Certificate "${revoked.name}" is revoked: it stays in the store until it expires, so that it cannot be trusted again (reinstate it first to delete it)`
     });
 
     certificateRepository.findById.mock.mockImplementation(() => ({ ...revoked, format: 'ssh', expiry: null }));
-    assert.throws(() => service.delete(revoked.id, 'userTest'), {
+    await assert.rejects(service.delete(revoked.id, 'userTest'), {
       message: `Certificate "${revoked.name}" is revoked: it stays in the store for good, so that it cannot be trusted again (reinstate it first to delete it)`
     });
 
-    // expired (the test data expires in 2020)
-    certificateRepository.findById.mock.mockImplementation(() => ({ ...revoked, expiry: testData.certificates.list[0].expiry }));
-    service.delete(revoked.id, 'userTest');
+    // expired (the test data expires in 2020): the engine is told, a certification authority being trusted again
+    const expired: Certificate = { ...revoked, expiry: testData.certificates.list[0].expiry };
+    certificateRepository.findById.mock.mockImplementation(() => expired);
+    const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
+    service.setRevocationListener(listener);
+    await service.delete(revoked.id, 'userTest');
     assert.strictEqual(certificateRepository.delete.mock.callCount(), 1);
+    assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], false, expired]);
   });
 
   it('should delete a certificate', async () => {
@@ -1038,8 +1043,9 @@ describe('Certificate Service', () => {
 
       await service.reinstate(revokedAuthority.id, 'userTest');
 
+      // recorded as reinstated in the audit trail, then removed
+      assert.deepStrictEqual(certificateRepository.reinstate.mock.calls[0].arguments, [revokedAuthority.id, 'userTest']);
       assert.deepStrictEqual(certificateRepository.delete.mock.calls[0].arguments, [revokedAuthority.id, 'userTest']);
-      assert.strictEqual(certificateRepository.reinstate.mock.callCount(), 0);
       assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], false, revokedAuthority]);
     });
   });
@@ -1048,6 +1054,7 @@ describe('Certificate Service', () => {
     let bundledCa: TestCertificate;
     let systemCa: TestCertificate;
     let revokedCa: TestCertificate;
+    let otherCa: TestCertificate;
     let created: Array<Certificate>;
 
     const x509 = (certificate: TestCertificate) => new crypto.X509Certificate(certificate.certificate);
@@ -1081,6 +1088,7 @@ describe('Certificate Service', () => {
       bundledCa = await createTestCertificate('Bundled CA', { ca: true });
       systemCa = await createTestCertificate('System CA', { ca: true });
       revokedCa = await createTestCertificate('Revoked CA', { ca: true });
+      otherCa = await createTestCertificate('Other CA', { ca: true });
     });
 
     beforeEach(() => {
@@ -1232,7 +1240,7 @@ describe('Certificate Service', () => {
     });
 
     it('should refuse to revoke a certification authority through which the registration reached OIAnalytics', async () => {
-      service.setRegistrationHost(() => 'instance.oianalytics.fr');
+      service.setRegistrationReach(() => ({ host: 'instance.oianalytics.fr', authorities: [] }));
       reach(systemCa, 'instance.oianalytics.fr');
       reach(bundledCa, 'other.server');
       const error = new OIBusValidationError(
@@ -1256,6 +1264,55 @@ describe('Certificate Service', () => {
       certificateRepository.findById.mock.mockImplementation(id => created.find(entry => entry.id === id) ?? null);
       await service.revokeAuthority(x509(bundledCa).fingerprint256, null, 'userTest');
       assert.strictEqual(certificateRepository.revoke.mock.callCount(), 1);
+    });
+
+    it('should refuse to revoke the certification authority of the last connection of the registration, before a restart', async () => {
+      // nothing reached since the start: the ones of its last chain are kept
+      service.setRegistrationReach(() => ({ host: 'instance.oianalytics.fr', authorities: [x509(systemCa).fingerprint256] }));
+
+      await assert.rejects(service.revokeAuthority(x509(systemCa).fingerprint256, null, 'userTest'), {
+        message:
+          'The registration reached OIAnalytics (instance.oianalytics.fr) through this certification authority at its last ' +
+          'connection: revoking it would cut OIBus from OIAnalytics'
+      });
+      // by its key too
+      service.setRegistrationReach(() => ({ host: 'instance.oianalytics.fr', authorities: [toCertificateKeyFingerprint(x509(systemCa))] }));
+      await assert.rejects(service.revokeAuthority(x509(systemCa).fingerprint256, null, 'userTest'), OIBusValidationError);
+      assert.strictEqual(certificateRepository.create.mock.callCount(), 0);
+    });
+
+    it('should list and export a revoked one no longer in Node.js nor in the operating system, to reinstate it', () => {
+      const orphan = { ...revokedEntry(), id: 'orphanId', origin: 'nodejs' as const, certificate: otherCa.certificate };
+      certificateRepository.list.mock.mockImplementation(() => [orphan]);
+
+      const orphanAuthority = service.listAuthorities('bundled').find(authority => authority.revokedCertificateId === 'orphanId');
+
+      assert.deepStrictEqual(orphanAuthority, {
+        fingerprint: x509(otherCa).fingerprint256,
+        subject: 'CN=Other CA',
+        issuer: 'CN=Other CA',
+        expiry: orphan.expiry,
+        sources: ['nodejs'],
+        trusted: false,
+        revokedCertificateId: 'orphanId',
+        reachedHosts: []
+      });
+      assert.strictEqual(service.exportAuthority(x509(otherCa).fingerprint256), otherCa.certificate);
+    });
+
+    it('should not trust the ones of the operating system when they could not be applied', () => {
+      certificateRepository.list.mock.mockImplementation(() => []);
+      mock.method(tls, 'setDefaultCACertificates', (certificates: Array<string>) => {
+        if (certificates.includes(systemCa.certificate)) {
+          throw new Error('unusable certificate');
+        }
+      });
+      applyStandardCertificateAuthorities('bundled-and-system');
+
+      const authorities = service.listAuthorities('bundled-and-system');
+
+      assert.strictEqual(authorities.find(authority => authority.fingerprint === x509(systemCa).fingerprint256)!.trusted, false);
+      assert.strictEqual(authorities.find(authority => authority.fingerprint === x509(bundledCa).fingerprint256)!.trusted, true);
     });
 
     it('should not revoke a certification authority neither Node.js nor the operating system has', async () => {
