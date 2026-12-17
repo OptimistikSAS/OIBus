@@ -128,7 +128,7 @@ class LoggerProxy implements ILogger {
  *  - File
  *  - SQLite
  *  - Loki
- *  - Syslog (RFC 5424 over UDP/TCP via pino-syslog + pino-socket)
+ *  - Syslog (RFC 5424 over UDP/TCP via pino-syslog + pino-socket, or over TLS, RFC 5425)
  *
  * All ILogger instances returned by createChildLogger() are LoggerProxy objects
  * that automatically reconnect to the new pino root after a restart.
@@ -209,16 +209,28 @@ class LoggerService {
       });
     }
 
-    if (engineSettings.logger.syslog.host && engineSettings.logger.syslog.level !== 'silent') {
+    const syslog = engineSettings.logger.syslog;
+    if (syslog.host && syslog.level !== 'silent') {
       targets.push({
         target: path.join(__dirname, './syslog-transport.js'),
         options: {
-          host: engineSettings.logger.syslog.host,
-          port: engineSettings.logger.syslog.port,
-          protocol: engineSettings.logger.syslog.protocol,
-          appName: engineSettings.general.name
+          host: syslog.host,
+          port: syslog.port,
+          protocol: syslog.protocol,
+          appName: engineSettings.general.name,
+          // over TLS, the certificate of the syslog server is validated against the store of oibus.db, which also holds the
+          // client certificate, whose private key is decrypted with the crypto settings
+          ...(syslog.protocol === 'tls'
+            ? {
+                configDatabasePath: this._configDatabasePath,
+                certificateValidation: syslog.certificateValidation,
+                trustedCertificateId: syslog.trustedCertificateId,
+                clientCertificateId: syslog.clientCertificateId,
+                ...(syslog.clientCertificateId ? { cryptoSettings: encryptionService.storedSettings } : {})
+              }
+            : {})
         },
-        level: engineSettings.logger.syslog.level
+        level: syslog.level
       });
     }
 

@@ -112,6 +112,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   [**`https://` 代理**](./advanced/oibus-security.md#https-proxy)的证书。
 - [**将日志导出到 Loki**](./engine/engine-settings.mdx#loki)时，使用标准验证或根据证书存储中的受信任的证书验证 `https://`
   Loki 服务器的证书。**测试 Loki** 检查 Loki 服务器及其凭据，并显示其证书以便信任。
+- [**将日志导出到 syslog**](./engine/engine-settings.mdx#syslog)时可以使用 TLS（RFC 5425，端口 6514），采用标准验证或根据证书存储中的
+  受信任的证书验证 syslog 服务器的证书，并可选择客户端证书进行双向 TLS。**测试 syslog** 通过 TCP 或 TLS 检查 syslog 服务器，并显示其
+  证书以便信任。之前保存的设置保留其协议。
 - 可以禁用 OIBus API 的[**内容端点**](./engine/engine-settings.mdx#content-endpoints)（`/api/content`），其大小限制（默认文件 1 GiB、JSON 内容 20 MiB）在 Web 服务器设置中设置。
 - IP 过滤器被[**允许的地址**](./engine/allowed-addresses.mdx)取代，每个服务各有一个列表：Web 服务器、内容端点和代理服务器。
   地址可以是 IP 地址或 CIDR 范围（`192.168.1.0/24`），当 Web 服务器设置会将保存它们的用户锁定在外时，这些设置会被拒绝。

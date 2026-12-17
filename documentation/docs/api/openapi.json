@@ -29277,6 +29277,16 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"SyslogProtocol": {
+				"type": "string",
+				"enum": [
+					"udp4",
+					"tcp",
+					"tls"
+				],
+				"example": "tls",
+				"description": "The transport of the export of the logs to a syslog server."
+			},
 			"EngineSettingsDTO": {
 				"description": "Engine settings Data Transfer Object.\nRepresents the configuration settings for the engine.",
 				"properties": {
@@ -29507,14 +29517,27 @@
 						"properties": {
 							"syslog": {
 								"properties": {
-									"protocol": {
+									"clientCertificateId": {
 										"type": "string",
-										"enum": [
-											"udp4",
-											"tcp"
-										],
-										"description": "The transport protocol.",
-										"example": "udp4"
+										"nullable": true,
+										"description": "The id of the certificate of the store OIBus presents to a syslog server requiring a client certificate (mutual TLS),\nwith the `tls` protocol: `null` to present none.",
+										"example": null
+									},
+									"trustedCertificateId": {
+										"type": "string",
+										"nullable": true,
+										"description": "The id of the trusted certificate of the store the certificate of the syslog server is validated against (a\ncertification authority, or the certificate of the server itself), with the `trusted` validation.",
+										"example": null
+									},
+									"certificateValidation": {
+										"$ref": "#/components/schemas/ServerCertificateValidation",
+										"description": "How the certificate of the syslog server is validated with the `tls` protocol: `standard` (the public certification\nauthorities), or `trusted` (against `trustedCertificateId`).",
+										"example": "standard"
+									},
+									"protocol": {
+										"$ref": "#/components/schemas/SyslogProtocol",
+										"description": "The transport protocol: `udp4` or `tcp` (in clear), or `tls` (RFC 5425, usually on port 6514).",
+										"example": "tls"
 									},
 									"port": {
 										"type": "number",
@@ -29533,6 +29556,9 @@
 									}
 								},
 								"required": [
+									"clientCertificateId",
+									"trustedCertificateId",
+									"certificateValidation",
 									"protocol",
 									"port",
 									"host",
@@ -30132,14 +30158,31 @@
 					},
 					"syslog": {
 						"properties": {
-							"protocol": {
+							"clientCertificateId": {
 								"type": "string",
-								"enum": [
-									"udp4",
-									"tcp"
-								],
-								"description": "The transport protocol.",
-								"example": "udp4"
+								"nullable": true,
+								"description": "The id of the certificate of the store (with the `client-authentication` purpose) OIBus presents to a syslog server\nrequiring a client certificate, with the `tls` protocol: `null` to present none. When omitted (callers predating this\nsetting), the current one is kept.",
+								"example": null
+							},
+							"serverTrust": {
+								"$ref": "#/components/schemas/ServerTrustCommandDTO",
+								"description": "The identity of the syslog server trusted in the form, after a connection test: its certificate is added to the\ncertificate store as a trusted certificate, and selected (`trustedCertificateId`). Nothing is trusted when omitted."
+							},
+							"trustedCertificateId": {
+								"type": "string",
+								"nullable": true,
+								"description": "The id of the trusted certificate of the store the certificate of the syslog server is validated against, with the\n`trusted` validation. When omitted (callers predating this setting), the current one is kept.",
+								"example": null
+							},
+							"certificateValidation": {
+								"$ref": "#/components/schemas/ServerCertificateValidation",
+								"description": "How the certificate of the syslog server is validated with the `tls` protocol: `standard` (the public certification\nauthorities), or `trusted` (against `trustedCertificateId`). When omitted (callers predating this setting), the current\none is kept.",
+								"example": "standard"
+							},
+							"protocol": {
+								"$ref": "#/components/schemas/SyslogProtocol",
+								"description": "The transport protocol: `udp4` or `tcp` (in clear), or `tls` (RFC 5425, usually on port 6514).",
+								"example": "tls"
 							},
 							"port": {
 								"type": "number",
@@ -30529,7 +30572,9 @@
 					"web-server",
 					"proxy-server",
 					"forward-proxy",
-					"registration"
+					"registration",
+					"loki",
+					"syslog"
 				],
 				"example": "south",
 				"description": "What uses a certificate of the store (see `CERTIFICATE_USAGE_TYPES`)."

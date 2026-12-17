@@ -149,8 +149,8 @@ expiré de la part d'OIBus.
 ## Utilisations {#usages}
 
 La colonne **Utilisé par** de la liste indique combien de connecteurs South, de connecteurs North, de requêtes
-d'historique et de parties du moteur (le serveur web et l'enregistrement auprès d'OIAnalytics) sélectionnent chaque
-entrée ; la sélectionner, ou le détail de l'entrée, les liste, chacun avec un lien vers sa page. Le filtre **Utilisation** affiche les entrées utilisées, ou celles
+d'historique et de parties du moteur (le serveur web, l'enregistrement auprès d'OIAnalytics, et l'envoi des journaux à
+Loki en `https://` ou à syslog en TLS) sélectionnent chaque entrée ; la sélectionner, ou le détail de l'entrée, les liste, chacun avec un lien vers sa page. Le filtre **Utilisation** affiche les entrées utilisées, ou celles
 inutilisées pour faire le ménage dans le magasin.
 
 ## Révoquer un certificat {#revoking-a-certificate}
@@ -205,8 +205,8 @@ openssl pkcs8 -in private-key.pem -passin pass:yourpassphrase -noout
 
 ## Supprimer un certificat {#deleting-a-certificate}
 
-Un certificat utilisé par un connecteur, une requête d'historique, le serveur web (HTTPS) ou l'enregistrement ne peut pas
-être supprimé : OIBus indique ce qui l'utilise, pour qu'un autre certificat y soit d'abord sélectionné.
+Un certificat utilisé par un connecteur, une requête d'historique, le serveur web (HTTPS), l'enregistrement ou l'envoi
+des journaux ne peut pas être supprimé : OIBus indique ce qui l'utilise, pour qu'un autre certificat y soit d'abord sélectionné.
 
 Un certificat révoqué reste dans le magasin jusqu'à son expiration, pour ne plus pouvoir être importé ni approuvé : il ne
 peut être supprimé qu'une fois expiré, ou après avoir été rétabli. Une clé d'hôte SSH révoquée, qui n'expire pas, reste

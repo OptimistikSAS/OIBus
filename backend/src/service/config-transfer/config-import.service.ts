@@ -782,6 +782,7 @@ export default class ConfigImportService {
       local
     );
     this.warnIfLokiCertificateMissing(engineCommand.logger.loki, warnings);
+    this.warnIfSyslogCertificateMissing(engineCommand.logger.syslog, warnings);
     this.engineRepository!.update(engineCommand, importedBy);
 
     const portChanged = imported.webServer.port !== local.webServer.port;
@@ -809,6 +810,34 @@ export default class ConfigImportService {
       warnings.push(
         `The certificate the Loki server "${loki.address}" is validated against is not in the certificate store: no log is sent ` +
           'to it until one is selected in the engine logging settings.'
+      );
+    }
+  }
+
+  /**
+   * The certificates are imported before the engine settings: a syslog server reached over TLS validated against a trusted
+   * certificate missing from the store (or revoked), or presented a client certificate missing (or revoked), refuses the
+   * connection, and no log reaches it until one is selected. A client certificate imported without its private key already
+   * has its own warning.
+   */
+  private warnIfSyslogCertificateMissing(syslog: EngineLoggerCommand['syslog'], warnings: Array<string>): void {
+    if (syslog.level === 'silent' || !syslog.host || syslog.protocol !== 'tls') {
+      return;
+    }
+    const isMissing = (certificateId: string | null) => {
+      const certificate = certificateId ? this.certificateRepository!.findById(certificateId) : null;
+      return !certificate || certificate.status === 'revoked';
+    };
+    if (syslog.certificateValidation === 'trusted' && isMissing(syslog.trustedCertificateId)) {
+      warnings.push(
+        `The certificate the syslog server "${syslog.host}" is validated against is not in the certificate store: no log is sent ` +
+          'to it until one is selected in the engine logging settings.'
+      );
+    }
+    if (syslog.clientCertificateId && isMissing(syslog.clientCertificateId)) {
+      warnings.push(
+        `The certificate presented to the syslog server "${syslog.host}" is not in the certificate store: no log is sent to it ` +
+          'until one is selected in the engine logging settings.'
       );
     }
   }

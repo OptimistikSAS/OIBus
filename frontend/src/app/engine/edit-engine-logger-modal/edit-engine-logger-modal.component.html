@@ -273,7 +273,7 @@
           }
           <div class="d-flex align-items-center gap-2 mb-2">
             <button
-              [oi-save-button]="testState"
+              [oi-save-button]="lokiTest.state"
               type="button"
               class="btn btn-secondary"
               (click)="testLoki()"
@@ -283,17 +283,17 @@
             ></button>
             <span class="form-text mt-0" translate="engine.logger.loki.test-hint"></span>
           </div>
-          @if (testError()) {
+          @if (lokiTest.error()) {
             <div class="alert alert-danger" id="test-loki-error">
               <div translate="engine.logger.loki.test-error"></div>
               <hr />
-              <div class="test-error-message">{{ testError() }}</div>
+              <div class="test-error-message">{{ lokiTest.error() }}</div>
             </div>
           }
-          @if (testSuccess()) {
+          @if (lokiTest.success()) {
             <div class="alert alert-info" id="test-loki-success" translate="engine.logger.loki.test-success"></div>
           }
-          @if (testServerIdentity(); as presented) {
+          @if (lokiTest.serverIdentity(); as presented) {
             <div
               class="alert"
               id="loki-not-trusted"
@@ -310,11 +310,11 @@
               type="button"
               class="btn btn-primary mb-2"
               id="trust-loki-identity"
-              (click)="trustServerIdentity(presented.identity)"
+              (click)="trustLokiIdentity(presented.identity)"
               translate="server-trust.test-connection.trust"
             ></button>
           }
-          @if (trustedIdentity() && !testServerIdentity()) {
+          @if (lokiTest.trustedIdentity() && !lokiTest.serverIdentity()) {
             <p class="text-body-secondary" id="loki-trusted-in-form" translate="engine.logger.loki.server-trust.trusted-in-form"></p>
           }
         }
@@ -369,10 +369,116 @@
                 <select formControlName="protocol" class="form-select" id="syslog-protocol">
                   <option value="udp4">UDP</option>
                   <option value="tcp">TCP</option>
+                  <option value="tls">TLS</option>
                 </select>
               </div>
             </div>
           </div>
+          @if (syslogProtocol() === 'tls') {
+            <div class="form-text mb-2" translate="engine.logger.syslog.tls-hint"></div>
+            <!-- Validation of the certificate of the syslog server, and the certificate presented to it -->
+            <div class="row">
+              <div class="col-4">
+                <div class="form-group">
+                  <label class="form-label" for="syslog-certificate-validation">
+                    <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                    <span translate="engine.logger.syslog.certificate-validation.title"></span>
+                  </label>
+                  <select class="form-select" id="syslog-certificate-validation" formControlName="certificateValidation">
+                    @for (validation of certificateValidations; track validation) {
+                      <option [ngValue]="validation" [translate]="'engine.logger.syslog.certificate-validation.' + validation"></option>
+                    }
+                  </select>
+                </div>
+              </div>
+              @if (syslogCertificateValidation() === 'trusted') {
+                <div class="col-4">
+                  <div class="form-group">
+                    <label class="form-label" for="syslog-trusted-certificate-id">
+                      <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                      <span translate="engine.logger.syslog.trusted-certificate-id"></span>
+                    </label>
+                    <oi-select-or-create
+                      formControlName="trustedCertificateId"
+                      inputId="syslog-trusted-certificate-id"
+                      [options]="trustedCertificates()"
+                      [creator]="trustedCertificateCreator"
+                    />
+                    <val-errors controlName="trustedCertificateId" />
+                  </div>
+                </div>
+              }
+              <div class="col-4">
+                <div class="form-group">
+                  <label class="form-label" for="syslog-client-certificate-id">
+                    <span class="visually-hidden">{{ 'engine.logger.syslog.title' | translate }}&ngsp;</span>
+                    <span translate="engine.logger.syslog.client-certificate-id"></span>
+                  </label>
+                  <oi-select-or-create
+                    formControlName="clientCertificateId"
+                    inputId="syslog-client-certificate-id"
+                    noneLabel="engine.logger.syslog.no-client-certificate"
+                    [options]="clientCertificates()"
+                    [creator]="clientCertificateCreator"
+                  />
+                </div>
+              </div>
+            </div>
+            @if (syslogCertificateValidation() === 'trusted') {
+              <div class="form-text mb-2" translate="engine.logger.syslog.trusted-certificate-hint"></div>
+            }
+            <div class="form-text mb-2" translate="engine.logger.syslog.client-certificate-hint"></div>
+          } @else {
+            <div class="form-text mb-2" id="syslog-clear-text-hint" translate="engine.logger.syslog.clear-text-hint"></div>
+          }
+          @if (syslogProtocol() !== 'udp4') {
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <button
+                [oi-save-button]="syslogTest.state"
+                type="button"
+                class="btn btn-secondary"
+                (click)="testSyslog()"
+                translationKey="engine.logger.syslog.test"
+                iconClass=""
+                id="test-syslog-button"
+              ></button>
+              <span class="form-text mt-0" translate="engine.logger.syslog.test-hint"></span>
+            </div>
+          }
+          @if (syslogTest.error()) {
+            <div class="alert alert-danger" id="test-syslog-error">
+              <div translate="engine.logger.syslog.test-error"></div>
+              <hr />
+              <div class="test-error-message">{{ syslogTest.error() }}</div>
+            </div>
+          }
+          @if (syslogTest.success()) {
+            <div class="alert alert-info" id="test-syslog-success" translate="engine.logger.syslog.test-success"></div>
+          }
+          @if (syslogTest.serverIdentity(); as presented) {
+            <div
+              class="alert"
+              id="syslog-not-trusted"
+              [class.alert-warning]="presented.status === 'unknown'"
+              [class.alert-danger]="presented.status === 'changed'"
+            >
+              <div [translate]="'engine.logger.syslog.server-trust.status-message.' + presented.status"></div>
+              <div class="mt-1" translate="server-trust.test-connection.not-tested"></div>
+            </div>
+            <h6 translate="engine.logger.syslog.server-trust.title"></h6>
+            <oi-server-identity [identity]="presented.identity" />
+            <p class="mt-3" translate="server-trust.modal.compare" [translateParams]="{ type: presented.identity.type }"></p>
+            <button
+              type="button"
+              class="btn btn-primary mb-2"
+              id="trust-syslog-identity"
+              (click)="trustSyslogIdentity(presented.identity)"
+              translate="server-trust.test-connection.trust"
+            ></button>
+          }
+          @if (syslogTest.trustedIdentity() && !syslogTest.serverIdentity()) {
+            <p class="text-body-secondary" id="syslog-trusted-in-form" translate="engine.logger.syslog.server-trust.trusted-in-form"></p>
+          }
         }
       </ng-container>
 

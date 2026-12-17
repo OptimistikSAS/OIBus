@@ -2521,7 +2521,31 @@
         "hint": "发送到 syslog 服务器的日志。",
         "host": "主机",
         "port": "端口",
-        "protocol": "协议"
+        "protocol": "协议",
+        "clear-text-hint": "使用 UDP 或 TCP 时，日志以明文在网络上传输：请使用 TLS，除非 OIBus 通过受信任的网络访问 syslog 服务器。",
+        "tls-hint": "基于 TLS 的 syslog（RFC 5425），通常使用端口 6514。",
+        "certificate-validation": {
+          "title": "服务器证书验证",
+          "standard": "标准",
+          "trusted": "受信任的证书"
+        },
+        "trusted-certificate-id": "受信任的证书",
+        "trusted-certificate-hint": "证书存储中的证书颁发机构，用于验证 syslog 服务器的证书及其主机名；或 syslog 服务器本身的证书。",
+        "client-certificate-id": "客户端证书",
+        "no-client-certificate": "无",
+        "client-certificate-hint": "OIBus 向要求客户端证书的 syslog 服务器出示的证书存储中的证书（双向 TLS）。",
+        "test": "测试 syslog",
+        "test-hint": "发送一条测试消息：检查 syslog 服务器是否可达并接受连接。",
+        "test-success": "syslog 服务器接受了连接和测试消息",
+        "test-error": "测试 syslog 时出错",
+        "server-trust": {
+          "title": "syslog 服务器的身份",
+          "status-message": {
+            "unknown": "syslog 服务器的证书未通过验证：在信任其身份之前，OIBus 不会向其发送任何日志。",
+            "changed": "syslog 服务器的证书未通过受信任证书的验证：它可能已续期，也可能有其他服务器冒充 syslog 服务器。在信任此身份之前，OIBus 不会向其发送任何日志。"
+          },
+          "trusted-in-form": "已信任 syslog 服务器的身份：保存设置时，其证书将添加到证书存储并被选中。"
+        }
       },
       "loggers": "日志器",
       "all-silent": "所有日志器均为静默",
@@ -2772,7 +2796,9 @@
           "web-server": "Web 服务器",
           "proxy-server": "代理服务器",
           "forward-proxy": "上游代理",
-          "registration": "OIAnalytics 注册"
+          "registration": "OIAnalytics 注册",
+          "loki": "Loki 日志导出",
+          "syslog": "Syslog 日志导出"
         }
       },
       "renewal": {

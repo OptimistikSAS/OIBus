@@ -495,8 +495,33 @@ défini pour retrouver vos journaux, en particulier si vous avez plusieurs insta
 Envoie les journaux vers un serveur **Syslog** distant (RFC 5424). Configurez :
 
 - **Hôte**
-- **Port** (par défaut : 514)
-- **Protocole** : UDP ou TCP
+- **Port** (par défaut : 514, ou 6514 en TLS)
+- **Protocole** : UDP, TCP ou TLS (RFC 5425)
+
+En UDP ou en TCP, les journaux circulent en clair sur le réseau : utilisez TLS, sauf si OIBus joint le serveur syslog par
+un réseau de confiance. Syslog ne transporte aucun identifiant : OIBus n'émet donc pas d'avertissement de sécurité, les
+paramètres des journaux le rappellent.
+
+En TLS, OIBus valide le certificat du serveur syslog selon la **Validation du certificat serveur** :
+
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
+- **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
+  [magasin de certificats](./certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
+
+Un certificat révoqué dans le magasin est refusé quelle que soit la validation, y compris sur une connexion déjà
+ouverte : OIBus le vérifie de nouveau chaque minute. Pour s'authentifier auprès d'un serveur syslog qui exige un
+certificat client (TLS mutuel), sélectionnez un **Certificat client** du magasin de certificats, avec sa clé privée et
+l'usage _authentification client_.
+
+**Tester syslog** envoie un message de test en TCP ou en TLS : il indique si le serveur syslog est joignable et accepte
+la connexion, y compris un certificat client qu'il exige (un serveur syslog ne répond rien en UDP, qui ne peut donc pas
+être testé). Lorsque le certificat du serveur
+syslog n'est pas reconnu, le test l'affiche avant d'envoyer quoi que ce soit : après l'avoir comparé au certificat du
+serveur syslog, **faites-lui confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner
+comme certificat approuvé. Tant que son certificat n'est pas valide, aucun journal n'est envoyé au serveur syslog, et
+l'erreur est écrite dans la console d'OIBus avec une indication de lancer ce test. Les journaux qui ne peuvent pas être
+envoyés (connexion coupée, ou serveur syslog plus lent que les journaux) sont conservés jusqu'à 1 Mo, puis les plus
+anciens sont abandonnés.
 
 #### Console {#console}
 

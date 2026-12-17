@@ -458,6 +458,46 @@ describe('Logger', () => {
     );
   });
 
+  it('should give the syslog transport over TLS the store of oibus.db, and the crypto settings with a client certificate', async () => {
+    const specificSettings = consoleAndFileSettings();
+    specificSettings.logger.syslog = {
+      level: 'info',
+      host: 'syslog.example.com',
+      port: 6514,
+      protocol: 'tls',
+      certificateValidation: 'trusted',
+      trustedCertificateId: 'trusted-id',
+      clientCertificateId: null
+    };
+
+    await service.start(specificSettings, null);
+    assert.deepStrictEqual(
+      transportTargets().find(t => t.target === syslogTarget),
+      {
+        target: syslogTarget,
+        options: {
+          host: 'syslog.example.com',
+          port: 6514,
+          protocol: 'tls',
+          appName: specificSettings.general.name,
+          configDatabasePath: 'oibus.db',
+          certificateValidation: 'trusted',
+          trustedCertificateId: 'trusted-id',
+          clientCertificateId: null
+        },
+        level: 'info'
+      }
+    );
+
+    await service.stop();
+    pinoTransport.mock.resetCalls();
+    specificSettings.logger.syslog.clientCertificateId = 'client-id';
+    await service.start(specificSettings, null);
+    const options = (transportTargets().find(t => t.target === syslogTarget) as unknown as { options: Record<string, unknown> }).options;
+    assert.strictEqual(options.clientCertificateId, 'client-id');
+    assert.deepStrictEqual(options.cryptoSettings, encryptionService.storedSettings);
+  });
+
   it('should not add syslog transport when host is empty', async () => {
     await service.start(consoleAndFileSettings(), null);
 

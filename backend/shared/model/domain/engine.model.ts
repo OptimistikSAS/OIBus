@@ -286,6 +286,17 @@ export function usesTls(host: string): boolean {
 }
 
 /**
+ * The transports of the export of the logs to a syslog server: `udp4` and `tcp` send them in clear, `tls` over TLS (RFC 5425,
+ * usually on port 6514), validating the certificate of the syslog server (see `ServerCertificateValidation`)
+ */
+export const SYSLOG_PROTOCOLS = ['udp4', 'tcp', 'tls'] as const;
+/**
+ * The transport of the export of the logs to a syslog server.
+ * @example "tls"
+ */
+export type SyslogProtocol = (typeof SYSLOG_PROTOCOLS)[number];
+
+/**
  * The permissions granted to OIAnalytics, each one allowing a set of remote commands with the same risk.
  */
 export const COMMAND_PERMISSIONS = [

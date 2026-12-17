@@ -80,6 +80,12 @@ const lokiConnectionExports = {
   toLokiTrust: mock.fn<(...args: Array<unknown>) => Mocked<TlsServerTrust>>(),
   testLokiConnection: mock.fn(async (_loki: unknown, _trust: TlsTrust) => undefined)
 };
+// The validation of the certificate of the syslog server and the test of the export to syslog
+const syslogConnectionExports = {
+  ...nodeRequire('./logger/syslog-connection'),
+  toSyslogTrust: mock.fn<(...args: Array<unknown>) => Mocked<TlsServerTrust>>(),
+  testSyslogConnection: mock.fn(async (_syslog: unknown, _trust: TlsTrust, _clientCertificate: unknown) => undefined)
+};
 
 // Mocked module exports: the same objects for the whole file, their functions are replaced before each test
 const realUtils: typeof Utils = nodeRequire('./utils');
@@ -115,6 +121,7 @@ before(() => {
   mockModule(nodeRequire, './encryption.service', encryptionExports);
   mockModule(nodeRequire, './logger/logger.service', loggerExports);
   mockModule(nodeRequire, './logger/loki-connection', lokiConnectionExports);
+  mockModule(nodeRequire, './logger/syslog-connection', syslogConnectionExports);
   mockModule(nodeRequire, './transformer.service', transformerServiceExports);
   mockModule(nodeRequire, 'argon2', {
     __esModule: true,
@@ -1247,7 +1254,7 @@ describe('OIBus Service', () => {
         trustCertificate
       );
 
-      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [presented]);
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [presented, 'Loki server']);
       const persisted = engineRepository.updateLogger.mock.calls[0].arguments[0];
       assert.strictEqual(persisted.loki.certificateValidation, 'trusted');
       assert.strictEqual(persisted.loki.trustedCertificateId, 'trusted-certificate-id');
@@ -1389,6 +1396,224 @@ describe('OIBus Service', () => {
         presented
       ]);
       assert.strictEqual(lokiConnectionExports.testLokiConnection.mock.calls.length, 0);
+    });
+  });
+
+  describe('Syslog TLS', () => {
+    const tlsSyslog = {
+      level: 'info' as const,
+      host: 'syslog',
+      port: 6514,
+      protocol: 'tls' as const,
+      certificateValidation: 'standard' as const,
+      trustedCertificateId: null,
+      clientCertificateId: null
+    };
+    const presented: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa', certificate: 'PEM' } };
+    let syslogTrust: Mocked<TlsServerTrust>;
+    const loggerCommand = (syslog: Partial<EngineLoggerCommandDTO['syslog']>): EngineLoggerCommandDTO => ({
+      ...testData.engine.loggerCommand,
+      syslog: { ...tlsSyslog, ...syslog }
+    });
+
+    beforeEach(() => {
+      syslogTrust = createMock<TlsServerTrust>({
+        retrieveServerIdentity: async () => presented,
+        status: () => 'trusted',
+        tls: () => ({ ca: ['PEM'] })
+      });
+      syslogConnectionExports.toSyslogTrust = mock.fn(() => syslogTrust);
+      syslogConnectionExports.testSyslogConnection = mock.fn(async () => undefined);
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => testData.certificates.list[0]);
+      certificateService.getKeyPair.mock.mockImplementation(() => ({
+        name: 'client',
+        certificate: 'CERT',
+        certificateChain: 'CHAIN',
+        privateKey: 'KEY'
+      }));
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        logger: { ...testData.engine.settings.logger, syslog: tlsSyslog }
+      }));
+    });
+
+    it('should trust the certificate of a syslog server over TLS trusted in the form, and select it', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineLogger(
+        loggerCommand({ serverTrust: { identity: presented } }),
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.deepStrictEqual(trustCertificate.mock.calls[0].arguments, [presented, 'Syslog server']);
+      const persisted = engineRepository.updateLogger.mock.calls[0].arguments[0];
+      assert.strictEqual(persisted.syslog.certificateValidation, 'trusted');
+      assert.strictEqual(persisted.syslog.trustedCertificateId, 'trusted-certificate-id');
+      assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trusted-certificate-id']);
+    });
+
+    it('should trust no certificate for a syslog server over TCP', async () => {
+      const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
+
+      await service.updateEngineLogger(
+        loggerCommand({ protocol: 'tcp', serverTrust: { identity: presented } }),
+        testData.users.list[0].id,
+        trustCertificate
+      );
+
+      assert.strictEqual(trustCertificate.mock.calls.length, 0);
+      assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].syslog.certificateValidation, 'standard');
+    });
+
+    it('should keep the saved TLS settings of syslog when the command does not tell them', async () => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        logger: {
+          ...testData.engine.settings.logger,
+          syslog: { ...tlsSyslog, certificateValidation: 'trusted', trustedCertificateId: 'saved-id', clientCertificateId: 'client-id' }
+        }
+      }));
+
+      await service.updateEngineLogger(
+        { ...testData.engine.loggerCommand, syslog: { level: 'info', host: 'syslog', port: 6514, protocol: 'tls' } },
+        testData.users.list[0].id
+      );
+
+      const persisted = engineRepository.updateLogger.mock.calls[0].arguments[0];
+      assert.strictEqual(persisted.syslog.certificateValidation, 'trusted');
+      assert.strictEqual(persisted.syslog.trustedCertificateId, 'saved-id');
+      assert.strictEqual(persisted.syslog.clientCertificateId, 'client-id');
+      assert.deepStrictEqual(certificateService.getKeyPair.mock.calls[0].arguments, ['client-id', 'client-authentication']);
+    });
+
+    it('should reject a syslog server validated against a certificate not selected or not found', async () => {
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: null }), 'userId'),
+        new OIBusValidationError('Select the certificate the syslog server is validated against')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new NotFoundError('Certificate "missing" not found');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'missing' }), 'userId'),
+        new OIBusValidationError('Certificate "missing" not found')
+      );
+      certificateService.getTrustedCertificate.mock.mockImplementation(() => {
+        throw new OIBusValidationError('Certificate "revoked" is revoked');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'revoked' }), 'userId'),
+        new OIBusValidationError('Certificate "revoked" is revoked')
+      );
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 0);
+    });
+
+    it('should reject a client certificate not found, not usable or without private key', async () => {
+      certificateService.getKeyPair.mock.mockImplementation(() => {
+        throw new NotFoundError('Certificate "missing" not found');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ clientCertificateId: 'missing' }), 'userId'),
+        new OIBusValidationError('Certificate "missing" not found')
+      );
+      certificateService.getKeyPair.mock.mockImplementation(() => {
+        throw new OIBusValidationError('Certificate "server" is not meant for authenticating OIBus as a client');
+      });
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ clientCertificateId: 'server' }), 'userId'),
+        new OIBusValidationError('Certificate "server" is not meant for authenticating OIBus as a client')
+      );
+      certificateService.getKeyPair.mock.mockImplementation(() => ({
+        name: 'imported',
+        certificate: 'CERT',
+        certificateChain: null,
+        privateKey: ''
+      }));
+      await assert.rejects(
+        service.updateEngineSettings(
+          {
+            ...testData.engine.command,
+            logger: { ...testData.engine.command.logger, syslog: { ...tlsSyslog, clientCertificateId: 'imported' } }
+          },
+          'userId'
+        ),
+        new OIBusValidationError('Certificate "imported" has no private key: import its private key to present it')
+      );
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 0);
+      assert.strictEqual(engineRepository.update.mock.calls.length, 0);
+    });
+
+    it('should not check the certificates of a syslog server not exported to, or reached without TLS', async () => {
+      await service.updateEngineLogger(
+        loggerCommand({ level: 'silent', certificateValidation: 'trusted', trustedCertificateId: null, clientCertificateId: 'client' }),
+        'userId'
+      );
+      await service.updateEngineLogger(
+        loggerCommand({ protocol: 'udp4', certificateValidation: 'trusted', trustedCertificateId: null, clientCertificateId: 'client' }),
+        'userId'
+      );
+
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 2);
+      assert.strictEqual(certificateService.getTrustedCertificate.mock.calls.length, 0);
+      assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 0);
+    });
+
+    it('should not test syslog without a host, or over UDP', async () => {
+      await assert.rejects(
+        service.testSyslog(loggerCommand({ host: '' })),
+        new OIBusValidationError('The host of the syslog server is not set')
+      );
+      await assert.rejects(
+        service.testSyslog(loggerCommand({ protocol: 'udp4' })),
+        new OIBusValidationError('The export to syslog over UDP cannot be tested: the syslog server answers nothing over UDP')
+      );
+    });
+
+    it('should test the export to a trusted syslog server over TLS, presenting the client certificate', async () => {
+      const result = await service.testSyslog(
+        loggerCommand({ certificateValidation: 'trusted', trustedCertificateId: 'certificate-id', clientCertificateId: 'client-id' }),
+        true
+      );
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'trusted' } });
+      assert.deepStrictEqual(syslogConnectionExports.toSyslogTrust.mock.calls[0].arguments, [
+        { host: 'syslog', port: 6514, protocol: 'tls', certificateValidation: 'trusted', trustedCertificateId: 'certificate-id' },
+        certificateService,
+        null
+      ]);
+      assert.deepStrictEqual(syslogConnectionExports.testSyslogConnection.mock.calls[0].arguments, [
+        { host: 'syslog', port: 6514, protocol: 'tls', appName: testData.engine.settings.general.name },
+        { ca: ['PEM'] },
+        { cert: 'CERT\nCHAIN', key: 'KEY' }
+      ]);
+    });
+
+    it('should test the export to syslog over TCP, without TLS', async () => {
+      syslogTrust.retrieveServerIdentity.mock.mockImplementation(async () => null);
+
+      const result = await service.testSyslog(loggerCommand({ protocol: 'tcp', port: 514, clientCertificateId: 'client-id' }), true);
+
+      assert.deepStrictEqual(result, { items: [] });
+      assert.deepStrictEqual(syslogConnectionExports.testSyslogConnection.mock.calls[0].arguments, [
+        { host: 'syslog', port: 514, protocol: 'tcp', appName: testData.engine.settings.general.name },
+        {},
+        null
+      ]);
+    });
+
+    it('should give the identity of a syslog server not trusted, without sending anything to it', async () => {
+      syslogTrust.status.mock.mockImplementation(() => 'unknown');
+
+      const result = await service.testSyslog(loggerCommand({ serverTrust: { identity: presented } }), true);
+
+      assert.deepStrictEqual(result, { items: [], serverIdentity: { identity: presented, status: 'unknown' } });
+      assert.deepStrictEqual(syslogConnectionExports.toSyslogTrust.mock.calls[0].arguments, [
+        { host: 'syslog', port: 6514, protocol: 'tls', certificateValidation: 'standard', trustedCertificateId: null },
+        certificateService,
+        presented
+      ]);
+      assert.strictEqual(syslogConnectionExports.testSyslogConnection.mock.calls.length, 0);
     });
   });
 
@@ -2328,7 +2553,10 @@ describe('OIBus Service', () => {
             level: engineSettings.logger.syslog.level,
             host: engineSettings.logger.syslog.host,
             port: engineSettings.logger.syslog.port,
-            protocol: engineSettings.logger.syslog.protocol
+            protocol: engineSettings.logger.syslog.protocol,
+            certificateValidation: engineSettings.logger.syslog.certificateValidation,
+            trustedCertificateId: engineSettings.logger.syslog.trustedCertificateId,
+            clientCertificateId: engineSettings.logger.syslog.clientCertificateId
           }
         }
       }

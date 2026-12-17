@@ -171,4 +171,29 @@ describe('EngineInternalController', () => {
     });
     await assert.rejects(controller.testLoki(command, mockRequest as CustomExpressRequest), validationError);
   });
+
+  it('should test the export to syslog, returning the identity of the syslog server when asked', async () => {
+    const command: EngineLoggerCommandDTO = testData.engine.loggerCommand;
+    oIBusService.testSyslog.mock.mockImplementation(async () => ({ items: [] }));
+
+    assert.deepStrictEqual(await controller.testSyslog(command, mockRequest as CustomExpressRequest), { items: [] });
+    await controller.testSyslog(command, mockRequest as CustomExpressRequest, true);
+
+    assert.deepStrictEqual(oIBusService.testSyslog.mock.calls[0].arguments, [command, false]);
+    assert.deepStrictEqual(oIBusService.testSyslog.mock.calls[1].arguments, [command, true]);
+  });
+
+  it('should report the failed test of the export to syslog as a testing error, keeping validation errors', async () => {
+    const command: EngineLoggerCommandDTO = testData.engine.loggerCommand;
+    oIBusService.testSyslog.mock.mockImplementationOnce(async () => {
+      throw new Error('ECONNREFUSED');
+    });
+    await assert.rejects(controller.testSyslog(command, mockRequest as CustomExpressRequest), new OIBusTestingError('ECONNREFUSED'));
+
+    const validationError = new OIBusValidationError('The host of the syslog server is not set');
+    oIBusService.testSyslog.mock.mockImplementationOnce(async () => {
+      throw validationError;
+    });
+    await assert.rejects(controller.testSyslog(command, mockRequest as CustomExpressRequest), validationError);
+  });
 });

@@ -141,8 +141,8 @@ validity period is never trusted, and a server does not accept an expired certif
 ## Usages {#usages}
 
 The **Used by** column of the list shows how many South connectors, North connectors, history queries and parts of the
-engine (the web server and the registration with OIAnalytics) select each entry; selecting it, or the details of the
-entry, lists them, each with a link to its page. The **Usage** filter shows the entries used, or the unused ones to clean up the store.
+engine (the web server, the registration with OIAnalytics, and the export of the logs to Loki over `https://` or to
+syslog over TLS) select each entry; selecting it, or the details of the entry, lists them, each with a link to its page. The **Usage** filter shows the entries used, or the unused ones to clean up the store.
 
 ## Revoking a Certificate {#revoking-a-certificate}
 
@@ -195,8 +195,8 @@ openssl pkcs8 -in private-key.pem -passin pass:yourpassphrase -noout
 
 ## Deleting a Certificate {#deleting-a-certificate}
 
-A certificate used by a connector, a history query, the web server (HTTPS) or the registration cannot be deleted: OIBus
-lists what uses it, so that another certificate is selected there first.
+A certificate used by a connector, a history query, the web server (HTTPS), the registration or the export of the logs
+cannot be deleted: OIBus lists what uses it, so that another certificate is selected there first.
 
 A revoked certificate stays in the store until it expires, so that it cannot be imported or trusted again: it can only
 be deleted once expired, or after being reinstated. A revoked SSH host key, which does not expire, stays in the store

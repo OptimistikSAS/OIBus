@@ -66,6 +66,28 @@ export class EngineInternalController extends Controller {
   }
 
   /**
+   * Tests the export of the logs to syslog with the logging settings (not saved yet), over TCP or TLS. Over TLS, the result
+   * carries the identity of the syslog server when its certificate does not validate, and nothing is sent to it until it
+   * does. Then a test message is sent to the syslog server.
+   * @summary Test the export of the logs to syslog
+   * @param {EngineLoggerCommandDTO} command.body.required - Logger settings to test
+   * @param withServerIdentity Whether to return the identity of the syslog server when its certificate does not validate,
+   * for the user to review it, instead of failing
+   */
+  @Post('/engine/logger/test-syslog')
+  async testSyslog(
+    @Body() command: EngineLoggerCommandDTO,
+    @Request() request: CustomExpressRequest,
+    @Query() withServerIdentity?: boolean
+  ): Promise<OIBusConnectionTestResult> {
+    try {
+      return await request.services.oIBusService.testSyslog(command, withServerIdentity ?? false);
+    } catch (error: unknown) {
+      throw error instanceof OIBusValidationError ? error : new OIBusTestingError((error as Error).message);
+    }
+  }
+
+  /**
    * Returns the metrics displayed on the home page: the engine metrics and the metrics of every north and south connector
    * @summary Retrieve home page metrics
    * @returns {HomeMetrics} The engine, north and south connector metrics

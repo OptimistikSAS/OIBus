@@ -53,6 +53,8 @@ function toUsage(usage: CertificateUsage): Usage {
       };
     case 'proxy-server':
     case 'forward-proxy':
+    case 'loki':
+    case 'syslog':
       return {
         category: 'engine',
         name: usage.name,
