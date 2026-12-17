@@ -1,3 +1,4 @@
+import https from 'node:https';
 import type { Readable } from 'node:stream';
 
 import type { PipelineOptions } from '@azure/core-rest-pipeline';
@@ -9,15 +10,28 @@ import { DataLakeServiceClient, StorageSharedKeyCredential as DataLakeStorageSha
 
 import type { NorthAzureBlobSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
-import { createProxyAgent } from '../../service/proxy.utils';
+import { createProxyAgent, toTlsProbeProxy } from '../../service/proxy.utils';
+import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import { TlsServerTrust } from '../../service/utils-tls';
 import NorthConnector from '../north-connector';
 
 const TEST_FILE = 'oibus-azure-test.txt';
+/** How long reading the certificate of the storage endpoint may take (see `TlsServerTrust`) */
+const PROBE_TIMEOUT_MS = 15_000;
+
+/** The URL of the storage endpoint of these settings: the custom URL, or the one of the account on Azure */
+export const toStorageUrl = (settings: NorthAzureBlobSettings): string => {
+  if (settings.useCustomUrl) {
+    return `${settings.customUrl}`;
+  }
+  return settings.useADLS ? `https://${settings.account}.dfs.core.windows.net` : `https://${settings.account}.blob.core.windows.net`;
+};
 
 export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSettings> {
   private blobClient: BlobServiceClient | null = null;
@@ -25,9 +39,54 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
 
   private readonly certificateService: CertificateService;
 
+  /** The validation of the certificate of the storage endpoint (see `TlsServerTrust`) */
+  private readonly tlsServerTrust: TlsServerTrust;
+
   constructor(connector: NorthConnectorEntity<NorthAzureBlobSettings>, cacheService: CacheService, certificateService: CertificateService) {
     super(connector, cacheService);
     this.certificateService = certificateService;
+    this.tlsServerTrust = new TlsServerTrust(
+      () => this.connector.settings,
+      () => this.formServerIdentity,
+      this.certificateService,
+      () => {
+        const url = toStorageUrl(this.connector.settings);
+        if (!/^https:\/\//i.test(url)) {
+          return null;
+        }
+        return {
+          url,
+          defaultPort: 443,
+          proxy: toTlsProbeProxy(this.connector.settings.proxy, this.certificateService),
+          timeoutMs: PROBE_TIMEOUT_MS
+        };
+      },
+      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+    );
+  }
+
+  override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
+    return await this.tlsServerTrust.retrieveServerIdentity();
+  }
+
+  /** Whether the certificate the storage endpoint presents validates (see `testConnectionWithServerIdentity`) */
+  getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
+    return this.tlsServerTrust.status(presented);
+  }
+
+  /**
+   * Runs the requests of the storage clients: when the certificate of the storage endpoint does not validate, the certificate
+   * it presents is kept as pending, for a user to review and trust it
+   */
+  private async withServerTrust<T>(requests: () => Promise<T>): Promise<T> {
+    try {
+      return await requests();
+    } catch (error: unknown) {
+      if (await this.tlsServerTrust.refuseIfNotTrusted(error)) {
+        throw toServerNotTrustedError(this, error);
+      }
+      throw error;
+    }
   }
 
   supportedTypes(): Array<string> {
@@ -41,6 +100,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
     this.prepareConnection(this.connector.settings);
+    return await this.withServerTrust(() => this.testStorage());
+  }
+
+  private async testStorage(): Promise<OIBusConnectionTestResult> {
     const blobPath = this.connector.settings.path ? `${this.connector.settings.path}/${TEST_FILE}` : TEST_FILE;
 
     let testSuccess;
@@ -80,20 +143,17 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
     this.logger.info(
       `Connecting to ${settings.useADLS ? 'Azure Data Lake Storage' : 'Azure Blob Storage'} for the account ${settings.account} and the container ${settings.container} using ${settings.authentication} authentication`
     );
-    const url = settings.useADLS
-      ? settings.useCustomUrl
-        ? `${settings.customUrl}`
-        : `https://${settings.account}.dfs.core.windows.net`
-      : settings.useCustomUrl
-        ? `${settings.customUrl}`
-        : `https://${settings.account}.blob.core.windows.net`;
+    const url = toStorageUrl(settings);
     // The storage clients hand their options to the pipeline of @azure/core-rest-pipeline, which sends every request with
     // its `agent` (its proxy policy then leaves the request as it is): the agent connects to the proxy as its settings tell,
-    // and forwards the requests to an http:// storage (a custom URL) as the proxy policy did, rather than tunnelling them
-    const proxyAgent = createProxyAgent(settings.proxy, this.certificateService, /^http:\/\//i.test(url) ? 'http' : 'https');
-    const proxyOptions: StoragePipelineOptions & DataLakePipelineOptions & Pick<PipelineOptions, 'agent'> = proxyAgent
-      ? { agent: proxyAgent }
-      : {};
+    // and forwards the requests to an http:// storage (a custom URL) as the proxy policy did, rather than tunnelling them.
+    // The certificate of an https:// storage is validated as the settings tell (see `TlsServerTrust`), without TLS session
+    // resumption: a resumed session would skip the check of the certificate
+    const serverTls = /^https:\/\//i.test(url) ? this.tlsServerTrust.tls() : null;
+    const agent =
+      createProxyAgent(settings.proxy, this.certificateService, /^http:\/\//i.test(url) ? 'http' : 'https', serverTls) ??
+      (serverTls ? new https.Agent({ ...serverTls, keepAlive: true, maxCachedSessions: 0 }) : undefined);
+    const proxyOptions: StoragePipelineOptions & DataLakePipelineOptions & Pick<PipelineOptions, 'agent'> = agent ? { agent } : {};
     switch (settings.authentication) {
       case 'sas-token':
         const decryptedToken = encryptionService.decryptText(settings.sasToken!);
@@ -140,6 +200,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
    * Handle the file by uploading it to Azure Blob Storage.
    */
   async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
+    await this.withServerTrust(() => this.upload(contentStream, cacheMetadata));
+  }
+
+  private async upload(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const container = this.connector.settings.container;
     const blobPath = this.connector.settings.path ? `${this.connector.settings.path}/` : '';
     this.logger.info(

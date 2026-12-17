@@ -400,7 +400,7 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   l'identité présentée : **Vérifier et approuver** l'approuve et redémarre le connecteur. La page d'accueil liste les
   connecteurs, requêtes d'historique et l'enregistrement qui refusent leur serveur, chacun avec un lien vers sa page.
   OIBus n'approuve jamais une identité de lui-même.
-- **Connecteurs TLS** : les connecteurs REST, OIAnalytics et MQTT, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, le connecteur Oracle Database™ avec SSL (TCPS, en mode thin), le connecteur InfluxDB en HTTPS, et
+- **Connecteurs TLS** : les connecteurs REST, OIAnalytics, MQTT et Azure Blob, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, le connecteur Oracle Database™ avec SSL (TCPS, en mode thin), le connecteur InfluxDB en HTTPS, et
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
   (les autorités de certification publiques), ou avec un **Certificat approuvé** du
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver
@@ -444,8 +444,8 @@ compris, et OIBus valide le certificat présenté par le proxy avec la **Validat
   sélecteur.
 
 Le certificat du proxy est validé en plus du certificat du serveur derrière lui, qui garde sa propre validation (la
-**Validation du certificat serveur** des connecteurs REST et OIAnalytics et de l'enregistrement, la validation standard
-des SDK Amazon S3 et Azure). Un proxy présentant un certificat qu'OIBus n'approuve pas, ou un certificat
+**Validation du certificat serveur** des connecteurs REST et OIAnalytics et de l'enregistrement, la **Validation du
+certificat du stockage** du connecteur Azure Blob, la validation standard des SDK Amazon S3 et Azure Data Explorer). Un proxy présentant un certificat qu'OIBus n'approuve pas, ou un certificat
 [révoqué](../engine/certificates.md#revoking-a-certificate), est refusé : les requêtes et les tests de connexion échouent
 avec une erreur de certificat. Contrairement au certificat d'un serveur, le certificat d'un proxy n'est pas proposé à
 l'approbation par le test de connexion : importez-le dans le magasin de certificats, puis sélectionnez-le.

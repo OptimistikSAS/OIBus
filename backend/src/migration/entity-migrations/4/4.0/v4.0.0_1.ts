@@ -101,6 +101,8 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * or against a trusted certificate of the store (see `addInfluxDBCertificateValidation`).
  * The export of the logs to Loki validates the certificate of an https:// Loki server as the TLS connectors do (see
  * `addLokiCertificateValidation`).
+ * The Azure Blob North connectors and history queries validate the certificate of their storage endpoint with the standard
+ * validation or against a trusted certificate of the store (see `addAzureBlobCertificateValidation`).
  */
 export async function up(knex: Knex): Promise<void> {
   await moveCachingSettingsToGroups(knex);
@@ -139,6 +141,7 @@ export async function up(knex: Knex): Promise<void> {
   await moveMQTTClientCertificatesToStore(knex);
   await addInfluxDBCertificateValidation(knex);
   await addLokiCertificateValidation(knex);
+  await addAzureBlobCertificateValidation(knex);
 }
 
 /**
@@ -171,6 +174,27 @@ export async function addLokiCertificateValidation(knex: Knex): Promise<void> {
     table.string('log_loki_certificate_validation').notNullable().defaultTo('standard');
     table.string('log_loki_trusted_certificate_id');
   });
+}
+
+/**
+ * The Azure Blob North connectors and history queries validate the certificate of their storage endpoint (an `https://`
+ * custom URL, or the one of Azure) with the standard validation, as until now, or against a trusted certificate of the
+ * store, to select.
+ */
+export async function addAzureBlobCertificateValidation(knex: Knex): Promise<void> {
+  for (const [table, typeColumn, settingsColumn] of [
+    [NORTH_CONNECTORS_TABLE, 'type', 'settings'],
+    [HISTORY_QUERIES_TABLE, 'north_type', 'north_settings']
+  ] as const) {
+    const rows = await knex(table).select<Array<Record<string, string>>>('id', settingsColumn).where(typeColumn, 'azure-blob');
+    for (const row of rows) {
+      const settings = JSON.parse(row[settingsColumn]) as Record<string, unknown>;
+      if ('certificateValidation' in settings) continue;
+      await knex(table)
+        .where('id', row.id)
+        .update({ [settingsColumn]: JSON.stringify({ ...settings, certificateValidation: 'standard', trustedCertificateId: null }) });
+    }
+  }
 }
 
 /**
