@@ -26,7 +26,7 @@ minimumReleaseAgeExclude:
 # build where IBM publishes no prebuilt binary (linux arm64), and the optional dependency was left out. 4.3.0 is the
 # first version without them
 overrides:
-  odbc>node-addon-api: 4.3.0
+  odbc>node-addon-api: 8.9.2
 
 # Dependencies allowed to run their install scripts; any other is skipped
 allowBuilds:
