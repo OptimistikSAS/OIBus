@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import https from 'node:https';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { version } from '../../package.json';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { encryptionService } from './encryption.service';
 import type { ReqOptions } from './http-request.utils';
-import { clearProxyAgentCache, HTTPRequest, retryableHttpStatusCodes } from './http-request.utils';
+import { clearProxyAgentCache, HTTPRequest, resetDefaultAgents, retryableHttpStatusCodes } from './http-request.utils';
 
 const nodeRequire = require;
 const undiciModule = nodeRequire('undici');
@@ -31,6 +32,24 @@ describe('retryableHttpStatusCodes', () => {
     assert.ok(retryableHttpStatusCodes.includes(503));
     assert.ok(retryableHttpStatusCodes.includes(504));
     assert.ok(retryableHttpStatusCodes.includes(511));
+  });
+});
+
+describe('resetDefaultAgents', () => {
+  it('should replace the default agents of undici and node:https, closing the former ones', () => {
+    const formerDispatcher = new undiciModule.Agent();
+    undiciModule.setGlobalDispatcher(formerDispatcher);
+    const formerAgent = https.globalAgent;
+    const destroyAgent = mock.method(formerAgent, 'destroy');
+
+    resetDefaultAgents();
+
+    assert.notStrictEqual(undiciModule.getGlobalDispatcher(), formerDispatcher);
+    assert.ok(formerDispatcher.destroyed);
+    assert.notStrictEqual(https.globalAgent, formerAgent);
+    // the new agent keeps the options of the default one (keep-alive...)
+    assert.strictEqual(https.globalAgent.options.keepAlive, formerAgent.options.keepAlive);
+    assert.strictEqual(destroyAgent.mock.callCount(), 1);
   });
 });
 
