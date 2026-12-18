@@ -5,7 +5,6 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
-import { STANDARD_CERTIFICATE_AUTHORITIES, StandardCertificateAuthorities } from '@oibus/shared/domain/engine.model';
 
 import { EngineService } from '../../services/engine.service';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../shared/form/form-validation-directives';
@@ -24,30 +23,22 @@ export class EditEngineGeneralModalComponent {
 
   readonly form = inject(NonNullableFormBuilder).group({
     name: ['', Validators.required],
-    description: [''],
-    standardCertificateAuthorities: ['bundled' as StandardCertificateAuthorities]
+    description: ['']
   });
-  readonly standardCertificateAuthorities = STANDARD_CERTIFICATE_AUTHORITIES;
 
   initialize(settings: EngineSettingsDTO) {
-    this.form.patchValue({
-      name: settings.general.name,
-      description: settings.general.description ?? '',
-      standardCertificateAuthorities: settings.general.standardCertificateAuthorities
-    });
+    this.form.patchValue({ name: settings.general.name, description: settings.general.description ?? '' });
   }
 
   save() {
     if (!this.form.valid) {
       return;
     }
-    const { name, description, standardCertificateAuthorities } = this.form.getRawValue();
-    this.engineService
-      .updateEngineGeneral({ name, description: description.trim() || null, standardCertificateAuthorities })
-      .subscribe(() => {
-        this.notificationService.success('engine.updated');
-        this.modal.close();
-      });
+    const { name, description } = this.form.getRawValue();
+    this.engineService.updateEngineGeneral({ name, description: description.trim() || null }).subscribe(() => {
+      this.notificationService.success('engine.updated');
+      this.modal.close();
+    });
   }
 
   cancel() {

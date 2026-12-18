@@ -158,14 +158,10 @@ describe('SyslogTransport (createTransport)', () => {
 
   it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db', async () => {
     await createTransport(defaultOpts);
-    await createTransport({ ...defaultOpts, standardCertificateAuthorities: 'bundled-and-system' });
 
     assert.deepStrictEqual(
       certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [
-        [undefined, undefined],
-        ['bundled-and-system', undefined]
-      ]
+      [[undefined]]
     );
   });
 

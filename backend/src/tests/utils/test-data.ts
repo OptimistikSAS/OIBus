@@ -1553,8 +1553,7 @@ const engineSettings: EngineSettings = {
   metricsRetentionDuration: 30,
   general: {
     name: 'OIBus',
-    description: 'OIBus of the test plant',
-    standardCertificateAuthorities: 'bundled'
+    description: 'OIBus of the test plant'
   },
   webServer: {
     port: 2223,

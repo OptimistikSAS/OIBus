@@ -17,7 +17,6 @@ import type {
   CertificateUsage
 } from '../../shared/model/domain/certificate.model';
 import { KEY_PAIR_CERTIFICATE_PURPOSES } from '../../shared/model/domain/certificate.model';
-import type { StandardCertificateAuthorities } from '../../shared/model/domain/engine.model';
 import type {
   ServerIdentity,
   SshHostKeyServerIdentityDetails,
@@ -116,19 +115,14 @@ export default class CertificateService {
    * trust (see `listCertificateAuthorities`): whether it trusts each one now, the entry of the store revoking it, and the
    * servers reached through it since OIBus started. The ones revoked but no longer in these lists (removed from Node.js,
    * revoked in an imported configuration) are listed too, to be reinstated.
-   * @param standardCertificateAuthorities the ones the standard validation trusts (see the engine general settings), when
-   * they were not applied yet
    */
-  listAuthorities(standardCertificateAuthorities: StandardCertificateAuthorities): Array<CertificateAuthorityDTO> {
+  listAuthorities(): Array<CertificateAuthorityDTO> {
     const revocationList = this.getRevocationList();
     const revoked = this.certificateRepository
       .list()
       .filter(certificate => certificate.status === 'revoked' && certificate.format === 'x509');
-    // the ones of the operating system are trusted only once applied (they may not be usable)
-    const applied = getAppliedCertificateAuthorities();
-    const systemTrusted = applied
-      ? applied.standardCertificateAuthorities === 'bundled-and-system' && !applied.error
-      : standardCertificateAuthorities === 'bundled-and-system';
+    // the ones of the operating system are not trusted when they could not be applied
+    const systemTrusted = !getAppliedCertificateAuthorities()?.error;
     const authorities = listCertificateAuthorities();
     const listed: Array<CertificateAuthorityDTO> = authorities.map(authority => {
       const revokedBy = revocationList.findRevoked(authority.fingerprint) ?? revocationList.findRevokedKey?.(authority.keyFingerprint);

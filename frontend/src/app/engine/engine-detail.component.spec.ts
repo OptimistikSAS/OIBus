@@ -189,9 +189,7 @@ describe('EngineDetailComponent', () => {
   });
 
   test('should display the engine description', async () => {
-    engineService.getEngineSettings.mockReturnValue(
-      of(buildEngineSettings({ general: { name: 'OIBus Test', description: 'Plant A', standardCertificateAuthorities: 'bundled' } }))
-    );
+    engineService.getEngineSettings.mockReturnValue(of(buildEngineSettings({ general: { name: 'OIBus Test', description: 'Plant A' } })));
     const tester = new EngineDetailComponentTester();
 
     await expect.element(tester.settingRows.nth(0)).toMatchTextContent('NameOIBus Test');
@@ -200,36 +198,24 @@ describe('EngineDetailComponent', () => {
 
   describe('certification authorities of the standard validation', () => {
     const authorities: CertificateAuthoritiesDTO = {
-      standardCertificateAuthorities: 'bundled',
       bundled: 118,
       extra: 0,
-      system: 0,
-      systemNotBundled: 0,
+      system: 140,
+      systemNotBundled: 2,
       systemStore: 'openssl',
       systemLocations: ['/etc/ssl/cert.pem', '/etc/ssl/certs'],
       revoked: 0,
       error: null
     };
 
-    test('should display the ones of Node.js', async () => {
+    test('should display the ones of Node.js and of the operating system, and where they are read', async () => {
       engineService.getCertificateAuthorities.mockReturnValue(of(authorities));
       const tester = new EngineDetailComponentTester();
 
       await expect
         .element(tester.settingRows.nth(1))
-        .toMatchTextContent('Standard validation trustsThe 118 certification authorities of Node.js');
-    });
-
-    test('should display the ones of the operating system, and where they are read', async () => {
-      engineService.getCertificateAuthorities.mockReturnValue(
-        of({ ...authorities, standardCertificateAuthorities: 'bundled-and-system', system: 140, systemNotBundled: 2 })
-      );
-      const tester = new EngineDetailComponentTester();
-
-      await expect
-        .element(tester.root.getByCss('#standard-certificate-authorities'))
         .toMatchTextContent(
-          'The 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs)'
+          'Standard validation trustsThe 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs)'
         );
     });
 
@@ -239,14 +225,17 @@ describe('EngineDetailComponent', () => {
 
       await expect
         .element(tester.root.getByCss('#standard-certificate-authorities'))
-        .toMatchTextContent('The 118 certification authorities of Node.js (2 revoked in the certificate store)');
+        .toMatchTextContent(
+          'The 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs) (2 revoked in the certificate store)'
+        );
     });
 
     test('should tell when the ones of the operating system could not be read', async () => {
       engineService.getCertificateAuthorities.mockReturnValue(
         of({
           ...authorities,
-          standardCertificateAuthorities: 'bundled-and-system',
+          system: 0,
+          systemNotBundled: 0,
           systemStore: 'windows',
           systemLocations: [],
           error: 'failed'
@@ -545,9 +534,7 @@ describe('EngineDetailComponent', () => {
     const openSpy = vi.spyOn(modalService, 'open');
     const tester = new EngineDetailComponentTester();
     await expect.element(tester.settingRows.nth(0)).toMatchTextContent('OIBus Test');
-    engineService.getEngineSettings.mockReturnValue(
-      of(buildEngineSettings({ general: { name: 'Renamed', description: null, standardCertificateAuthorities: 'bundled' } }))
-    );
+    engineService.getEngineSettings.mockReturnValue(of(buildEngineSettings({ general: { name: 'Renamed', description: null } })));
 
     await tester.root.getByCss(button).click();
 

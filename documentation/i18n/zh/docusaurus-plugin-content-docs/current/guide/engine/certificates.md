@@ -99,8 +99,7 @@ OIBus 根据证书内容区分证书颁发机构和服务器证书，并在列�
 也可以在测试连接器的连接时信任服务器提供的证书：参见[服务器身份](../advanced/oibus-security.md#server-identity)。
 
 操作系统已信任的内部证书颁发机构（在 Windows 上通过组策略部署、在 macOS 钥匙串中，或在 Linux 的 `/etc/ssl/certs` 中）
-无需导入：将[引擎设置](./engine-settings.mdx#standard-certificate-validation)**标准验证信任**设置为 Node.js 和操作系统的
-证书颁发机构后，连接器可保留**标准**验证。如需仅在此 OIBus 上信任它（无论机器如何），或仅根据它验证某个连接器，请导入它。
+无需导入：[标准验证](./engine-settings.mdx#standard-certificate-validation)信任它，连接器可保留**标准**验证。如需仅在此 OIBus 上信任它（无论机器如何），或仅根据它验证某个连接器，请导入它。
 
 ### 添加 SSH 主机密钥 {#adding-an-ssh-host-key}
 
@@ -148,11 +147,11 @@ OIAnalytics。请先在其中选择其他证书。
 
 ## Node.js 和操作系统的证书颁发机构 {#certification-authorities}
 
-[标准验证](../advanced/oibus-security.md#standard-validation)信任 Node.js 自带的证书颁发机构，以及在
-[引擎常规设置](./engine-settings.mdx#standard-certificate-validation)如此指定时操作系统的证书颁发机构。它们不是存储中的
+[标准验证](../advanced/oibus-security.md#standard-validation)信任 Node.js 自带的证书颁发机构，以及
+[操作系统的证书颁发机构](./engine-settings.mdx#standard-certificate-validation)。它们不是存储中的
 条目：存储页面的 **Node.js 和操作系统的证书颁发机构**列表显示它们，默认折叠。两者共有的证书颁发机构只列出一次。每个证书
-颁发机构显示其主题、来源（**Node.js**、**操作系统**或两者）、过期时间、SHA-256 指纹、状态（**受信任**；当常规设置仅信任
-Node.js 的证书颁发机构时为**不受信任**；或**已吊销**）以及自 OIBus 启动以来通过它访问的服务器（连接器、在 OIAnalytics
+颁发机构显示其主题、来源（**Node.js**、**操作系统**或两者）、过期时间、SHA-256 指纹、状态（**受信任**；当无法读取操作系统的
+证书颁发机构时为**不受信任**；或**已吊销**）以及自 OIBus 启动以来通过它访问的服务器（连接器、在 OIAnalytics
 的注册、代理……）。
 
 OIBus 从不修改这些列表，也不修改操作系统。仅有的操作是：
@@ -162,7 +161,7 @@ OIBus 从不修改这些列表，也不修改操作系统。仅有的操作是�
   验证都会拒绝它签发的服务器，即使通过存储中的受信任证书也是如此。使用相同密钥重新签发或交叉签名的证书也会被拒绝。检查其
   服务器证书的连接器会重新连接。注册在最近一次连接时（即使在重启之前）通过其访问 OIAnalytics 的证书颁发机构不能被吊销：否则 OIBus 将与
   OIAnalytics 断开，而 OIAnalytics 也就无法再恢复它。
-- **恢复**：已吊销的证书颁发机构将按常规设置再次受信任。
+- **恢复**：已吊销的证书颁发机构将再次受信任。
 
 吊销以一个已吊销条目的形式保存在存储中，存储列表不显示该条目，它会随[配置](./config-export-import.mdx)一起导出：导入它的
 OIBus 会拒绝同一个证书颁发机构。不再位于本机列表中的已吊销证书颁发机构（已从 Node.js 中移除，或在导入的配置中被吊销）

@@ -98,11 +98,6 @@
                       translate="engine.general-settings.system-authorities-error"
                       [translateParams]="{ bundled: authorities.bundled, error: authorities.error }"
                     ></span>
-                  } @else if (authorities.standardCertificateAuthorities === 'bundled') {
-                    <span
-                      translate="engine.general-settings.bundled-authorities"
-                      [translateParams]="{ bundled: authorities.bundled }"
-                    ></span>
                   } @else {
                     <span
                       translate="engine.general-settings.bundled-and-system-authorities"

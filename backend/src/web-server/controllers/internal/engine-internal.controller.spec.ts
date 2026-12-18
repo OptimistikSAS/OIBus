@@ -82,7 +82,6 @@ describe('EngineInternalController', () => {
 
   it('should return the certification authorities of the standard validation', () => {
     const authorities = {
-      standardCertificateAuthorities: 'bundled-and-system' as const,
       bundled: 118,
       extra: 0,
       system: 12,

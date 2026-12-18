@@ -196,8 +196,7 @@ export default class ConfigTransferBuilderService {
         metricsRetentionDuration: engine.metricsRetentionDuration,
         general: {
           name: engine.general.name,
-          description: engine.general.description,
-          standardCertificateAuthorities: engine.general.standardCertificateAuthorities
+          description: engine.general.description
         },
         webServer: {
           port: engine.webServer.port,

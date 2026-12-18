@@ -7530,11 +7530,6 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "StandardCertificateAuthorities": {
-        "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["bundled"]},{"dataType":"enum","enums":["bundled-and-system"]}],"validators":{}},
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "AuthTokenDuration": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["1h"]},{"dataType":"enum","enums":["1d"]},{"dataType":"enum","enums":["6h"]},{"dataType":"enum","enums":["3d"]},{"dataType":"enum","enums":["7d"]},{"dataType":"enum","enums":["14d"]},{"dataType":"enum","enums":["30d"]}],"validators":{}},
@@ -7618,7 +7613,7 @@ const models: TsoaRoute.Models = {
             "launcherVersion": {"dataType":"string","required":true},
             "auditRetentionDuration": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
             "metricsRetentionDuration": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
-            "general": {"dataType":"nestedObjectLiteral","nestedProperties":{"standardCertificateAuthorities":{"ref":"StandardCertificateAuthorities","required":true},"description":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"name":{"dataType":"string","required":true}},"required":true},
+            "general": {"dataType":"nestedObjectLiteral","nestedProperties":{"description":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"name":{"dataType":"string","required":true}},"required":true},
             "webServer": {"dataType":"nestedObjectLiteral","nestedProperties":{"contentEndpoint":{"ref":"ContentEndpointSettings","required":true},"allowedAddresses":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},"strictTransportSecurity":{"dataType":"boolean","required":true},"https":{"ref":"WebServerHttpsSettings","required":true},"authTokenDuration":{"ref":"AuthTokenDuration","required":true},"port":{"dataType":"double","required":true}},"required":true},
             "transformation": {"ref":"EngineTransformationSettings","required":true},
             "proxyServer": {"dataType":"nestedObjectLiteral","nestedProperties":{"allowedDestinations":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedDestination"},"required":true},"allowedAddresses":{"dataType":"array","array":{"dataType":"refObject","ref":"AllowedAddress"},"required":true},"password":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"username":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"forward":{"dataType":"nestedObjectLiteral","nestedProperties":{"password":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"username":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"trustedCertificateId":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"certificateValidation":{"ref":"ServerCertificateValidation","required":true},"url":{"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},"enabled":{"dataType":"boolean","required":true}},"required":true},"https":{"ref":"WebServerHttpsSettings","required":true},"port":{"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},"enabled":{"dataType":"boolean","required":true}},"required":true},
@@ -7647,7 +7642,6 @@ const models: TsoaRoute.Models = {
         "properties": {
             "name": {"dataType":"string","required":true},
             "description": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-            "standardCertificateAuthorities": {"ref":"StandardCertificateAuthorities"},
         },
         "additionalProperties": false,
     },
@@ -11326,7 +11320,6 @@ const models: TsoaRoute.Models = {
     "CertificateAuthoritiesDTO": {
         "dataType": "refObject",
         "properties": {
-            "standardCertificateAuthorities": {"ref":"StandardCertificateAuthorities","required":true},
             "bundled": {"dataType":"double","required":true},
             "extra": {"dataType":"double","required":true},
             "system": {"dataType":"double","required":true},

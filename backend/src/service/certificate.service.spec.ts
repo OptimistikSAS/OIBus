@@ -1119,8 +1119,10 @@ describe('Certificate Service', () => {
     it('should list them with their trust, the entry revoking them and the servers reached through them', () => {
       certificateRepository.list.mock.mockImplementation(() => [revokedEntry()]);
       reach(bundledCa, 'instance.oianalytics.fr');
+      mock.method(tls, 'setDefaultCACertificates', () => undefined);
+      applyStandardCertificateAuthorities();
 
-      const authorities = service.listAuthorities('bundled');
+      const authorities = service.listAuthorities();
 
       assert.deepStrictEqual(authorities, [
         {
@@ -1149,15 +1151,11 @@ describe('Certificate Service', () => {
           issuer: 'CN=System CA',
           expiry: x509(systemCa).validToDate.toISOString(),
           sources: ['system'],
-          trusted: false,
+          trusted: true,
           revokedCertificateId: null,
           reachedHosts: []
         }
       ]);
-      assert.deepStrictEqual(
-        service.listAuthorities('bundled-and-system').map(authority => authority.trusted),
-        [true, false, true]
-      );
     });
 
     it('should export one of them, and tell when there is none with this fingerprint', () => {
@@ -1285,7 +1283,7 @@ describe('Certificate Service', () => {
       const orphan = { ...revokedEntry(), id: 'orphanId', origin: 'nodejs' as const, certificate: otherCa.certificate };
       certificateRepository.list.mock.mockImplementation(() => [orphan]);
 
-      const orphanAuthority = service.listAuthorities('bundled').find(authority => authority.revokedCertificateId === 'orphanId');
+      const orphanAuthority = service.listAuthorities().find(authority => authority.revokedCertificateId === 'orphanId');
 
       assert.deepStrictEqual(orphanAuthority, {
         fingerprint: x509(otherCa).fingerprint256,
@@ -1307,9 +1305,9 @@ describe('Certificate Service', () => {
           throw new Error('unusable certificate');
         }
       });
-      applyStandardCertificateAuthorities('bundled-and-system');
+      applyStandardCertificateAuthorities();
 
-      const authorities = service.listAuthorities('bundled-and-system');
+      const authorities = service.listAuthorities();
 
       assert.strictEqual(authorities.find(authority => authority.fingerprint === x509(systemCa).fingerprint256)!.trusted, false);
       assert.strictEqual(authorities.find(authority => authority.fingerprint === x509(bundledCa).fingerprint256)!.trusted, true);
