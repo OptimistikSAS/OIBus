@@ -1,12 +1,6 @@
 import type { Database } from 'better-sqlite3';
 
-import type {
-  AllowedAddress,
-  AllowedDestination,
-  AuthTokenDuration,
-  StandardCertificateAuthorities,
-  SyslogProtocol
-} from '../../../shared/model/domain/engine.model';
+import type { AllowedAddress, AllowedDestination, AuthTokenDuration, SyslogProtocol } from '../../../shared/model/domain/engine.model';
 import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../../shared/model/domain/engine.model';
 import type { LogLevel, LogRetention } from '../../../shared/model/domain/logs.model';
 import { DEFAULT_LOG_RETENTION } from '../../../shared/model/domain/logs.model';
@@ -104,9 +98,7 @@ export const DEFAULT_ENGINE_SETTINGS: Omit<
   metricsRetentionDuration: 30,
   general: {
     name: 'OIBus',
-    description: null,
-    // A new OIBus trusts the certification authorities of the operating system too (the upgrade keeps the ones of Node.js)
-    standardCertificateAuthorities: 'bundled-and-system'
+    description: null
   },
   webServer: {
     port: 2223,
@@ -209,7 +201,7 @@ export default class EngineRepository {
           port: defaultPort,
           https: { ...DEFAULT_ENGINE_SETTINGS.webServer.https, enabled: defaultHttps }
         },
-        general: { ...DEFAULT_ENGINE_SETTINGS.general, name: defaultName }
+        general: { name: defaultName, description: DEFAULT_ENGINE_SETTINGS.general.description }
       },
       launcherVersion
     );
@@ -217,7 +209,7 @@ export default class EngineRepository {
 
   get(): EngineSettings | null {
     const query =
-      'SELECT id, name, description, standard_certificate_authorities, port, auth_token_duration, https_enabled, https_certificate_id, strict_transport_security, ' +
+      'SELECT id, name, description, port, auth_token_duration, https_enabled, https_certificate_id, strict_transport_security, ' +
       'allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
       'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
       'transformation_custom_transformer_memory, audit_retention_duration, metrics_retention_duration, oibus_version, ' +
@@ -244,7 +236,7 @@ export default class EngineRepository {
   update(command: EngineSettingsCommand, updatedBy: string): void {
     const before = this.get();
     const query =
-      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, standard_certificate_authorities = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
+      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, port = ?, auth_token_duration = ?, https_enabled = ?, ` +
       'https_certificate_id = ?, strict_transport_security = ?, allowed_addresses = ?, enable_content_endpoint = ?, ' +
       'content_endpoint_allowed_addresses = ?, content_endpoint_max_file_size = ?, content_endpoint_max_content_size = ?, ' +
       'transformation_large_file_size = ?, transformation_max_concurrent_large_files = ?, ' +
@@ -280,7 +272,6 @@ export default class EngineRepository {
       .run(
         command.general.name,
         command.general.description,
-        command.general.standardCertificateAuthorities,
         command.webServer.port,
         command.webServer.authTokenDuration,
         +command.webServer.https.enabled,
@@ -338,9 +329,9 @@ export default class EngineRepository {
   updateGeneral(command: EngineGeneralCommand, updatedBy: string): void {
     const before = this.get();
     const query =
-      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, standard_certificate_authorities = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
+      `UPDATE ${ENGINES_TABLE} SET name = ?, description = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${ENGINES_TABLE});`;
-    this.database.prepare(query).run(command.name, command.description, command.standardCertificateAuthorities, updatedBy);
+    this.database.prepare(query).run(command.name, command.description, updatedBy);
     this.recordSectionChanges(before, this.get(), updatedBy, ['engine_general']);
   }
 
@@ -485,7 +476,7 @@ export default class EngineRepository {
     }
 
     const query =
-      `INSERT INTO ${ENGINES_TABLE} (id, name, description, standard_certificate_authorities, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
+      `INSERT INTO ${ENGINES_TABLE} (id, name, description, oibus_version, oibus_launcher_version, port, auth_token_duration, https_enabled, ` +
       'https_certificate_id, strict_transport_security, allowed_addresses, enable_content_endpoint, content_endpoint_allowed_addresses, ' +
       'content_endpoint_max_file_size, content_endpoint_max_content_size, ' +
       'transformation_large_file_size, transformation_max_concurrent_large_files, transformation_max_concurrent_custom_transformers, ' +
@@ -498,14 +489,13 @@ export default class EngineRepository {
       'log_syslog_level, log_syslog_host, log_syslog_port, log_syslog_protocol, ' +
       'log_syslog_certificate_validation, log_syslog_trusted_certificate_id, log_syslog_client_certificate_id, ' +
       `created_by, updated_by, created_at, updated_at) ` +
-      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));`;
     this.database
       .prepare(query)
       .run(
         generateRandomId(),
         command.general.name,
         command.general.description,
-        command.general.standardCertificateAuthorities,
         version,
         launcherVersion,
         command.webServer.port,
@@ -597,8 +587,7 @@ export default class EngineRepository {
       metricsRetentionDuration: (result.metrics_retention_duration as number | null) ?? null,
       general: {
         name: result.name as string,
-        description: result.description as string | null,
-        standardCertificateAuthorities: result.standard_certificate_authorities as StandardCertificateAuthorities
+        description: result.description as string | null
       },
       webServer: {
         port: result.port as number,

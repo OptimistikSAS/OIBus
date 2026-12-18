@@ -65,8 +65,8 @@ export const CERTIFICATE_ORIGINS = ['oibus', 'nodejs', 'system'] as const;
 export type CertificateOrigin = (typeof CERTIFICATE_ORIGINS)[number];
 
 /**
- * Where a certification authority the standard validation can trust comes from: bundled with Node.js (the list of
- * Mozilla), or the operating system (see `StandardCertificateAuthorities`)
+ * Where a certification authority the standard validation trusts comes from: bundled with Node.js (the list of Mozilla),
+ * or the operating system (an internal certification authority deployed on the machine, for example)
  */
 export const CERTIFICATE_AUTHORITY_SOURCES = ['nodejs', 'system'] as const;
 

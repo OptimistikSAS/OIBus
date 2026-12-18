@@ -52,28 +52,23 @@ describe('applyLogCertificateAuthorities', () => {
       .run('Revoked host key', 'ssh', '', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl', 'revoked');
     database.close();
 
-    applyLogCertificateAuthorities('bundled-and-system', databasePath);
+    applyLogCertificateAuthorities(databasePath);
 
-    const [authorities, revocationList] = certificateAuthorities.applyStandardCertificateAuthorities.mock.calls[0].arguments as [
-      string,
+    const [revocationList] = certificateAuthorities.applyStandardCertificateAuthorities.mock.calls[0].arguments as [
       { findRevoked: (fingerprint: string) => { name: string } | null }
     ];
-    assert.strictEqual(authorities, 'bundled-and-system');
     // read before oibus.db is closed: removing the folder does not change it
     fs.rmSync(folder, { recursive: true, force: true });
     assert.strictEqual(revocationList.findRevoked('SHA256:unknown'), null);
   });
 
-  it('should apply the ones of Node.js when the setting is omitted, all of them without oibus.db or when it cannot be read', () => {
-    applyLogCertificateAuthorities(undefined, undefined);
-    applyLogCertificateAuthorities('bundled', path.join(folder, 'missing.db'));
+  it('should apply all of them without oibus.db or when it cannot be read', () => {
+    applyLogCertificateAuthorities(undefined);
+    applyLogCertificateAuthorities(path.join(folder, 'missing.db'));
 
     assert.deepStrictEqual(
       certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [
-        ['bundled', null],
-        ['bundled', null]
-      ]
+      [[null], [null]]
     );
   });
 });

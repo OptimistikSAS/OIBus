@@ -106,8 +106,6 @@ const GROUP_SCAN_MODE = `(SELECT g.scan_mode_id FROM ${GROUP_ITEMS_TABLE} gi JOI
  * validation or against a trusted certificate of the store (see `addAzureBlobCertificateValidation`).
  * The export of the logs to syslog gains TLS (RFC 5425), validating the certificate of the syslog server, and a client
  * certificate (see `addSyslogTls`).
- * The standard validation of the certificate of a server can trust the certification authorities of the operating system
- * too, the existing OIBus keeping the ones of Node.js only (see `addStandardCertificateAuthorities`).
  * A certification authority of Node.js or of the operating system can be revoked in the store (see `addCertificateOrigin`).
  */
 export async function up(knex: Knex): Promise<void> {
@@ -149,7 +147,6 @@ export async function up(knex: Knex): Promise<void> {
   await addLokiCertificateValidation(knex);
   await addAzureBlobCertificateValidation(knex);
   await addSyslogTls(knex);
-  await addStandardCertificateAuthorities(knex);
   await addCertificateOrigin(knex);
   await addRegistrationReachedAuthorities(knex);
 }
@@ -477,17 +474,6 @@ const encryptWithAesGcm = (securityKey: Buffer, plainText: string): string => {
 };
 
 /**
- * The standard validation of the certificate of a server trusts the certification authorities of
- * `engines.standard_certificate_authorities`: the ones bundled with Node.js only for every OIBus upgraded, as before (a new
- * OIBus trusts the ones of the operating system too).
- */
-export async function addStandardCertificateAuthorities(knex: Knex): Promise<void> {
-  await knex.schema.alterTable(ENGINES_TABLE, table => {
-    table.string('standard_certificate_authorities').notNullable().defaultTo('bundled');
-  });
-}
-
-/**
  * Where an entry of the store comes from (`certificates.origin`): every existing one was added to the store (`oibus`). A
  * certification authority of Node.js or of the operating system revoked in OIBus is an entry of the store too, while it is
  * revoked.
@@ -687,7 +673,6 @@ export async function down(knex: Knex): Promise<void> {
   await knex.schema.dropTableIfExists(USER_IGNORED_WARNINGS_TABLE);
   await knex.schema.dropTableIfExists(USER_SESSIONS_TABLE);
   await knex.schema.alterTable(ENGINES_TABLE, table => {
-    table.dropColumn('standard_certificate_authorities');
     table.dropColumn('strict_transport_security');
     table.dropColumn('proxy_allowed_destinations');
     table.dropColumn('log_loki_certificate_validation');

@@ -13,20 +13,6 @@
       <label class="form-label" for="description" translate="engine.general-settings.description"></label>
       <textarea formControlName="description" id="description" class="form-control" rows="3"></textarea>
     </div>
-    <h5 class="oi-section-title" translate="engine.general-settings.certificate-validation"></h5>
-    <div class="form-group">
-      <label
-        class="form-label"
-        for="standard-certificate-authorities"
-        translate="engine.general-settings.standard-certificate-authorities"
-      ></label>
-      <select class="form-select" id="standard-certificate-authorities" formControlName="standardCertificateAuthorities">
-        @for (authorities of standardCertificateAuthorities; track authorities) {
-          <option [ngValue]="authorities" [translate]="'enums.standard-certificate-authorities.' + authorities"></option>
-        }
-      </select>
-      <div class="form-text" translate="engine.general-settings.standard-certificate-authorities-hint"></div>
-    </div>
   </form>
 </div>
 <div class="modal-footer">

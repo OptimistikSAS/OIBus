@@ -4,7 +4,6 @@ import type {
   NorthConnectorMetrics,
   SecurityWarning,
   SouthConnectorMetrics,
-  StandardCertificateAuthorities,
   SystemCertificateStore
 } from '../domain/engine.model';
 import type { DataSourceType } from '../domain/transformer.model';
@@ -23,15 +22,9 @@ export interface EngineMemoryDumpDTO {
 
 /**
  * The certification authorities the standard validation of the certificate of a server trusts in this OIBus, as applied at
- * its start or at the last change of the setting.
+ * its start or at the last revocation of one of them: the ones of Node.js and the ones of the operating system.
  */
 export interface CertificateAuthoritiesDTO {
-  /**
-   * The certification authorities the setting asks the standard validation to trust.
-   * @example "bundled-and-system"
-   */
-  standardCertificateAuthorities: StandardCertificateAuthorities;
-
   /**
    * The number of certification authorities bundled with Node.js (the list of Mozilla).
    * @example 118
@@ -39,14 +32,13 @@ export interface CertificateAuthoritiesDTO {
   bundled: number;
 
   /**
-   * The number of certification authorities added by the `NODE_EXTRA_CA_CERTS` environment variable, trusted whatever the
-   * setting.
+   * The number of certification authorities added by the `NODE_EXTRA_CA_CERTS` environment variable.
    * @example 0
    */
   extra: number;
 
   /**
-   * The number of distinct certification authorities read from the operating system, 0 when they are not trusted.
+   * The number of distinct certification authorities read from the operating system, 0 when they could not be read.
    * @example 142
    */
   system: number;
@@ -80,7 +72,7 @@ export interface CertificateAuthoritiesDTO {
 
   /**
    * Why the certification authorities of the operating system could not be trusted: the standard validation then trusts the
-   * ones of Node.js only. Null when they are trusted, or not asked for.
+   * ones of Node.js only. Null when they are trusted.
    * @example null
    */
   error: string | null;

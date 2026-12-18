@@ -412,23 +412,16 @@ describe('OIBus Service', () => {
     assert.deepStrictEqual(engineRepository.updateGeneral.mock.calls[0].arguments, [
       {
         name: testData.engine.generalCommand.name,
-        description: testData.engine.generalCommand.description,
-        standardCertificateAuthorities: testData.engine.settings.general.standardCertificateAuthorities
+        description: testData.engine.generalCommand.description
       },
       testData.users.list[0].id
     ]);
     assert.strictEqual(loggerService.stop.mock.calls.length, 1);
     assert.strictEqual(loggerService.start.mock.calls.length, 1);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
-    // the certification authorities of the standard validation did not change
-    assert.strictEqual(engine.restartServerIdentityCheckers.mock.calls.length, 0);
   });
 
-  describe('when the certification authorities of the standard validation change', () => {
-    const withSystem = {
-      ...testData.engine.settings,
-      general: { ...testData.engine.settings.general, standardCertificateAuthorities: 'bundled-and-system' as const }
-    };
+  describe('the certification authorities of the standard validation', () => {
     let setDefaultCACertificates: ReturnType<typeof mock.method>;
 
     beforeEach(() => {
@@ -438,39 +431,6 @@ describe('OIBus Service', () => {
         type === 'system' ? [] : realGetCACertificates(type)
       );
       setDefaultCACertificates = mock.method(tls, 'setDefaultCACertificates', () => undefined);
-      let saved = false;
-      engineRepository.get.mock.mockImplementation(() => (saved ? withSystem : testData.engine.settings));
-      engineRepository.updateGeneral.mock.mockImplementation(() => (saved = true));
-      engineRepository.update.mock.mockImplementation(() => (saved = true));
-    });
-
-    it('should apply them from the general settings, and reconnect the connectors checking their server', async () => {
-      await service.updateEngineGeneral(
-        { ...testData.engine.generalCommand, standardCertificateAuthorities: 'bundled-and-system' },
-        testData.users.list[0].id
-      );
-
-      assert.strictEqual(engineRepository.updateGeneral.mock.calls[0].arguments[0].standardCertificateAuthorities, 'bundled-and-system');
-      assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
-      assert.strictEqual(engine.restartServerIdentityCheckers.mock.calls.length, 1);
-      // the operating system trusts none
-      assert.match(logger.warn.mock.calls[0].arguments[0] as string, /^No certification authority was found in /);
-      // the log transports set them as they restart
-      assert.strictEqual(loggerService.start.mock.calls.length, 1);
-      assert.strictEqual(service.getCertificateAuthorities().standardCertificateAuthorities, 'bundled-and-system');
-    });
-
-    it('should apply them from the engine settings, restarting the log transports', async () => {
-      const command: EngineSettingsCommandDTO = JSON.parse(JSON.stringify(testData.engine.command));
-      command.logger = JSON.parse(JSON.stringify(testData.engine.settings.logger));
-      command.general = { ...command.general, standardCertificateAuthorities: 'bundled-and-system' };
-
-      await service.updateEngineSettings(command, testData.users.list[0].id);
-
-      assert.strictEqual(engineRepository.update.mock.calls[0].arguments[0].general.standardCertificateAuthorities, 'bundled-and-system');
-      assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
-      assert.strictEqual(engine.restartServerIdentityCheckers.mock.calls.length, 1);
-      assert.strictEqual(loggerService.start.mock.calls.length, 1);
     });
 
     it('should apply them again without a certification authority revoked or reinstated in the store', async () => {
@@ -491,7 +451,11 @@ describe('OIBus Service', () => {
       assert.strictEqual(applied.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
       assert.ok(!applied.includes(bundled));
       assert.strictEqual(service.getCertificateAuthorities().revoked, 1);
-      assert.match(logger.info.mock.calls.at(-1)!.arguments[0] as string, /\(but 1 revoked in the certificate store\)$/);
+      // the operating system trusts none
+      assert.match(
+        logger.warn.mock.calls.at(-1)!.arguments[0] as string,
+        /^No certification authority was found in .*\(but 1 revoked in the certificate store\)$/
+      );
 
       // neither a certificate of a server nor a host key changes them
       assert.strictEqual(service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
@@ -2578,8 +2542,7 @@ describe('OIBus Service', () => {
         metricsRetentionDuration: engineSettings.metricsRetentionDuration,
         general: {
           name: engineSettings.general.name,
-          description: engineSettings.general.description,
-          standardCertificateAuthorities: engineSettings.general.standardCertificateAuthorities
+          description: engineSettings.general.description
         },
         webServer: {
           port: engineSettings.webServer.port,

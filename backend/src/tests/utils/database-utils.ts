@@ -301,7 +301,6 @@ const createEngineSettings = async (database: knex.Knex, engineSettings: EngineS
       id: engineSettings.id,
       name: engineSettings.general.name,
       description: engineSettings.general.description,
-      standard_certificate_authorities: engineSettings.general.standardCertificateAuthorities,
       port: engineSettings.webServer.port,
       auth_token_duration: engineSettings.webServer.authTokenDuration,
       https_enabled: +engineSettings.webServer.https.enabled,

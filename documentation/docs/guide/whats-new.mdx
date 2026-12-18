@@ -172,9 +172,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The [**standard certificate validation**](./engine/engine-settings.mdx#standard-certificate-validation) trusts the
   certification authorities of the operating system too (Windows certificate store, macOS keychains, `/etc/ssl/certs` on
   Linux), in addition to the ones of Node.js: the servers whose certificate an internal certification authority deployed
-  on the machine issued are validated without importing it in the certificate store. A new OIBus trusts them; an upgraded
-  OIBus keeps trusting the certification authorities of Node.js only until **Standard validation trusts** is changed in
-  the general settings of the engine.
+  on the machine issued are validated without importing it in the certificate store. An upgraded OIBus trusts them too:
+  revoke one in the certificate store to stop trusting it.
 - The [certificate store](./engine/certificates.md#certification-authorities) lists the certification authorities of
   Node.js and of the operating system, with the servers reached through each one: one of them can be revoked in OIBus,
   without changing Node.js or the operating system, so that every server it issued is refused, and reinstated.

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { CryptoSettings, StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
+import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
@@ -23,7 +23,6 @@ interface OIAnalyticsOptions {
   interval: number;
   batchLimit?: number;
   cryptoSettings: CryptoSettings;
-  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 type CreateTransport = (opts: OIAnalyticsOptions) => unknown;
 
@@ -160,14 +159,10 @@ async function* makeSource(logs: Array<PinoLog>): AsyncIterable<PinoLog> {
 describe('OianalyticsTransport (createTransport)', () => {
   it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db', async () => {
     await createTransport(defaultOpts);
-    await createTransport({ ...defaultOpts, standardCertificateAuthorities: 'bundled-and-system' });
 
     assert.deepStrictEqual(
       certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [
-        [undefined, '/data/oibus.db'],
-        ['bundled-and-system', '/data/oibus.db']
-      ]
+      [['/data/oibus.db']]
     );
   });
 

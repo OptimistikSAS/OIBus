@@ -458,11 +458,9 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
 ### Validation standard {#standard-validation}
 
 La validation **Standard** vérifie le certificat du serveur, sa chaîne jusqu'à une autorité de certification de
-confiance, ses dates de validité et son nom d'hôte, comme un navigateur. Le
-[paramètre du moteur](../engine/engine-settings.mdx#standard-certificate-validation) **Autorités de confiance de la
-validation standard** choisit les autorités de certification auxquelles elle fait confiance : celles fournies avec
-Node.js (la liste de Mozilla, la même sur toutes les machines), ou celles-ci et celles du système d'exploitation (par défaut pour un nouvel OIBus). Les autorités de certification du
-système d'exploitation sont lues depuis :
+confiance, ses dates de validité et son nom d'hôte, comme un navigateur. Elle fait confiance aux autorités de
+certification fournies avec Node.js (la liste de Mozilla, la même sur toutes les machines) et à
+[celles du système d'exploitation](../engine/engine-settings.mdx#standard-certificate-validation), lues depuis :
 
 | Système d'exploitation | Où                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -470,8 +468,7 @@ système d'exploitation sont lues depuis :
 | macOS                  | Les certificats des trousseaux approuvés pour SSL (**Toujours approuver**)                                                                                                                                                                                                                                                                                                            |
 | Linux                  | Le fichier `/etc/ssl/cert.pem` et le répertoire `/etc/ssl/certs` (rempli par `update-ca-certificates` sur Debian et Ubuntu, lié à `/etc/pki/tls/certs` sur Red Hat), ou le fichier et le répertoire des variables d'environnement `SSL_CERT_FILE` et `SSL_CERT_DIR`                                                                                                                   |
 
-- **Quand** : elles sont lues une fois, au démarrage d'OIBus (le changement du paramètre s'applique sans redémarrage,
-  les connecteurs qui valident leur serveur se reconnectant). La page du moteur indique combien ont été chargées, combien
+- **Quand** : elles sont lues une fois, au démarrage d'OIBus. La page du moteur indique combien ont été chargées, combien
   d'entre elles ne sont pas fournies avec Node.js (les internes), et où elles ont été lues. Quand aucune ne peut être
   lue, OIBus le journalise et fait confiance aux autorités de certification de Node.js seulement.
 - **Révocation** : un certificat [révoqué](../engine/certificates.md#revoking-a-certificate) dans le magasin de

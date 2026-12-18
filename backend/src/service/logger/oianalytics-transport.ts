@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
-import type { CryptoSettings, StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
+import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import type { PinoLog } from '../../model/logs.model';
@@ -57,11 +57,6 @@ interface OIAnalyticsOptions {
   interval: number;
   batchLimit?: number;
   cryptoSettings: CryptoSettings;
-  /**
-   * The certification authorities the standard validation trusts in the thread of the log transports, which has its own list
-   * (see `applyStandardCertificateAuthorities`): the ones of Node.js when omitted
-   */
-  standardCertificateAuthorities?: StandardCertificateAuthorities;
 }
 
 /**
@@ -235,7 +230,7 @@ class OianalyticsTransport {
 }
 
 const createTransport = (opts: OIAnalyticsOptions) => {
-  applyLogCertificateAuthorities(opts.standardCertificateAuthorities, opts.configDatabasePath);
+  applyLogCertificateAuthorities(opts.configDatabasePath);
   const oianalyticsTransport = new OianalyticsTransport(opts);
   encryptionService.init(opts.cryptoSettings);
   return build(

@@ -2153,8 +2153,8 @@ const revokedAuthority: CertificateDTO = {
   usages: []
 };
 
-// bundled with Node.js and trusted by the operating system, of the operating system only (not trusted when the general
-// settings trust the ones of Node.js only), and revoked in OIBus
+// bundled with Node.js and trusted by the operating system, of the operating system only (not trusted when the ones of the
+// operating system could not be read), and revoked in OIBus
 const certificateAuthorities: Array<CertificateAuthorityDTO> = [
   {
     fingerprint: '01:01',

@@ -34,7 +34,6 @@ import type {
   FileCacheContent,
   OIBusConnectionTestResult,
   SecurityWarning,
-  StandardCertificateAuthorities,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
 import { usesTls } from '../../shared/model/domain/engine.model';
@@ -73,7 +72,6 @@ import ProxyServer, { testUpstreamProxyConnection, toUpstreamProxyTrust } from '
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import {
-  toEngineGeneralCommand,
   toEngineLoggerCommand,
   toEngineProxyCommand,
   toEngineSettingsCommand,
@@ -332,12 +330,10 @@ export default class OIBusService {
     this.engineRepository.update(engineCommand, updatedBy);
     const settings = this.getEngineSettings();
     applyTransformationSettings(settings.transformation);
-    const authoritiesChanged = await this.applyCertificateAuthoritiesIfChanged(oldEngineSettings.general, settings.general);
 
     if (
       JSON.stringify(oldEngineSettings.logger) !== JSON.stringify(settings.logger) ||
-      oldEngineSettings.general.name !== settings.general.name ||
-      authoritiesChanged
+      oldEngineSettings.general.name !== settings.general.name
     ) {
       await this.resetLogger(settings);
     }
@@ -352,37 +348,15 @@ export default class OIBusService {
 
   async updateEngineGeneral(command: EngineGeneralCommandDTO, updatedBy: string): Promise<void> {
     await this.validator.validate(engineGeneralSchema, command);
-    const oldEngineSettings = this.getEngineSettings();
-    this.engineRepository.updateGeneral(toEngineGeneralCommand(command, oldEngineSettings.general), updatedBy);
+    this.engineRepository.updateGeneral({ name: command.name, description: command.description }, updatedBy);
     const settings = this.getEngineSettings();
-    await this.applyCertificateAuthoritiesIfChanged(oldEngineSettings.general, settings.general);
-    // also when the certification authorities change: the log transports, in their own thread, set them as they start
     await this.resetLogger(settings);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
 
-  /**
-   * Applies the certification authorities the standard validation trusts when the settings change them (see
-   * `applyStandardCertificateAuthorities`): the connections opened from now on use them, and the connectors checking the
-   * identity of their server reconnect, the HTTP connections kept open being closed, so that the ones opened before do not
-   * keep a server the new ones refuse. The log transports set them as they restart.
-   * @returns whether they changed
-   */
-  private async applyCertificateAuthoritiesIfChanged(
-    before: EngineSettings['general'],
-    after: EngineSettings['general']
-  ): Promise<boolean> {
-    if (before.standardCertificateAuthorities === after.standardCertificateAuthorities) {
-      return false;
-    }
-    this.applyStandardCertificateAuthorities(after.standardCertificateAuthorities);
-    await this.engine.restartServerIdentityCheckers();
-    return true;
-  }
-
   /** Applies and logs the certification authorities the standard validation trusts, but the ones revoked in the store */
-  private applyStandardCertificateAuthorities(standardCertificateAuthorities: StandardCertificateAuthorities): CertificateAuthoritiesDTO {
-    const status = applyStandardCertificateAuthorities(standardCertificateAuthorities, this.certificateService.getRevocationList());
+  private applyStandardCertificateAuthorities(): CertificateAuthoritiesDTO {
+    const status = applyStandardCertificateAuthorities(this.certificateService.getRevocationList());
     logCertificateAuthorities(status, this.logger);
     return status;
   }
@@ -396,16 +370,13 @@ export default class OIBusService {
     if (certificate.format !== 'x509' || !certificationAuthorityKeyFingerprint(certificate.certificate)) {
       return false;
     }
-    this.applyStandardCertificateAuthorities(this.getEngineSettings().general.standardCertificateAuthorities);
+    this.applyStandardCertificateAuthorities();
     return true;
   }
 
-  /** The certification authorities the standard validation trusts, as applied at the start or at the last change */
+  /** The certification authorities the standard validation trusts, as applied at the start or at the last revocation */
   getCertificateAuthorities(): CertificateAuthoritiesDTO {
-    return (
-      getAppliedCertificateAuthorities() ??
-      this.applyStandardCertificateAuthorities(this.getEngineSettings().general.standardCertificateAuthorities)
-    );
+    return getAppliedCertificateAuthorities() ?? this.applyStandardCertificateAuthorities();
   }
 
   /**
@@ -1256,8 +1227,7 @@ export const toEngineSettingsDTO = (engineSettings: EngineSettings, getUserInfo:
     metricsRetentionDuration: engineSettings.metricsRetentionDuration,
     general: {
       name: engineSettings.general.name,
-      description: engineSettings.general.description,
-      standardCertificateAuthorities: engineSettings.general.standardCertificateAuthorities
+      description: engineSettings.general.description
     },
     webServer: {
       port: engineSettings.webServer.port,

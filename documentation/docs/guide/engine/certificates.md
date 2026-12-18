@@ -122,9 +122,9 @@ The certificate a server presents can also be trusted when testing the connectio
 [Server Identity](../advanced/oibus-security.md#server-identity).
 
 An internal certification authority the operating system already trusts (deployed by Group Policy on Windows, in a
-macOS keychain, or in `/etc/ssl/certs` on Linux) does not need to be imported: with the
-[engine setting](./engine-settings.mdx#standard-certificate-validation) **Standard validation trusts** set to the
-certification authorities of Node.js and of the operating system, the connectors keep the **Standard** validation. Import
+macOS keychain, or in `/etc/ssl/certs` on Linux) does not need to be imported: the
+[standard validation](./engine-settings.mdx#standard-certificate-validation) trusts it, and the connectors keep the
+**Standard** validation. Import
 it to trust it on this OIBus only, whatever the machine, or to validate a connector against it alone.
 
 ### Adding an SSH Host Key {#adding-an-ssh-host-key}
@@ -181,12 +181,11 @@ selects it is restarted to use it, and a server presenting it is no longer refus
 ## Certification Authorities of Node.js and of the Operating System {#certification-authorities}
 
 The [standard validation](../advanced/oibus-security.md#standard-validation) trusts the certification authorities bundled
-with Node.js, and the ones of the operating system when the
-[general settings of the engine](./engine-settings.mdx#standard-certificate-validation) say so. They are not entries of
+with Node.js, and the [ones of the operating system](./engine-settings.mdx#standard-certificate-validation). They are not entries of
 the store: the **Certification authorities of Node.js and of the operating system** list of the store page shows them,
 collapsed at first. An authority of both is listed once. Each one shows its subject, source (**Node.js**, **OS** or
-both), expiry, SHA-256 fingerprint, status (**Trusted**, **Not trusted** when the general settings trust the ones of
-Node.js only, or **Revoked**) and the servers OIBus reached through it since it started (the connectors, the
+both), expiry, SHA-256 fingerprint, status (**Trusted**, **Not trusted** when the ones of the operating system could
+not be read, or **Revoked**) and the servers OIBus reached through it since it started (the connectors, the
 registration with OIAnalytics, a proxy...).
 
 OIBus never changes these lists, nor the operating system. The only actions are:
@@ -198,7 +197,7 @@ OIBus never changes these lists, nor the operating system. The only actions are:
   checking the certificate of their server reconnect. A certification authority through which the registration reached
   OIAnalytics at its last connection, even before a restart, cannot be revoked: OIBus would be cut from OIAnalytics,
   which could then not reinstate it.
-- **Reinstate**: a revoked one is trusted again as the general settings say.
+- **Reinstate**: a revoked one is trusted again.
 
 A revocation is kept in the store as a revoked entry, which the store list does not show and which is exported with the
 [configuration](./config-export-import.mdx): an OIBus importing it refuses the same certification authority. A revoked

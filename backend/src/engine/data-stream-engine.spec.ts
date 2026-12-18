@@ -954,7 +954,7 @@ describe('DataStreamEngine', () => {
       );
     });
 
-    it('should reconnect what checks the identity of its server when the certification authorities change', async () => {
+    it('should reconnect what checks the identity of its server when a certification authority is revoked', async () => {
       const reloadSouth = mock.method(engine, 'reloadSouth', async () => {
         throw new Error('restart failed');
       });
@@ -975,7 +975,7 @@ describe('DataStreamEngine', () => {
       httpRequestUtils.clearProxyAgentCache.mock.resetCalls();
       httpRequestUtils.resetDefaultAgents.mock.resetCalls();
 
-      await engine.restartServerIdentityCheckers();
+      await engine.restartCertificateUsers([], true, true);
 
       assert.strictEqual(httpRequestUtils.clearProxyAgentCache.mock.callCount(), 1);
       assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 1);
@@ -988,7 +988,7 @@ describe('DataStreamEngine', () => {
         reloadNorth.mock.calls.map(call => call.arguments[0]?.id),
         [testData.north.list[0].id, testData.north.list[1].id]
       );
-      assert.ok(loggedError('after the change of the certification authorities of the standard validation: restart failed'));
+      assert.ok(loggedError('after the revocation of a certificate: restart failed'));
     });
   });
 

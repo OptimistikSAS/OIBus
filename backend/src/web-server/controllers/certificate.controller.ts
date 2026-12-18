@@ -73,7 +73,7 @@ export class CertificateController extends Controller {
   @Security(SECURITY_SCHEME, ['read:config'])
   listAuthorities(@Request() request: CustomExpressRequest): Array<CertificateAuthorityDTO> {
     const certificateService: CertificateService = request.services.certificateService;
-    return certificateService.listAuthorities(request.services.oIBusService.getEngineSettings().general.standardCertificateAuthorities);
+    return certificateService.listAuthorities();
   }
 
   /**

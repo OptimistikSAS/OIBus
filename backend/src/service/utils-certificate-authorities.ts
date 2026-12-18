@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
 
 import type { Instant } from '../../shared/model/common/types';
 import type { CertificateAuthoritySource } from '../../shared/model/domain/certificate.model';
-import type { StandardCertificateAuthorities, SystemCertificateStore } from '../../shared/model/domain/engine.model';
+import type { SystemCertificateStore } from '../../shared/model/domain/engine.model';
 import type { CertificateAuthoritiesDTO } from '../../shared/model/internal/engine.model';
 
 import type { ILogger } from '../model/logger.model';
@@ -57,8 +57,8 @@ const isRevoked = (pem: string, revocationList: RevocationList): boolean => {
 let applied: CertificateAuthoritiesDTO | null = null;
 
 /**
- * Sets the certification authorities the standard validation trusts in this thread: the ones bundled with Node.js and the
- * ones of `NODE_EXTRA_CA_CERTS`, with the ones of the operating system or not. Every TLS client of this thread which does
+ * Sets the certification authorities the standard validation trusts in this thread: the ones bundled with Node.js, the ones
+ * of `NODE_EXTRA_CA_CERTS` and the ones of the operating system, but the ones revoked in the store. Every TLS client of this thread which does
  * not give its own certification authorities (`ca`) uses them for the connections it opens from now on: the connectors with
  * the standard validation, the registration with OIAnalytics, the log exports... A connector trusting a certificate of the
  * store gives it as its only certification authority, so none of these. Each worker thread has its own list: the log
@@ -68,10 +68,7 @@ let applied: CertificateAuthoritiesDTO | null = null;
  * store cannot be read or its certificates cannot be used, the standard validation trusts the certification authorities of
  * Node.js only, and the error tells why.
  */
-export const applyStandardCertificateAuthorities = (
-  authorities: StandardCertificateAuthorities,
-  revocationList: RevocationList | null = null
-): CertificateAuthoritiesDTO => {
+export const applyStandardCertificateAuthorities = (revocationList: RevocationList | null = null): CertificateAuthoritiesDTO => {
   const bundled = tls.getCACertificates('bundled');
   const extra = tls.getCACertificates('extra');
   // the ones revoked in the store are left out: every client of this thread refuses them, even the ones which do not check
@@ -89,7 +86,6 @@ export const applyStandardCertificateAuthorities = (
       : certificates;
   const systemStore = getSystemCertificateStore();
   const status: CertificateAuthoritiesDTO = {
-    standardCertificateAuthorities: authorities,
     bundled: bundled.length,
     extra: extra.length,
     system: 0,
@@ -99,25 +95,21 @@ export const applyStandardCertificateAuthorities = (
     revoked: 0,
     error: null
   };
-  if (authorities === 'bundled-and-system') {
-    try {
-      const system = tls.getCACertificates('system');
-      tls.setDefaultCACertificates(notRevoked([...bundled, ...extra, ...system]));
-      const systemFingerprints = toFingerprints(system);
-      const bundledFingerprints = toFingerprints(bundled);
-      applied = {
-        ...status,
-        revoked: revokedFingerprints.size,
-        system: systemFingerprints.size,
-        systemNotBundled: [...systemFingerprints].filter(fingerprint => !bundledFingerprints.has(fingerprint)).length
-      };
-      return applied;
-    } catch (error: unknown) {
-      status.error = (error as Error).message;
-    }
+  try {
+    const system = tls.getCACertificates('system');
+    tls.setDefaultCACertificates(notRevoked([...bundled, ...extra, ...system]));
+    const systemFingerprints = toFingerprints(system);
+    const bundledFingerprints = toFingerprints(bundled);
+    applied = {
+      ...status,
+      revoked: revokedFingerprints.size,
+      system: systemFingerprints.size,
+      systemNotBundled: [...systemFingerprints].filter(fingerprint => !bundledFingerprints.has(fingerprint)).length
+    };
+    return applied;
+  } catch (error: unknown) {
+    status.error = (error as Error).message;
   }
-  // the certification authorities of the operating system are left out, even when NODE_USE_SYSTEM_CA or --use-system-ca
-  // added them: the setting decides
   revokedFingerprints.clear();
   tls.setDefaultCACertificates(notRevoked([...bundled, ...extra]));
   applied = { ...status, revoked: revokedFingerprints.size };
@@ -147,7 +139,7 @@ const toDistinguishedName = (name: string): string =>
 
 /**
  * The certification authorities bundled with Node.js and the ones of the operating system, each one once (by fingerprint)
- * with where it comes from, whatever the setting and the revocations, sorted by subject. The ones of the operating system are
+ * with where it comes from, whatever the revocations, sorted by subject. The ones of the operating system are
  * left out when they cannot be read (`applyStandardCertificateAuthorities` tells why).
  */
 export const listCertificateAuthorities = (): Array<CertificateAuthorityEntry> => {
@@ -208,9 +200,6 @@ export const describeCertificateAuthorities = (
       level: 'error',
       message: `The certification authorities of the operating system could not be read (${status.error}): the standard certificate validation trusts ${bundled} only${revoked}`
     };
-  }
-  if (status.standardCertificateAuthorities === 'bundled') {
-    return { level: 'info', message: `The standard certificate validation trusts ${bundled}${revoked}` };
   }
   const locations = status.systemLocations.length ? ` (${status.systemLocations.join(', ')})` : '';
   const store = `${SYSTEM_STORE_NAMES[status.systemStore]}${locations}`;

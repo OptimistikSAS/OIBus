@@ -161,7 +161,6 @@ export async function bootstrap(): Promise<void> {
   // Before any TLS connection of this thread: the registration, the connectors... without the ones revoked in the store
   logCertificateAuthorities(
     applyStandardCertificateAuthorities(
-      oibusSettings.general.standardCertificateAuthorities,
       toRevocationList(repositoryService.certificateRepository.list().filter(certificate => certificate.status === 'revoked'))
     ),
     loggerService.createChildLogger('internal')

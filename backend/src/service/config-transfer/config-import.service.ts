@@ -771,16 +771,6 @@ export default class ConfigImportService {
       );
     }
     imported.webServer.strictTransportSecurity = local.webServer.strictTransportSecurity;
-    // The certification authorities of the operating system are the ones of the machine: only the users of this OIBus decide to
-    // trust them
-    const importedAuthorities = imported.general.standardCertificateAuthorities;
-    if (importedAuthorities && importedAuthorities !== local.general.standardCertificateAuthorities) {
-      warnings.push(
-        'The certification authorities the standard certificate validation trusts were not imported (the ones of the operating ' +
-          'system depend on the machine): change them in the engine general settings if needed.'
-      );
-    }
-    imported.general = { ...imported.general, standardCertificateAuthorities: local.general.standardCertificateAuthorities };
 
     const engineCommand = toEngineSettingsCommand(
       {

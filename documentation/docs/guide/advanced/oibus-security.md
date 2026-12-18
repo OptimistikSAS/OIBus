@@ -439,9 +439,9 @@ data.
 ### Standard Validation {#standard-validation}
 
 The **Standard** validation checks the certificate of the server, its chain up to a trusted certification authority, its
-validity dates and its host name, like a browser. The [engine setting](../engine/engine-settings.mdx#standard-certificate-validation)
-**Standard validation trusts** chooses the certification authorities it trusts: the ones bundled with Node.js (the list
-of Mozilla, the same on every machine), or these and the ones of the operating system (default of a new OIBus). The certification authorities of the operating system are read from:
+validity dates and its host name, like a browser. It trusts the certification authorities bundled with Node.js (the list
+of Mozilla, the same on every machine) and the
+[ones of the operating system](../engine/engine-settings.mdx#standard-certificate-validation), read from:
 
 | Operating system | Where                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -449,8 +449,7 @@ of Mozilla, the same on every machine), or these and the ones of the operating s
 | macOS            | The certificates of the keychains trusted for SSL (**Always Trust**)                                                                                                                                                                                                                                                                      |
 | Linux            | The file `/etc/ssl/cert.pem` and the directory `/etc/ssl/certs` (filled by `update-ca-certificates` on Debian and Ubuntu, linked to `/etc/pki/tls/certs` on Red Hat), or the file and the directory of the `SSL_CERT_FILE` and `SSL_CERT_DIR` environment variables                                                                       |
 
-- **When**: they are read once, when OIBus starts (the change of the setting applies without restart, the connectors
-  validating their server reconnecting). The engine page shows how many were loaded, how many of them Node.js does not
+- **When**: they are read once, when OIBus starts. The engine page shows how many were loaded, how many of them Node.js does not
   bundle (the internal ones), and where they were read. When none can be read, OIBus logs it and trusts the
   certification authorities of Node.js only.
 - **Revocation**: a certificate [revoked](../engine/certificates.md#revoking-a-certificate) in the certificate store of

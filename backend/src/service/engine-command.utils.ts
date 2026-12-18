@@ -1,5 +1,4 @@
 import type {
-  EngineGeneralCommandDTO,
   EngineLoggerCommandDTO,
   EngineProxyCommandDTO,
   EngineSettingsCommandDTO,
@@ -10,7 +9,6 @@ import type { AllowedAddress, AllowedDestination } from '../../shared/model/doma
 import type { ServerCertificateValidation } from '../../shared/model/domain/server-identity.model';
 
 import type {
-  EngineGeneralCommand,
   EngineLoggerCommand,
   EngineProxyCommand,
   EngineSettingsCommand,
@@ -41,16 +39,6 @@ export const toAllowedDestinations = (allowedDestinations: Array<AllowedDestinat
     port: port ?? null,
     description: description?.trim() ?? ''
   }));
-
-/**
- * The standard certificate authorities are optional in the API command (callers predating them, like OIAnalytics, don't send
- * them): the current ones are then kept.
- */
-export const toEngineGeneralCommand = (command: EngineGeneralCommandDTO, current: EngineGeneralCommand): EngineGeneralCommand => ({
-  name: command.name,
-  description: command.description,
-  standardCertificateAuthorities: command.standardCertificateAuthorities ?? current.standardCertificateAuthorities
-});
 
 /**
  * The HTTPS, Strict-Transport-Security, allowed addresses and content endpoint settings, and the size limits of the content
@@ -184,12 +172,7 @@ const toCertificateValidation = (
 export const toEngineSettingsCommand = (
   command: EngineSettingsCommandDTO,
   secrets: EngineSecrets,
-  current: {
-    general: EngineGeneralCommand;
-    webServer: EngineWebServerCommand;
-    proxyServer: EngineProxyCommand;
-    logger: Pick<EngineLoggerCommand, 'loki' | 'syslog'>;
-  }
+  current: { webServer: EngineWebServerCommand; proxyServer: EngineProxyCommand; logger: Pick<EngineLoggerCommand, 'loki' | 'syslog'> }
 ): EngineSettingsCommand => {
   const {
     auditRetentionDuration: _audit,
@@ -199,7 +182,7 @@ export const toEngineSettingsCommand = (
   return {
     auditRetentionDuration: command.auditRetentionDuration,
     metricsRetentionDuration: command.metricsRetentionDuration,
-    general: toEngineGeneralCommand(command.general, current.general),
+    general: { name: command.general.name, description: command.general.description },
     webServer: toEngineWebServerCommand(command.webServer, current.webServer),
     transformation: toEngineTransformationCommand(command.transformation),
     proxyServer: toEngineProxyCommand(command.proxyServer, secrets, current.proxyServer),

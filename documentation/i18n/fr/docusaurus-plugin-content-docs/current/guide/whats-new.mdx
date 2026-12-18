@@ -173,9 +173,8 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   confiance aux autorités de certification du système d'exploitation (magasin de certificats Windows, trousseaux macOS,
   `/etc/ssl/certs` sous Linux), en plus de celles de Node.js : les serveurs dont le certificat a été émis par une
   autorité de certification interne déployée sur la machine sont validés sans l'importer dans le magasin de
-  certificats. Un nouvel OIBus leur fait confiance ; un OIBus mis à jour continue de ne faire confiance qu'aux autorités
-  de certification de Node.js tant que **Autorités de confiance de la validation standard** n'est pas changé dans les
-  paramètres généraux du moteur.
+  certificats. Un OIBus mis à jour leur fait aussi confiance : révoquez-en une dans le magasin de certificats pour ne
+  plus lui faire confiance.
 - Le [magasin de certificats](./engine/certificates.md#certification-authorities) liste les autorités de certification
   de Node.js et du système d'exploitation, avec les serveurs atteints par chacune : l'une d'elles peut être révoquée dans
   OIBus, sans modifier Node.js ni le système d'exploitation, pour que tous les serveurs qu'elle a certifiés soient

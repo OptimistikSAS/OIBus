@@ -43,7 +43,7 @@ const engineSettings: EngineSettingsDTO = {
   launcherVersion: '3.4.9',
   auditRetentionDuration: null,
   metricsRetentionDuration: null,
-  general: { ...engineCommand.general, standardCertificateAuthorities: 'bundled' },
+  general: engineCommand.general,
   webServer: {
     ...engineCommand.webServer,
     https: buildEngineSettings().webServer.https,
@@ -377,7 +377,6 @@ describe('EngineService', () => {
       call: s => s.getCertificateAuthorities(),
       url: '/internal/api/engine/certificate-authorities',
       response: {
-        standardCertificateAuthorities: 'bundled-and-system',
         bundled: 118,
         extra: 0,
         system: 12,
