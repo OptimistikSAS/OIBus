@@ -129,8 +129,7 @@ Le certificat que présente un serveur peut aussi être approuvé en testant la 
 
 Une autorité de certification interne à laquelle le système d'exploitation fait déjà confiance (déployée par stratégie
 de groupe sous Windows, dans un trousseau macOS, ou dans `/etc/ssl/certs` sous Linux) n'a pas besoin d'être importée :
-avec le [paramètre du moteur](./engine-settings.mdx#standard-certificate-validation) **Autorités de confiance de la
-validation standard** réglé sur les autorités de certification de Node.js et du système d'exploitation, les connecteurs
+la [validation standard](./engine-settings.mdx#standard-certificate-validation) lui fait confiance, et les connecteurs
 gardent la validation **Standard**. Importez-la pour lui faire confiance sur cet OIBus seulement, quelle que soit la
 machine, ou pour valider un connecteur avec elle seule.
 
@@ -191,12 +190,11 @@ sélectionne encore est redémarré pour l'utiliser, et un serveur qui le prése
 ## Autorités de certification de Node.js et du système d'exploitation {#certification-authorities}
 
 La [validation standard](../advanced/oibus-security.md#standard-validation) fait confiance aux autorités de certification
-fournies avec Node.js, et à celles du système d'exploitation si les
-[paramètres généraux du moteur](./engine-settings.mdx#standard-certificate-validation) l'indiquent. Ce ne sont pas des
+fournies avec Node.js, et à [celles du système d'exploitation](./engine-settings.mdx#standard-certificate-validation). Ce ne sont pas des
 entrées du magasin : la liste **Autorités de certification de Node.js et du système d'exploitation** de la page du
 magasin les affiche, repliée au départ. Une autorité des deux est listée une seule fois. Chacune affiche son sujet, sa
 source (**Node.js**, **Système** ou les deux), son expiration, son empreinte SHA-256, son statut (**De confiance**, **Pas
-de confiance** si les paramètres généraux ne font confiance qu'à celles de Node.js, ou **Révoquée**) et les serveurs
+de confiance** si celles du système d'exploitation n'ont pas pu être lues, ou **Révoquée**) et les serveurs
 qu'OIBus a atteints par elle depuis son démarrage (les connecteurs, l'enregistrement auprès d'OIAnalytics, un proxy...).
 
 OIBus ne modifie jamais ces listes, ni le système d'exploitation. Les seules actions sont :
@@ -208,7 +206,7 @@ OIBus ne modifie jamais ces listes, ni le système d'exploitation. Les seules ac
   connecteurs qui vérifient le certificat de leur serveur se reconnectent. Une autorité de certification par laquelle
   l'enregistrement a atteint OIAnalytics à sa dernière connexion, même avant un redémarrage, ne peut pas être révoquée : OIBus serait coupé
   d'OIAnalytics, qui ne pourrait alors plus la rétablir.
-- **Rétablir** : une autorité révoquée est de nouveau de confiance comme l'indiquent les paramètres généraux.
+- **Rétablir** : une autorité révoquée est de nouveau de confiance.
 
 Une révocation est conservée dans le magasin comme une entrée révoquée, que la liste du magasin n'affiche pas et qui est
 exportée avec la [configuration](./config-export-import.mdx) : un OIBus qui l'importe refuse la même autorité de

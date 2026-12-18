@@ -5,7 +5,6 @@ import type {
   AuthTokenDuration,
   ContentEndpointSettings,
   EngineTransformationSettings,
-  StandardCertificateAuthorities,
   SyslogProtocol,
   WebServerHttpsSettings
 } from '../../shared/model/domain/engine.model';
@@ -24,8 +23,6 @@ export interface EngineSettings extends BaseEntity {
   general: {
     name: string;
     description: string | null;
-    /** The certification authorities the standard validation of the certificate of a server trusts */
-    standardCertificateAuthorities: StandardCertificateAuthorities;
   };
   webServer: {
     port: number;

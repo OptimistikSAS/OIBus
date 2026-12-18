@@ -15,24 +15,19 @@ in the general settings of the engine page, and sent to OIAnalytics with the con
 
 ## Standard Certificate Validation {#standard-certificate-validation}
 
-**Standard validation trusts** chooses the certification authorities the **Standard** validation of the certificate of a
-server trusts (the TLS connectors, the registration with OIAnalytics, the export of the logs to Loki or syslog, an
-`https://` proxy):
+The **Standard** validation of the certificate of a server (the TLS connectors, the registration with OIAnalytics, the
+export of the logs to Loki or syslog, an `https://` proxy) trusts the public certification authorities bundled with OIBus
+(the list of Mozilla, the same on every machine), and the ones the operating system of the machine trusts, such as an
+internal certification authority deployed by the IT department. Servers whose certificate an internal certification
+authority issued are validated without importing it in the [certificate store](./certificates.md#importing-a-trusted-certificate).
 
-- **Certification authorities of Node.js**: the public certification authorities bundled with OIBus (the list of
-  Mozilla), the same on every machine.
-- **Certification authorities of Node.js and of the operating system** (default of a new OIBus): these, and the ones the
-  operating system of the machine trusts, such as an internal certification authority deployed by the IT department.
-  Servers whose certificate an internal certification authority issued are then validated without importing it in the
-  [certificate store](./certificates.md#importing-a-trusted-certificate).
-
-The change applies without restart: the connectors validating the certificate of their server reconnect. The certification authorities of
-the operating system are read once, when OIBus starts: restart OIBus after adding one to the operating system. The
-general settings of the engine page show how many were loaded, where they were read and how many are
-[revoked](./certificates.md#certification-authorities) in the certificate store, which OIBus also logs at startup. The setting is not imported with a [configuration](./config-export-import.mdx): it depends on the machine.
+The certification authorities of the operating system are read once, when OIBus starts: restart OIBus after adding one
+to the operating system. **Standard validation trusts**, in the general settings of the engine page, shows how many were
+loaded, where they were read and how many are [revoked](./certificates.md#certification-authorities) in the certificate
+store, which OIBus also logs at startup. To stop trusting one of them, revoke it in the certificate store.
 
 [Server Identity](../advanced/oibus-security.md#standard-validation) tells where each operating system keeps them, and
-what the setting does not change.
+what OIBus does not change.
 
 ## Web Server {#web-server}
 

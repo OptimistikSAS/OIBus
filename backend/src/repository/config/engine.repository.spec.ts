@@ -100,7 +100,7 @@ describe('EngineRepository with populated database', () => {
         launcherVersion: testData.engine.settings.launcherVersion,
         auditRetentionDuration: null,
         metricsRetentionDuration: null,
-        general: { name: 'updated engine', description: 'updated description', standardCertificateAuthorities: 'bundled' },
+        general: { name: 'updated engine', description: 'updated description' },
         webServer: {
           port: command.webServer.port,
           authTokenDuration: command.webServer.authTokenDuration,
@@ -141,8 +141,8 @@ describe('EngineRepository with populated database', () => {
         'engine_general',
         after!.id,
         'UPDATE',
-        { ...before!.general },
-        { name: 'updated engine', description: 'updated description', standardCertificateAuthorities: 'bundled' },
+        { name: before!.general.name, description: before!.general.description },
+        { name: 'updated engine', description: 'updated description' },
         testData.users.list[0].id
       ]);
       // Passwords are never recorded, but their change is (they are cleared by this command)
@@ -193,16 +193,9 @@ describe('EngineRepository with populated database', () => {
 
     it('should update general settings only', () => {
       const before = repository.get();
-      repository.updateGeneral(
-        { name: 'my new name', description: null, standardCertificateAuthorities: 'bundled-and-system' },
-        testData.users.list[0].id
-      );
+      repository.updateGeneral({ name: 'my new name', description: null }, testData.users.list[0].id);
       const after = repository.get();
-      assert.deepStrictEqual(after!.general, {
-        name: 'my new name',
-        description: null,
-        standardCertificateAuthorities: 'bundled-and-system'
-      });
+      assert.deepStrictEqual(after!.general, { name: 'my new name', description: null });
 
       assert.deepStrictEqual(recorded(), [
         [

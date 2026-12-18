@@ -14,21 +14,16 @@ OIBus 实例的可选自由文本描述，例如其所在位置或所采集的�
 
 ## 标准证书验证 {#standard-certificate-validation}
 
-**标准验证信任**选择服务器证书的**标准**验证所信任的证书颁发机构（TLS 连接器、在 OIAnalytics 的注册、将日志导出到 Loki 或
-syslog、`https://` 代理）：
+服务器证书的**标准**验证（TLS 连接器、在 OIAnalytics 的注册、将日志导出到 Loki 或 syslog、`https://` 代理）信任 OIBus
+自带的公共证书颁发机构（Mozilla 的列表，在每台机器上都相同），以及本机操作系统信任的证书颁发机构，例如 IT 部门部署的内部
+证书颁发机构。由内部证书颁发机构签发证书的服务器无需将其导入[证书存储](./certificates.md#importing-a-trusted-certificate)
+即可通过验证。
 
-- **Node.js 的证书颁发机构**：OIBus 自带的公共证书颁发机构（Mozilla 的列表），在每台机器上都相同。
-- **Node.js 和操作系统的证书颁发机构**（新 OIBus 的默认值）：上述证书颁发机构，以及本机操作系统信任的证书颁发机构，
-  例如 IT 部门部署的内部证书颁发机构。此时，由内部证书颁发机构签发证书的服务器无需将其导入
-  [证书存储](./certificates.md#importing-a-trusted-certificate)即可通过验证。
+操作系统的证书颁发机构在 OIBus 启动时读取一次：向操作系统添加证书颁发机构后请重启 OIBus。引擎页面常规设置中的**标准验证信任**
+会显示加载了多少个证书颁发机构、从何处读取，以及证书存储中[已吊销](./certificates.md#certification-authorities)多少个，
+OIBus 也会在启动时记录这些信息。如需不再信任其中之一，请在证书存储中吊销它。
 
-更改无需重启即可生效：验证其服务器证书的连接器会重新连接。
-操作系统的证书颁发机构在 OIBus 启动时读取一次：向操作系统添加证书颁发机构后请重启 OIBus。引擎页面的常规设置会显示加载了
-多少个证书颁发机构、从何处读取，以及证书存储中[已吊销](./certificates.md#certification-authorities)多少个，OIBus 也会在
-启动时记录这些信息。导入[配置](./config-export-import.mdx)时不会导入此设置：
-它取决于机器。
-
-[服务器身份](../advanced/oibus-security.md#standard-validation)说明了每个操作系统将它们保存在何处，以及此设置不会改变的内容。
+[服务器身份](../advanced/oibus-security.md#standard-validation)说明了每个操作系统将它们保存在何处，以及 OIBus 不会改变的内容。
 
 ## Web 服务器 {#web-server}
 

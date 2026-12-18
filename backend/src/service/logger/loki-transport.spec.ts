@@ -101,16 +101,12 @@ afterEach(() => {
 describe('Loki transport', () => {
   it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db, not passed to pino-loki', () => {
     createTransport(options());
-    createTransport(options({ standardCertificateAuthorities: 'bundled-and-system' }));
 
     assert.deepStrictEqual(
       certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
-      [
-        [undefined, '/data/oibus.db'],
-        ['bundled-and-system', '/data/oibus.db']
-      ]
+      [['/data/oibus.db']]
     );
-    assert.ok(!('standardCertificateAuthorities' in (mockPinoLoki.mock.calls[1].arguments[0] as object)));
+    assert.ok(!('configDatabasePath' in (mockPinoLoki.mock.calls[0].arguments[0] as object)));
   });
 
   it('should export the logs to an http Loki server with pino-loki as it is', () => {

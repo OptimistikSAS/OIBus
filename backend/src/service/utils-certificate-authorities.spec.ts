@@ -39,7 +39,6 @@ const revoking = (...revoked: Array<string>): RevocationSource => ({
 });
 
 const STATUS: CertificateAuthoritiesDTO = {
-  standardCertificateAuthorities: 'bundled-and-system',
   bundled: 118,
   extra: 0,
   system: 12,
@@ -84,16 +83,15 @@ describe('utils-certificate-authorities', () => {
     assert.deepStrictEqual(getSystemCertificateLocations('windows', { SSL_CERT_FILE: '/ca.pem' }), []);
   });
 
-  it('should trust the certification authorities of Node.js only', () => {
+  it('should trust the certification authorities of Node.js and of the operating system', () => {
     system = [tls.getCACertificates('bundled')[0]];
 
-    const status = applyStandardCertificateAuthorities('bundled');
+    const status = applyStandardCertificateAuthorities();
 
     assert.deepStrictEqual(status, {
-      standardCertificateAuthorities: 'bundled',
       bundled: tls.getCACertificates('bundled').length,
       extra: tls.getCACertificates('extra').length,
-      system: 0,
+      system: 1,
       systemNotBundled: 0,
       systemStore: getSystemCertificateStore(),
       systemLocations: getSystemCertificateLocations(getSystemCertificateStore()),
@@ -108,12 +106,12 @@ describe('utils-certificate-authorities', () => {
   });
 
   it('should count the distinct certification authorities of the operating system, and the ones not bundled', async () => {
-    const internal = await createTestCertificate('Internal CA', { ca: true });
+    const internal = await createTestCertificate('Deployed CA', { ca: true });
     const bundled = tls.getCACertificates('bundled')[0];
     // Node.js leaves out what is not a certificate
     system = [internal.certificate, internal.certificate, bundled, 'not a certificate'];
 
-    const status = applyStandardCertificateAuthorities('bundled-and-system');
+    const status = applyStandardCertificateAuthorities();
     assert.strictEqual(status.error, null);
     assert.strictEqual(status.system, 2);
     assert.strictEqual(status.systemNotBundled, 1);
@@ -128,9 +126,8 @@ describe('utils-certificate-authorities', () => {
       return realGetCACertificates(type);
     });
 
-    const status = applyStandardCertificateAuthorities('bundled-and-system');
+    const status = applyStandardCertificateAuthorities();
 
-    assert.strictEqual(status.standardCertificateAuthorities, 'bundled-and-system');
     assert.strictEqual(status.error, 'store not readable');
     assert.strictEqual(status.system, 0);
     assert.strictEqual(
@@ -140,7 +137,7 @@ describe('utils-certificate-authorities', () => {
   });
 
   it('should list the certification authorities of Node.js and of the operating system once, with their sources', async () => {
-    const internal = await createTestCertificate('Internal CA', { ca: true });
+    const internal = await createTestCertificate('Deployed CA', { ca: true });
     const bundled = tls.getCACertificates('bundled')[0];
     system = [internal.certificate, bundled, 'not a certificate'];
 
@@ -158,8 +155,8 @@ describe('utils-certificate-authorities', () => {
         certificate: x509.toString(),
         fingerprint: x509.fingerprint256,
         keyFingerprint: toCertificateKeyFingerprint(x509),
-        subject: 'CN=Internal CA',
-        issuer: 'CN=Internal CA',
+        subject: 'CN=Deployed CA',
+        issuer: 'CN=Deployed CA',
         expiry: x509.validToDate.toISOString(),
         sources: ['system']
       }
@@ -176,13 +173,13 @@ describe('utils-certificate-authorities', () => {
   });
 
   it('should leave out the certification authorities revoked in the store, by fingerprint or by key, and count them', async () => {
-    const internal = await createTestCertificate('Internal CA', { ca: true });
+    const internal = await createTestCertificate('Deployed CA', { ca: true });
     // the same certification authority, re-issued with its key
-    const reissued = await createTestCertificate('Internal CA', { ca: true, keys: internal.keys });
+    const reissued = await createTestCertificate('Deployed CA', { ca: true, keys: internal.keys });
     const bundled = tls.getCACertificates('bundled')[0];
     system = [reissued.certificate];
 
-    const status = applyStandardCertificateAuthorities('bundled-and-system', revocationListOf(internal.certificate, bundled));
+    const status = applyStandardCertificateAuthorities(revocationListOf(internal.certificate, bundled));
 
     assert.strictEqual(status.revoked, 2);
     const trusted = realGetCACertificates('default').map(fingerprintOf);
@@ -190,8 +187,8 @@ describe('utils-certificate-authorities', () => {
     assert.ok(!trusted.includes(fingerprintOf(bundled)));
     assert.strictEqual(trusted.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
 
-    assert.strictEqual(applyStandardCertificateAuthorities('bundled', revocationListOf(bundled)).revoked, 1);
-    assert.strictEqual(applyStandardCertificateAuthorities('bundled', revocationListOf()).revoked, 0);
+    assert.strictEqual(applyStandardCertificateAuthorities(revocationListOf(bundled)).revoked, 1);
+    assert.strictEqual(applyStandardCertificateAuthorities(revocationListOf()).revoked, 0);
   });
 
   it('should give the host name of a URL', () => {
@@ -221,16 +218,11 @@ describe('utils-certificate-authorities', () => {
           'the standard certificate validation trusts the 118 certification authorities bundled with Node.js only'
       }
     );
-    assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, standardCertificateAuthorities: 'bundled', system: 0, extra: 1 }), {
+    assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, extra: 1, revoked: 2 }), {
       level: 'info',
       message:
-        'The standard certificate validation trusts the 118 certification authorities bundled with Node.js and 1 of NODE_EXTRA_CA_CERTS'
-    });
-    assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, standardCertificateAuthorities: 'bundled', revoked: 2 }), {
-      level: 'info',
-      message:
-        'The standard certificate validation trusts the 118 certification authorities bundled with Node.js (but 2 revoked in the ' +
-        'certificate store)'
+        'The standard certificate validation trusts the 118 certification authorities bundled with Node.js and 1 of NODE_EXTRA_CA_CERTS, ' +
+        'and the 12 of the macOS keychains, 2 of them not bundled with Node.js (but 2 revoked in the certificate store)'
     });
     assert.deepStrictEqual(describeCertificateAuthorities({ ...STATUS, systemStore: 'windows', error: 'failed', system: 0 }), {
       level: 'error',
@@ -312,30 +304,31 @@ describe('utils-certificate-authorities', () => {
     };
     const NOT_VERIFIED = /unable to verify the first certificate/;
 
-    it('should refuse it with the certification authorities of Node.js only', async () => {
-      applyStandardCertificateAuthorities('bundled');
+    it('should refuse it when the operating system does not trust its certification authority', async () => {
+      system = [];
+      applyStandardCertificateAuthorities();
 
       assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
       assert.strictEqual(await get(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
       assert.match(await request(), NOT_VERIFIED);
     });
 
-    it('should accept it with the certification authorities of the operating system, then refuse it again without', async () => {
-      applyStandardCertificateAuthorities('bundled-and-system');
+    it('should accept it with the certification authorities of the operating system, then refuse it once revoked', async () => {
+      applyStandardCertificateAuthorities();
 
       assert.strictEqual(await connect(), 'connected');
       assert.strictEqual(await connect(toTlsTrust(null, revoking())), 'connected');
       assert.strictEqual(await get(), 'connected');
       assert.strictEqual(await request(), 'connected');
 
-      applyStandardCertificateAuthorities('bundled');
+      applyStandardCertificateAuthorities(revocationListOf(internalCa.certificate));
       clearProxyAgentCache();
       assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
       assert.match(await request(), NOT_VERIFIED);
     });
 
     it('should record the servers reached through a certification authority, by its fingerprint or its key', async () => {
-      applyStandardCertificateAuthorities('bundled-and-system');
+      applyStandardCertificateAuthorities();
       const x509 = new crypto.X509Certificate(internalCa.certificate);
       assert.deepStrictEqual(findServersReachedThrough(x509.fingerprint256, null), []);
 
@@ -373,25 +366,25 @@ describe('utils-certificate-authorities', () => {
     });
 
     it('should refuse it when its certification authority is revoked by its key, re-issued', async () => {
-      applyStandardCertificateAuthorities('bundled-and-system');
+      applyStandardCertificateAuthorities();
       const reissued = await createTestCertificate('Internal CA', { ca: true, keys: internalCa.keys });
       const byKey: RevocationSource = { getRevocationList: () => revocationListOf(reissued.certificate) };
 
       assert.strictEqual(await connect(toTlsTrust(null, byKey)), 'ERR_OIBUS_SERVER_REVOKED');
       // revoked before the start: no longer trusted at all
-      applyStandardCertificateAuthorities('bundled-and-system', revocationListOf(reissued.certificate));
+      applyStandardCertificateAuthorities(revocationListOf(reissued.certificate));
       assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
     });
 
     it('should refuse it when its certification authority is revoked in the store, whatever its source', async () => {
-      applyStandardCertificateAuthorities('bundled-and-system');
+      applyStandardCertificateAuthorities();
 
       assert.strictEqual(await connect(toTlsTrust(null, revoking(internalCa.certificate))), 'ERR_OIBUS_SERVER_REVOKED');
       assert.match(await request(revoking(internalCa.certificate)), /revoked in the certificate store/);
     });
 
     it('should not change the trusted certificate validation', async () => {
-      applyStandardCertificateAuthorities('bundled-and-system');
+      applyStandardCertificateAuthorities();
 
       // another certification authority is trusted: the ones of the operating system are not
       assert.strictEqual(await connect(toTlsTrust(otherCa.certificate, revoking())), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');

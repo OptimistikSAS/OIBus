@@ -686,7 +686,8 @@ export default class DataStreamEngine {
    * server also reconnect, as they may be connected to a server presenting it (see `checkServerNotRevoked`), and the HTTP
    * connections kept open are closed.
    * @param authoritiesChanged a certification authority was revoked or reinstated, changing the ones the standard validation
-   * trusts: the clients using the standard validation reconnect too (see `restartServerIdentityCheckers`)
+   * trusts: the HTTP connections of the default agents are closed, and the clients using the standard validation reconnect too
+   * (see `STANDARD_VALIDATION_TYPES`)
    */
   async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean, authoritiesChanged = false): Promise<void> {
     const toRestart = usages.filter(usage => usage.id).map(usage => ({ type: usage.type, id: usage.id!, name: usage.name }));
@@ -703,20 +704,6 @@ export default class DataStreamEngine {
       }
     }
     await this.restartUsages(toRestart, 'the revocation of a certificate');
-  }
-
-  /**
-   * Closes the HTTP connections kept open and restarts the connectors and history queries checking the identity of their
-   * server, after a change of the certification authorities the standard validation trusts: they validate the certificate of
-   * their server again, with the new ones, instead of keeping the connections (and the TLS sessions) opened before.
-   */
-  async restartServerIdentityCheckers(): Promise<void> {
-    clearProxyAgentCache();
-    resetDefaultAgents();
-    await this.restartUsages(
-      this.findServerIdentityCheckers(true),
-      'the change of the certification authorities of the standard validation'
-    );
   }
 
   private async restartUsages(usages: Array<{ type: string; id: string; name: string }>, reason: string): Promise<void> {

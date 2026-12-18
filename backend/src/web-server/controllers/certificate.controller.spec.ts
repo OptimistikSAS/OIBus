@@ -267,9 +267,7 @@ describe('CertificateController', () => {
     certificateService.listAuthorities.mock.mockImplementation(() => authorities);
 
     assert.strictEqual(controller.listAuthorities(mockRequest as CustomExpressRequest), authorities);
-    assert.deepStrictEqual(certificateService.listAuthorities.mock.calls[0].arguments, [
-      testData.engine.settings.general.standardCertificateAuthorities
-    ]);
+    assert.deepStrictEqual(certificateService.listAuthorities.mock.calls[0].arguments, []);
   });
 
   it('should revoke a certification authority of Node.js or of the operating system', async () => {

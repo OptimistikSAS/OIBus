@@ -18,7 +18,6 @@ import {
   CONTENT_ENDPOINT_MAX_FILE_SIZE,
   getAllowedAddressFamily,
   isValidDestinationHost,
-  STANDARD_CERTIFICATE_AUTHORITIES,
   SYSLOG_PROTOCOLS,
   TRANSFORMATION_SETTINGS_BOUNDS
 } from '../../../../shared/model/domain/engine.model';
@@ -186,10 +185,7 @@ const engineLoggerSchema = Joi.object({
 
 const engineGeneralSchema: Joi.ObjectSchema = Joi.object({
   name: Joi.string().required(),
-  description: Joi.string().required().allow(null, ''),
-  standardCertificateAuthorities: Joi.string()
-    .valid(...STANDARD_CERTIFICATE_AUTHORITIES)
-    .optional()
+  description: Joi.string().required().allow(null, '')
 });
 
 // The certificate of the store is only required when HTTPS is enabled (web server and proxy server)

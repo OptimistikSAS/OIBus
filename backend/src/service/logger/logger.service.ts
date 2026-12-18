@@ -171,8 +171,8 @@ class LoggerService {
    * await stop() before calling start() again to avoid duplicate transport workers.
    */
   async start(engineSettings: EngineSettings, registration: OIAnalyticsRegistration | null): Promise<void> {
-    // The thread of the transports has its own certification authorities: the ones sending over TLS set them as they start
-    const standardCertificateAuthorities = engineSettings.general.standardCertificateAuthorities;
+    // The thread of the transports has its own certification authorities: the ones sending over TLS set them as they start,
+    // without the ones revoked in the store of oibus.db
     const targets = [];
     targets.push({
       target: 'pino-pretty',
@@ -205,8 +205,7 @@ class LoggerService {
           interval: engineSettings.logger.oia.interval,
           registrationSettings: registration,
           configDatabasePath: this._configDatabasePath,
-          cryptoSettings: encryptionService.storedSettings,
-          standardCertificateAuthorities
+          cryptoSettings: encryptionService.storedSettings
         },
         level: engineSettings.logger.oia.level
       });
@@ -223,7 +222,6 @@ class LoggerService {
           appName: engineSettings.general.name,
           // whatever the protocol: every transport sets the certification authorities of the thread they share, without the ones
           // revoked in the store of oibus.db
-          standardCertificateAuthorities,
           configDatabasePath: this._configDatabasePath,
           // over TLS, the certificate of the syslog server is validated against the store of oibus.db, which also holds the
           // client certificate, whose private key is decrypted with the crypto settings
@@ -253,8 +251,7 @@ class LoggerService {
             labels: { name: engineSettings.general.name },
             configDatabasePath: this._configDatabasePath,
             certificateValidation: engineSettings.logger.loki.certificateValidation,
-            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId,
-            standardCertificateAuthorities
+            trustedCertificateId: engineSettings.logger.loki.trustedCertificateId
           },
           level: engineSettings.logger.loki.level
         });

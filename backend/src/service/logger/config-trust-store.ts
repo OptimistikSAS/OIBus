@@ -1,7 +1,5 @@
 import Database from 'better-sqlite3';
 
-import type { StandardCertificateAuthorities } from '../../../shared/model/domain/engine.model';
-
 import { encryptionService } from '../encryption.service';
 import { toRevocationList } from '../utils-certificate';
 import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
@@ -86,13 +84,10 @@ export const toConfigClientCertificates = (
 
 /**
  * Sets the certification authorities the standard validation trusts in the thread of the log transports, which has its own
- * list (see `applyStandardCertificateAuthorities`): the ones of the setting (of Node.js only when omitted), without the ones
- * revoked in the certificate store of oibus.db. Every transport sets the same ones as it starts.
+ * list (see `applyStandardCertificateAuthorities`): the ones of Node.js and of the operating system, without the ones revoked
+ * in the certificate store of oibus.db. Every transport sets the same ones as it starts.
  */
-export const applyLogCertificateAuthorities = (
-  standardCertificateAuthorities: StandardCertificateAuthorities | undefined,
-  configDatabasePath: string | undefined
-): void => {
+export const applyLogCertificateAuthorities = (configDatabasePath: string | undefined): void => {
   let revocationList: RevocationList | null = null;
   if (configDatabasePath) {
     let configDatabase: Database.Database | null = null;
@@ -105,5 +100,5 @@ export const applyLogCertificateAuthorities = (
       configDatabase?.close();
     }
   }
-  applyStandardCertificateAuthorities(standardCertificateAuthorities ?? 'bundled', revocationList);
+  applyStandardCertificateAuthorities(revocationList);
 };

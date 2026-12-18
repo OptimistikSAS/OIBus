@@ -17,28 +17,21 @@ enregistré.
 
 ## Validation standard des certificats {#standard-certificate-validation}
 
-**Autorités de confiance de la validation standard** choisit les autorités de certification auxquelles la validation
-**Standard** du certificat d'un serveur fait confiance (les connecteurs TLS, l'enregistrement auprès d'OIAnalytics,
-l'envoi des journaux à Loki ou syslog, un proxy `https://`) :
+La validation **Standard** du certificat d'un serveur (les connecteurs TLS, l'enregistrement auprès d'OIAnalytics,
+l'envoi des journaux à Loki ou syslog, un proxy `https://`) fait confiance aux autorités de certification publiques
+fournies avec OIBus (la liste de Mozilla, les mêmes sur toutes les machines), et à celles auxquelles le système
+d'exploitation de la machine fait confiance, comme une autorité de certification interne déployée par le service
+informatique. Les serveurs dont le certificat a été émis par une autorité de certification interne sont validés sans
+l'importer dans le [magasin de certificats](./certificates.md#importing-a-trusted-certificate).
 
-- **Autorités de certification de Node.js** : les autorités de certification publiques fournies avec OIBus (la liste de
-  Mozilla), les mêmes sur toutes les machines.
-- **Autorités de certification de Node.js et du système d'exploitation** (par défaut pour un nouvel OIBus) : celles-ci,
-  et celles auxquelles le système d'exploitation de la machine fait confiance, comme une autorité de certification
-  interne déployée par le service informatique. Les serveurs dont le certificat a été émis par une autorité de
-  certification interne sont alors validés sans l'importer dans le
-  [magasin de certificats](./certificates.md#importing-a-trusted-certificate).
-
-Le changement s'applique sans redémarrage : les connecteurs qui valident le certificat de leur serveur se
-reconnectent. Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus :
-redémarrez OIBus après en avoir ajouté une au système d'exploitation. Les paramètres généraux de la page du moteur
-indiquent combien ont été chargées, où elles ont été lues et combien sont
+Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus : redémarrez OIBus
+après en avoir ajouté une au système d'exploitation. **Autorités de confiance de la validation standard**, dans les
+paramètres généraux de la page du moteur, indique combien ont été chargées, où elles ont été lues et combien sont
 [révoquées](./certificates.md#certification-authorities) dans le magasin de certificats, ce qu'OIBus journalise aussi au
-démarrage. Le paramètre
-n'est pas importé avec une [configuration](./config-export-import.mdx) : il dépend de la machine.
+démarrage. Pour ne plus faire confiance à l'une d'elles, révoquez-la dans le magasin de certificats.
 
 [Identité des serveurs](../advanced/oibus-security.md#standard-validation) indique où chaque système d'exploitation les
-conserve, et ce que le paramètre ne change pas.
+conserve, et ce qu'OIBus ne change pas.
 
 ## Serveur web {#web-server}
 
