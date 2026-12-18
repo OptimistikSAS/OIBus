@@ -65,6 +65,17 @@
       "enabled": false
     },
 
+    // ── odbc ──────────────────────────────────────────────────────────────
+    // The odbc>node-addon-api override (pnpm-workspace.yaml on main, backend/package.json on stable)
+    // only lets odbc 2.6.0 compile on linux arm64, the one platform without a prebuilt binary: keep it
+    // at the version it was tested with, and remove it once odbc depends on node-addon-api >= 4.3.0.
+    // Renovate would only edit pnpm-workspace.yaml, not the lockfile of each project, and the CI
+    // tests download the prebuilt binary, so they cannot tell whether odbc still compiles.
+    {
+      "matchDepNames": ["odbc>node-addon-api"],
+      "enabled": false
+    },
+
     // ── AWS / Azure SDKs ──────────────────────────────────────────────────
     // @aws-sdk/* and @smithy/* form a monorepo; group them together.
     {
