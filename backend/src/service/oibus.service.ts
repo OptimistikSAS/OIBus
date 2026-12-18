@@ -363,14 +363,16 @@ export default class OIBusService {
 
   /**
    * After a certificate of the store is revoked or reinstated: when it is a certification authority (of the store, of Node.js
-   * or of the operating system), the ones the standard validation trusts are applied again, without it once revoked
+   * or of the operating system), the ones the standard validation trusts are applied again, without it once revoked. The log
+   * exports restart too: their thread sets its own as they start (see `applyLogCertificateAuthorities`).
    * @returns whether it is a certification authority, the clients of the standard validation then having to reconnect
    */
-  refreshStandardCertificateAuthorities(certificate: Certificate): boolean {
+  async refreshStandardCertificateAuthorities(certificate: Certificate): Promise<boolean> {
     if (certificate.format !== 'x509' || !certificationAuthorityKeyFingerprint(certificate.certificate)) {
       return false;
     }
     this.applyStandardCertificateAuthorities();
+    await this.resetLogger(this.getEngineSettings());
     return true;
   }
 
