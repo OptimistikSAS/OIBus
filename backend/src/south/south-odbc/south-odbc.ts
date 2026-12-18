@@ -123,8 +123,8 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     if (this.connector.settings.remoteAgent) {
       result = await this.queryRemoteAgentData(item, startTime, endTime, true);
     } else {
-      const tempResult = await this.queryOdbcData(item, startTime, endTime, true);
-      const formattedResults = (tempResult.value as Array<Record<string, string>>).map(entry => {
+      const rows = await this.queryData(item, startTime, endTime);
+      const formattedResults = rows.map(entry => {
         const formattedEntry: Record<string, string | number> = {};
         Object.entries(entry).forEach(([key, value]) => {
           const datetimeField = item.settings.dateTimeFields?.find(dateTimeField => dateTimeField.fieldName === key) || null;
@@ -143,7 +143,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
         return formattedEntry;
       });
       result = {
-        trackedInstant: tempResult.trackedInstant,
+        trackedInstant: null,
         value: generateCsvContent(formattedResults, item.settings.serialization.delimiter)
       };
     }
@@ -338,17 +338,17 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     };
   }
 
-  async queryOdbcData(
+  /**
+   * Run the query of the item between startTime and endTime (if used in the query) and return every row.
+   */
+  async queryData(
     item: SouthConnectorItemEntity<SouthODBCItemSettings>,
     startTime: Instant,
-    endTime: Instant,
-    test?: boolean
-  ): Promise<{ trackedInstant: Instant | null; value: unknown | null }> {
+    endTime: Instant
+  ): Promise<Array<Record<string, string>>> {
     const odbc = loadOdbc();
 
     const logCtx = workUnitLogCtx([item]);
-    let updatedStartTime: Instant | null = null;
-    const startRequest = DateTime.now();
     let result: Array<Record<string, string>> = [];
     let connection;
     try {
@@ -392,6 +392,18 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
       }
       throw new Error(getErrorMessage(error));
     }
+    return result;
+  }
+
+  async queryOdbcData(
+    item: SouthConnectorItemEntity<SouthODBCItemSettings>,
+    startTime: Instant,
+    endTime: Instant
+  ): Promise<{ trackedInstant: Instant | null; value: unknown | null }> {
+    const logCtx = workUnitLogCtx([item]);
+    let updatedStartTime: Instant | null = null;
+    const startRequest = DateTime.now();
+    const result = await this.queryData(item, startTime, endTime);
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
 
     if (result.length > 0) {
@@ -420,18 +432,16 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
         });
         return formattedEntry;
       });
-      if (!test) {
-        await persistResults(
-          formattedResult,
-          item.settings.serialization,
-          this.connector.name,
-          item,
-          startRequest.toUTC().toISO(),
-          this.tmpFolder,
-          this.addContent.bind(this),
-          this.logger
-        );
-      }
+      await persistResults(
+        formattedResult,
+        item.settings.serialization,
+        this.connector.name,
+        item,
+        startRequest.toUTC().toISO(),
+        this.tmpFolder,
+        this.addContent.bind(this),
+        this.logger
+      );
     } else {
       this.logger.debug(logCtx, `No result found. Request done in ${requestDuration} ms`);
     }

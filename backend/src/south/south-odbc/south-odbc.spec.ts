@@ -486,53 +486,50 @@ describe('SouthODBC', () => {
       });
     });
 
-    it('should test item with queryOdbcData', async () => {
-      const mockReturnValue = {
-        trackedInstant: null,
-        value: [{ timestamp: '2020-02-01T00:00:00.000Z' }, { timestamp: '2020-03-01T00:00:00.000Z' }]
-      };
-      const queryOdbcDataMock = mock.method(
+    it('should test item with every row of the query', async () => {
+      const rows = [{ timestamp: '2020-02-01T00:00:00.000Z' }, { timestamp: '2020-03-01T00:00:00.000Z' }];
+      const queryDataMock = mock.method(
         south,
-        'queryOdbcData',
+        'queryData',
         mock.fn(async () => {
           mock.timers.tick(25);
-          return mockReturnValue;
+          return rows;
         })
       );
 
       const result = await south.testItem(configuration.items[1], testData.south.itemTestingSettings);
-      assert.strictEqual(queryOdbcDataMock.mock.calls.length, 1);
-      assert.deepStrictEqual(queryOdbcDataMock.mock.calls[0].arguments, [
+      assert.strictEqual(queryDataMock.mock.calls.length, 1);
+      assert.deepStrictEqual(queryDataMock.mock.calls[0].arguments, [
         configuration.items[1],
         testData.south.itemTestingSettings.history!.startTime,
-        testData.south.itemTestingSettings.history!.endTime,
-        true
+        testData.south.itemTestingSettings.history!.endTime
       ]);
       assert.strictEqual(utilsExports.convertDateTimeToInstant.mock.calls.length, 0);
       assert.strictEqual(utilsExports.formatInstant.mock.calls.length, 0);
+      assert.deepStrictEqual(utilsExports.generateCsvContent.mock.calls[0].arguments, [
+        rows,
+        configuration.items[1].settings.serialization.delimiter
+      ]);
       assert.strictEqual(result.queryDuration, 25);
       assert.strictEqual(result.connectionDuration, 0);
     });
 
-    it('should test item with queryOdbcData and dateTimeFields', async () => {
-      const mockReturnValue = {
-        trackedInstant: null,
-        value: [
-          { timestamp: '2020-02-01 00:00:00.000', anotherTimestamp: 1580515200000 },
-          { timestamp: '2020-03-01 00:00:00.000', anotherTimestamp: 1583020800000 }
-        ]
-      };
+    it('should test item with every row of the query and dateTimeFields', async () => {
       mock.method(
         south,
-        'queryOdbcData',
-        mock.fn(async () => mockReturnValue)
+        'queryData',
+        mock.fn(async () => [
+          { timestamp: '2020-02-01 00:00:00.000', anotherTimestamp: '1580515200000' },
+          { timestamp: '2020-03-01 00:00:00.000', anotherTimestamp: '1583020800000' }
+        ])
       );
 
       await south.testItem(configuration.items[0], testData.south.itemTestingSettings);
       assert.ok(utilsExports.convertDateTimeToInstant.mock.calls.length > 0);
+      assert.strictEqual((utilsExports.generateCsvContent.mock.calls[0].arguments as Array<Array<unknown>>)[0].length, 2);
     });
 
-    it('QueryOdbcData in case of item test', async () => {
+    it('should test item through the odbc connection without sending the results', async () => {
       const odbcConnection = {
         close: mock.fn(),
         query: mock.fn((_sql: string) => [
@@ -543,10 +540,7 @@ describe('SouthODBC', () => {
       const odbc = { connect: mock.fn((_args: unknown): typeof odbcConnection => odbcConnection) };
       odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
 
-      const startTime = '2020-01-01T00:00:00.000Z';
-      const endTime = '2022-01-01T00:00:00.000Z';
-
-      await south.queryOdbcData(configuration.items[0], startTime, endTime, true);
+      await south.testItem(configuration.items[0], testData.south.itemTestingSettings);
 
       assert.strictEqual(utilsExports.logQuery.mock.calls.length, 1);
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
@@ -561,6 +555,9 @@ describe('SouthODBC', () => {
       );
       assert.deepStrictEqual(odbcConnection.query.mock.calls[0].arguments[0], configuration.items[0].settings.query);
       assert.strictEqual(odbcConnection.close.mock.calls.length, 1);
+      // Every row is in the test result, and nothing is sent to the engine
+      assert.strictEqual((utilsExports.generateCsvContent.mock.calls[0].arguments as Array<Array<unknown>>)[0].length, 2);
+      assert.strictEqual(utilsExports.persistResults.mock.calls.length, 0);
     });
   });
 
