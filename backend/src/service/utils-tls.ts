@@ -13,7 +13,7 @@ import type {
 } from '../../shared/model/domain/server-identity.model';
 
 import type { RevocationSource } from './utils-server-identity';
-import { checkServerNotRevoked, toKeyFingerprint, toX509ServerIdentity } from './utils-server-identity';
+import { checkServerNotRevoked, toCertificateKeyFingerprint, toX509ServerIdentity } from './utils-server-identity';
 
 /** The settings of a TLS connector telling how it validates the certificate of its server */
 export interface TlsTrustSettings {
@@ -79,6 +79,18 @@ const toChainFingerprints = (presented: tls.PeerCertificate): Array<string> => {
   return fingerprints;
 };
 
+/**
+ * The fingerprint of the key of a certificate a server presents (see `toKeyFingerprint`), read from the certificate itself:
+ * `pubkey` is the DER SubjectPublicKeyInfo of an RSA key only (the point of an EC key, absent for Ed25519)
+ */
+const toPresentedKeyFingerprint = (presented: tls.PeerCertificate): string | null => {
+  try {
+    return toCertificateKeyFingerprint(new crypto.X509Certificate(presented.raw));
+  } catch {
+    return null;
+  }
+};
+
 /** The fingerprints of the keys of the certificates a server presents, in the order of `toChainFingerprints` */
 const toChainKeyFingerprints = (presented: tls.PeerCertificate): Array<string | null> => {
   const keyFingerprints: Array<string | null> = [];
@@ -86,7 +98,7 @@ const toChainKeyFingerprints = (presented: tls.PeerCertificate): Array<string | 
   let current: tls.PeerCertificate | undefined = presented;
   while (current?.fingerprint256 && !seen.includes(current.fingerprint256)) {
     seen.push(current.fingerprint256);
-    keyFingerprints.push(current.pubkey ? toKeyFingerprint(current.pubkey) : null);
+    keyFingerprints.push(toPresentedKeyFingerprint(current));
     current = (current as tls.DetailedPeerCertificate).issuerCertificate;
   }
   return keyFingerprints;

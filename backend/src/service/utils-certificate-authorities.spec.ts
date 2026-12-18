@@ -376,6 +376,28 @@ describe('utils-certificate-authorities', () => {
       assert.strictEqual(await connect(), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
     });
 
+    it('should refuse it when its certification authority is revoked by its key, re-issued, whatever the type of the key', async () => {
+      for (const keyType of ['ec', 'ed25519'] as const) {
+        const ca = await createTestCertificate(`${keyType} CA`, { ca: true, keyType });
+        const leaf = await createTestCertificate('localhost', { issuer: ca, ca: false, dnsNames: ['localhost'], keyType });
+        const keyServer = tls.createServer({ cert: leaf.certificate, key: leaf.privateKey }, socket => socket.end());
+        await new Promise<void>(resolve => keyServer.listen(0, '127.0.0.1', resolve));
+        try {
+          const reissued = await createTestCertificate(`${keyType} CA`, { ca: true, keys: ca.keys, keyType });
+          const keyPort = (keyServer.address() as net.AddressInfo).port;
+          assert.strictEqual(await connect({ port: keyPort, ...toTlsTrust(ca.certificate, revoking()) }), 'connected');
+          const byKey: RevocationSource = { getRevocationList: () => revocationListOf(reissued.certificate) };
+          assert.strictEqual(await connect({ port: keyPort, ...toTlsTrust(ca.certificate, byKey) }), 'ERR_OIBUS_SERVER_REVOKED');
+          assert.deepStrictEqual(
+            findServersReachedThrough('unknown', toCertificateKeyFingerprint(new crypto.X509Certificate(ca.certificate))),
+            ['localhost']
+          );
+        } finally {
+          await new Promise(resolve => keyServer.close(resolve));
+        }
+      }
+    });
+
     it('should refuse it when its certification authority is revoked in the store, whatever its source', async () => {
       applyStandardCertificateAuthorities();
 

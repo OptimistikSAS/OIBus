@@ -434,6 +434,7 @@ describe('OIBus Service', () => {
     });
 
     it('should apply them again without a certification authority revoked or reinstated in the store', async () => {
+      engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
       const authority = await createTestCertificate('Revoked CA', { ca: true });
       const server = await createTestCertificate('server', { issuer: authority, ca: false });
       const bundled = tls.getCACertificates('bundled')[0];
@@ -446,7 +447,7 @@ describe('OIBus Service', () => {
         certificate
       });
 
-      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry(authority.certificate)), true);
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(authority.certificate)), true);
       const applied = setDefaultCACertificates.mock.calls[0].arguments[0] as Array<string>;
       assert.strictEqual(applied.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
       assert.ok(!applied.includes(bundled));
@@ -457,10 +458,15 @@ describe('OIBus Service', () => {
         /^No certification authority was found in .*\(but 1 revoked in the certificate store\)$/
       );
 
+      // the log exports restart, to set them in their thread
+      assert.strictEqual(loggerService.stop.mock.calls.length, 1);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+
       // neither a certificate of a server nor a host key changes them
-      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
-      assert.strictEqual(service.refreshStandardCertificateAuthorities(entry('', 'ssh')), false);
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry('', 'ssh')), false);
       assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
     });
   });
 
