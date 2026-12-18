@@ -9,6 +9,7 @@ import {
   assertTlsCredentials,
   certificateContentToPem,
   certificatePemToDer,
+  certificationAuthorityKeyFingerprint,
   describeCertificate,
   describeCertificateSubject,
   fingerprintOfEntry,
@@ -20,6 +21,7 @@ import {
   splitPemChain,
   toRevocationList
 } from './utils-certificate';
+import { toCertificateKeyFingerprint } from './utils-server-identity';
 
 /** A legacy PKCS#1 key encrypted with DES-CBC (passphrase legacy-pass), which Node.js decrypts only with the legacy OpenSSL provider */
 const DES_ENCRYPTED_PEM = `-----BEGIN RSA PRIVATE KEY-----
@@ -468,6 +470,26 @@ describe('utils-certificate', () => {
       assert.strictEqual(revocationList.findRevoked(hostKeyFingerprint)?.name, 'Host key');
       assert.strictEqual(revocationList.findRevoked(''), null);
       assert.strictEqual(revocationList.findRevoked('AB:CD'), null);
+    });
+
+    it('should find the certification authorities revoked by their key, the other certificates by their fingerprint only', async () => {
+      const authority = await createTestCertificate('CA', { ca: true });
+      const server = (await createTestCertificate('server', { issuer: authority, ca: false })).certificate;
+      const authorityX509 = new crypto.X509Certificate(authority.certificate);
+      const revocationList = toRevocationList([
+        { name: 'CA', format: 'x509', certificate: authority.certificate, publicKey: '' },
+        { name: 'Server', format: 'x509', certificate: server, publicKey: '' },
+        { name: 'Host key', format: 'ssh', certificate: '', publicKey }
+      ]);
+
+      assert.deepStrictEqual(revocationList.findRevokedKey!(toCertificateKeyFingerprint(authorityX509)), {
+        name: 'CA',
+        fingerprint: authorityX509.fingerprint256
+      });
+      assert.strictEqual(revocationList.findRevokedKey!(toCertificateKeyFingerprint(new crypto.X509Certificate(server))), null);
+      assert.strictEqual(certificationAuthorityKeyFingerprint(authority.certificate), toCertificateKeyFingerprint(authorityX509));
+      assert.strictEqual(certificationAuthorityKeyFingerprint(server), null);
+      assert.strictEqual(certificationAuthorityKeyFingerprint('not a certificate'), null);
     });
   });
 });

@@ -169,6 +169,14 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   the standard validation of the certificate of the syslog server or a trusted certificate of the certificate store, and
   an optional client certificate for mutual TLS. **Test syslog** checks the syslog server over TCP or TLS, and shows its
   certificate to trust it. The settings saved before keep their protocol.
+- The [**standard certificate validation**](./engine/engine-settings.mdx#standard-certificate-validation) trusts the
+  certification authorities of the operating system too (Windows certificate store, macOS keychains, `/etc/ssl/certs` on
+  Linux), in addition to the ones of Node.js: the servers whose certificate an internal certification authority deployed
+  on the machine issued are validated without importing it in the certificate store. An upgraded OIBus trusts them too:
+  revoke one in the certificate store to stop trusting it.
+- The [certificate store](./engine/certificates.md#certification-authorities) lists the certification authorities of
+  Node.js and of the operating system, with the servers reached through each one: one of them can be revoked in OIBus,
+  without changing Node.js or the operating system, so that every server it issued is refused, and reinstated.
 - The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
   scan modes, transformers, certificates, engine settings and registration, exports the configuration, reads the
   metrics and their history, searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses

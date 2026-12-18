@@ -43,6 +43,8 @@ import UserService from './service/user.service';
 import UserSessionService from './service/user-session.service';
 import { createFolder, createOwnerOnlyFile, getCommandLineArguments, getOIBusInfo, readInitConfig } from './service/utils';
 import { toRevocationList } from './service/utils-certificate';
+import { applyStandardCertificateAuthorities, logCertificateAuthorities } from './service/utils-certificate-authorities';
+import { setReachedServerListener, toHostName } from './service/utils-tls';
 import JoiValidator from './web-server/controllers/validators/joi.validator';
 import WebServer from './web-server/web-server';
 
@@ -156,6 +158,13 @@ export async function bootstrap(): Promise<void> {
   await createFolder(LOG_FOLDER_NAME);
   loggerService.init(path.resolve(LOG_FOLDER_NAME), path.resolve(CONFIG_DATABASE));
   await loggerService.start(oibusSettings, repositoryService.oianalyticsRegistrationRepository.get()!);
+  // Before any TLS connection of this thread: the registration, the connectors... without the ones revoked in the store
+  logCertificateAuthorities(
+    applyStandardCertificateAuthorities(
+      toRevocationList(repositoryService.certificateRepository.list().filter(certificate => certificate.status === 'revoked'))
+    ),
+    loggerService.createChildLogger('internal')
+  );
 
   // the certificate the registration validates OIAnalytics against, refused once revoked, and the certificates revoked, refused
   // whatever the validation
@@ -245,8 +254,6 @@ export async function bootstrap(): Promise<void> {
     repositoryService.scanModeRepository,
     repositoryService.configurationWorkflowRepository
   );
-
-  certificateService.setRevocationListener((usages, revoked) => dataStreamEngine.restartCertificateUsers(usages, revoked));
 
   const transformerService = new TransformerService(
     new JoiValidator(),
@@ -341,6 +348,38 @@ export async function bootstrap(): Promise<void> {
     ignoreIpFilters,
     ignoreRemoteUpdate
   );
+  // a certificate revoked or reinstated: what uses it restarts, and a certification authority changes the ones the standard
+  // validation trusts
+  certificateService.setRevocationListener(async (usages, revoked, certificate) =>
+    dataStreamEngine.restartCertificateUsers(usages, revoked, await oIBusService.refreshStandardCertificateAuthorities(certificate))
+  );
+  // a certification authority OIAnalytics is reached through cannot be revoked: the ones of its last chain are kept across
+  // restarts
+  const registrationRepository = repositoryService.oianalyticsRegistrationRepository;
+  const getRegistrationHost = () => {
+    const registration = registrationRepository.get();
+    return registration?.status === 'REGISTERED' ? toHostName(registration.host) : null;
+  };
+  let reachedAuthorities = registrationRepository.getReachedAuthorities();
+  certificateService.setRegistrationReach(() => {
+    const host = getRegistrationHost();
+    return host ? { host, authorities: reachedAuthorities?.host === host ? reachedAuthorities.authorities : [] } : null;
+  });
+  setReachedServerListener((hostname, authorities) => {
+    // called by the validation of a certificate, which Node.js runs without catching its errors: one would stop OIBus
+    try {
+      const unchanged =
+        reachedAuthorities?.host === hostname && [...reachedAuthorities.authorities].sort().join() === [...authorities].sort().join();
+      if (!unchanged && hostname === getRegistrationHost()) {
+        reachedAuthorities = { host: hostname, authorities };
+        registrationRepository.setReachedAuthorities(reachedAuthorities);
+      }
+    } catch (error: unknown) {
+      loggerService.logger.error(
+        `Could not keep the certification authorities through which ${hostname} was reached: ${(error as Error).message}`
+      );
+    }
+  });
   await oIBusService.start();
 
   const scanModeService = new ScanModeService(

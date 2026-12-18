@@ -270,6 +270,7 @@ describe('Config Transfer Builder Service', () => {
         name: certificate.name,
         description: certificate.description,
         format: 'x509',
+        origin: 'oibus',
         publicKey: certificate.publicKey,
         certificate: certificate.certificate,
         certificateChain: certificate.certificateChain,

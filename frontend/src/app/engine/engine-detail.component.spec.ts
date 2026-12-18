@@ -6,6 +6,7 @@ import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { CertificateAuthoritiesDTO } from '@oibus/shared/internal/engine.model';
 import { ConfigImportResponseDTO } from '@oibus/shared/oia/config-transfer.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
@@ -96,6 +97,8 @@ describe('EngineDetailComponent', () => {
     engineService.getEngineMetrics.mockReturnValue(of(testData.engine.metrics));
     engineService.getRegistrationSettings.mockReturnValue(of(testData.oIAnalytics.registration.completed));
     engineService.getSecurityWarnings.mockReturnValue(of([]));
+    // not displayed when they cannot be loaded
+    engineService.getCertificateAuthorities.mockReturnValue(throwError(() => new Error('not loaded')));
     scanModeService.list.mockReturnValue(of([]));
     certificateService.list.mockReturnValue(of([]));
     transformerService.list.mockReturnValue(of([]));
@@ -191,6 +194,61 @@ describe('EngineDetailComponent', () => {
 
     await expect.element(tester.settingRows.nth(0)).toMatchTextContent('NameOIBus Test');
     await expect.element(tester.settingRows.nth(1)).toMatchTextContent('DescriptionPlant A');
+  });
+
+  describe('certification authorities of the standard validation', () => {
+    const authorities: CertificateAuthoritiesDTO = {
+      bundled: 118,
+      extra: 0,
+      system: 140,
+      systemNotBundled: 2,
+      systemStore: 'openssl',
+      systemLocations: ['/etc/ssl/cert.pem', '/etc/ssl/certs'],
+      revoked: 0,
+      error: null
+    };
+
+    test('should display the ones of Node.js and of the operating system, and where they are read', async () => {
+      engineService.getCertificateAuthorities.mockReturnValue(of(authorities));
+      const tester = new EngineDetailComponentTester();
+
+      await expect
+        .element(tester.settingRows.nth(1))
+        .toMatchTextContent(
+          'Standard validation trustsThe 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs)'
+        );
+    });
+
+    test('should tell how many of them are revoked in the certificate store', async () => {
+      engineService.getCertificateAuthorities.mockReturnValue(of({ ...authorities, revoked: 2 }));
+      const tester = new EngineDetailComponentTester();
+
+      await expect
+        .element(tester.root.getByCss('#standard-certificate-authorities'))
+        .toMatchTextContent(
+          'The 118 certification authorities of Node.js, and the 140 of the OpenSSL certificate file and directory (2 not bundled with Node.js) (/etc/ssl/cert.pem, /etc/ssl/certs) (2 revoked in the certificate store)'
+        );
+    });
+
+    test('should tell when the ones of the operating system could not be read', async () => {
+      engineService.getCertificateAuthorities.mockReturnValue(
+        of({
+          ...authorities,
+          system: 0,
+          systemNotBundled: 0,
+          systemStore: 'windows',
+          systemLocations: [],
+          error: 'failed'
+        })
+      );
+      const tester = new EngineDetailComponentTester();
+
+      await expect
+        .element(tester.root.getByCss('#standard-certificate-authorities'))
+        .toMatchTextContent(
+          'The 118 certification authorities of Node.js only: the ones of the operating system could not be read (failed)'
+        );
+    });
   });
 
   test('should display the status of the registration with OIAnalytics and link to it', async () => {

@@ -10,6 +10,9 @@ import type { SyslogTransportOptions } from './syslog-transport';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyLogCertificateAuthorities: mock.fn() };
+
 type CreateTransport = (opts: SyslogTransportOptions) => Promise<unknown>;
 type ToSyslogField = (value: string | undefined | null) => string;
 type ToSyslogTlsTrust = (
@@ -90,7 +93,8 @@ before(async () => {
       getTrustedCertificate: (id: string) => mockGetTrustedCertificate(id),
       getRevocationList: () => ({ findRevoked: () => null })
     }),
-    toConfigClientCertificates: () => (id: string) => mockGetClientCertificate(id)
+    toConfigClientCertificates: () => (id: string) => mockGetClientCertificate(id),
+    applyLogCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyLogCertificateAuthorities(...args)
   });
   mockModule(nodeRequire, '../encryption.service', {
     __esModule: true,
@@ -118,6 +122,7 @@ before(async () => {
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyLogCertificateAuthorities: mock.fn() });
   mockSocketWrite = mock.fn();
   mockSocketDestroy = mock.fn();
   capturedSocketErrorHandler = null;
@@ -150,6 +155,15 @@ describe('SyslogTransport (createTransport)', () => {
     protocol: 'udp4',
     appName: 'OIBus'
   };
+
+  it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db', async () => {
+    await createTransport(defaultOpts);
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [[undefined]]
+    );
+  });
 
   it('should initialise the formatter and connect the socket on creation', async () => {
     await createTransport(defaultOpts);

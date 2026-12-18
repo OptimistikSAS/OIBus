@@ -1,6 +1,11 @@
 import Joi from 'joi';
 
-import { CERTIFICATE_FORMATS, CERTIFICATE_STATUSES, KEY_PAIR_CERTIFICATE_PURPOSES } from '../../../shared/model/domain/certificate.model';
+import {
+  CERTIFICATE_FORMATS,
+  CERTIFICATE_ORIGINS,
+  CERTIFICATE_STATUSES,
+  KEY_PAIR_CERTIFICATE_PURPOSES
+} from '../../../shared/model/domain/certificate.model';
 import { RECORD_FILTER_OPERATORS } from '../../../shared/model/domain/configuration-workflow.model';
 import { NORTH_CACHE_QUEUE_LIMITS_BOUNDS } from '../../../shared/model/domain/engine.model';
 import { HISTORY_QUERY_STATUS } from '../../../shared/model/domain/history-query.model';
@@ -74,6 +79,9 @@ const certificateEntry = Joi.object({
     certificateChain: nullableString,
     expiry: nullableString,
     format: Joi.string().valid(...CERTIFICATE_FORMATS),
+    // where the entry comes from: `oibus` when added to the store (default), `nodejs` / `system` for a certification authority
+    // of Node.js or of the operating system revoked in OIBus
+    origin: Joi.string().valid(...CERTIFICATE_ORIGINS),
     // a trusted certificate only trusts, a certificate with its private key is presented
     purposes: Joi.when('kind', {
       is: 'trusted',

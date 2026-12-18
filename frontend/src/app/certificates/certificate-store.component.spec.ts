@@ -88,6 +88,7 @@ describe('CertificateStoreComponent', () => {
     confirmationService = createMock(ConfirmationService);
     notificationService = createMock(NotificationService);
     certificateService.list.mockReturnValue(of(certificates));
+    certificateService.listAuthorities.mockReturnValue(of(testData.certificates.authorities));
 
     TestBed.configureTestingModule({
       providers: [
@@ -126,6 +127,16 @@ describe('CertificateStoreComponent', () => {
     await expect.element(tester.row(sftpServer)).toMatchTextContent('ssh-ed25519');
     await expect.element(tester.row(sftpServer)).toMatchTextContent('No expiry');
     await expect.element(tester.row(sftpServer)).toMatchTextContent('Unused');
+  });
+
+  test('should show the certification authorities of Node.js and of the operating system below, in one collapsed list', async () => {
+    const tester = await createTester();
+
+    const authorities = tester.root.getByTestId('certificate-authorities');
+    await expect
+      .element(authorities.getByRole('button', { name: /Certification authorities of Node.js and of the operating system/ }))
+      .toMatchTextContent(/\(3\)\s*1 revoked/);
+    await expect.element(authorities.getByCss('.authority-row')).not.toBeInTheDocument();
   });
 
   test('should mute an expired certificate, its expiry in red, and grey a revoked one', async () => {

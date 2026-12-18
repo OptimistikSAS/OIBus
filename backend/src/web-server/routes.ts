@@ -7779,6 +7779,11 @@ const models: TsoaRoute.Models = {
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateOrigin": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["oibus"]},{"dataType":"enum","enums":["nodejs"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateKind": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"validators":{}},
@@ -7837,6 +7842,7 @@ const models: TsoaRoute.Models = {
             "name": {"dataType":"string","required":true},
             "description": {"dataType":"string","required":true},
             "format": {"ref":"CertificateFormat","required":true},
+            "origin": {"ref":"CertificateOrigin","required":true},
             "publicKey": {"dataType":"string","required":true},
             "certificate": {"dataType":"string","required":true},
             "expiry": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
@@ -7858,6 +7864,34 @@ const models: TsoaRoute.Models = {
             "issuer": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "subjectAltNames": {"dataType":"array","array":{"dataType":"string"},"required":true},
             "chain": {"dataType":"array","array":{"dataType":"refObject","ref":"CertificateChainEntry"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateAuthoritySource": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["nodejs"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateAuthorityDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "fingerprint": {"dataType":"string","required":true},
+            "subject": {"dataType":"string","required":true},
+            "issuer": {"dataType":"string","required":true},
+            "expiry": {"ref":"Instant","required":true},
+            "sources": {"dataType":"array","array":{"dataType":"refAlias","ref":"CertificateAuthoritySource"},"required":true},
+            "trusted": {"dataType":"boolean","required":true},
+            "revokedCertificateId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "reachedHosts": {"dataType":"array","array":{"dataType":"string"},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateRevokeCommandDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "reason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
         },
         "additionalProperties": false,
     },
@@ -7904,14 +7938,6 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "CertificateRevokeCommandDTO": {
-        "dataType": "refObject",
-        "properties": {
-            "reason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "CertificateExportFormat": {
         "dataType": "refAlias",
         "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["PEM"]},{"dataType":"enum","enums":["DER"]}],"validators":{}},
@@ -7932,7 +7958,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Theme": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["light"]},{"dataType":"enum","enums":["dark"]},{"dataType":"enum","enums":["system"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["system"]},{"dataType":"enum","enums":["light"]},{"dataType":"enum","enums":["dark"]}],"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "UserDTO": {
@@ -11286,6 +11312,26 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "SystemCertificateStore": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["windows"]},{"dataType":"enum","enums":["macos"]},{"dataType":"enum","enums":["openssl"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "CertificateAuthoritiesDTO": {
+        "dataType": "refObject",
+        "properties": {
+            "bundled": {"dataType":"double","required":true},
+            "extra": {"dataType":"double","required":true},
+            "system": {"dataType":"double","required":true},
+            "systemNotBundled": {"dataType":"double","required":true},
+            "systemStore": {"ref":"SystemCertificateStore","required":true},
+            "systemLocations": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "revoked": {"dataType":"double","required":true},
+            "error": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "ServerIdentityReviewDTO": {
         "dataType": "refObject",
         "properties": {
@@ -11497,7 +11543,7 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Pick_CertificateDTO.Exclude_keyofCertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain__": {
         "dataType": "refAlias",
-        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
+        "type": {"dataType":"nestedObjectLiteral","nestedProperties":{"certificate":{"dataType":"string","required":true},"name":{"dataType":"string","required":true},"description":{"dataType":"string","required":true},"format":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["x509"]},{"dataType":"enum","enums":["ssh"]}],"required":true},"origin":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["oibus"]},{"dataType":"enum","enums":["nodejs"]},{"dataType":"enum","enums":["system"]}],"required":true},"publicKey":{"dataType":"string","required":true},"expiry":{"dataType":"string","required":true},"certificateChain":{"dataType":"string","required":true},"kind":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trusted"]},{"dataType":"enum","enums":["key-pair"]}],"required":true},"purposes":{"dataType":"array","array":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["trust"]},{"dataType":"enum","enums":["server-authentication"]},{"dataType":"enum","enums":["client-authentication"]}]},"required":true},"status":{"dataType":"union","subSchemas":[{"dataType":"enum","enums":["active"]},{"dataType":"enum","enums":["revoked"]}],"required":true},"revokedAt":{"dataType":"string","required":true},"revocationReason":{"dataType":"string","required":true},"certificationAuthority":{"dataType":"boolean","required":true},"keyType":{"dataType":"string","required":true},"keySize":{"dataType":"double","required":true},"keyCurve":{"dataType":"string","required":true},"fingerprint":{"dataType":"string","required":true}},"validators":{}},
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "Omit_CertificateDTO.id-or-createdAt-or-createdBy-or-updatedAt-or-updatedBy-or-revokedBy-or-validity-or-usages-or-subject-or-issuer-or-subjectAltNames-or-chain_": {
@@ -15018,6 +15064,102 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_listAuthorities: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/api/certificates/authorities',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.listAuthorities)),
+
+            async function CertificateController_listAuthorities(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_listAuthorities, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'listAuthorities',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_revokeAuthority: Record<string, TsoaRoute.ParameterSchema> = {
+                fingerprint: {"in":"path","name":"fingerprint","required":true,"dataType":"string"},
+                command: {"in":"body","name":"command","required":true,"ref":"CertificateRevokeCommandDTO"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.post('/api/certificates/authorities/:fingerprint/revoke',
+            authenticateMiddleware([{"bearer":["write:certificates"]}]),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.revokeAuthority)),
+
+            async function CertificateController_revokeAuthority(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_revokeAuthority, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'revokeAuthority',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 204,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsCertificateController_exportAuthority: Record<string, TsoaRoute.ParameterSchema> = {
+                fingerprint: {"in":"path","name":"fingerprint","required":true,"dataType":"string"},
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/api/certificates/authorities/:fingerprint/export',
+            authenticateMiddleware([{"bearer":["read:config"]}]),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController)),
+            ...(fetchMiddlewares<RequestHandler>(CertificateController.prototype.exportAuthority)),
+
+            async function CertificateController_exportAuthority(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsCertificateController_exportAuthority, request, response });
+
+                const controller = new CertificateController();
+
+              await templateService.apiHandler({
+                methodName: 'exportAuthority',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: 200,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         const argsCertificateController_findById: Record<string, TsoaRoute.ParameterSchema> = {
                 certificateId: {"in":"path","name":"certificateId","required":true,"dataType":"string"},
                 request: {"in":"request","name":"request","required":true,"dataType":"object"},
@@ -17906,6 +18048,36 @@ export function RegisterRoutes(app: Router,opts?:{multer?:ReturnType<typeof mult
 
               await templateService.apiHandler({
                 methodName: 'getDataFlow',
+                controller,
+                response,
+                next,
+                validatedArgs,
+                successStatus: undefined,
+              });
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        const argsEngineInternalController_getCertificateAuthorities: Record<string, TsoaRoute.ParameterSchema> = {
+                request: {"in":"request","name":"request","required":true,"dataType":"object"},
+        };
+        app.get('/internal/api/engine/certificate-authorities',
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController)),
+            ...(fetchMiddlewares<RequestHandler>(EngineInternalController.prototype.getCertificateAuthorities)),
+
+            async function EngineInternalController_getCertificateAuthorities(request: ExRequest, response: ExResponse, next: any) {
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = templateService.getValidatedArgs({ args: argsEngineInternalController_getCertificateAuthorities, request, response });
+
+                const controller = new EngineInternalController();
+
+              await templateService.apiHandler({
+                methodName: 'getCertificateAuthorities',
                 controller,
                 response,
                 next,

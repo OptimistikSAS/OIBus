@@ -19,6 +19,7 @@ import {
 import { ServerTrustCommandDTO } from '@oibus/shared/api/server-identity.model';
 import { EngineMetrics, OIBusConnectionTestResult } from '@oibus/shared/domain/engine.model';
 import {
+  CertificateAuthoritiesDTO,
   DataFlowLinkDTO,
   EngineMemoryDumpDTO,
   HomeMetrics,
@@ -137,6 +138,13 @@ export class EngineService {
    */
   getServerIdentityReviews(): Observable<Array<ServerIdentityReviewDTO>> {
     return this.http.get<Array<ServerIdentityReviewDTO>>(`/internal/api/engine/server-identity-reviews`, {
+      context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
+    });
+  }
+
+  /** The certification authorities the standard validation of the certificate of a server trusts */
+  getCertificateAuthorities(): Observable<CertificateAuthoritiesDTO> {
+    return this.http.get<CertificateAuthoritiesDTO>(`/internal/api/engine/certificate-authorities`, {
       context: ignoreErrorUnlessStatusIs(HttpStatusCode.Unauthorized)
     });
   }

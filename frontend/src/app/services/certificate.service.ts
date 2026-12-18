@@ -5,6 +5,7 @@ import { BehaviorSubject, map, Observable, shareReplay, switchMap } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 
 import {
+  CertificateAuthorityDTO,
   CertificateCommandDTO,
   CertificateDTO,
   CertificateExportFormat,
@@ -29,7 +30,15 @@ export class CertificateService {
   private readonly listTrigger$ = new BehaviorSubject<void>(undefined);
   private readonly list$ = this.listTrigger$.pipe(
     switchMap(() => this.http.get<Array<CertificateDTO>>(ENDPOINT)),
+    // the entries revoking a certification authority of Node.js or of the operating system are shown with it (see
+    // `listAuthorities`): neither in the store list nor in a certificate field
+    map(certificates => certificates.filter(certificate => certificate.origin === 'oibus')),
     shareReplay(1)
+  );
+  // not shared: loaded again each time the store is shown, for the servers reached and the trust of the operating system
+  // to be current (the engine settings change it)
+  private readonly authorities$ = this.listTrigger$.pipe(
+    switchMap(() => this.http.get<Array<CertificateAuthorityDTO>>(`${ENDPOINT}/authorities`))
   );
   private readonly createdCertificates = signal<Array<CertificateDTO>>([]);
 
@@ -101,6 +110,36 @@ export class CertificateService {
       tap(() => this.listTrigger$.next()),
       catchError(rethrowServerMessage)
     );
+  }
+
+  /**
+   * The certification authorities of Node.js and of the operating system, loaded at each subscription, and again with the
+   * certificates while subscribed (a revocation or a reinstatement changes them)
+   */
+  listAuthorities(): Observable<Array<CertificateAuthorityDTO>> {
+    return this.authorities$;
+  }
+
+  /**
+   * Revokes a certification authority of Node.js or of the operating system in OIBus: an entry of the store revokes it,
+   * reinstated with `reinstate`. The server message is rethrown for the revocation modal to show it (the registration
+   * reaches OIAnalytics through it...).
+   */
+  revokeAuthority(fingerprint: string, command: CertificateRevokeCommandDTO): Observable<void> {
+    const context = ignoreErrorIfStatusIs(HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+    return this.http.post<void>(`${ENDPOINT}/authorities/${encodeURIComponent(fingerprint)}/revoke`, command, { context }).pipe(
+      tap(() => this.listTrigger$.next()),
+      catchError(rethrowServerMessage)
+    );
+  }
+
+  /**
+   * Exports a certification authority of Node.js or of the operating system, PEM
+   */
+  exportAuthority(fingerprint: string, filename: string): Observable<void> {
+    return this.http
+      .get(`${ENDPOINT}/authorities/${encodeURIComponent(fingerprint)}/export`, { responseType: 'blob', observe: 'response' })
+      .pipe(map(response => this.downloadService.download(response, filename)));
   }
 
   /**

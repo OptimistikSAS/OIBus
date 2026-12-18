@@ -297,6 +297,17 @@ export const SYSLOG_PROTOCOLS = ['udp4', 'tcp', 'tls'] as const;
 export type SyslogProtocol = (typeof SYSLOG_PROTOCOLS)[number];
 
 /**
+ * Where the certification authorities of the operating system are read: the Windows certificate store, the macOS keychains,
+ * or the certificate file and directory of OpenSSL (Linux)
+ */
+export const SYSTEM_CERTIFICATE_STORES = ['windows', 'macos', 'openssl'] as const;
+/**
+ * Where the certification authorities of the operating system are read.
+ * @example "windows"
+ */
+export type SystemCertificateStore = (typeof SYSTEM_CERTIFICATE_STORES)[number];
+
+/**
  * The permissions granted to OIAnalytics, each one allowing a set of remote commands with the same risk.
  */
 export const COMMAND_PERMISSIONS = [

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import Database from 'better-sqlite3';
 
@@ -9,11 +12,65 @@ import type * as ConfigTrustStore from './config-trust-store';
 const nodeRequire = require;
 
 const encryptionExports = { __esModule: true, encryptionService: { decryptText: mock.fn((text: string) => `decrypted:${text}`) } };
+const certificateAuthorities: { applyStandardCertificateAuthorities: Mock<(...args: Array<unknown>) => unknown> } = {
+  applyStandardCertificateAuthorities: mock.fn()
+};
 let toConfigClientCertificates: typeof ConfigTrustStore.toConfigClientCertificates;
+let applyLogCertificateAuthorities: typeof ConfigTrustStore.applyLogCertificateAuthorities;
 
 before(() => {
   mockModule(nodeRequire, '../encryption.service', encryptionExports);
-  toConfigClientCertificates = reloadModule<typeof ConfigTrustStore>(nodeRequire, './config-trust-store').toConfigClientCertificates;
+  mockModule(nodeRequire, '../utils-certificate-authorities', {
+    ...nodeRequire('../utils-certificate-authorities'),
+    applyStandardCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyStandardCertificateAuthorities(...args)
+  });
+  const configTrustStore = reloadModule<typeof ConfigTrustStore>(nodeRequire, './config-trust-store');
+  toConfigClientCertificates = configTrustStore.toConfigClientCertificates;
+  applyLogCertificateAuthorities = configTrustStore.applyLogCertificateAuthorities;
+});
+
+describe('applyLogCertificateAuthorities', () => {
+  let folder: string;
+
+  beforeEach(() => {
+    certificateAuthorities.applyStandardCertificateAuthorities = mock.fn();
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-trust-store-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('should apply the certification authorities of the setting without the ones revoked in oibus.db, read once', () => {
+    const databasePath = path.join(folder, 'oibus.db');
+    const database = new Database(databasePath);
+    database.exec(
+      'CREATE TABLE certificates (id TEXT, name TEXT, format TEXT, certificate TEXT, public_key TEXT, status TEXT, purposes TEXT)'
+    );
+    database
+      .prepare('INSERT INTO certificates (name, format, certificate, public_key, status) VALUES (?, ?, ?, ?, ?)')
+      .run('Revoked host key', 'ssh', '', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl', 'revoked');
+    database.close();
+
+    applyLogCertificateAuthorities(databasePath);
+
+    const [revocationList] = certificateAuthorities.applyStandardCertificateAuthorities.mock.calls[0].arguments as [
+      { findRevoked: (fingerprint: string) => { name: string } | null }
+    ];
+    // read before oibus.db is closed: removing the folder does not change it
+    fs.rmSync(folder, { recursive: true, force: true });
+    assert.strictEqual(revocationList.findRevoked('SHA256:unknown'), null);
+  });
+
+  it('should apply all of them without oibus.db or when it cannot be read', () => {
+    applyLogCertificateAuthorities(undefined);
+    applyLogCertificateAuthorities(path.join(folder, 'missing.db'));
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyStandardCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [[null], [null]]
+    );
+  });
 });
 
 describe('toConfigClientCertificates', () => {

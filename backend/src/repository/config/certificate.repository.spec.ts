@@ -239,6 +239,20 @@ describe('CertificateRepository', () => {
     assert.notStrictEqual((recorded()[0][4] as { privateKey: string }).privateKey, created.privateKey);
   });
 
+  it('should keep the origin of a certification authority of Node.js or of the operating system revoked in OIBus', () => {
+    const revokedAuthority: Certificate = {
+      ...JSON.parse(JSON.stringify(testData.certificates.list[0])),
+      id: 'authority id',
+      kind: 'trusted',
+      origin: 'nodejs',
+      privateKey: ''
+    };
+    repository.create(revokedAuthority);
+
+    assert.strictEqual(repository.findById('authority id')!.origin, 'nodejs');
+    assert.ok(repository.list().some(certificate => certificate.id === 'authority id' && certificate.origin === 'nodejs'));
+  });
+
   it('should create a trusted certificate, without private key', () => {
     const trusted: Certificate = {
       ...JSON.parse(JSON.stringify(testData.certificates.list[0])),

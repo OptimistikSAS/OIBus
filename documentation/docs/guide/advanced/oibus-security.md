@@ -420,7 +420,8 @@ data.
   registration refusing their server, each with a link to its page. OIBus never trusts an identity by itself.
 - **TLS connectors**: the REST, OIAnalytics, MQTT and Azure Blob connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, the Oracle Database™ connector with SSL (TCPS, in thin mode), the InfluxDB connector over HTTPS, and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
-  public certification authorities), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
+  certification authorities of Node.js, and the ones of the operating system when the engine trusts them, see
+  [Standard Validation](#standard-validation)), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
   certification authority, or the certificate of the server itself. Trusting the identity a server presents after a
   connection test adds its certificate to the store and selects it. The identity of OIAnalytics is reviewed and trusted
   from the registration page.
@@ -434,6 +435,34 @@ data.
   [exported and imported](../engine/config-export-import.mdx).
 - **OIAnalytics**: OIAnalytics shows the identity of the server when it tests a connection, and trusts it only with the
   [**Data flow**, **Manage certificates** and **Connect to data sources** permissions](../installation/oianalytics.mdx#command-permissions).
+
+### Standard Validation {#standard-validation}
+
+The **Standard** validation checks the certificate of the server, its chain up to a trusted certification authority, its
+validity dates and its host name, like a browser. It trusts the certification authorities bundled with Node.js (the list
+of Mozilla, the same on every machine) and the
+[ones of the operating system](../engine/engine-settings.mdx#standard-certificate-validation), read from:
+
+| Operating system | Where                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows          | The **Trusted Root Certification Authorities**, **Intermediate Certification Authorities** and **Trusted People** stores of the local computer (the certificates deployed by Group Policy and in the enterprise stores included), and the trusted root and intermediate ones of the account running OIBus (`LocalSystem` for the service) |
+| macOS            | The certificates of the keychains trusted for SSL (**Always Trust**)                                                                                                                                                                                                                                                                      |
+| Linux            | The file `/etc/ssl/cert.pem` and the directory `/etc/ssl/certs` (filled by `update-ca-certificates` on Debian and Ubuntu, linked to `/etc/pki/tls/certs` on Red Hat), or the file and the directory of the `SSL_CERT_FILE` and `SSL_CERT_DIR` environment variables                                                                       |
+
+- **When**: they are read once, when OIBus starts. The engine page shows how many were loaded, how many of them Node.js does not
+  bundle (the internal ones), and where they were read. When none can be read, OIBus logs it and trusts the
+  certification authorities of Node.js only.
+- **Revocation**: a certificate [revoked](../engine/certificates.md#revoking-a-certificate) in the certificate store of
+  OIBus is refused, whatever the certification authority which issued it. A certification authority of Node.js or of the
+  operating system is [revoked](../engine/certificates.md#certification-authorities) from the store page: the standard
+  validation no longer trusts it, and a server it issued is refused. The certificates the operating system distrusts
+  (the **Untrusted Certificates** store of Windows, **Never Trust** in a keychain) are not refused for it: revoke them
+  there.
+- **Trusted certificate**: the **Trusted certificate** validation trusts the selected certificate only, never the
+  certification authorities of Node.js or of the operating system.
+- **Environment**: the certification authorities of the `NODE_EXTRA_CA_CERTS` environment variable are trusted in both
+  cases. The setting decides whether the ones of the operating system are trusted, whatever `NODE_USE_SYSTEM_CA`. A
+  certificate error may advise to run Node.js with `--use-system-ca`: in OIBus, change the setting instead.
 
 ## Proxy {#proxy}
 
@@ -453,8 +482,8 @@ server, cross the network in clear text up to the proxy.
 With an `https://` proxy, OIBus connects to the proxy itself with TLS: the connection to the proxy is encrypted,
 credentials included, and OIBus validates the certificate the proxy presents with the **Proxy certificate validation**:
 
-- **Standard**: the certificate of the proxy is validated like a browser does, against the public certification
-  authorities.
+- **Standard**: the certificate of the proxy is validated like a browser does, against the certification authorities
+  of the [standard validation](#standard-validation).
 - **Trusted certificate**: it is validated against the **Trusted certificate** selected in the
   [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority of the
   proxy, against which the certificate and the host name of the proxy are validated, or the certificate of the proxy

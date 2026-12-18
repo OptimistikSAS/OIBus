@@ -9,6 +9,9 @@ import type { LokiTransportOptions } from './loki-transport';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyLogCertificateAuthorities: mock.fn() };
+
 type CreateTransport = (options: LokiTransportOptions) => EventEmitter;
 
 let createTransport: CreateTransport;
@@ -61,10 +64,15 @@ before(async () => {
     },
     fetch: (...args: Array<unknown>) => mockUndiciFetch(...args)
   });
+  mockModule(nodeRequire, './config-trust-store', {
+    ...nodeRequire('./config-trust-store'),
+    applyLogCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyLogCertificateAuthorities(...args)
+  });
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './loki-transport').default;
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyLogCertificateAuthorities: mock.fn() });
   agents = [];
   transport = new EventEmitter();
   mockPinoLoki = mock.fn(() => transport);
@@ -91,6 +99,16 @@ afterEach(() => {
 });
 
 describe('Loki transport', () => {
+  it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db, not passed to pino-loki', () => {
+    createTransport(options());
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [['/data/oibus.db']]
+    );
+    assert.ok(!('configDatabasePath' in (mockPinoLoki.mock.calls[0].arguments[0] as object)));
+  });
+
   it('should export the logs to an http Loki server with pino-loki as it is', () => {
     const result = createTransport(options({ host: 'http://loki:3100' }));
 

@@ -11,7 +11,7 @@ import { encryptionService } from '../encryption.service';
 import { HTTPRequest } from '../http-request.utils';
 import { buildHttpOptions, getUrl } from '../utils-oianalytics';
 import { getTrustedCertificate, resolveTlsTrust, type TrustStore } from '../utils-tls';
-import { toConfigTrustStore } from './config-trust-store';
+import { applyLogCertificateAuthorities, toConfigTrustStore } from './config-trust-store';
 
 interface OIAnalyticsLog {
   message: string;
@@ -230,6 +230,7 @@ class OianalyticsTransport {
 }
 
 const createTransport = (opts: OIAnalyticsOptions) => {
+  applyLogCertificateAuthorities(opts.configDatabasePath);
   const oianalyticsTransport = new OianalyticsTransport(opts);
   encryptionService.init(opts.cryptoSettings);
   return build(

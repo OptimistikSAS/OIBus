@@ -13,6 +13,22 @@ Naming your OIBus instance is important, especially when managing multiple insta
 An optional free-text description of the OIBus instance, for example its location or what it collects. It is shown
 in the general settings of the engine page, and sent to OIAnalytics with the configuration when OIBus is registered.
 
+## Standard Certificate Validation {#standard-certificate-validation}
+
+The **Standard** validation of the certificate of a server (the TLS connectors, the registration with OIAnalytics, the
+export of the logs to Loki or syslog, an `https://` proxy) trusts the public certification authorities bundled with OIBus
+(the list of Mozilla, the same on every machine), and the ones the operating system of the machine trusts, such as an
+internal certification authority deployed by the IT department. Servers whose certificate an internal certification
+authority issued are validated without importing it in the [certificate store](./certificates.md#importing-a-trusted-certificate).
+
+The certification authorities of the operating system are read once, when OIBus starts: restart OIBus after adding one
+to the operating system. **Standard validation trusts**, in the general settings of the engine page, shows how many were
+loaded, where they were read and how many are [revoked](./certificates.md#certification-authorities) in the certificate
+store, which OIBus also logs at startup. To stop trusting one of them, revoke it in the certificate store.
+
+[Server Identity](../advanced/oibus-security.md#standard-validation) tells where each operating system keeps them, and
+what OIBus does not change.
+
 ## Web Server {#web-server}
 
 ### Port {#port}
@@ -266,7 +282,8 @@ To configure it, enable **Forward to upstream proxy** in **OIBus1**'s proxy serv
 When the URL of the upstream proxy starts with `https://`, OIBus validates its certificate with the
 **Upstream proxy certificate validation**:
 
-- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
+- **Standard**: the certificate is validated like a browser does, against the certification authorities of the
+  [standard validation](#standard-certificate-validation).
 - **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
   [certificate store](./certificates.md) selected (a certification authority), or be that certificate itself.
 
@@ -428,7 +445,8 @@ home page (see [Security Warnings](../advanced/oibus-security.md#security-warnin
 
 With an `https://` URL, OIBus validates the certificate of the Loki server with the **Server certificate validation**:
 
-- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
+- **Standard**: the certificate is validated like a browser does, against the certification authorities of the
+  [standard validation](#standard-certificate-validation).
 - **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
   [certificate store](./certificates.md) selected (a certification authority), or be that certificate itself.
 
@@ -456,7 +474,8 @@ network. Syslog carries no credentials, so OIBus raises no security warning abou
 
 With TLS, OIBus validates the certificate of the syslog server with the **Server certificate validation**:
 
-- **Standard**: the certificate is validated like a browser does, against the public certification authorities.
+- **Standard**: the certificate is validated like a browser does, against the certification authorities of the
+  [standard validation](#standard-certificate-validation).
 - **Trusted certificate**: the certificate must be issued by the **Trusted certificate** of the
   [certificate store](./certificates.md) selected (a certification authority), or be that certificate itself.
 

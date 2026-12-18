@@ -303,12 +303,15 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
       status: 'revoked',
       revokedAt: '2026-06-01T00:00:00.000Z',
       revokedBy: 'admin',
-      revocationReason: 'leaked'
+      revocationReason: 'leaked',
+      // a certification authority of the operating system revoked in the other OIBus
+      origin: 'system'
     });
 
     const result = await service.importConfiguration(envelope, importerId());
 
     const recreated = certificateRepository.findById(certificateEntry.oIBusInternalId)!;
+    assert.strictEqual(recreated.origin, 'system');
     assert.deepStrictEqual(recreated.purposes, ['client-authentication']);
     assert.strictEqual(recreated.status, 'revoked');
     assert.strictEqual(recreated.revokedAt, '2026-06-01T00:00:00.000Z');
@@ -322,6 +325,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     const certificateEntry = envelope.config.certificates[0];
     const settings = certificateEntry.settings as Partial<typeof certificateEntry.settings>;
     delete settings.format;
+    delete settings.origin;
     delete settings.purposes;
     delete settings.status;
 
@@ -329,6 +333,7 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
 
     const recreated = certificateRepository.findById(certificateEntry.oIBusInternalId)!;
     assert.strictEqual(recreated.format, 'x509');
+    assert.strictEqual(recreated.origin, 'oibus');
     // not a parsable certificate in the fixture: presented as a server and as a client
     assert.deepStrictEqual(recreated.purposes, ['server-authentication', 'client-authentication']);
     assert.strictEqual(recreated.status, 'active');

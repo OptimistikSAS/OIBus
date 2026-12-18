@@ -4,9 +4,14 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type express from 'express';
 
-import type { CertificateCommandDTO, CertificatePrivateKeyExportCommandDTO } from '../../../shared/model/api/certificate.model';
+import type {
+  CertificateAuthorityDTO,
+  CertificateCommandDTO,
+  CertificatePrivateKeyExportCommandDTO
+} from '../../../shared/model/api/certificate.model';
 
 import type CertificateService from '../../service/certificate.service';
+import type OIBusService from '../../service/oibus.service';
 import type UserService from '../../service/user.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
@@ -242,6 +247,44 @@ describe('CertificateController', () => {
     await controller.revoke('test-id', { reason: 'leaked' }, mockRequest as CustomExpressRequest);
 
     assert.deepStrictEqual(certificateService.revoke.mock.calls[0].arguments, ['test-id', 'leaked', 'test']);
+  });
+
+  it('should list the certification authorities of Node.js and of the operating system, as the general settings trust them', () => {
+    const oIBusService = createMock<OIBusService>({ getEngineSettings: () => testData.engine.settings });
+    mockRequest.services = createMockServices({ certificateService, userService, oIBusService });
+    const authorities: Array<CertificateAuthorityDTO> = [
+      {
+        fingerprint: 'AB:CD',
+        subject: 'CN=Root',
+        issuer: 'CN=Root',
+        expiry: '2030-01-01T00:00:00.000Z',
+        sources: ['nodejs'],
+        trusted: true,
+        revokedCertificateId: null,
+        reachedHosts: []
+      }
+    ];
+    certificateService.listAuthorities.mock.mockImplementation(() => authorities);
+
+    assert.strictEqual(controller.listAuthorities(mockRequest as CustomExpressRequest), authorities);
+    assert.deepStrictEqual(certificateService.listAuthorities.mock.calls[0].arguments, []);
+  });
+
+  it('should revoke a certification authority of Node.js or of the operating system', async () => {
+    await controller.revokeAuthority('AB:CD', { reason: 'compromised' }, mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(certificateService.revokeAuthority.mock.calls[0].arguments, ['AB:CD', 'compromised', 'test']);
+  });
+
+  it('should export a certification authority of Node.js or of the operating system', () => {
+    certificateService.exportAuthority.mock.mockImplementation(() => 'PEM');
+
+    controller.exportAuthority('AB:CD:EF:01:23:45:67:89:AB', mockRequest as CustomExpressRequest);
+
+    assert.deepStrictEqual(certificateService.exportAuthority.mock.calls[0].arguments, ['AB:CD:EF:01:23:45:67:89:AB']);
+    assert.deepStrictEqual(mockRes.attachment.mock.calls[0].arguments, ['abcdef0123456789.pem']);
+    assert.deepStrictEqual(mockRes.contentType.mock.calls[0].arguments, ['application/x-pem-file']);
+    assert.deepStrictEqual(mockRes.send.mock.calls[0].arguments, ['PEM']);
   });
 
   it('should reinstate a certificate', async () => {

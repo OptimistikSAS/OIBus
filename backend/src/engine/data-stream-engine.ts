@@ -47,7 +47,7 @@ import type HistoryQueryMetricsRepository from '../repository/metrics/history-qu
 import type NorthConnectorMetricsRepository from '../repository/metrics/north-connector-metrics.repository';
 import type SouthConnectorMetricsRepository from '../repository/metrics/south-connector-metrics.repository';
 import type CertificateService from '../service/certificate.service';
-import { clearProxyAgentCache } from '../service/http-request.utils';
+import { clearProxyAgentCache, resetDefaultAgents } from '../service/http-request.utils';
 import { loggerService } from '../service/logger/logger.service';
 import HistoryQueryMetricsService from '../service/metrics/history-query-metrics.service';
 import NorthConnectorMetricsService from '../service/metrics/north-connector-metrics.service';
@@ -96,6 +96,12 @@ const oldestContentAge = (oldestCreatedAt: Instant | null, now: number): number 
 // How long the engine waits, when it stops, for the Norths to cache the content queued for them: short enough for the stop
 // timeouts of Docker (10 s by default) and of the service managers
 const QUEUE_FLUSH_TIMEOUT_MS = 5_000;
+
+/**
+ * The connectors validating the certificate of their server with the standard validation, with no `serverIdentity` in their
+ * manifest: Amazon S3 and Azure Data Explorer (their SDK keeps its own connections), and MongoDB (TLS set in its connection string)
+ */
+const STANDARD_VALIDATION_TYPES: ReadonlyArray<string> = ['aws-s3', 'azure-data-explorer', 'mongodb'];
 
 export default class DataStreamEngine {
   private northConnectors = new Map<string, { north: NorthConnector<NorthSettings>; metrics: NorthConnectorMetricsService }>();
@@ -679,19 +685,29 @@ export default class DataStreamEngine {
    * their certificate at each use. After a revocation, the connectors and history queries checking the identity of their
    * server also reconnect, as they may be connected to a server presenting it (see `checkServerNotRevoked`), and the HTTP
    * connections kept open are closed.
+   * @param authoritiesChanged a certification authority was revoked or reinstated, changing the ones the standard validation
+   * trusts: the HTTP connections of the default agents are closed, and the clients using the standard validation reconnect too
+   * (see `STANDARD_VALIDATION_TYPES`)
    */
-  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean): Promise<void> {
+  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean, authoritiesChanged = false): Promise<void> {
     const toRestart = usages.filter(usage => usage.id).map(usage => ({ type: usage.type, id: usage.id!, name: usage.name }));
-    if (revoked) {
+    if (revoked || authoritiesChanged) {
       clearProxyAgentCache();
+      if (authoritiesChanged) {
+        resetDefaultAgents();
+      }
       const restarted = new Set(toRestart.map(usage => `${usage.type}:${usage.id}`));
-      for (const usage of this.findServerIdentityCheckers()) {
+      for (const usage of this.findServerIdentityCheckers(authoritiesChanged)) {
         if (!restarted.has(`${usage.type}:${usage.id}`)) {
           toRestart.push(usage);
         }
       }
     }
-    for (const usage of toRestart) {
+    await this.restartUsages(toRestart, 'the revocation of a certificate');
+  }
+
+  private async restartUsages(usages: Array<{ type: string; id: string; name: string }>, reason: string): Promise<void> {
+    for (const usage of usages) {
       try {
         if (usage.type === 'south' && this.hasSouth(usage.id)) {
           await this.reloadSouth(this.southConnectorRepository.findSouthById(usage.id)!);
@@ -701,16 +717,21 @@ export default class DataStreamEngine {
           await this.reloadHistoryQuery(this.historyQueryRepository.findHistoryById(usage.id)!, false);
         }
       } catch (error: unknown) {
-        this._logger.error(
-          `Error while restarting ${usage.type} "${usage.name}" after the revocation of a certificate: ${(error as Error).message}`
-        );
+        this._logger.error(`Error while restarting ${usage.type} "${usage.name}" after ${reason}: ${(error as Error).message}`);
       }
     }
   }
 
-  /** The running connectors and history queries checking the identity of their server (see the `serverIdentity` of manifests) */
-  private findServerIdentityCheckers(): Array<{ type: 'south' | 'north' | 'history-query'; id: string; name: string }> {
+  /**
+   * The running connectors and history queries checking the identity of their server (see the `serverIdentity` of manifests)
+   * @param withStandardValidation also the ones validating the certificate of their server with the standard validation only
+   * (see `STANDARD_VALIDATION_TYPES`)
+   */
+  private findServerIdentityCheckers(
+    withStandardValidation = false
+  ): Array<{ type: 'south' | 'north' | 'history-query'; id: string; name: string }> {
     const checks = (manifests: Array<{ id: string; serverIdentity?: string }>, type: string) =>
+      (withStandardValidation && STANDARD_VALIDATION_TYPES.includes(type)) ||
       !!manifests.find(manifest => manifest.id === type)?.serverIdentity;
     return [
       ...Array.from(this.southConnectors.values())

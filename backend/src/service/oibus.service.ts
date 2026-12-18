@@ -39,6 +39,7 @@ import type {
 import { usesTls } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity } from '../../shared/model/domain/server-identity.model';
 import type {
+  CertificateAuthoritiesDTO,
   DataFlowLinkDTO,
   DataFlowTransformerDTO,
   EngineMemoryDumpDTO,
@@ -50,7 +51,7 @@ import type {
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import type { CertificateKeyPair } from '../model/certificate.model';
+import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
 import type { EngineLoggerCommand, EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
@@ -93,7 +94,12 @@ import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
 import { toSecurityWarningReference } from './user.service';
 import { AddressAllowList, getOIBusInfo } from './utils';
-import { assertTlsCredentials } from './utils-certificate';
+import { assertTlsCredentials, certificationAuthorityKeyFingerprint } from './utils-certificate';
+import {
+  applyStandardCertificateAuthorities,
+  getAppliedCertificateAuthorities,
+  logCertificateAuthorities
+} from './utils-certificate-authorities';
 import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-clear-text';
 import { selectsNoMQTTClientCertificate } from './utils-mqtt';
 import { getOPCUASecurityWarnings } from './utils-opcua';
@@ -346,6 +352,33 @@ export default class OIBusService {
     const settings = this.getEngineSettings();
     await this.resetLogger(settings);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+  }
+
+  /** Applies and logs the certification authorities the standard validation trusts, but the ones revoked in the store */
+  private applyStandardCertificateAuthorities(): CertificateAuthoritiesDTO {
+    const status = applyStandardCertificateAuthorities(this.certificateService.getRevocationList());
+    logCertificateAuthorities(status, this.logger);
+    return status;
+  }
+
+  /**
+   * After a certificate of the store is revoked or reinstated: when it is a certification authority (of the store, of Node.js
+   * or of the operating system), the ones the standard validation trusts are applied again, without it once revoked. The log
+   * exports restart too: their thread sets its own as they start (see `applyLogCertificateAuthorities`).
+   * @returns whether it is a certification authority, the clients of the standard validation then having to reconnect
+   */
+  async refreshStandardCertificateAuthorities(certificate: Certificate): Promise<boolean> {
+    if (certificate.format !== 'x509' || !certificationAuthorityKeyFingerprint(certificate.certificate)) {
+      return false;
+    }
+    this.applyStandardCertificateAuthorities();
+    await this.resetLogger(this.getEngineSettings());
+    return true;
+  }
+
+  /** The certification authorities the standard validation trusts, as applied at the start or at the last revocation */
+  getCertificateAuthorities(): CertificateAuthoritiesDTO {
+    return getAppliedCertificateAuthorities() ?? this.applyStandardCertificateAuthorities();
   }
 
   /**

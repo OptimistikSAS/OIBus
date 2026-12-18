@@ -171,6 +171,8 @@ class LoggerService {
    * await stop() before calling start() again to avoid duplicate transport workers.
    */
   async start(engineSettings: EngineSettings, registration: OIAnalyticsRegistration | null): Promise<void> {
+    // The thread of the transports has its own certification authorities: the ones sending over TLS set them as they start,
+    // without the ones revoked in the store of oibus.db
     const targets = [];
     targets.push({
       target: 'pino-pretty',
@@ -218,11 +220,13 @@ class LoggerService {
           port: syslog.port,
           protocol: syslog.protocol,
           appName: engineSettings.general.name,
+          // whatever the protocol: every transport sets the certification authorities of the thread they share, without the ones
+          // revoked in the store of oibus.db
+          configDatabasePath: this._configDatabasePath,
           // over TLS, the certificate of the syslog server is validated against the store of oibus.db, which also holds the
           // client certificate, whose private key is decrypted with the crypto settings
           ...(syslog.protocol === 'tls'
             ? {
-                configDatabasePath: this._configDatabasePath,
                 certificateValidation: syslog.certificateValidation,
                 trustedCertificateId: syslog.trustedCertificateId,
                 clientCertificateId: syslog.clientCertificateId,

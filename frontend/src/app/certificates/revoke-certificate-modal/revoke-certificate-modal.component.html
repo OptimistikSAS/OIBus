@@ -1,6 +1,7 @@
 @let certificate = revokedCertificate();
+@let authority = revokedAuthority();
 <div class="modal-header">
-  <h4 class="modal-title" translate="engine.certificate.revoke.title" [translateParams]="{ name: certificate?.name ?? '' }"></h4>
+  <h4 class="modal-title" translate="engine.certificate.revoke.title" [translateParams]="{ name: name() }"></h4>
   <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="cancel()"></button>
 </div>
 <div class="modal-body">
@@ -8,19 +9,33 @@
     @if (error()) {
       <div class="alert alert-danger" role="alert" id="revoke-error">{{ error() }}</div>
     }
-    <p translate="engine.certificate.revoke.consequence"></p>
-    @if (certificate?.usages?.length) {
-      <p class="mb-1" translate="engine.certificate.revoke.usages"></p>
-      <ul id="revoked-usages">
-        @for (usage of certificate?.usages; track $index) {
-          <li>
-            {{ usage.name }}
-            <span class="text-muted">(<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>)</span>
-          </li>
-        }
-      </ul>
+    @if (authority) {
+      <p translate="engine.certificate.authorities.revoke-consequence"></p>
+      @if (authority.reachedHosts.length) {
+        <p class="mb-1" translate="engine.certificate.authorities.revoke-reached-hosts"></p>
+        <ul id="reached-hosts">
+          @for (host of authority.reachedHosts; track host) {
+            <li>{{ host }}</li>
+          }
+        </ul>
+      } @else {
+        <p class="text-muted" translate="engine.certificate.authorities.revoke-unreached"></p>
+      }
     } @else {
-      <p class="text-muted" translate="engine.certificate.revoke.unused"></p>
+      <p translate="engine.certificate.revoke.consequence"></p>
+      @if (certificate?.usages?.length) {
+        <p class="mb-1" translate="engine.certificate.revoke.usages"></p>
+        <ul id="revoked-usages">
+          @for (usage of certificate?.usages; track $index) {
+            <li>
+              {{ usage.name }}
+              <span class="text-muted">(<span [translate]="'engine.certificate.usages.types.' + usage.type"></span>)</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-muted" translate="engine.certificate.revoke.unused"></p>
+      }
     }
     <p class="text-muted" translate="engine.certificate.revoke.reinstate-hint"></p>
     <div class="form-group">

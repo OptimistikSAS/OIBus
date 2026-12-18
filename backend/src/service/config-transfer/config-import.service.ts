@@ -921,6 +921,8 @@ export default class ConfigImportService {
         description: certificate.settings.description,
         kind,
         format: certificate.settings.format ?? 'x509',
+        // an export before the certification authorities of Node.js and of the operating system could be revoked: added to the store
+        origin: certificate.settings.origin ?? 'oibus',
         // an export of a pre-release without purposes: the ones of the kind, presented both as a server and as a client
         purposes: certificate.settings.purposes ?? (kind === 'trusted' ? ['trust'] : ['server-authentication', 'client-authentication']),
         status: revoked ? 'revoked' : 'active',

@@ -39,6 +39,10 @@ Selecting an entry shows its details: subject and issuer, subject alternative na
 chain, the connectors and history queries using it, and who created, updated or revoked it, and when. The **Edit**
 button of the details edits it.
 
+Below the store, a collapsed list shows the
+[certification authorities of Node.js and of the operating system](#certification-authorities), which OIBus can only
+revoke.
+
 ## Adding a Certificate {#adding-a-certificate}
 
 Click **Add**, choose what the certificate is for (its [purpose](#purposes)), then how it is added:
@@ -117,6 +121,12 @@ certificate (HTTPS, OPC UA), and it can be neither regenerated nor exported with
 The certificate a server presents can also be trusted when testing the connection of a connector: see
 [Server Identity](../advanced/oibus-security.md#server-identity).
 
+An internal certification authority the operating system already trusts (deployed by Group Policy on Windows, in a
+macOS keychain, or in `/etc/ssl/certs` on Linux) does not need to be imported: the
+[standard validation](./engine-settings.mdx#standard-certificate-validation) trusts it, and the connectors keep the
+**Standard** validation. Import
+it to trust it on this OIBus only, whatever the machine, or to validate a connector against it alone.
+
 ### Adding an SSH Host Key {#adding-an-ssh-host-key}
 
 The SFTP connectors trust the host key of their server, an entry of the store too. Paste the host key of the SSH server,
@@ -167,6 +177,32 @@ in the [audit trail](./audit-trail.mdx) with the user who made it.
 
 A certificate revoked by mistake is reinstated with the **reinstate** button of its row: it is active again, what still
 selects it is restarted to use it, and a server presenting it is no longer refused.
+
+## Certification Authorities of Node.js and of the Operating System {#certification-authorities}
+
+The [standard validation](../advanced/oibus-security.md#standard-validation) trusts the certification authorities bundled
+with Node.js, and the [ones of the operating system](./engine-settings.mdx#standard-certificate-validation). They are not entries of
+the store: the **Certification authorities of Node.js and of the operating system** list of the store page shows them,
+collapsed at first. An authority of both is listed once. Each one shows its subject, source (**Node.js**, **OS** or
+both), expiry, SHA-256 fingerprint, status (**Trusted**, **Not trusted** when the ones of the operating system could
+not be read, or **Revoked**) and the servers OIBus reached through it since it started (the connectors, the
+registration with OIAnalytics, a proxy...).
+
+OIBus never changes these lists, nor the operating system. The only actions are:
+
+- **Download**: the certificate of the authority, in PEM.
+- **Revoke**: OIBus no longer trusts it. The standard validation leaves it out, so that the Amazon S3, Azure Data
+  Explorer and MongoDB clients refuse it too, and every validation refuses a server it issued, even through a trusted
+  certificate of the store. A certificate re-issued or cross-signed with the same key is refused too. The connectors
+  checking the certificate of their server reconnect. A certification authority through which the registration reached
+  OIAnalytics at its last connection, even before a restart, cannot be revoked: OIBus would be cut from OIAnalytics,
+  which could then not reinstate it.
+- **Reinstate**: a revoked one is trusted again.
+
+A revocation is kept in the store as a revoked entry, which the store list does not show and which is exported with the
+[configuration](./config-export-import.mdx): an OIBus importing it refuses the same certification authority. A revoked
+authority no longer in the lists of this machine (removed from Node.js, or revoked in an imported configuration) stays
+listed, to be reinstated. Reinstating it removes this entry. Each revocation and reinstatement is logged, and recorded in the [audit trail](./audit-trail.mdx).
 
 ## Downloading a Certificate {#downloading-a-certificate}
 

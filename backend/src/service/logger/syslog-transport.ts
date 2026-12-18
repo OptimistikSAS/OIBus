@@ -11,7 +11,7 @@ import type { ServerCertificateValidation } from '../../../shared/model/domain/s
 import type { PinoLog } from '../../model/logs.model';
 import { encryptionService } from '../encryption.service';
 import { getTrustedCertificate, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust, type TrustStore } from '../utils-tls';
-import { toConfigClientCertificates, toConfigTrustStore } from './config-trust-store';
+import { applyLogCertificateAuthorities, toConfigClientCertificates, toConfigTrustStore } from './config-trust-store';
 import { createSyslogFormatter, type SyslogClientCertificate, SyslogTlsSender, toSyslogAddress, toSyslogField } from './syslog-connection';
 
 export { toSyslogField } from './syslog-connection';
@@ -21,7 +21,10 @@ export interface SyslogTransportOptions {
   port: number;
   protocol: SyslogProtocol;
   appName: string;
-  /** With TLS: the path of oibus.db, where the trusted certificate, the certificates revoked and the client certificate are read */
+  /**
+   * The path of oibus.db, where the certificates revoked are read (see `applyLogCertificateAuthorities`), and with TLS the
+   * trusted certificate and the client certificate
+   */
   configDatabasePath?: string;
   /** With TLS: how the certificate of the syslog server is validated */
   certificateValidation?: ServerCertificateValidation;
@@ -167,6 +170,7 @@ class SyslogTransport {
 }
 
 const createTransport = async (opts: SyslogTransportOptions) => {
+  applyLogCertificateAuthorities(opts.configDatabasePath);
   const transport = new SyslogTransport(opts);
   await transport.connect();
   return build(

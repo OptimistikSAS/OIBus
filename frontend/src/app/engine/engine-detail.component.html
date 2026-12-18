@@ -88,6 +88,40 @@
                 <dd>{{ settings.general.description }}</dd>
               </div>
             }
+            @if (certificateAuthorities(); as authorities) {
+              <div class="oi-summary-entry">
+                <dt translate="engine.general-settings.standard-certificate-authorities"></dt>
+                <dd id="standard-certificate-authorities">
+                  @if (authorities.error) {
+                    <span class="fa-solid fa-triangle-exclamation status-yellow me-1" aria-hidden="true"></span>
+                    <span
+                      translate="engine.general-settings.system-authorities-error"
+                      [translateParams]="{ bundled: authorities.bundled, error: authorities.error }"
+                    ></span>
+                  } @else {
+                    <span
+                      translate="engine.general-settings.bundled-and-system-authorities"
+                      [translateParams]="{
+                        bundled: authorities.bundled,
+                        system: authorities.system,
+                        notBundled: authorities.systemNotBundled,
+                        store: 'engine.general-settings.system-stores.' + authorities.systemStore | translate
+                      }"
+                    ></span>
+                    @if (authorities.systemLocations.length) {
+                      <span id="system-certificate-locations"> ({{ authorities.systemLocations.join(', ') }})</span>
+                    }
+                  }
+                  @if (authorities.revoked) {
+                    <span
+                      id="revoked-certificate-authorities"
+                      translate="engine.general-settings.revoked-authorities"
+                      [translateParams]="{ count: authorities.revoked }"
+                    ></span>
+                  }
+                </dd>
+              </div>
+            }
           </dl>
           <!-- The pages of what the engine is linked to, and of the resources shared by the connectors -->
           <div class="engine-links">

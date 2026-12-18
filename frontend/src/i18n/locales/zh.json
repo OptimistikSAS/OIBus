@@ -2344,6 +2344,15 @@
       "title": "常规设置",
       "name": "名称",
       "description": "描述",
+      "standard-certificate-authorities": "标准验证信任",
+      "bundled-and-system-authorities": "Node.js 的 {{ bundled }} 个证书颁发机构，以及{{ store }}的 {{ system }} 个（其中 {{ notBundled }} 个不在 Node.js 中）",
+      "revoked-authorities": "（证书存储中已吊销 {{ count }} 个）",
+      "system-authorities-error": "仅 Node.js 的 {{ bundled }} 个证书颁发机构：无法读取操作系统的证书颁发机构（{{ error }}）",
+      "system-stores": {
+        "windows": "Windows 证书存储",
+        "macos": "macOS 钥匙串",
+        "openssl": "OpenSSL 证书文件和目录"
+      },
       "port": "端口",
       "console": "控制台：{{ level }}",
       "file": "文件：{{ level }}",
@@ -2821,6 +2830,38 @@
         "title": "恢复证书",
         "message": "恢复 {{ name }}？它将重新生效：仍选择它的对象会重新启动以使用它，出示它的服务器也不再被拒绝。",
         "button": "恢复"
+      },
+      "authorities": {
+        "title": "Node.js 和操作系统的证书颁发机构",
+        "description": "Node.js 自带的证书颁发机构，以及操作系统信任的证书颁发机构，服务器证书的标准验证信任它们。两者共有的证书颁发机构只列出一次。OIBus 从不修改它们：在 OIBus 中吊销其中之一，将拒绝它签发的所有服务器。",
+        "none": "无法读取 Node.js 或操作系统的任何证书颁发机构",
+        "revoked-count": "已吊销 {{ count }} 个",
+        "search": "按主题或指纹搜索",
+        "none-matching": "没有与搜索匹配的证书颁发机构",
+        "source": "来源",
+        "sources": {
+          "nodejs": "Node.js",
+          "system": "操作系统"
+        },
+        "status": "状态",
+        "statuses": {
+          "trusted": "受信任",
+          "not-trusted": "不受信任",
+          "revoked": "已吊销"
+        },
+        "status-hints": {
+          "trusted": "标准验证信任它",
+          "not-trusted": "无法读取操作系统的证书颁发机构",
+          "revoked": "已在 OIBus 中吊销：它签发的所有服务器均被拒绝"
+        },
+        "reached-hosts": "通过它访问的服务器",
+        "export": "导出 {{ name }}",
+        "revoke": "吊销 {{ name }}",
+        "reinstate": "恢复 {{ name }}",
+        "reinstate-message": "恢复 {{ name }}？OIBus 将再次信任它，它签发的服务器不再被拒绝。",
+        "revoke-consequence": "OIBus 不再信任此证书颁发机构：无论连接器如何验证，它签发的所有服务器均被拒绝。Node.js 和操作系统均不会被修改，检查其服务器的连接器将重新连接。",
+        "revoke-reached-hosts": "自 OIBus 启动以来，通过它访问了以下服务器：",
+        "revoke-unreached": "自 OIBus 启动以来，未通过它访问任何服务器。"
       },
       "detail": {
         "revoked": "由 {{ user }} 于 {{ date }} 吊销",

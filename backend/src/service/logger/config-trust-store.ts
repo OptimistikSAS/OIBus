@@ -1,7 +1,9 @@
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 
 import { encryptionService } from '../encryption.service';
 import { toRevocationList } from '../utils-certificate';
+import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
+import type { RevocationList } from '../utils-server-identity';
 import type { TrustStore } from '../utils-tls';
 
 /**
@@ -78,4 +80,25 @@ export const toConfigClientCertificates = (
       key: encryptionService.decryptText(row.privateKey)
     };
   };
+};
+
+/**
+ * Sets the certification authorities the standard validation trusts in the thread of the log transports, which has its own
+ * list (see `applyStandardCertificateAuthorities`): the ones of Node.js and of the operating system, without the ones revoked
+ * in the certificate store of oibus.db. Every transport sets the same ones as it starts.
+ */
+export const applyLogCertificateAuthorities = (configDatabasePath: string | undefined): void => {
+  let revocationList: RevocationList | null = null;
+  if (configDatabasePath) {
+    let configDatabase: Database.Database | null = null;
+    try {
+      configDatabase = new Database(configDatabasePath, { readonly: true, fileMustExist: true });
+      revocationList = toConfigTrustStore(configDatabase).getRevocationList();
+    } catch {
+      // not readable: the transport reports it as it reads its certificates
+    } finally {
+      configDatabase?.close();
+    }
+  }
+  applyStandardCertificateAuthorities(revocationList);
 };

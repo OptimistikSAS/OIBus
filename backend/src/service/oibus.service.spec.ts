@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -32,6 +33,7 @@ import type EngineMetricsRepository from '../repository/metrics/engine-metrics.r
 import type SouthConnector from '../south/south-connector';
 import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service.mock';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
@@ -408,12 +410,64 @@ describe('OIBus Service', () => {
 
     assert.strictEqual(engineRepository.updateGeneral.mock.calls.length, 1);
     assert.deepStrictEqual(engineRepository.updateGeneral.mock.calls[0].arguments, [
-      { name: testData.engine.generalCommand.name, description: testData.engine.generalCommand.description },
+      {
+        name: testData.engine.generalCommand.name,
+        description: testData.engine.generalCommand.description
+      },
       testData.users.list[0].id
     ]);
     assert.strictEqual(loggerService.stop.mock.calls.length, 1);
     assert.strictEqual(loggerService.start.mock.calls.length, 1);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+  });
+
+  describe('the certification authorities of the standard validation', () => {
+    let setDefaultCACertificates: ReturnType<typeof mock.method>;
+
+    beforeEach(() => {
+      const realGetCACertificates = tls.getCACertificates;
+      // an operating system trusting no certification authority, and the list of this process left as it is
+      mock.method(tls, 'getCACertificates', (type?: 'default' | 'system' | 'bundled' | 'extra') =>
+        type === 'system' ? [] : realGetCACertificates(type)
+      );
+      setDefaultCACertificates = mock.method(tls, 'setDefaultCACertificates', () => undefined);
+    });
+
+    it('should apply them again without a certification authority revoked or reinstated in the store', async () => {
+      engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
+      const authority = await createTestCertificate('Revoked CA', { ca: true });
+      const server = await createTestCertificate('server', { issuer: authority, ca: false });
+      const bundled = tls.getCACertificates('bundled')[0];
+      certificateService.getRevocationList.mock.mockImplementation(() =>
+        utilsCertificateExports.toRevocationList([{ name: 'Revoked', format: 'x509', certificate: bundled, publicKey: '' }])
+      );
+      const entry = (certificate: string, format: Certificate['format'] = 'x509'): Certificate => ({
+        ...testData.certificates.list[0],
+        format,
+        certificate
+      });
+
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(authority.certificate)), true);
+      const applied = setDefaultCACertificates.mock.calls[0].arguments[0] as Array<string>;
+      assert.strictEqual(applied.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
+      assert.ok(!applied.includes(bundled));
+      assert.strictEqual(service.getCertificateAuthorities().revoked, 1);
+      // the operating system trusts none
+      assert.match(
+        logger.warn.mock.calls.at(-1)!.arguments[0] as string,
+        /^No certification authority was found in .*\(but 1 revoked in the certificate store\)$/
+      );
+
+      // the log exports restart, to set them in their thread
+      assert.strictEqual(loggerService.stop.mock.calls.length, 1);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+
+      // neither a certificate of a server nor a host key changes them
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
+      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry('', 'ssh')), false);
+      assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+    });
   });
 
   it('should update the engine transformation settings and apply them without restart', async () => {

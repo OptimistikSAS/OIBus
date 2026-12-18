@@ -169,6 +169,16 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   avec la validation standard du certificat du serveur syslog ou un certificat approuvé du magasin de certificats, et un
   certificat client facultatif pour le TLS mutuel. **Tester syslog** vérifie le serveur syslog en TCP ou en TLS, et
   affiche son certificat pour lui faire confiance. Les paramètres enregistrés auparavant conservent leur protocole.
+- La [**validation standard des certificats**](./engine/engine-settings.mdx#standard-certificate-validation) fait aussi
+  confiance aux autorités de certification du système d'exploitation (magasin de certificats Windows, trousseaux macOS,
+  `/etc/ssl/certs` sous Linux), en plus de celles de Node.js : les serveurs dont le certificat a été émis par une
+  autorité de certification interne déployée sur la machine sont validés sans l'importer dans le magasin de
+  certificats. Un OIBus mis à jour leur fait aussi confiance : révoquez-en une dans le magasin de certificats pour ne
+  plus lui faire confiance.
+- Le [magasin de certificats](./engine/certificates.md#certification-authorities) liste les autorités de certification
+  de Node.js et du système d'exploitation, avec les serveurs atteints par chacune : l'une d'elles peut être révoquée dans
+  OIBus, sans modifier Node.js ni le système d'exploitation, pour que tous les serveurs qu'elle a certifiés soient
+  refusés, puis rétablie.
 - Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
   règlent dans les paramètres du serveur web.

@@ -130,7 +130,8 @@ describe('Logger', () => {
           host: engineSettings.logger.syslog.host,
           port: engineSettings.logger.syslog.port,
           protocol: engineSettings.logger.syslog.protocol,
-          appName: engineSettings.general.name
+          appName: engineSettings.general.name,
+          configDatabasePath: 'oibus.db'
         },
         level: engineSettings.logger.syslog.level
       },
@@ -225,7 +226,8 @@ describe('Logger', () => {
           host: specificSettings.logger.syslog.host,
           port: specificSettings.logger.syslog.port,
           protocol: specificSettings.logger.syslog.protocol,
-          appName: specificSettings.general.name
+          appName: specificSettings.general.name,
+          configDatabasePath: 'oibus.db'
         },
         level: specificSettings.logger.syslog.level
       },

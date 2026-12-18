@@ -31,6 +31,8 @@ export interface TestCertificateOptions {
   keyType?: 'rsa' | 'ec' | 'ed25519';
   /** The OIDs of its extended key usages: no extension without */
   extendedKeyUsages?: Array<string>;
+  /** The keys of another certificate, to re-issue it: new ones without */
+  keys?: webcrypto.CryptoKeyPair;
 }
 
 const RSA_ALGORITHM: webcrypto.RsaHashedKeyGenParams = {
@@ -48,7 +50,8 @@ const ALGORITHMS = { rsa: RSA_ALGORITHM, ec: EC_ALGORITHM, ed25519: ED25519_ALGO
  */
 export const createTestCertificate = async (commonName: string, options: TestCertificateOptions = {}): Promise<TestCertificate> => {
   const algorithm = ALGORITHMS[options.keyType ?? 'rsa'];
-  const keys = (await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify'])) as webcrypto.CryptoKeyPair;
+  const keys =
+    options.keys ?? ((await crypto.webcrypto.subtle.generateKey(algorithm, true, ['sign', 'verify'])) as webcrypto.CryptoKeyPair);
   const altNames: Array<x509.JsonGeneralName> = [
     ...(options.uris ?? []).map(value => ({ type: 'url' as const, value })),
     ...(options.dnsNames ?? []).map(value => ({ type: 'dns' as const, value }))

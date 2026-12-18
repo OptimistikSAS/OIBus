@@ -14,6 +14,9 @@ import type { TlsTrust, TrustStore } from '../utils-tls';
 
 const nodeRequire = require;
 
+// the certification authorities the thread of the log transports trusts, set as a transport starts
+const certificateAuthorities = { applyLogCertificateAuthorities: mock.fn() };
+
 interface OIAnalyticsOptions {
   registrationSettings: OIAnalyticsRegistration;
   configDatabasePath: string;
@@ -98,10 +101,15 @@ before(() => {
     }
   });
 
+  mockModule(nodeRequire, './config-trust-store', {
+    ...nodeRequire('./config-trust-store'),
+    applyLogCertificateAuthorities: (...args: Array<unknown>) => certificateAuthorities.applyLogCertificateAuthorities(...args)
+  });
   createTransport = reloadModule<{ default: CreateTransport }>(nodeRequire, './oianalytics-transport').default;
 });
 
 beforeEach(() => {
+  Object.assign(certificateAuthorities, { applyLogCertificateAuthorities: mock.fn() });
   mockHTTPRequest = mock.fn(async () => ({ statusCode: 200, body: { text: async () => '', dump: async () => undefined } }));
   mockBuildHttpOptions = mock.fn(async () => ({ headers: {} as Record<string, string>, body: null }));
   mockGetUrl = mock.fn(() => 'http://example.com/api/oianalytics/oibus/logs');
@@ -148,6 +156,15 @@ async function* makeSource(logs: Array<PinoLog>): AsyncIterable<PinoLog> {
 }
 
 describe('OianalyticsTransport (createTransport)', () => {
+  it('should set the certification authorities of the standard validation of its thread, without the ones revoked in oibus.db', async () => {
+    await createTransport(defaultOpts);
+
+    assert.deepStrictEqual(
+      certificateAuthorities.applyLogCertificateAuthorities.mock.calls.map(call => call.arguments),
+      [['/data/oibus.db']]
+    );
+  });
+
   it('should initialise the transport, call encryptionService.init, and capture build handlers', async () => {
     await createTransport(defaultOpts);
 

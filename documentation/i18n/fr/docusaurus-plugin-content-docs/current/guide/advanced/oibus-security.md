@@ -439,7 +439,8 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   OIBus n'approuve jamais une identité de lui-même.
 - **Connecteurs TLS** : les connecteurs REST, OIAnalytics, MQTT et Azure Blob, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, le connecteur Oracle Database™ avec SSL (TCPS, en mode thin), le connecteur InfluxDB en HTTPS, et
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
-  (les autorités de certification publiques), ou avec un **Certificat approuvé** du
+  (les autorités de certification de Node.js, et celles du système d'exploitation quand le moteur leur fait confiance,
+  voir [Validation standard](#standard-validation)), ou avec un **Certificat approuvé** du
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver
   l'identité présentée par un serveur après un test de connexion ajoute son certificat au magasin et le sélectionne.
   L'identité d'OIAnalytics est vérifiée et approuvée depuis la page d'enregistrement.
@@ -453,6 +454,35 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   quand la configuration est [exportée et importée](../engine/config-export-import.mdx).
 - **OIAnalytics** : OIAnalytics affiche l'identité du serveur quand il teste une connexion, et ne l'approuve qu'avec les
   [permissions **Flux de données**, **Gérer les certificats** et **Se connecter aux sources de données**](../installation/oianalytics.mdx#command-permissions).
+
+### Validation standard {#standard-validation}
+
+La validation **Standard** vérifie le certificat du serveur, sa chaîne jusqu'à une autorité de certification de
+confiance, ses dates de validité et son nom d'hôte, comme un navigateur. Elle fait confiance aux autorités de
+certification fournies avec Node.js (la liste de Mozilla, la même sur toutes les machines) et à
+[celles du système d'exploitation](../engine/engine-settings.mdx#standard-certificate-validation), lues depuis :
+
+| Système d'exploitation | Où                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows                | Les magasins **Autorités de certification racines de confiance**, **Autorités de certification intermédiaires** et **Personnes autorisées** de l'ordinateur local (y compris les certificats déployés par stratégie de groupe et ceux des magasins d'entreprise), et les autorités racines et intermédiaires de confiance du compte qui exécute OIBus (`LocalSystem` pour le service) |
+| macOS                  | Les certificats des trousseaux approuvés pour SSL (**Toujours approuver**)                                                                                                                                                                                                                                                                                                            |
+| Linux                  | Le fichier `/etc/ssl/cert.pem` et le répertoire `/etc/ssl/certs` (rempli par `update-ca-certificates` sur Debian et Ubuntu, lié à `/etc/pki/tls/certs` sur Red Hat), ou le fichier et le répertoire des variables d'environnement `SSL_CERT_FILE` et `SSL_CERT_DIR`                                                                                                                   |
+
+- **Quand** : elles sont lues une fois, au démarrage d'OIBus. La page du moteur indique combien ont été chargées, combien
+  d'entre elles ne sont pas fournies avec Node.js (les internes), et où elles ont été lues. Quand aucune ne peut être
+  lue, OIBus le journalise et fait confiance aux autorités de certification de Node.js seulement.
+- **Révocation** : un certificat [révoqué](../engine/certificates.md#revoking-a-certificate) dans le magasin de
+  certificats d'OIBus est refusé, quelle que soit l'autorité de certification qui l'a émis. Une autorité de certification
+  de Node.js ou du système d'exploitation se [révoque](../engine/certificates.md#certification-authorities) depuis la
+  page du magasin : la validation standard ne lui fait plus confiance, et un serveur qu'elle a certifié est refusé. Les
+  certificats dont le système d'exploitation se méfie (le magasin **Certificats non autorisés** de Windows, **Ne jamais
+  approuver** dans un trousseau) ne sont pas refusés pour autant : révoquez-les là.
+- **Certificat approuvé** : la validation **Certificat approuvé** fait confiance au seul certificat sélectionné, jamais
+  aux autorités de certification de Node.js ou du système d'exploitation.
+- **Environnement** : les autorités de certification de la variable d'environnement `NODE_EXTRA_CA_CERTS` sont
+  approuvées dans les deux cas. Le paramètre décide si celles du système d'exploitation sont approuvées, quelle que soit
+  `NODE_USE_SYSTEM_CA`. Une erreur de certificat peut conseiller de lancer Node.js avec `--use-system-ca` : dans OIBus,
+  changez plutôt le paramètre.
 
 ## Proxy {#proxy}
 
@@ -472,8 +502,8 @@ serveur `http://`, traversent le réseau en clair jusqu'au proxy.
 Avec un proxy `https://`, OIBus se connecte au proxy lui-même en TLS : la connexion au proxy est chiffrée, identifiants
 compris, et OIBus valide le certificat présenté par le proxy avec la **Validation du certificat du proxy** :
 
-- **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification
-  publiques.
+- **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification de
+  la [validation standard](#standard-validation).
 - **Certificat approuvé** : il est validé avec le **Certificat approuvé** sélectionné dans le
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification du
   proxy, avec laquelle le certificat et le nom d'hôte du proxy sont validés, ou le certificat du proxy lui-même, qui doit

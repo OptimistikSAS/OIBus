@@ -46,6 +46,7 @@ describe('ExportCertificateModalComponent', () => {
     certificateChain: '-----BEGIN CERTIFICATE-----chain',
     kind: 'key-pair',
     format: 'x509',
+    origin: 'oibus',
     purposes: ['server-authentication', 'client-authentication'],
     status: 'active',
     revokedAt: null,

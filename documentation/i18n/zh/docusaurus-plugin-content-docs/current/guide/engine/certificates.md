@@ -32,6 +32,8 @@ Web 服务器或注册选择的证书不存在、已被吊销，或不具备其�
 选择一个条目会显示其详细信息：主题和颁发者、主题备用名称、SHA-256 指纹、证书链、使用它的连接器和历史查询，以及谁在何时
 创建、更新或吊销了它。
 
+存储下方的折叠列表显示 [Node.js 和操作系统的证书颁发机构](#certification-authorities)，OIBus 只能吊销它们。
+
 ## 添加证书 {#adding-a-certificate}
 
 点击**添加**，选择证书的用途（其[用途](#purposes)），然后选择添加方式：
@@ -96,6 +98,9 @@ OIBus 根据证书内容区分证书颁发机构和服务器证书，并在列�
 
 也可以在测试连接器的连接时信任服务器提供的证书：参见[服务器身份](../advanced/oibus-security.md#server-identity)。
 
+操作系统已信任的内部证书颁发机构（在 Windows 上通过组策略部署、在 macOS 钥匙串中，或在 Linux 的 `/etc/ssl/certs` 中）
+无需导入：[标准验证](./engine-settings.mdx#standard-certificate-validation)信任它，连接器可保留**标准**验证。如需仅在此 OIBus 上信任它（无论机器如何），或仅根据它验证某个连接器，请导入它。
+
 ### 添加 SSH 主机密钥 {#adding-an-ssh-host-key}
 
 SFTP 连接器信任其服务器的主机密钥，该主机密钥同样是存储中的一个条目。粘贴 SSH 服务器的主机密钥，写在一行中，与其 `.pub`
@@ -139,6 +144,28 @@ OIAnalytics。请先在其中选择其他证书。
 ### 恢复证书 {#reinstating-a-certificate}
 
 误吊销的证书可以通过其所在行的**恢复**按钮恢复：它将重新生效，仍选择它的对象会重新启动以使用它，出示它的服务器也不再被拒绝。
+
+## Node.js 和操作系统的证书颁发机构 {#certification-authorities}
+
+[标准验证](../advanced/oibus-security.md#standard-validation)信任 Node.js 自带的证书颁发机构，以及
+[操作系统的证书颁发机构](./engine-settings.mdx#standard-certificate-validation)。它们不是存储中的
+条目：存储页面的 **Node.js 和操作系统的证书颁发机构**列表显示它们，默认折叠。两者共有的证书颁发机构只列出一次。每个证书
+颁发机构显示其主题、来源（**Node.js**、**操作系统**或两者）、过期时间、SHA-256 指纹、状态（**受信任**；当无法读取操作系统的
+证书颁发机构时为**不受信任**；或**已吊销**）以及自 OIBus 启动以来通过它访问的服务器（连接器、在 OIAnalytics
+的注册、代理……）。
+
+OIBus 从不修改这些列表，也不修改操作系统。仅有的操作是：
+
+- **下载**：证书颁发机构的证书，PEM 格式。
+- **吊销**：OIBus 不再信任它。标准验证会将其排除，因此 Amazon S3、Azure Data Explorer 和 MongoDB 客户端也会拒绝它；任何
+  验证都会拒绝它签发的服务器，即使通过存储中的受信任证书也是如此。使用相同密钥重新签发或交叉签名的证书也会被拒绝。检查其
+  服务器证书的连接器会重新连接。注册在最近一次连接时（即使在重启之前）通过其访问 OIAnalytics 的证书颁发机构不能被吊销：否则 OIBus 将与
+  OIAnalytics 断开，而 OIAnalytics 也就无法再恢复它。
+- **恢复**：已吊销的证书颁发机构将再次受信任。
+
+吊销以一个已吊销条目的形式保存在存储中，存储列表不显示该条目，它会随[配置](./config-export-import.mdx)一起导出：导入它的
+OIBus 会拒绝同一个证书颁发机构。不再位于本机列表中的已吊销证书颁发机构（已从 Node.js 中移除，或在导入的配置中被吊销）
+仍会列出，以便恢复。恢复会删除该条目。每次吊销和恢复都会被记录到日志中，并记录在[审计跟踪](./audit-trail.mdx)中。
 
 ## 下载证书 {#downloading-a-certificate}
 

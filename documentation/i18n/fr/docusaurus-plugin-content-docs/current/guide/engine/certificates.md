@@ -41,6 +41,10 @@ Sélectionner une entrée affiche son détail : sujet et émetteur, noms alterna
 certificats, les connecteurs et requêtes d'historique qui l'utilisent, et qui l'a créée, modifiée ou révoquée, et quand.
 Le bouton **Modifier** du détail permet de la modifier.
 
+Sous le magasin, une liste repliée affiche les
+[autorités de certification de Node.js et du système d'exploitation](#certification-authorities), qu'OIBus peut
+seulement révoquer.
+
 ## Ajouter un certificat {#adding-a-certificate}
 
 Cliquez sur **Ajouter**, choisissez à quoi sert le certificat (son [usage](#purposes)), puis comment l'ajouter :
@@ -123,6 +127,12 @@ présente son propre certificat (HTTPS, OPC UA), et il ne peut être ni régén�
 Le certificat que présente un serveur peut aussi être approuvé en testant la connexion d'un connecteur : voir
 [Identité des serveurs](../advanced/oibus-security.md#server-identity).
 
+Une autorité de certification interne à laquelle le système d'exploitation fait déjà confiance (déployée par stratégie
+de groupe sous Windows, dans un trousseau macOS, ou dans `/etc/ssl/certs` sous Linux) n'a pas besoin d'être importée :
+la [validation standard](./engine-settings.mdx#standard-certificate-validation) lui fait confiance, et les connecteurs
+gardent la validation **Standard**. Importez-la pour lui faire confiance sur cet OIBus seulement, quelle que soit la
+machine, ou pour valider un connecteur avec elle seule.
+
 ### Ajouter une clé d'hôte SSH {#adding-an-ssh-host-key}
 
 Les connecteurs SFTP approuvent la clé d'hôte de leur serveur, elle aussi une entrée du magasin. Collez la clé d'hôte du
@@ -176,6 +186,33 @@ journalisé, et enregistré dans la [piste d'audit](./audit-trail.mdx) avec l'ut
 
 Un certificat révoqué par erreur se rétablit avec le bouton **rétablir** de sa ligne : il est de nouveau actif, ce qui le
 sélectionne encore est redémarré pour l'utiliser, et un serveur qui le présente n'est plus refusé.
+
+## Autorités de certification de Node.js et du système d'exploitation {#certification-authorities}
+
+La [validation standard](../advanced/oibus-security.md#standard-validation) fait confiance aux autorités de certification
+fournies avec Node.js, et à [celles du système d'exploitation](./engine-settings.mdx#standard-certificate-validation). Ce ne sont pas des
+entrées du magasin : la liste **Autorités de certification de Node.js et du système d'exploitation** de la page du
+magasin les affiche, repliée au départ. Une autorité des deux est listée une seule fois. Chacune affiche son sujet, sa
+source (**Node.js**, **Système** ou les deux), son expiration, son empreinte SHA-256, son statut (**De confiance**, **Pas
+de confiance** si celles du système d'exploitation n'ont pas pu être lues, ou **Révoquée**) et les serveurs
+qu'OIBus a atteints par elle depuis son démarrage (les connecteurs, l'enregistrement auprès d'OIAnalytics, un proxy...).
+
+OIBus ne modifie jamais ces listes, ni le système d'exploitation. Les seules actions sont :
+
+- **Télécharger** : le certificat de l'autorité, en PEM.
+- **Révoquer** : OIBus ne lui fait plus confiance. La validation standard l'écarte, pour que les clients Amazon S3, Azure
+  Data Explorer et MongoDB la refusent aussi, et toute validation refuse un serveur qu'elle a certifié, même par un
+  certificat approuvé du magasin. Un certificat réémis ou certifié croisé avec la même clé est refusé aussi. Les
+  connecteurs qui vérifient le certificat de leur serveur se reconnectent. Une autorité de certification par laquelle
+  l'enregistrement a atteint OIAnalytics à sa dernière connexion, même avant un redémarrage, ne peut pas être révoquée : OIBus serait coupé
+  d'OIAnalytics, qui ne pourrait alors plus la rétablir.
+- **Rétablir** : une autorité révoquée est de nouveau de confiance.
+
+Une révocation est conservée dans le magasin comme une entrée révoquée, que la liste du magasin n'affiche pas et qui est
+exportée avec la [configuration](./config-export-import.mdx) : un OIBus qui l'importe refuse la même autorité de
+certification. Une autorité révoquée qui n'est plus dans les listes de cette machine (retirée de Node.js, ou révoquée
+dans une configuration importée) reste listée, pour être rétablie. La rétablir supprime cette entrée. Chaque révocation et chaque rétablissement est journalisé, et
+enregistré dans la [piste d'audit](./audit-trail.mdx).
 
 ## Télécharger un certificat {#downloading-a-certificate}
 
