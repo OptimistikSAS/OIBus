@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.9.10](https://github.com/OptimistikSAS/OIBus/compare/v3.9.9...v3.9.10) (2026-12-18)
+
+
+### Bug Fixes
+
+* **migration:** run the migrations in the numeric order of their versions ([9a89274](https://github.com/OptimistikSAS/OIBus/commit/9a892745106e48f52227b941e492d01540fefd09))
+* **odbc:** bundle the odbc native module in the binaries ([95dd4a7](https://github.com/OptimistikSAS/OIBus/commit/95dd4a78a57612b86d4b0f57dd5e380c2e3ec9d9))
+* **odbc:** compile the odbc native module on linux arm64 ([3b09cae](https://github.com/OptimistikSAS/OIBus/commit/3b09cae14df757c83aa8e274ee6bd269d4cb8b02))
+* **odbc:** show why the odbc library cannot be loaded ([d1cee8c](https://github.com/OptimistikSAS/OIBus/commit/d1cee8c7efb1285db54938fa7598a3ea01425f12))
+* **odbc:** test an item with every row of its query ([f97a0e6](https://github.com/OptimistikSAS/OIBus/commit/f97a0e62027e8f7089febd9200177085cee6713a))
+* **south:** keep the items of a group synchronized with it when nothing can unsynchronize them ([1cb9fa4](https://github.com/OptimistikSAS/OIBus/commit/1cb9fa401592484622ab9d9260296758060a2f55))
+* **south:** only warn about an item not synchronized with its group for a connector with history ([5dfb0d9](https://github.com/OptimistikSAS/OIBus/commit/5dfb0d9824018cb9717d4e460c77024b0cff6070))
+
 ## [3.9.9](https://github.com/OptimistikSAS/OIBus/compare/v3.9.8...v3.9.9) (2026-12-07)
 
 
