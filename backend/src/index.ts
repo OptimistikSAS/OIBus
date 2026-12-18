@@ -367,11 +367,18 @@ export async function bootstrap(): Promise<void> {
     return host ? { host, authorities: reachedAuthorities?.host === host ? reachedAuthorities.authorities : [] } : null;
   });
   setReachedServerListener((hostname, authorities) => {
-    const unchanged =
-      reachedAuthorities?.host === hostname && [...reachedAuthorities.authorities].sort().join() === [...authorities].sort().join();
-    if (!unchanged && hostname === getRegistrationHost()) {
-      reachedAuthorities = { host: hostname, authorities };
-      registrationRepository.setReachedAuthorities(reachedAuthorities);
+    // called by the validation of a certificate, which Node.js runs without catching its errors: one would stop OIBus
+    try {
+      const unchanged =
+        reachedAuthorities?.host === hostname && [...reachedAuthorities.authorities].sort().join() === [...authorities].sort().join();
+      if (!unchanged && hostname === getRegistrationHost()) {
+        reachedAuthorities = { host: hostname, authorities };
+        registrationRepository.setReachedAuthorities(reachedAuthorities);
+      }
+    } catch (error: unknown) {
+      loggerService.logger.error(
+        `Could not keep the certification authorities through which ${hostname} was reached: ${(error as Error).message}`
+      );
     }
   });
   await oIBusService.start();
