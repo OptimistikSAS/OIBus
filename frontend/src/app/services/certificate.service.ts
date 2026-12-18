@@ -35,9 +35,10 @@ export class CertificateService {
     map(certificates => certificates.filter(certificate => certificate.origin === 'oibus')),
     shareReplay(1)
   );
+  // not shared: loaded again each time the store is shown, for the servers reached and the trust of the operating system
+  // to be current (the engine settings change it)
   private readonly authorities$ = this.listTrigger$.pipe(
-    switchMap(() => this.http.get<Array<CertificateAuthorityDTO>>(`${ENDPOINT}/authorities`)),
-    shareReplay(1)
+    switchMap(() => this.http.get<Array<CertificateAuthorityDTO>>(`${ENDPOINT}/authorities`))
   );
   private readonly createdCertificates = signal<Array<CertificateDTO>>([]);
 
@@ -112,8 +113,8 @@ export class CertificateService {
   }
 
   /**
-   * The certification authorities of Node.js and of the operating system, loaded again with the certificates (a revocation
-   * or a reinstatement changes them)
+   * The certification authorities of Node.js and of the operating system, loaded at each subscription, and again with the
+   * certificates while subscribed (a revocation or a reinstatement changes them)
    */
   listAuthorities(): Observable<Array<CertificateAuthorityDTO>> {
     return this.authorities$;

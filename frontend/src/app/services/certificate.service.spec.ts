@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
+import { CertificateAuthorityDTO } from '@oibus/shared/api/certificate.model';
+
 import { expectHttp } from '../../test/http-testing';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
@@ -154,12 +156,9 @@ describe('CertificateService', () => {
   });
 
   test('should load the certification authorities again after a revocation, with the certificates', async () => {
-    await expectHttp(
-      http,
-      service.listAuthorities(),
-      { method: 'GET', url: '/api/certificates/authorities' },
-      { response: testData.certificates.authorities }
-    );
+    const loaded: Array<Array<CertificateAuthorityDTO>> = [];
+    const subscription = service.listAuthorities().subscribe(authorities => loaded.push(authorities));
+    http.expectOne({ method: 'GET', url: '/api/certificates/authorities' }).flush(testData.certificates.authorities);
 
     await expectHttp(
       http,
@@ -171,7 +170,18 @@ describe('CertificateService', () => {
     );
 
     http.expectOne({ method: 'GET', url: '/api/certificates/authorities' }).flush([]);
-    await expect(firstValueFrom(service.listAuthorities())).resolves.toEqual([]);
+    expect(loaded).toEqual([testData.certificates.authorities, []]);
+    subscription.unsubscribe();
+  });
+
+  test('should load the certification authorities each time the store is shown', async () => {
+    const first = firstValueFrom(service.listAuthorities());
+    http.expectOne({ method: 'GET', url: '/api/certificates/authorities' }).flush(testData.certificates.authorities);
+    await expect(first).resolves.toEqual(testData.certificates.authorities);
+
+    const second = firstValueFrom(service.listAuthorities());
+    http.expectOne({ method: 'GET', url: '/api/certificates/authorities' }).flush([]);
+    await expect(second).resolves.toEqual([]);
   });
 
   test('should export a certification authority of Node.js or of the operating system', async () => {
