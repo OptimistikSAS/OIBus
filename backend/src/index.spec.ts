@@ -57,7 +57,11 @@ function makeRepositoryServiceMock(engineSettings: unknown, cryptoSettings: unkn
   return {
     engineRepository: makeEngineRepoMock(engineSettings),
     cryptoRepository: makeCryptoRepoMock(cryptoSettings),
-    oianalyticsRegistrationRepository: { get: mock.fn(() => null), getReachedAuthorities: mock.fn(() => null) },
+    oianalyticsRegistrationRepository: {
+      get: mock.fn((): { status: string; host: string } | null => null),
+      getReachedAuthorities: mock.fn(() => null),
+      setReachedAuthorities: mock.fn((_reachedAuthorities: unknown): void => undefined)
+    },
     oianalyticsMessageRepository: {},
     scanModeRepository: {},
     ipFilterRepository: {},
@@ -105,6 +109,7 @@ describe('index.ts bootstrap()', () => {
   let initFileServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
   let prepareInitFileMock: ReturnType<typeof mock.fn>;
   let repositoryServiceArguments: Array<unknown>;
+  let reachedServerListener: ((hostname: string, authorities: Array<string>) => void) | null;
 
   beforeEach(() => {
     mock.method(console, 'info', () => undefined);
@@ -148,6 +153,15 @@ describe('index.ts bootstrap()', () => {
       createOwnerOnlyFile: createOwnerOnlyFileMock,
       readInitConfig: () => ({ adminUsername: 'from-environment' }),
       getOIBusInfo: () => ({})
+    });
+
+    reachedServerListener = null;
+    mockModule(nodeRequire, './service/utils-tls', {
+      ...nodeRequire('./service/utils-tls'),
+      __esModule: true,
+      setReachedServerListener: (listener: typeof reachedServerListener) => {
+        reachedServerListener = listener;
+      }
     });
 
     prepareInitFileMock = mock.fn(async () => true);
@@ -400,6 +414,39 @@ describe('index.ts bootstrap()', () => {
     assert.equal(oianalyticsCommandServiceMock.start.mock.calls.length, 1);
     assert.equal(cleanupServiceMock.start.mock.calls.length, 1);
     assert.equal(metricsHistoryServiceMock.start.mock.calls.length, 1);
+  });
+
+  it('keeps the certification authorities through which the registration reaches OIAnalytics', async () => {
+    setupMocks(fakeEngineSettings, fakeCryptoSettings);
+    const registrationRepository = repoServiceMock.oianalyticsRegistrationRepository;
+    registrationRepository.get = mock.fn(() => ({ status: 'REGISTERED', host: 'https://oia.example.com' }));
+    await indexMod.bootstrap();
+
+    reachedServerListener!('other.example.com', ['AA']);
+    reachedServerListener!('oia.example.com', ['AA', 'BB']);
+    reachedServerListener!('oia.example.com', ['BB', 'AA']);
+
+    assert.deepEqual(
+      registrationRepository.setReachedAuthorities.mock.calls.map(call => call.arguments),
+      [[{ host: 'oia.example.com', authorities: ['AA', 'BB'] }]]
+    );
+  });
+
+  it('logs an error keeping the certification authorities of the registration, without throwing in the validation', async () => {
+    setupMocks(fakeEngineSettings, fakeCryptoSettings);
+    const registrationRepository = repoServiceMock.oianalyticsRegistrationRepository;
+    registrationRepository.get = mock.fn(() => ({ status: 'REGISTERED', host: 'https://oia.example.com' }));
+    registrationRepository.setReachedAuthorities = mock.fn(() => {
+      throw new Error('database is locked');
+    });
+    loggerInst.error = mock.fn();
+    await indexMod.bootstrap();
+
+    assert.doesNotThrow(() => reachedServerListener!('oia.example.com', ['AA']));
+    assert.deepEqual(
+      (loggerInst.error as ReturnType<typeof mock.fn>).mock.calls.map(call => call.arguments),
+      [['Could not keep the certification authorities through which oia.example.com was reached: database is locked']]
+    );
   });
 
   it('creates the configuration and crypto databases for their owner only', async () => {
