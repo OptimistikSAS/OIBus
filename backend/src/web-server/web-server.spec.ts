@@ -149,6 +149,14 @@ describe('WebServer', () => {
     assert.equal(res.status, 401);
   });
 
+  it('should return 401 for unauthenticated API calls whatever the case of the path', async () => {
+    await webServer.init();
+    for (const path of ['/API/engine', '/Api/engine', '/api/ENGINE', '/API/content/file', '/API/users/authentication']) {
+      const res = await fetch(`http://localhost:${TEST_PORT}${path}`);
+      assert.equal(res.status, 401, path);
+    }
+  });
+
   it('should stop and restart when portChangeEvent fires', async () => {
     await webServer.init();
     // Port change event triggers stop + restart on a new port.

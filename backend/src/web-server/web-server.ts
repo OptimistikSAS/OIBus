@@ -34,6 +34,9 @@ import type { ILogger } from '../model/logger.model';
 // tools and load balancers before any credentials could be presented.
 const PUBLIC_PATHS = ['/api/engine/status', '/api/status'];
 
+// Express matches the routes regardless of the case of the path: the middlewares must recognize an API path the same way
+const isApiRoute = (path: string): boolean => path.toLowerCase().startsWith('/api/');
+
 /**
  * OIBus web server - using express
  */
@@ -150,11 +153,6 @@ export default class WebServer {
     this.app.use(express.json({ limit: '20mb' }));
     this.app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
-    // Create a function to check if a path is an API route
-    const isApiRoute = (path: string) => {
-      return path.startsWith('/api/');
-    };
-
     // Create a function to check if a path is a static file
     const isStaticFile = (path: string) => {
       return path.startsWith('/assets/') || path === '/favicon.ico';
@@ -171,7 +169,7 @@ export default class WebServer {
         // Skip rate limiting for:
         // - Content endpoints (unpredictable call frequency)
         // - Non-API routes
-        return req.path.startsWith('/api/content') || !req.path.startsWith('/api/');
+        return req.path.toLowerCase().startsWith('/api/content') || !isApiRoute(req.path);
       }
     });
 
