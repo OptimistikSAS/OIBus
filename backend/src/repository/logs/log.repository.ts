@@ -6,6 +6,7 @@ import { OIBusLog, PinoLog } from '../../model/logs.model';
 
 export const LOG_TABLE = 'logs';
 const PAGE_SIZE = 50;
+const MAX_SUGGESTIONS = 500;
 
 const LEVEL_FORMAT: Record<string, LogLevel> = {
   '10': 'trace',
@@ -67,9 +68,12 @@ export default class LogRepository {
       .prepare(query)
       .all(...queryParams, PAGE_SIZE * searchParams.page)
       .map(result => this.toLog(result as Record<string, string>));
-    const totalElements = (
-      this.database.prepare(`SELECT COUNT(*) as count FROM ${LOG_TABLE} ${whereClause}`).get(...queryParams) as { count: number }
-    ).count;
+    // A page which is not full is the last one, so the total is known without counting: this avoids a second scan of the
+    // table when few logs match. An empty page after the first one says nothing about the total.
+    const isLastPage = results.length < PAGE_SIZE && (results.length > 0 || searchParams.page === 0);
+    const totalElements = isLastPage
+      ? PAGE_SIZE * searchParams.page + results.length
+      : (this.database.prepare(`SELECT COUNT(*) as count FROM ${LOG_TABLE} ${whereClause}`).get(...queryParams) as { count: number }).count;
     const totalPages = Math.ceil(totalElements / PAGE_SIZE);
 
     return {
@@ -83,8 +87,8 @@ export default class LogRepository {
 
   suggestScopes(name: string): Array<Scope> {
     const query =
-      `SELECT DISTINCT scope_id AS scopeId, scope_name as scopeName FROM ${LOG_TABLE}` +
-      ` WHERE scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%');`;
+      `${this.selectDistinctFromIndex('scope_id', ['scope_type', 'ROWID'], 'scope_id AS scopeId, scope_name AS scopeName')}` +
+      ` WHERE scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%') LIMIT ${MAX_SUGGESTIONS};`;
     return this.database.prepare(query).all(name, name) as Array<Scope>;
   }
 
@@ -100,13 +104,13 @@ export default class LogRepository {
   suggestItems(name: string, scopeId?: string): Array<Item> {
     const params: Array<string> = [name];
     let query =
-      `SELECT DISTINCT item_id AS itemId, item_name AS itemName, scope_id AS scopeId, scope_name AS scopeName FROM ${LOG_TABLE}` +
-      ` WHERE item_id IS NOT NULL AND item_name LIKE '%' || ? || '%'`;
+      `${this.selectDistinctFromIndex('item_id', ['ROWID'], 'item_id AS itemId, item_name AS itemName, scope_id AS scopeId, scope_name AS scopeName')}` +
+      ` WHERE item_name LIKE '%' || ? || '%'`;
     if (scopeId) {
       query += ` AND scope_id = ?`;
       params.push(scopeId);
     }
-    return this.database.prepare(`${query};`).all(...params) as Array<Item>;
+    return this.database.prepare(`${query} LIMIT ${MAX_SUGGESTIONS};`).all(...params) as Array<Item>;
   }
 
   getItemById(id: string): Item | null {
@@ -121,13 +125,13 @@ export default class LogRepository {
   suggestGroups(name: string, scopeId?: string): Array<Group> {
     const params: Array<string> = [name];
     let query =
-      `SELECT DISTINCT group_id AS groupId, group_name AS groupName, scope_id AS scopeId, scope_name AS scopeName FROM ${LOG_TABLE}` +
-      ` WHERE group_id IS NOT NULL AND group_name LIKE '%' || ? || '%'`;
+      `${this.selectDistinctFromIndex('group_id', ['ROWID'], 'group_id AS groupId, group_name AS groupName, scope_id AS scopeId, scope_name AS scopeName')}` +
+      ` WHERE group_name LIKE '%' || ? || '%'`;
     if (scopeId) {
       query += ` AND scope_id = ?`;
       params.push(scopeId);
     }
-    return this.database.prepare(`${query};`).all(...params) as Array<Group>;
+    return this.database.prepare(`${query} LIMIT ${MAX_SUGGESTIONS};`).all(...params) as Array<Group>;
   }
 
   getGroupById(id: string): Group | null {
@@ -189,6 +193,29 @@ export default class LogRepository {
   // `auto_vacuum = FULL` on the logs DB, so SQLite reclaims free pages itself
   // on any transaction that frees them. The previous full-VACUUM-on-startup
   // and periodic-VACUUM-after-deletion paths are both gone.
+
+  /**
+   * Start of a `SELECT DISTINCT` over the names attached to each id of an indexed column, without reading the whole table
+   * (better-sqlite3 is synchronous: on millions of logs, a full scan blocks the process for seconds).
+   *
+   * It jumps from one id to the next through the index, and reads only the oldest and the latest log of each id: a renamed
+   * connector or item is found by its first and by its current name. The cost depends on the number of ids, not of logs.
+   *
+   * `idColumn` must be the first column of an index, and `nextIndexColumns` the columns which follow it in this index.
+   */
+  private selectDistinctFromIndex(idColumn: string, nextIndexColumns: Array<string>, columns: string): string {
+    const edgeRow = (direction: 'ASC' | 'DESC') =>
+      `(SELECT ROWID FROM ${LOG_TABLE} WHERE ${idColumn} = ids.id` +
+      ` ORDER BY ${nextIndexColumns.map(column => `${column} ${direction}`).join(', ')} LIMIT 1)`;
+    return (
+      `WITH RECURSIVE ids(id) AS (` +
+      `SELECT MIN(${idColumn}) FROM ${LOG_TABLE} WHERE ${idColumn} IS NOT NULL` +
+      ` UNION ALL` +
+      ` SELECT (SELECT MIN(${idColumn}) FROM ${LOG_TABLE} WHERE ${idColumn} > ids.id) FROM ids WHERE ids.id IS NOT NULL` +
+      `) SELECT DISTINCT ${columns}` +
+      ` FROM ids CROSS JOIN ${LOG_TABLE} ON ${LOG_TABLE}.ROWID IN (${edgeRow('ASC')}, ${edgeRow('DESC')})`
+    );
+  }
 
   private toLog(result: Record<string, string>): OIBusLog {
     return {
