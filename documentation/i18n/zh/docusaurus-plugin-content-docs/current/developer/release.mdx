@@ -28,8 +28,8 @@ OIBus 的正式发布——无论是稳定版还是预发布版——**只**由 
 | `stable` | 发布分支——定期接收来自 `main` 的更新，推送后触发发布工作流。            |
 
 发布是通过将 **`stable` 快进（fast-forward）到 `main`** 来启动的（通常是通过一个
-从 `main` 发起的 PR）。除此之外不需要任何其他手动步骤——其余流程都由 Actions
-自动完成。
+从 `main` 发起的 PR）。唯一的另一个手动步骤是由第二位维护者批准其发布（参见
+[`publish`](#publish)）——其余流程都由 Actions 自动完成。
 
 ## 流水线概览 {#the-pipeline-at-a-glance}
 
@@ -47,9 +47,10 @@ OIBus 的正式发布——无论是稳定版还是预发布版——**只**由 
           └─ When that PR is merged → tags + publishes a GitHub Release
             │
             ▼
-  .github/workflows/build.yml   (on: release published — or manual workflow_dispatch)
+  .github/workflows/build.yml   (on: release published — or run by hand from a release tag)
     ├── prepare              → resolve release info + generate the SBOM (once)
-    ├── build (5-platform matrix) → build · sign (Windows) · package · upload to the release
+    ├── build (5-platform matrix) → build · sign · package              (environment: signing)
+    ├── publish              → approval · attest · upload to the release (environment: release)
     ├── snyk                 → monitor the SBOM                         (stable only)
     ├── docker               → build & push the multi-arch image to ghcr.io
     ├── deploy-documentation → build & publish the documentation site   (stable only)
@@ -112,15 +113,16 @@ JSON 文件由 `jsonpath` 更新；`Dockerfile` 和 `docker.mdx` 使用 release-
 ## 🛠 发布工作流实际产出的内容 {#-what-the-release-workflow-actually-produces}
 
 `build.yml` 在 `release: types: [published]` 时运行——即**仅在 release-please 的
-release PR 被合并、且 GitHub Release 对象被创建之后。**（也可以通过
-**workflow_dispatch** 手动触发，可选传入 `tag` 输入参数，以重新构建某个特定的
-发布版本。）它是一个由多个协同工作的 job 组成的单一工作流：
+release PR 被合并、且 GitHub Release 对象被创建之后。**要重新构建一个已发布的
+版本，请重新运行其运行中失败的 job，或者从其 tag（在 **Use workflow from** 中选择）
+手动运行该工作流（**workflow_dispatch**）：它会拒绝任何不是已发布版本 tag 的引用。
+它是一个由多个协同工作的 job 组成的单一工作流：
 
 ### `prepare` {#prepare}
 
 只运行一次。解析发布信息（`tag_name`、`release_name`、是否为 `prerelease`），并
-**只生成一次 SBOM**（`cdxgen` → `oibus-sbom.json`），将其上传为工作流产物——对于
-非预发布版本，还会将其附加到 GitHub Release 上。矩阵构建会下载这一份产物，而
+**只生成一次 SBOM**（`cdxgen` → `oibus-sbom.json`），将其上传为工作流产物，
+`publish` job 仅对非预发布版本将其附加到 GitHub Release 上。矩阵构建会下载这一份产物，而
 不是各自重新生成。
 
 ### `build`（5 平台矩阵，`needs: prepare`） {#build-5-platform-matrix-needs-prepare}
@@ -140,17 +142,32 @@ release PR 被合并、且 GitHub Release 对象被创建之后。**（也可以
    （`oibus.exe`、`oibus-launcher.exe`）（仅在 Windows 行运行）。
 3. 通过调用 `oibus-launcher --version true` 对运行时进行**健全性检查**。
 4. 将 `prepare` 中的 SBOM **打包**进产物中，然后**打包**成一个 zip 文件
-   （`oibus-<platform>-<tag>.zip`），并上传到 GitHub Release。
+   （`oibus-<platform>-<tag>.zip`），并将其保留为工作流产物，供 `publish` job 使用。
 5. **仅 Windows**：构建 Inno Setup 安装程序（`oibus-win_x64-setup-<tag>.exe`）
-   并上传。
+   并以同样方式保留。
 
-### `snyk`、`docker`、`deploy-documentation`、`slack`（`needs: build`） {#snyk-docker-deploy-documentation-slack-needs-build}
+构建不发布任何内容。它在 `signing` 环境中运行，该环境保存代码签名密钥的密钥：
+其部署规则只允许发布 tag（`v*`）使用它们。
+
+### `publish`（`needs: build`） {#publish}
+
+所有平台构建完成后，等待 `release` 环境的一位审核者批准该运行（在运行页面中点击
+**Review deployments**）。审核者是触发该运行者以外的另一位维护者，会检查该 tag
+指向 `main`、`stable` 或 `release/*` 上一个已审核的提交，然后批准。随后该 job
+为归档文件、安装程序以及（稳定版时的）SBOM 生成构建来源证明，并将它们上传到
+GitHub Release。批准之前不会发布任何内容，被拒绝的运行也不会发布任何内容：
+下面的 job 都依赖于它。
+
+该证明指明了发布 tag 上的 `build.yml`：OIAnalytics 在向 OIBus 发送更新之前会
+对其进行校验。
+
+### `snyk`、`docker`、`deploy-documentation`、`slack`（`needs: publish`） {#snyk-docker-deploy-documentation-slack-needs-build}
 
 | Job                     | 运行条件           | 作用                                                                                             |
 | ----------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
 | `snyk`                  | **仅稳定版**        | 使用 Snyk 监控 SBOM（`snyk monitor`，目标引用为 `OIBus-<tag>`）。                                    |
 | `docker`                | 始终运行            | 构建并推送多架构镜像（`linux/amd64,linux/arm64`）到 `ghcr.io/optimistiksas/oibus`。                  |
-| `deploy-documentation`  | **仅稳定版**        | 构建 Docusaurus 站点并发布到 GitHub Pages（`needs: [build, docker]`）。                              |
+| `deploy-documentation`  | **仅稳定版**        | 构建 Docusaurus 站点并发布到 GitHub Pages（`needs: docker`）。                              |
 | `slack`                 | 始终运行（`always()`）| 将 `docker` job 的结果通知到 `#oibus-ci`（`needs: [snyk, docker, deploy-documentation]`）。          |
 
 Docker 镜像标签取决于发布类型：
@@ -178,7 +195,8 @@ Docker 镜像标签取决于发布类型：
 
 2. 填写表单：
    - **Tag**：`vX.Y.Z-<suffix>.N`（semver 预发布后缀 — `alpha.1`、`beta.1`、`rc.1`）。
-   - **Target**：您希望从中构建的分支或提交（通常是 `main`）。
+   - **Target**：要构建的提交，位于 `main`、`stable` 或 `release/*` 上（通常是 `main`）：
+     绝不能是功能分支，发布审核者会拒绝它。
    - **Title**：`vX.Y.Z-<suffix>.N (Pre-release)`。
    - **Description**：自上一个（预）发布版本以来的变更内容、已知问题，以及针对
      将要使用它的人员的测试说明。
@@ -186,8 +204,10 @@ Docker 镜像标签取决于发布类型：
    - **Set as the latest release**：❌ 保持不勾选——预发布版本不能成为默认下载
      版本。
 
-3. 点击 **Publish release**。发布事件会触发 `build.yml`；几分钟后即可
-   获得二进制文件和打上 `beta` 标签的 Docker 镜像，同时还会收到一条 Slack 通知。
+3. 点击 **Publish release**：只有获准创建发布 tag 的维护者才能执行此操作。发布事件
+   会触发 `build.yml`；所有平台构建完成后，由另一位维护者批准 [`publish`](#publish)
+   job，几分钟后即可获得二进制文件和打上 `beta` 标签的 Docker 镜像，同时还会收到
+   一条 Slack 通知。
 
 :::tip 预发布版本命名
 坚持使用标准的 semver 后缀（`-alpha`、`-beta`、`-rc`）加数字计数器。它们能够与
@@ -201,15 +221,17 @@ Docker 镜像标签取决于发布类型：
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 推送到 `stable` 后没有出现 release PR          | release-please 只有在自上一个 tag 以来存在会触发版本提升的提交时才会打开 PR。仅有 `chore:` / `docs:` 不会触发提升。                                                                                    |
 | Release PR 已打开，但版本号不对                | 检查提交标题——任何位置的 `feat!:` 都会导致主版本提升。如需手动修正下一个版本号，请编辑 `release-please-manifest.json`。                                                                                |
-| `build.yml` 没有触发                           | 确认确实创建了一个 GitHub **Release** 对象（而不仅仅是一个 tag）。`build.yml` 监听 `release: types: [published]`（或者通过 workflow_dispatch 手动运行）。                                             |
-| Windows 二进制文件未签名                       | KMS 身份验证步骤需要为正在运行的仓库 / fork 配置 `GCP_SERVICE_ACCOUNT_JSON` 和 `CERT` 密钥——这些在贡献者的 fork 上不可用。                                                                             |
+| `build.yml` 没有触发                           | 确认确实创建了一个 GitHub **Release** 对象（而不仅仅是一个 tag）。`build.yml` 监听 `release: types: [published]`（或者从发布 tag 手动运行）。 |
+| Windows 二进制文件未签名                       | 签名步骤需要 `signing` 环境中的 `GCP_SERVICE_ACCOUNT_JSON` 和 `CERT` 密钥，只有发布 tag（`v*`）可以使用——这些在贡献者的 fork 上不可用。 |
 | Docker 镜像未打上 `latest` 标签                | 该发布被标记为预发布版。稳定版发布会获得 `latest`；预发布版获得 `beta`。参见 `build.yml` 中的 `docker` job。                                                                                          |
-| 文档站点没有更新                               | `deploy-documentation` job（在 `build.yml` 中）**仅针对非预发布版本**运行，且依赖 `needs: [build, docker]`——请确认该发布不是预发布版本，并且 build 和 docker job 均已成功。                            |
-| 单个平台失败，但其他平台已成功发布              | 这是预期行为——`build` 矩阵设置了 `fail-fast: false`。可以只重新运行失败的 job，或者通过 workflow_dispatch 针对该 tag 重新运行 `build.yml`。                                                            |
+| 文档站点没有更新                               | `deploy-documentation` job（在 `build.yml` 中）**仅针对非预发布版本**运行，且依赖 `needs: docker`——请确认该发布不是预发布版本，并且 publish 和 docker job 均已成功。 |
+| 单个平台失败                                   | 在所有平台构建完成之前不会发布任何内容（`build` 矩阵设置了 `fail-fast: false`，其他平台会继续完成）。重新运行该运行中失败的 job，然后批准 `publish` job。 |
+| `publish` 处于等待状态                         | 它在等待 `release` 环境中触发该运行者以外的一位审核者批准：在运行页面中点击 **Review deployments**。 |
 
 :::info 在 fork 上运行
-发布工作流需要 `REPO_ACCESS_TOKEN`、`GCP_SERVICE_ACCOUNT_JSON`、`CERT`、
-`SNYK_TOKEN` 和 `SLACK_BOT_TOKEN` 这些密钥。Fork 默认不会拥有这些密钥；工作流
+发布工作流需要以下密钥：`REPO_ACCESS_TOKEN`（位于 `release-please` 环境）、
+`GCP_SERVICE_ACCOUNT_JSON` 和 `CERT`（位于 `signing` 环境）、`SNYK_TOKEN` 以及
+`SLACK_BOT_TOKEN`。Fork 默认不会拥有这些密钥；工作流
 会跳过它无法完成身份验证的部分，但您得到的产物集合会不完整。该流水线的设计
 初衷就是从 `OptimistikSAS/OIBus` 本身运行。
 :::

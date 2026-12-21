@@ -441,8 +441,8 @@ OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
 
 - **开源**：完整源代码在
   [GitHub](https://github.com/OptimistikSAS/OIBus) 上公开可用。所有提交在合并前都会经过团队审查。
-- **官方构建**：发布的二进制文件由 GitHub Actions 从已打标签的源代码构建而成。构建
-  流水线可通过代码仓库的 Actions 工作流进行审计。
+- **官方构建**：发布的二进制文件由 GitHub Actions 从已打标签的源代码构建而成，并且只有在
+  发起该发布者以外的另一位维护者批准后才会发布。构建流水线可通过代码仓库的 Actions 工作流进行审计。
 - **依赖监控**：[Dependabot](https://github.com/OptimistikSAS/OIBus/security/dependabot)
   持续扫描依赖项中的已知漏洞，并针对更新开启拉取请求。
 - **自定义编译**：开源许可证和公开的代码库允许你从源代码编译
