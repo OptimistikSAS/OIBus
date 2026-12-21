@@ -1,7 +1,7 @@
 # Security contact of OIBus, by Optimistik (RFC 9116).
 # Report a vulnerability privately: never through a public GitHub issue.
 #
-# TODO(owner): renew Expires before it passes, at least once a year (see .github/vulnerability-handling.md).
+# Expires is renewed every November, with the yearly review of .github/vulnerability-handling.md.
 
 Contact: https://github.com/OptimistikSAS/OIBus/security/advisories/new
 Contact: mailto:oibus@optimistik.com
