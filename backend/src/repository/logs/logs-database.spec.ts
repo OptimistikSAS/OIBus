@@ -414,15 +414,18 @@ describe('Repository with populated database', () => {
         }
         repository.saveAll(logs);
 
-        const scan = (columns: string, condition: string, ...params: Array<string>) =>
-          database.prepare(`SELECT DISTINCT ${columns} FROM logs WHERE ${condition}`).all(...params);
+        const scan = (columns: string, condition: string, order: string, ...params: Array<string>) =>
+          database.prepare(`SELECT DISTINCT ${columns} FROM logs WHERE ${condition} ORDER BY LENGTH(${order}), ${order}`).all(...params);
+        // Items of several connectors have the same name: the order between them does not matter
+        const sorted = (suggestions: Array<unknown>) => suggestions.map(suggestion => JSON.stringify(suggestion)).sort();
 
         for (const name of ['', '1', 'conn', 'ENGINE', 'r', 'Item 3', 'nothing', '%', '_']) {
           assert.deepStrictEqual(
             repository.suggestScopes(name),
             scan(
               'scope_id AS scopeId, scope_name AS scopeName',
-              `scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%')`,
+              `scope_id IS NOT NULL AND (scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%'))`,
+              'COALESCE(scope_name, scope_id)',
               name,
               name
             )
@@ -432,8 +435,8 @@ describe('Repository with populated database', () => {
             const condition = `${type}_id IS NOT NULL AND ${type}_name LIKE '%' || ? || '%'`;
             const suggest = (scopeId?: string) =>
               type === 'item' ? repository.suggestItems(name, scopeId) : repository.suggestGroups(name, scopeId);
-            assert.deepStrictEqual(suggest(), scan(columns, condition, name));
-            assert.deepStrictEqual(suggest('scope-3'), scan(columns, `${condition} AND scope_id = ? ORDER BY ${type}_id`, name, 'scope-3'));
+            assert.deepStrictEqual(sorted(suggest()), sorted(scan(columns, condition, `${type}_name`, name)));
+            assert.deepStrictEqual(suggest('scope-3'), scan(columns, `${condition} AND scope_id = ?`, `${type}_name`, name, 'scope-3'));
           }
         }
       });
@@ -478,6 +481,40 @@ describe('Repository with populated database', () => {
         assert.deepStrictEqual(repository.suggestItems('New'), [
           { itemId: 'item', itemName: 'New Item', scopeId: 'scope', scopeName: 'New South' }
         ]);
+      });
+
+      it('should find a renamed history query by its current name, whatever the types of its logs are', () => {
+        for (const scopeType of ['history-query', 'north', 'south'] as const) {
+          repository.delete(repository.count());
+          repository.saveAll([
+            ...(['history-query', 'north', 'south'] as const).map(type => buildLog({ scopeType: type, scopeId: 'h', scopeName: 'Old' })),
+            buildLog({ scopeType, scopeId: 'h', scopeName: 'New' })
+          ]);
+          assert.deepStrictEqual(repository.suggestScopes('New'), [{ scopeId: 'h', scopeName: 'New' }]);
+          assert.deepStrictEqual(repository.suggestScopes('Old'), [{ scopeId: 'h', scopeName: 'Old' }]);
+        }
+      });
+
+      it('should suggest a name typed in full even when many other names contain it', () => {
+        repository.saveAll(
+          Array.from({ length: 2000 }, (_, i) => {
+            // The ids are not in the order of the names: "1" has the last one
+            const id = i === 1 ? 'z' : `a${i}`;
+            return buildLog({
+              scopeId: id,
+              scopeName: `South ${i}`,
+              itemId: id,
+              itemName: `Item ${i}`,
+              groupId: id,
+              groupName: `Group ${i}`
+            });
+          })
+        );
+
+        assert.strictEqual(repository.suggestScopes('South 1')[0].scopeName, 'South 1');
+        assert.strictEqual(repository.suggestItems('Item 1')[0].itemName, 'Item 1');
+        assert.strictEqual(repository.suggestGroups('Group 1')[0].groupName, 'Group 1');
+        assert.strictEqual(repository.suggestItems('Item 1').length, 500);
       });
 
       it('should limit the number of suggestions', () => {
