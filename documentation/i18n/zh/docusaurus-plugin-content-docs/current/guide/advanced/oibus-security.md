@@ -336,6 +336,7 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 | ODBC、OLE DB：SQL Server                                | `TrustServerCertificate=yes`（或 `true`、`1`）、`Trust Server Certificate=True`                      | 不验证服务器的证书                         |
 | ODBC、OLE DB：SQL Server                                | `Encrypt=no`（或 `false`、`optional`、`0`）、`Use Encryption for Data=Optional`（或 `False`）        | 不加密，除非服务器要求加密                 |
 | ODBC、OLE DB：PostgreSQL、MySQL                         | `SSLMode=disable`、`allow` 或 `prefer`（`sslmode`、`SSL Mode`、`SSL-MODE`；`DISABLED`、`PREFERRED`） | 不使用 TLS，或仅在服务器提供时使用且不验证 |
+| ODBC、OLE DB：PostgreSQL、MySQL                         | `SSLMode=require`（`REQUIRED`）                                                                      | 使用 TLS，但不验证服务器证书               |
 | ODBC：Simba 驱动程序（Databricks、Spark、Hive、Impala） | `AllowSelfSignedServerCert=1`、`AllowHostNameCNMismatch=1`、`CAIssuedCertNamesMismatch=1`            | 接受自签名证书，或不检查服务器名称         |
 | ODBC：Snowflake                                         | `insecure_mode=true`                                                                                 | 不检查服务器证书的吊销状态                 |
 | ODBC、OLE DB：Oracle                                    | Easy Connect 字符串或连接描述符中的 `SSL_SERVER_DN_MATCH=no`（或 `false`、`off`）                    | 不根据证书检查服务器名称                   |
@@ -345,8 +346,8 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 这些选项，因为某些站点会在受信任网络上对内部服务器使用它们。连接器每次连接时都会记录该警告及找到的选项，其表单在编辑连接字符串时也会显示这些选项。
 
 不包含任何这些选项的连接字符串不会被进一步检查：OIBus 不会判断驱动程序是否使用 TLS（不带 `tls=true` 的 `mongodb://` 连接字符串、
-默认不加密的驱动程序），也不会读取以 `DSN=` 指定的数据源的设置。`sslmode=require`（PostgreSQL）同样加密但不验证证书，除非安装了根证书：
-请优先使用 `verify-full`。
+默认不加密的驱动程序），也不会读取以 `DSN=` 指定的数据源的设置。对于 PostgreSQL，请优先使用 `sslmode=verify-full`，对于 MySQL 请优先使用
+`SSLMODE=VERIFY_IDENTITY`：它们会验证服务器证书及其名称。
 
 ## 服务器身份 {#server-identity}
 

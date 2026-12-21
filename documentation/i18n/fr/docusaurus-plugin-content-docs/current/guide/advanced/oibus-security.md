@@ -398,6 +398,7 @@ d'OIBus. OIBus avertit tant que la chaîne de connexion contient l'une de ces op
 | ODBC, OLE DB : SQL Server                              | `TrustServerCertificate=yes` (ou `true`, `1`), `Trust Server Certificate=True`                            | Le certificat du serveur n'est pas validé                                    |
 | ODBC, OLE DB : SQL Server                              | `Encrypt=no` (ou `false`, `optional`, `0`), `Use Encryption for Data=Optional` (ou `False`)               | Pas de chiffrement, sauf si le serveur l'exige                               |
 | ODBC, OLE DB : PostgreSQL, MySQL                       | `SSLMode=disable`, `allow` ou `prefer` (`sslmode`, `SSL Mode`, `SSL-MODE` ; `DISABLED`, `PREFERRED`)      | Pas de TLS, ou TLS seulement si le serveur le propose, sans le valider       |
+| ODBC, OLE DB : PostgreSQL, MySQL                       | `SSLMode=require` (`REQUIRED`)                                                                            | TLS, sans valider le certificat du serveur                                   |
 | ODBC : pilotes Simba (Databricks, Spark, Hive, Impala) | `AllowSelfSignedServerCert=1`, `AllowHostNameCNMismatch=1`, `CAIssuedCertNamesMismatch=1`                 | Un certificat auto-signé est accepté, ou le nom du serveur n'est pas vérifié |
 | ODBC : Snowflake                                       | `insecure_mode=true`                                                                                      | La révocation du certificat du serveur n'est pas vérifiée                    |
 | ODBC, OLE DB : Oracle                                  | `SSL_SERVER_DN_MATCH=no` (ou `false`, `off`), dans une chaîne Easy Connect ou un descripteur de connexion | Le nom du serveur n'est pas vérifié par rapport à son certificat             |
@@ -411,8 +412,8 @@ formulaire les affiche pendant la saisie de la chaîne de connexion.
 
 Une chaîne de connexion sans aucune de ces options n'est pas vérifiée davantage : OIBus ne détermine pas si le pilote
 utilise TLS (une chaîne de connexion `mongodb://` sans `tls=true`, un pilote qui ne chiffre pas par défaut), ni ne lit
-les paramètres d'une source de données nommée avec `DSN=`. `sslmode=require` (PostgreSQL) chiffre sans valider le
-certificat non plus, sauf si un certificat racine est installé : préférez `verify-full`.
+les paramètres d'une source de données nommée avec `DSN=`. Pour PostgreSQL, préférez `sslmode=verify-full`, et pour
+MySQL `SSLMODE=VERIFY_IDENTITY` : ils valident le certificat du serveur et son nom.
 
 ## Identité des serveurs {#server-identity}
 

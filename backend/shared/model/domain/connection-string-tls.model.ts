@@ -81,7 +81,9 @@ export const parseConnectionStringOptions = (connectionString: string | null | u
  * the encryption, whatever the case, spaces, hyphens and underscores of its key and the case of its value:
  * - `TrustServerCertificate` / `Trust Server Certificate` (SQL Server) set to yes, true or 1
  * - `Encrypt` (SQL Server) or `Use Encryption for Data` (SQL Server OLE DB) set to no, false, optional or 0
- * - `SSLMode` / `sslmode` / `SSL Mode` / `SSL-MODE` (PostgreSQL, MySQL) set to disable(d), allow or prefer(red)
+ * - `SSLMode` / `sslmode` / `SSL Mode` / `SSL-MODE` (PostgreSQL, MySQL) set to disable(d), allow, prefer(red) or
+ *   require(d): `require` encrypts without validating the certificate of the server (unless a root certificate is
+ *   installed for PostgreSQL, which then checks its authority but not its name), `verify-ca` / `verify-full` validate it
  * - `AllowSelfSignedServerCert`, `AllowHostNameCNMismatch`, `CAIssuedCertNamesMismatch` (Simba drivers: Databricks,
  *   Spark, Hive, Impala...) and `insecure_mode` (Snowflake) set to 1 or true
  */
@@ -98,7 +100,7 @@ const weakensTls = ({ key, value }: ConnectionStringOption): boolean => {
     case 'useencryptionfordata':
       return [...FALSE_VALUES, 'optional'].includes(normalizedValue);
     case 'sslmode':
-      return ['disable', 'disabled', 'allow', 'prefer', 'preferred'].includes(normalizedValue);
+      return ['disable', 'disabled', 'allow', 'prefer', 'preferred', 'require', 'required'].includes(normalizedValue);
     default:
       return false;
   }
