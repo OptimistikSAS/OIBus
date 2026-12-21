@@ -381,6 +381,7 @@ store of OIBus. OIBus warns while the connection string contains one of these op
 | ODBC, OLE DB: SQL Server                              | `TrustServerCertificate=yes` (or `true`, `1`), `Trust Server Certificate=True`                      | The certificate of the server is not validated                               |
 | ODBC, OLE DB: SQL Server                              | `Encrypt=no` (or `false`, `optional`, `0`), `Use Encryption for Data=Optional` (or `False`)         | No encryption, unless the server requires it                                 |
 | ODBC, OLE DB: PostgreSQL, MySQL                       | `SSLMode=disable`, `allow` or `prefer` (`sslmode`, `SSL Mode`, `SSL-MODE`; `DISABLED`, `PREFERRED`) | No TLS, or TLS only when the server offers it, without validating it         |
+| ODBC, OLE DB: PostgreSQL, MySQL                       | `SSLMode=require` (`REQUIRED`)                                                                      | TLS, without validating the certificate of the server                        |
 | ODBC: Simba drivers (Databricks, Spark, Hive, Impala) | `AllowSelfSignedServerCert=1`, `AllowHostNameCNMismatch=1`, `CAIssuedCertNamesMismatch=1`           | A self-signed certificate is accepted, or the name of the server not checked |
 | ODBC: Snowflake                                       | `insecure_mode=true`                                                                                | The revocation of the certificate of the server is not checked               |
 | ODBC, OLE DB: Oracle                                  | `SSL_SERVER_DN_MATCH=no` (or `false`, `off`), in an Easy Connect string or a connect descriptor     | The name of the server is not checked against its certificate                |
@@ -393,8 +394,8 @@ with the options found, each time it connects, and its form shows them while the
 
 A connection string without any of these options is not checked further: OIBus does not tell whether the driver uses
 TLS (a `mongodb://` connection string without `tls=true`, a driver which does not encrypt by default), nor reads the
-settings of a data source named with `DSN=`. `sslmode=require` (PostgreSQL) encrypts without validating the
-certificate either, unless a root certificate is installed: prefer `verify-full`.
+settings of a data source named with `DSN=`. For PostgreSQL, prefer `sslmode=verify-full`, and for MySQL
+`SSLMODE=VERIFY_IDENTITY`: they validate the certificate of the server and its name.
 
 ## Server Identity {#server-identity}
 
