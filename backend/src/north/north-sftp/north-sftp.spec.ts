@@ -170,6 +170,57 @@ describe('NorthSFTP', () => {
     assert.deepStrictEqual(encryptionExports.encryptionService.decryptText.mock.calls[0].arguments, ['pass']);
   });
 
+  describe('when the server stops answering', () => {
+    const never = () => new Promise<never>(() => undefined);
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+
+    beforeEach(() => {
+      mock.timers.reset();
+      mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: new Date(testData.constants.dates.FAKE_NOW) });
+    });
+
+    it('should fail an upload that does not progress anymore', async () => {
+      const stream = { bytesRead: 0 };
+      mockSftpClient.put = mock.fn(never);
+      const sending = assert.rejects(
+        north.sendToSftpServer(stream as ReadStream, 'remoteFolder/target'),
+        new Error('No response from the SFTP server for 300 s (upload of "remoteFolder/target")')
+      );
+      await flush();
+
+      let failed = false;
+      sending.then(() => (failed = true));
+      for (let i = 0; i < 5; i++) {
+        mock.timers.tick(290_000);
+        stream.bytesRead += 1;
+        await flush();
+      }
+      assert.strictEqual(failed, false);
+
+      mock.timers.tick(310_000);
+      await sending;
+    });
+
+    it('should not fail when only the end of the connection gets no answer, since the file is sent', async () => {
+      mockSftpClient.end = mock.fn(never);
+      const sending = north.sendToSftpServer({} as ReadStream, 'remoteFolder/target');
+      await flush();
+
+      mock.timers.tick(10_000);
+      await sending;
+
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+    });
+
+    it('should fail when the end of the connection fails', async () => {
+      mockSftpClient.end = mock.fn(async () => {
+        throw new Error('end error');
+      });
+
+      await assert.rejects(north.sendToSftpServer({} as ReadStream, 'remoteFolder/target'), new Error('end error'));
+    });
+  });
+
   it('should send content into SFTP server without user and password', async () => {
     configuration.settings.username = '';
     configuration.settings.password = null;

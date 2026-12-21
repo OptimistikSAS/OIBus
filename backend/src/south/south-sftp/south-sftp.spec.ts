@@ -399,6 +399,97 @@ describe('SouthSFTP', () => {
     });
   });
 
+  describe('when the server stops answering', () => {
+    const never = () => new Promise<never>(() => undefined);
+
+    beforeEach(async () => {
+      mock.timers.reset();
+      mock.timers.enable({
+        apis: ['Date', 'setTimeout', 'setInterval'],
+        now: new Date(testData.constants.dates.FAKE_NOW).getTime()
+      });
+      await south.connect();
+      sftpClientDefaultFn.mock.resetCalls();
+    });
+
+    it('should fail the query, close the connection and reconnect once', async () => {
+      mockSftpClient.list.mock.mockImplementation(never);
+      const query = assert.rejects(
+        south.directQuery([configuration.items[0]]),
+        new Error('No response from the SFTP server for 300 s (listing of "input")')
+      );
+
+      mock.timers.tick(300_000);
+      await query;
+
+      assert.strictEqual(mockSftpClient.end.mock.calls.length, 1);
+      assert.strictEqual((south as unknown as Record<string, unknown>)['client'], null);
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flushMicrotasks();
+      assert.strictEqual(sftpClientDefaultFn.mock.calls.length, 1);
+    });
+
+    it('should not reconnect when the connector is stopped after the failed query', async () => {
+      mockSftpClient.list.mock.mockImplementation(never);
+      const query = assert.rejects(south.directQuery([configuration.items[0]]));
+      mock.timers.tick(300_000);
+      await query;
+
+      await south.stop();
+
+      mock.timers.tick(configuration.settings.retryInterval * 2);
+      await flushMicrotasks();
+      assert.strictEqual(sftpClientDefaultFn.mock.calls.length, 0);
+    });
+
+    it('should not interrupt a download that progresses', async () => {
+      mock.method(south, 'addContent', async () => undefined);
+      let finish!: () => void;
+      let step!: (totalTransferred: number) => void;
+      mockSftpClient.fastGet = mock.fn((_remote: string, _local: string, options: { step: typeof step }) => {
+        step = options.step;
+        return new Promise<void>(resolve => (finish = resolve));
+      }) as unknown as typeof mockSftpClient.fastGet;
+
+      const download = south.getFile({ name: 'file1.csv', size: 100 } as FileInfo, configuration.items[0], []);
+      for (let i = 1; i <= 5; i++) {
+        mock.timers.tick(290_000);
+        step(i);
+      }
+      finish();
+      await download;
+
+      assert.strictEqual(mockSftpClient.end.mock.calls.length, 0);
+    });
+
+    it('should send the downloaded file and reconnect when the removal gets no answer', async () => {
+      const addContentMock = mock.method(south, 'addContent', async () => undefined);
+      mockSftpClient.delete.mock.mockImplementation(never);
+
+      const download = south.getFile({ name: 'file1.csv', size: 100 } as FileInfo, configuration.items[0], []);
+      await flushMicrotasks();
+      mock.timers.tick(300_000);
+      await download;
+
+      assert.strictEqual(addContentMock.mock.calls.length, 1);
+      assert.ok(logIncludes(logger.error, 'Error while removing "input/file1.csv": No response from the SFTP server for 300 s'));
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flushMicrotasks();
+      assert.strictEqual(sftpClientDefaultFn.mock.calls.length, 1);
+    });
+
+    it('should disconnect without waiting for the server more than 10 seconds', async () => {
+      mockSftpClient.end.mock.mockImplementation(never);
+      const disconnection = south.disconnect();
+
+      mock.timers.tick(10_000);
+      await disconnection;
+
+      assert.strictEqual((south as unknown as Record<string, unknown>)['client'], null);
+      assert.ok(logIncludes(logger.error, 'No response from the SFTP server for 10 s'));
+    });
+  });
+
   describe('testConnection / testItem isolation', () => {
     it('should never touch the persistent client in testConnection', async () => {
       const sentinelClient = { marker: 'persistent-client-sentinel' };
