@@ -107,7 +107,6 @@ describe('North cache migration v4.0.0_1', () => {
 
   it('should import the cached, errored and archived entries of a north into its metadata.db, and its single content folder', async () => {
     await writeEntry('cache', 'north-n1', 'cached000001', '[1,2]', {
-      contentHash: 'sha256:abc',
       dataSource: { id: 'south1', name: 'South 1' }
     });
     // Its name is normalized, as for the content cached since
@@ -130,7 +129,6 @@ describe('North cache migration v4.0.0_1', () => {
         state: 'cache',
         contentFile: 'cached000001.json',
         contentSize: 5,
-        contentHash: 'sha256:abc',
         contentType: 'record-list',
         numberOfElement: 2,
         createdAt: createdAtMs,
@@ -147,7 +145,6 @@ describe('North cache migration v4.0.0_1', () => {
         state: 'error',
         contentFile: 'sub/data.csv',
         contentSize: 3,
-        contentHash: null,
         contentType: 'file',
         numberOfElement: 0,
         createdAt: createdAtMs,
@@ -165,7 +162,6 @@ describe('North cache migration v4.0.0_1', () => {
         state: 'archive',
         contentFile: `${timeId(createdAtMs)}archived0001.json`,
         contentSize: 5,
-        contentHash: null,
         contentType: 'record-list',
         numberOfElement: 2,
         createdAt: createdAtMs,
@@ -191,6 +187,21 @@ describe('North cache migration v4.0.0_1', () => {
       info.mock.calls.map(call => call.arguments[0]),
       [
         `Cache "${cacheFolder}" imported into its metadata.db: 3 entries, of which 0 rebuilt from their content; 0 without content and 0 pending removals removed`
+      ]
+    );
+  });
+
+  it('should record the size of the content file, not the one of its metadata', async () => {
+    await writeEntry('cache', 'north-n1', 'inexact00001', '[1,2]', { contentSize: 100 });
+    await writeEntry('cache', 'north-n1', 'nosize000001', '[1,2,3]', { contentSize: undefined });
+
+    await migrate('north-n1');
+
+    assert.deepStrictEqual(
+      (await readEntries('north-n1')).map(entry => [entry.id, entry.contentSize]),
+      [
+        [`${timeId(createdAtMs)}inexact00001`, 5],
+        [`${timeId(createdAtMs)}nosize000001`, 7]
       ]
     );
   });
@@ -257,13 +268,12 @@ describe('North cache migration v4.0.0_1', () => {
     const entries = await readEntries('north-n1');
     const contentTime = (filename: string) => entries.find(entry => entry.id.endsWith(filename))!.createdAt;
     assert.deepStrictEqual(
-      entries.map(({ id, state, contentFile, contentType, numberOfElement, contentHash }) => ({
+      entries.map(({ id, state, contentFile, contentType, numberOfElement }) => ({
         id,
         state,
         contentFile,
         contentType,
-        numberOfElement,
-        contentHash
+        numberOfElement
       })),
       [
         {
@@ -271,16 +281,14 @@ describe('North cache migration v4.0.0_1', () => {
           state: 'cache',
           contentFile: 'readable0001.json',
           contentType: 'record-list',
-          numberOfElement: 2,
-          contentHash: null
+          numberOfElement: 2
         },
         {
           id: `${timeId(contentTime('values000001'))}values000001`,
           state: 'error',
           contentFile: 'values000001.json',
           contentType: 'record-list',
-          numberOfElement: 3,
-          contentHash: null
+          numberOfElement: 3
         },
         {
           id: `${timeId(contentTime('notjson00001'))}notjson00001`,
@@ -288,8 +296,7 @@ describe('North cache migration v4.0.0_1', () => {
           state: 'archive',
           contentFile: 'notjson00001',
           contentType: 'file',
-          numberOfElement: 0,
-          contentHash: null
+          numberOfElement: 0
         }
       ]
     );

@@ -43,7 +43,6 @@ describe('North cache migration v4.0.0', () => {
         'state',
         'content_file',
         'content_size',
-        'content_hash',
         'content_type',
         'number_of_element',
         'created_at',

@@ -42,8 +42,6 @@ interface NorthCache {
 
 interface LegacyMetadata {
   contentFile: string;
-  contentSize?: number;
-  contentHash?: string;
   numberOfElement?: number;
   createdAt?: string;
   contentType: string;
@@ -55,7 +53,6 @@ interface CacheEntryRow {
   state: State;
   content_file: string;
   content_size: number;
-  content_hash: string | null;
   content_type: string;
   number_of_element: number;
   created_at: number;
@@ -304,8 +301,8 @@ async function moveEntry(
     id: moved.id,
     state,
     content_file: normalizeContentFile(metadata.contentFile) || `${moved.id}.json`,
-    content_size: typeof metadata.contentSize === 'number' ? metadata.contentSize : moved.size,
-    content_hash: metadata.contentHash ?? null,
+    // The size of the file: the cache checks it before sending, and the previous versions did not always record it exactly
+    content_size: moved.size,
     content_type: metadata.contentType,
     number_of_element: typeof metadata.numberOfElement === 'number' ? metadata.numberOfElement : 0,
     created_at: createdAt,
@@ -321,8 +318,7 @@ async function moveEntry(
  * Rebuilds an entry whose metadata cannot be read from its content: a JSON array as the content type of the other entries
  * when they all have the same, anything else as a raw file. An entry of the cache goes to the error state, to be checked
  * before it is sent again; an errored or archived entry stays in its state (an archived content was sent: retried as an
- * error, it would be sent twice). Its hash is left out: what the content lost before cannot be detected. Returns null when
- * there is no content left to recover.
+ * error, it would be sent twice). Returns null when there is no content left to recover.
  */
 async function rebuildEntry(
   folder: string,
@@ -369,7 +365,6 @@ async function rebuildEntry(
     state: state === 'cache' ? 'error' : state,
     content_file: content === undefined ? filename : `${filename}.json`,
     content_size: contentStat.size,
-    content_hash: null,
     content_type: isValues ? valueType! : 'file',
     number_of_element: isValues ? (content as Array<unknown>).length : 0,
     created_at: createdAt,

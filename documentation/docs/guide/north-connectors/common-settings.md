@@ -114,10 +114,11 @@ failures are not counted as failed attempts: once their cause is fixed, a conten
 all its retries.
 :::
 
-:::note Integrity check
-OIBus records the SHA-256 hash of each content it caches, and checks it before sending the content. A content altered since it was cached (disk error, truncation after a power loss, manual edit) is
-moved to the error folder at once, without retry, and an error is logged. Content cached by a version without this check
-is not checked.
+:::note Size check
+OIBus records the size of each content it caches, and checks it before sending the content. A content whose size changed
+since it was cached (truncated by a power loss, edited) is moved to the error folder at once, without retry, and an error
+is logged. Moving a content back to the cache from the cache explorer records its size again: a content edited to fix it
+is sent as it is.
 :::
 
 ### Archive {#archive}
