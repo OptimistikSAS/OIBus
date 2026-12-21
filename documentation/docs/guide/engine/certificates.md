@@ -146,7 +146,9 @@ Each entry is:
 A certificate in use which is expiring or expired is marked in the list with what uses it, and the home page shows a
 banner listing these certificates, with a link to the store filtered on them. Renew them (regenerate a generated
 certificate, import the new one otherwise) or select other ones before the connections fail: a certificate out of its
-validity period is never trusted, and a server does not accept an expired certificate from OIBus.
+validity period is never trusted, and a server does not accept an expired certificate from OIBus. What presents a
+regenerated certificate restarts to present the new one at once: the connectors and history queries, the export of the
+logs to syslog, the web server and the proxy server.
 
 ## Usages {#usages}
 
@@ -161,7 +163,7 @@ host key must no longer be trusted. Click the **revoke** button of its row, and 
 stays in the store, but:
 
 - it is never presented nor trusted any more: the connectors and history queries using it are restarted, and refuse to
-  connect until another certificate is selected;
+  connect until another certificate is selected, and so is the export of the logs to Loki or syslog using it;
 - a server presenting it (its certificate, a certificate of its chain or its host key) is refused, even by the
   connectors validating it with the standard validation;
 - it cannot be imported, added or trusted again, under any name, nor selected in a certificate field, where it is

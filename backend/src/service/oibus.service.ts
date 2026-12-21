@@ -23,6 +23,7 @@ import type { OIBusContent } from '../../shared/model/common/content.model';
 import type { GetUserInfo } from '../../shared/model/common/types';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthMQTTSettings, SouthOPCUASettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
+import type { CertificateUsage } from '../../shared/model/domain/certificate.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import { southConnectionStringWeakensTls } from '../../shared/model/domain/connection-string-tls.model';
 import type {
@@ -51,7 +52,7 @@ import type {
 import type { ServerIdentityReviewDTO } from '../../shared/model/internal/server-identity.model';
 
 import type DataStreamEngine from '../engine/data-stream-engine';
-import type { Certificate, CertificateKeyPair } from '../model/certificate.model';
+import type { Certificate, CertificateChange, CertificateKeyPair } from '../model/certificate.model';
 import type { EngineLoggerCommand, EngineSettings, ServedProtocol } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { SouthConnectorItemEntityLight } from '../model/south-connector.model';
@@ -362,18 +363,40 @@ export default class OIBusService {
   }
 
   /**
-   * After a certificate of the store is revoked or reinstated: when it is a certification authority (of the store, of Node.js
-   * or of the operating system), the ones the standard validation trusts are applied again, without it once revoked. The log
-   * exports restart too: their thread sets its own as they start (see `applyLogCertificateAuthorities`).
+   * After a certificate of the store is revoked, reinstated or renewed (see `CertificateChange`), restarts what the engine
+   * runs with it: the log exports when they use it (Loki and syslog validating their server against it, syslog presenting
+   * it), so that they stop using it once revoked, or present it once renewed, without waiting for their next reconnection;
+   * the web server and the proxy server serving it, once renewed. When a certification authority (of the store, of Node.js
+   * or of the operating system) is revoked or reinstated, the ones the standard validation trusts are applied again, without
+   * it once revoked, and the log exports restart too: their thread sets its own as they start (see
+   * `applyLogCertificateAuthorities`). The connectors and history queries are restarted by the engine.
    * @returns whether it is a certification authority, the clients of the standard validation then having to reconnect
    */
-  async refreshStandardCertificateAuthorities(certificate: Certificate): Promise<boolean> {
-    if (certificate.format !== 'x509' || !certificationAuthorityKeyFingerprint(certificate.certificate)) {
-      return false;
+  async restartCertificateUsers(usages: Array<CertificateUsage>, change: CertificateChange, certificate: Certificate): Promise<boolean> {
+    // a renewed certificate is a key pair, which the standard validation never trusts
+    const authority =
+      change !== 'renewed' && certificate.format === 'x509' && !!certificationAuthorityKeyFingerprint(certificate.certificate);
+    if (authority) {
+      this.applyStandardCertificateAuthorities();
     }
-    this.applyStandardCertificateAuthorities();
-    await this.resetLogger(this.getEngineSettings());
-    return true;
+    const settings = this.getEngineSettings();
+    if (authority || usages.some(usage => usage.type === 'loki' || usage.type === 'syslog')) {
+      await this.resetLogger(settings);
+    }
+    // neither server can use a revoked certificate: only a renewed one is served again
+    if (settings.webServer.https.enabled && usages.some(usage => usage.type === 'web-server')) {
+      this.logger.info(`The web server restarts to serve the renewed certificate "${certificate.name}"`);
+      // after the response to the request renewing it, which the web server may be serving
+      setImmediate(() => {
+        this.webServerChangeEvent.emit('updated', settings.webServer);
+      });
+    }
+    if (usages.some(usage => usage.type === 'proxy-server')) {
+      this.logger.info(`The proxy server restarts to serve the renewed certificate "${certificate.name}"`);
+      this.proxyServer.stop();
+      this.proxyServer.start(settings.proxyServer);
+    }
+    return authority;
   }
 
   /** The certification authorities the standard validation trusts, as applied at the start or at the last revocation */

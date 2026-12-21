@@ -154,7 +154,8 @@ Un certificat utilisé qui expire bientôt ou a expiré est signalé dans la lis
 d'accueil affiche un bandeau listant ces certificats, avec un lien vers le magasin filtré sur eux. Renouvelez-les
 (régénérez un certificat généré, importez sinon le nouveau) ou sélectionnez-en d'autres avant que les connexions
 échouent : un certificat hors de sa période de validité n'est jamais approuvé, et un serveur n'accepte pas un certificat
-expiré de la part d'OIBus.
+expiré de la part d'OIBus. Ce qui présente un certificat régénéré redémarre pour présenter aussitôt le nouveau : les
+connecteurs et requêtes d'historique, l'export des journaux vers syslog, le serveur web et le serveur proxy.
 
 ## Utilisations {#usages}
 
@@ -170,7 +171,8 @@ certification ou une clé d'hôte ne doit plus être approuvé. Cliquez sur le b
 une raison si besoin. Une entrée révoquée reste dans le magasin, mais :
 
 - elle n'est plus jamais présentée ni approuvée : les connecteurs et requêtes d'historique qui l'utilisent sont
-  redémarrés, et refusent de se connecter tant qu'un autre certificat n'est pas sélectionné ;
+  redémarrés, et refusent de se connecter tant qu'un autre certificat n'est pas sélectionné, de même que l'export des
+  journaux vers Loki ou syslog qui l'utilise ;
 - un serveur qui la présente (son certificat, un certificat de sa chaîne ou sa clé d'hôte) est refusé, même par les
   connecteurs qui le valident avec la validation standard ;
 - elle ne peut plus être importée, ajoutée ni approuvée, sous aucun nom, ni sélectionnée dans un champ de certificat, où
