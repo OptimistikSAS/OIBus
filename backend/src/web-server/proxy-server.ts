@@ -80,7 +80,12 @@ export default class ProxyServer {
       return;
     }
 
-    if (!(await this.isClientAuthenticated(req))) {
+    const authenticated = await this.isClientAuthenticated(req);
+    if (req.socket.destroyed) {
+      // the client left during the credentials check
+      return;
+    }
+    if (!authenticated) {
       res.writeHead(407, { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' });
       res.end('Proxy Authentication Required');
       return;
@@ -121,6 +126,11 @@ export default class ProxyServer {
       });
       upstreamReq.on('error', error => {
         this._logger.error(`Upstream proxy error: ${error.message}`);
+        if (res.headersSent) {
+          // the response is already partly sent: closing the connection tells the client that it is incomplete
+          res.destroy();
+          return;
+        }
         res.writeHead(502);
         res.end();
       });
@@ -133,6 +143,14 @@ export default class ProxyServer {
   }
 
   private async handleHttpsRequest(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer): Promise<void> {
+    // The HTTP server no longer handles the errors of a socket given to a CONNECT listener: without this listener, registered
+    // before any write or await, a client dropping its connection would raise an unhandled error and stop OIBus
+    let remoteSocket: net.Socket | null = null;
+    clientSocket.on('error', error => {
+      this._logger.error(`Proxy server error on client socket: ${error.message}`);
+      remoteSocket?.end();
+    });
+
     const ipAllowed = this.isIpAddressAllowed(req);
     if (!ipAllowed) {
       clientSocket.write(`HTTP/${req.httpVersion} 403 Forbidden\r\n\r\n`);
@@ -140,7 +158,12 @@ export default class ProxyServer {
       return;
     }
 
-    if (!(await this.isClientAuthenticated(req))) {
+    const authenticated = await this.isClientAuthenticated(req);
+    if (clientSocket.destroyed) {
+      // the client left during the credentials check
+      return;
+    }
+    if (!authenticated) {
       clientSocket.write(
         `HTTP/${req.httpVersion} 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="OIBus Proxy"\r\n\r\n`
       );
@@ -149,7 +172,7 @@ export default class ProxyServer {
     }
 
     if (this.settings?.forward?.enabled) {
-      this.handleHttpsRequestViaUpstreamProxy(req, clientSocket, head);
+      remoteSocket = this.handleHttpsRequestViaUpstreamProxy(req, clientSocket, head);
       return;
     }
 
@@ -166,22 +189,20 @@ export default class ProxyServer {
         // Use pipe to handle data flow in both directions
         clientSocket.pipe(targetSocket).pipe(clientSocket);
       });
+      remoteSocket = targetSocket;
 
       targetSocket.on('error', error => {
         this._logger.error(`Proxy server error on target socket: ${error.message}`);
         clientSocket.write(`HTTP/${req.httpVersion} 500 Connection error\r\n\r\n`);
         clientSocket.end();
       });
-      clientSocket.on('error', error => {
-        this._logger.error(`Proxy server error on client socket: ${error.message}`);
-        targetSocket.end();
-      });
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
     }
   }
 
-  private handleHttpsRequestViaUpstreamProxy(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer) {
+  /** Returns the socket to the upstream proxy, that the caller ends when the client socket fails, or null when it can not be created */
+  private handleHttpsRequestViaUpstreamProxy(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer): net.Socket | null {
     try {
       const proxyUrl = new URL(this.settings!.forward.url!);
       this._logger.trace(`Forward ${req.method} request to ${req.url} via upstream proxy ${this.settings!.forward.url!}`);
@@ -222,12 +243,10 @@ export default class ProxyServer {
         clientSocket.write(`HTTP/${req.httpVersion} 502 Bad Gateway\r\n\r\n`);
         clientSocket.end();
       });
-      clientSocket.on('error', error => {
-        this._logger.error(`Proxy server error on client socket: ${error.message}`);
-        upstreamSocket.end();
-      });
+      return upstreamSocket;
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
+      return null;
     }
   }
 

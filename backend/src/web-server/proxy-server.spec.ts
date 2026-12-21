@@ -1,6 +1,8 @@
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
+import { setImmediate } from 'node:timers/promises';
 import type http from 'node:http';
 import type net from 'node:net';
 import type httpProxy from 'http-proxy';
@@ -9,6 +11,7 @@ import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import type { EngineSettings } from '../model/engine.model';
 
 const nodeRequire = createRequire(import.meta.url);
+const realCreateServer = (nodeRequire('node:http') as typeof http).createServer;
 
 // Shared mock fns for node:http — patched via mock.method in beforeEach
 const httpListenMock = mock.fn((_port: number, callback: () => void) => {
@@ -288,7 +291,8 @@ describe('ProxyServer', () => {
 
     const mockClientSocket = {
       write: mockClientWrite,
-      end: mockClientEnd
+      end: mockClientEnd,
+      on: mock.fn()
     } as unknown as net.Socket;
 
     await proxyServer['handleHttpsRequest'](mockReq, mockClientSocket, Buffer.from(''));
@@ -905,7 +909,8 @@ describe('ProxyServer', () => {
     } as unknown as http.IncomingMessage;
     const mockClientSocket = {
       write: mockClientWrite,
-      end: mockClientEnd
+      end: mockClientEnd,
+      on: mock.fn()
     } as unknown as net.Socket;
 
     await proxyServer['handleHttpsRequest'](mockReq, mockClientSocket, Buffer.from(''));
@@ -932,7 +937,8 @@ describe('ProxyServer', () => {
     } as unknown as http.IncomingMessage;
     const mockClientSocket = {
       write: mockClientWrite,
-      end: mockClientEnd
+      end: mockClientEnd,
+      on: mock.fn()
     } as unknown as net.Socket;
 
     await proxyServer['handleHttpsRequest'](mockReq, mockClientSocket, Buffer.from(''));
@@ -989,5 +995,162 @@ describe('ProxyServer', () => {
     assert.deepStrictEqual(mockClientWrite.mock.calls[0].arguments[0], 'HTTP/1.1 502 Bad Gateway\r\n\r\n');
     assert.strictEqual(mockClientEnd.mock.calls.length, 1);
     assert.ok(mockUpstreamRemoveListener.mock.calls.length > 0);
+  });
+});
+
+// Real sockets: a client or an upstream proxy dropping its connection must never raise an unhandled error, which stops OIBus
+// (the test runner reports it as a failure of the test)
+describe('ProxyServer with real sockets', () => {
+  const realNet = nodeRequire('node:net') as typeof net;
+  const credentials = Buffer.from('admin:wrong').toString('base64');
+  const CONNECT_REQUEST = 'CONNECT 127.0.0.1:9 HTTP/1.1\r\nHost: 127.0.0.1:9\r\n';
+
+  let proxyServer: ProxyServerClass;
+  let client: net.Socket;
+  let upstream: net.Server | null;
+
+  /** Starts the proxy server and connects a client to it. Resolves with the socket of the client on the server side. */
+  const connectClient = async (settings: Partial<EngineSettings['proxyServer']>): Promise<net.Socket> => {
+    proxyServer.start({ ...baseProxySettings, port: 0, ...settings });
+    const webServer = proxyServer['webServer']!;
+    await once(webServer, 'listening');
+    const connection = once(webServer, 'connection');
+    client = realNet.connect((webServer.address() as net.AddressInfo).port, '127.0.0.1');
+    client.on('error', () => undefined);
+    const [serverSocket] = (await connection) as [net.Socket];
+    return serverSocket;
+  };
+
+  /** Starts an upstream proxy that calls `onData` when it receives a request */
+  const startUpstream = async (onData: (socket: net.Socket) => void): Promise<EngineSettings['proxyServer']['forward']> => {
+    upstream = realNet.createServer(socket => {
+      socket.on('error', () => undefined);
+      socket.once('data', () => onData(socket));
+    });
+    upstream.listen(0, '127.0.0.1');
+    await once(upstream, 'listening');
+    return { enabled: true, url: `http://127.0.0.1:${(upstream.address() as net.AddressInfo).port}`, username: null, password: null };
+  };
+
+  const closed = async (socket: net.Socket): Promise<void> => {
+    if (!socket.closed) {
+      // not once(): it would reject on the error of the socket, and handle it
+      await new Promise<void>(resolve => socket.on('close', () => resolve()));
+    }
+    await setImmediate();
+  };
+
+  const errorLogs = () => loggerMock.error.mock.calls.map(call => call.arguments[0] as string);
+
+  beforeEach(() => {
+    testIPOnFilterMock.mock.mockImplementation(() => true);
+    argon2VerifyMock.mock.resetCalls();
+    argon2VerifyMock.mock.mockImplementation(async (hash: string, plain: string) => hash === plain);
+    loggerMock.error.mock.resetCalls();
+    upstream = null;
+    mock.method(nodeRequire('node:http'), 'createServer', realCreateServer);
+    proxyServer = new ProxyServer(false);
+  });
+
+  afterEach(() => {
+    client.destroy();
+    upstream?.close();
+    proxyServer.stop();
+    mock.restoreAll();
+  });
+
+  for (const authenticated of [false, true]) {
+    it(`should survive a client resetting a CONNECT during a credentials check that ${authenticated ? 'succeeds' : 'fails'}`, async () => {
+      const verification = Promise.withResolvers<boolean>();
+      const verifying = Promise.withResolvers<void>();
+      argon2VerifyMock.mock.mockImplementation(() => {
+        verifying.resolve();
+        return verification.promise;
+      });
+      const createConnection = mock.method(nodeRequire('node:net'), 'createConnection');
+
+      const serverSocket = await connectClient({ username: 'admin', password: 'secret' });
+      client.write(`${CONNECT_REQUEST}Proxy-Authorization: Basic ${credentials}\r\n\r\n`);
+      await verifying.promise;
+      client.resetAndDestroy();
+      await closed(serverSocket);
+      verification.resolve(authenticated);
+      await setImmediate();
+
+      assert.strictEqual(serverSocket.bytesWritten, 0);
+      assert.strictEqual(createConnection.mock.calls.length, 0);
+      assert.deepStrictEqual(errorLogs(), ['Proxy server error on client socket: read ECONNRESET']);
+    });
+  }
+
+  it('should survive a client resetting a CONNECT refused without credentials', async () => {
+    const serverSocket = await connectClient({ username: 'admin', password: 'secret' });
+    client.write(`${CONNECT_REQUEST}\r\n`);
+    const [answer] = (await once(client, 'data')) as [Buffer];
+    client.resetAndDestroy();
+    await closed(serverSocket);
+
+    assert.ok(answer.toString().startsWith('HTTP/1.1 407 '));
+    assert.deepStrictEqual(errorLogs(), ['Proxy server error on client socket: read ECONNRESET']);
+  });
+
+  it('should survive a client resetting a CONNECT refused for its address', async () => {
+    testIPOnFilterMock.mock.mockImplementation(() => false);
+    const serverSocket = await connectClient({});
+    client.write(`${CONNECT_REQUEST}\r\n`);
+    const [answer] = (await once(client, 'data')) as [Buffer];
+    client.resetAndDestroy();
+    await closed(serverSocket);
+
+    assert.ok(answer.toString().startsWith('HTTP/1.1 403 '));
+    assert.deepStrictEqual(errorLogs(), ['Proxy server error on client socket: read ECONNRESET']);
+  });
+
+  it('should log once a client resetting a CONNECT sent to the upstream proxy, and end the upstream connection', async () => {
+    const received = Promise.withResolvers<net.Socket>();
+    const forward = await startUpstream(received.resolve);
+    const serverSocket = await connectClient({ forward });
+    client.write(`${CONNECT_REQUEST}\r\n`);
+    const upstreamSocket = await received.promise;
+    const upstreamEnded = once(upstreamSocket, 'end');
+    client.resetAndDestroy();
+    await closed(serverSocket);
+    await upstreamEnded;
+
+    assert.deepStrictEqual(errorLogs(), ['Proxy server error on client socket: read ECONNRESET']);
+  });
+
+  it('should survive a client resetting an HTTP request during the credentials check', async () => {
+    const verification = Promise.withResolvers<boolean>();
+    const verifying = Promise.withResolvers<void>();
+    argon2VerifyMock.mock.mockImplementation(() => {
+      verifying.resolve();
+      return verification.promise;
+    });
+    const serverSocket = await connectClient({ username: 'admin', password: 'secret' });
+    client.write(
+      `POST http://127.0.0.1:9/ HTTP/1.1\r\nHost: 127.0.0.1:9\r\nContent-Length: 10\r\nProxy-Authorization: Basic ${credentials}\r\n\r\nabc`
+    );
+    await verifying.promise;
+    client.resetAndDestroy();
+    await closed(serverSocket);
+    verification.resolve(false);
+    await setImmediate();
+
+    assert.deepStrictEqual(errorLogs(), []);
+  });
+
+  it('should survive an upstream proxy resetting in the middle of an HTTP response', async () => {
+    const received = Promise.withResolvers<net.Socket>();
+    const forward = await startUpstream(received.resolve);
+    const serverSocket = await connectClient({ forward });
+    client.write('GET http://127.0.0.1:9/ HTTP/1.1\r\nHost: 127.0.0.1:9\r\n\r\n');
+    const upstreamSocket = await received.promise;
+    upstreamSocket.write('HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc');
+    await once(client, 'data');
+    upstreamSocket.resetAndDestroy();
+    await closed(serverSocket);
+
+    assert.deepStrictEqual(errorLogs(), ['Upstream proxy error: read ECONNRESET']);
   });
 });
