@@ -127,7 +127,11 @@ export default class WebServer {
     this.app.use(this.setupRequestLogging());
 
     // IP filter middleware
-    const ipFilter = new IpFilterMiddleware(this.whiteList, this.logger, this.ignoreIpFilters);
+    const ipFilter = new IpFilterMiddleware(
+      () => this.whiteList,
+      () => this.logger,
+      this.ignoreIpFilters
+    );
     this.app.use(ipFilter.middleware());
 
     this.app.use(

@@ -39,7 +39,11 @@ describe('IpFilterMiddleware', () => {
   });
 
   it('should call next() when IP filters are disabled', () => {
-    const middleware = new IpFilterMiddleware([], logger, true);
+    const middleware = new IpFilterMiddleware(
+      () => [],
+      () => logger,
+      true
+    );
 
     (middleware.middleware() as LooseMiddlewareFn)(mockReq, mockRes, mockNext);
 
@@ -49,7 +53,11 @@ describe('IpFilterMiddleware', () => {
 
   it('should call next() when the IP is on the whitelist', () => {
     mockUtils.testIPOnFilter = mock.fn(() => true);
-    const middleware = new IpFilterMiddleware(['192.168.1.0/24'], logger, false);
+    const middleware = new IpFilterMiddleware(
+      () => ['192.168.1.0/24'],
+      () => logger,
+      false
+    );
 
     (middleware.middleware() as LooseMiddlewareFn)(mockReq, mockRes, mockNext);
 
@@ -60,7 +68,11 @@ describe('IpFilterMiddleware', () => {
 
   it('should return 401 and log error when IP is not on the whitelist', () => {
     mockUtils.testIPOnFilter = mock.fn(() => false);
-    const middleware = new IpFilterMiddleware(['10.0.0.0/8'], logger, false);
+    const middleware = new IpFilterMiddleware(
+      () => ['10.0.0.0/8'],
+      () => logger,
+      false
+    );
 
     (middleware.middleware() as LooseMiddlewareFn)(mockReq, mockRes, mockNext);
 
@@ -74,7 +86,11 @@ describe('IpFilterMiddleware', () => {
   it('should return 401 when req.ip is undefined and IP is not on whitelist', () => {
     mockUtils.testIPOnFilter = mock.fn(() => false);
     const reqWithoutIp = { ip: undefined };
-    const middleware = new IpFilterMiddleware([], logger, false);
+    const middleware = new IpFilterMiddleware(
+      () => [],
+      () => logger,
+      false
+    );
 
     (middleware.middleware() as LooseMiddlewareFn)(reqWithoutIp, mockRes, mockNext);
 
