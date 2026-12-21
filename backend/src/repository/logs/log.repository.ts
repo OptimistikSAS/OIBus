@@ -87,8 +87,9 @@ export default class LogRepository {
 
   suggestScopes(name: string): Array<Scope> {
     const query =
-      `${this.selectDistinctFromIndex('scope_id', ['scope_type', 'ROWID'], 'scope_id AS scopeId, scope_name AS scopeName')}` +
-      ` WHERE scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%') LIMIT ${MAX_SUGGESTIONS};`;
+      `${this.selectDistinctFromIndex(['scope_id', 'scope_type'], 'scope_id AS scopeId, scope_name AS scopeName')}` +
+      ` WHERE scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%')` +
+      ` ${this.limitSuggestions('COALESCE(scope_name, scope_id)')};`;
     return this.database.prepare(query).all(name, name) as Array<Scope>;
   }
 
@@ -104,13 +105,13 @@ export default class LogRepository {
   suggestItems(name: string, scopeId?: string): Array<Item> {
     const params: Array<string> = [name];
     let query =
-      `${this.selectDistinctFromIndex('item_id', ['ROWID'], 'item_id AS itemId, item_name AS itemName, scope_id AS scopeId, scope_name AS scopeName')}` +
+      `${this.selectDistinctFromIndex(['item_id'], 'item_id AS itemId, item_name AS itemName, scope_id AS scopeId, scope_name AS scopeName')}` +
       ` WHERE item_name LIKE '%' || ? || '%'`;
     if (scopeId) {
       query += ` AND scope_id = ?`;
       params.push(scopeId);
     }
-    return this.database.prepare(`${query} LIMIT ${MAX_SUGGESTIONS};`).all(...params) as Array<Item>;
+    return this.database.prepare(`${query} ${this.limitSuggestions('item_name')};`).all(...params) as Array<Item>;
   }
 
   getItemById(id: string): Item | null {
@@ -125,13 +126,13 @@ export default class LogRepository {
   suggestGroups(name: string, scopeId?: string): Array<Group> {
     const params: Array<string> = [name];
     let query =
-      `${this.selectDistinctFromIndex('group_id', ['ROWID'], 'group_id AS groupId, group_name AS groupName, scope_id AS scopeId, scope_name AS scopeName')}` +
+      `${this.selectDistinctFromIndex(['group_id'], 'group_id AS groupId, group_name AS groupName, scope_id AS scopeId, scope_name AS scopeName')}` +
       ` WHERE group_name LIKE '%' || ? || '%'`;
     if (scopeId) {
       query += ` AND scope_id = ?`;
       params.push(scopeId);
     }
-    return this.database.prepare(`${query} LIMIT ${MAX_SUGGESTIONS};`).all(...params) as Array<Group>;
+    return this.database.prepare(`${query} ${this.limitSuggestions('group_name')};`).all(...params) as Array<Group>;
   }
 
   getGroupById(id: string): Group | null {
@@ -201,20 +202,40 @@ export default class LogRepository {
    * It jumps from one id to the next through the index, and reads only the oldest and the latest log of each id: a renamed
    * connector or item is found by its first and by its current name. The cost depends on the number of ids, not of logs.
    *
-   * `idColumn` must be the first column of an index, and `nextIndexColumns` the columns which follow it in this index.
+   * `indexColumns` are all the columns of an index: the id, then an optional type. The logs of an id are only sorted by age
+   * within a type, so the oldest and the latest ones are read for each type (a history query logs under several of them).
    */
-  private selectDistinctFromIndex(idColumn: string, nextIndexColumns: Array<string>, columns: string): string {
+  private selectDistinctFromIndex(indexColumns: [string] | [string, string], columns: string): string {
+    const [idColumn, typeColumn] = indexColumns;
+    const nextId = `SELECT MIN(${idColumn}) FROM ${LOG_TABLE} WHERE ${idColumn}`;
+    let cte =
+      `WITH RECURSIVE ids(id) AS (` + `${nextId} IS NOT NULL UNION ALL SELECT (${nextId} > ids.id) FROM ids WHERE ids.id IS NOT NULL` + `)`;
+    let keys = 'ids';
+    let condition = `${idColumn} = ids.id`;
+    if (typeColumn) {
+      const nextType = (key: string) => `SELECT MIN(${typeColumn}) FROM ${LOG_TABLE} WHERE ${idColumn} = ${key}.id`;
+      cte +=
+        `, types(id, type) AS (` +
+        `SELECT ids.id, (${nextType('ids')}) FROM ids WHERE ids.id IS NOT NULL` +
+        ` UNION ALL` +
+        ` SELECT types.id, (${nextType('types')} AND ${typeColumn} > types.type) FROM types WHERE types.type IS NOT NULL` +
+        `)`;
+      keys = 'types';
+      condition = `${idColumn} = types.id AND ${typeColumn} = types.type`;
+    }
     const edgeRow = (direction: 'ASC' | 'DESC') =>
-      `(SELECT ROWID FROM ${LOG_TABLE} WHERE ${idColumn} = ids.id` +
-      ` ORDER BY ${nextIndexColumns.map(column => `${column} ${direction}`).join(', ')} LIMIT 1)`;
+      `(SELECT ROWID FROM ${LOG_TABLE} WHERE ${condition} ORDER BY ROWID ${direction} LIMIT 1)`;
     return (
-      `WITH RECURSIVE ids(id) AS (` +
-      `SELECT MIN(${idColumn}) FROM ${LOG_TABLE} WHERE ${idColumn} IS NOT NULL` +
-      ` UNION ALL` +
-      ` SELECT (SELECT MIN(${idColumn}) FROM ${LOG_TABLE} WHERE ${idColumn} > ids.id) FROM ids WHERE ids.id IS NOT NULL` +
-      `) SELECT DISTINCT ${columns}` +
-      ` FROM ids CROSS JOIN ${LOG_TABLE} ON ${LOG_TABLE}.ROWID IN (${edgeRow('ASC')}, ${edgeRow('DESC')})`
+      `${cte} SELECT DISTINCT ${columns}` +
+      ` FROM ${keys} CROSS JOIN ${LOG_TABLE} ON ${LOG_TABLE}.ROWID IN (${edgeRow('ASC')}, ${edgeRow('DESC')})`
     );
+  }
+
+  /**
+   * The shortest names come first: a name typed in full is always suggested, even when many longer names contain it.
+   */
+  private limitSuggestions(nameColumn: string): string {
+    return `ORDER BY LENGTH(${nameColumn}), ${nameColumn} LIMIT ${MAX_SUGGESTIONS}`;
   }
 
   private toLog(result: Record<string, string>): OIBusLog {
