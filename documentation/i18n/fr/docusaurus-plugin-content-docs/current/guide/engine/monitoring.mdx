@@ -48,7 +48,7 @@ horaire de votre utilisateur.
 | **Moteur**                    | CPU utilisé par OIBus (en part d'un cœur : au-delà de 100 % lorsqu'il en utilise plusieurs) et par toute la machine, mémoire d'OIBus, utilisation et latence de la boucle d'événements, espace disque libre, taille des bases de données |
 | **Avertissements et erreurs** | Nombre d'erreurs et d'avertissements journalisés par chaque connecteur, requête historique et service interne                                                                                                                            |
 | **South**                     | Valeurs récupérées par minute par chaque connecteur South, et fichiers récupérés par minute lorsqu'un connecteur récupère des fichiers                                                                                                   |
-| **North**                     | Contenus envoyés par minute, taille du cache, contenus en attente d'envoi et délai d'envoi moyen de chaque connecteur North                                                                                                              |
+| **North**                     | Contenus envoyés par minute, taille du cache, contenus en attente d'envoi, contenus écrits sur disque en attente de leur transformation et délai d'envoi moyen de chaque connecteur North                                                |
 | **Requêtes historiques**      | Progression dans la période et valeurs récupérées par minute de chaque requête historique                                                                                                                                                |
 
 Un graphique affiche une courbe par connecteur ou requête historique, ceux qui ont été supprimés étant nommés par leur
@@ -70,7 +70,9 @@ avec les graphiques de ce connecteur sur sa propre période :
 - connecteur South : valeurs récupérées par minute (et fichiers, lorsqu'il récupère des fichiers), exécutions et
   exécutions en échec, avertissements et erreurs
 - connecteur North : contenus envoyés par minute, taille des dossiers cache, erreur et archive, contenus en attente
-  d'envoi, délai d'envoi (moyen et maximum), avertissements et erreurs
+  d'envoi, contenus écrits sur disque en attente de leur transformation (voir
+  [contenu en attente de mise en cache](../north-connectors/common-settings.md#content-waiting-to-be-cached)), délai
+  d'envoi (moyen et maximum), avertissements et erreurs
 - requête historique : progression, valeurs récupérées et contenus envoyés par minute, taille du cache, avertissements
   et erreurs
 

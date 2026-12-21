@@ -4,6 +4,7 @@ import type { Instant } from '../../../shared/model/common/types';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata, NorthConnectorMetrics } from '../../../shared/model/domain/engine.model';
 
+import type { CacheQueueState } from '../../model/cache.service.model';
 import type { CacheSize } from '../../model/engine.model';
 import type { NorthPeriodCounters } from '../../model/metrics-history.model';
 import type NorthConnector from '../../north/north-connector';
@@ -151,7 +152,7 @@ export default class NorthConnectorMetricsService {
   }
 
   /** The number of contents waiting in the cache to be sent, and the creation time of the oldest one */
-  getCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+  getCacheQueue(): CacheQueueState {
     return this.northConnector.getCacheQueue();
   }
 

@@ -117,11 +117,12 @@ describe('ConnectorMetricsHistoryComponent', () => {
     const tester = new ConnectorMetricsHistoryComponentTester();
     tester.fixture.componentInstance.owner.set('north');
 
-    await expect.element(tester.chartTitles).toHaveLength(5);
+    await expect.element(tester.chartTitles).toHaveLength(6);
     expect(tester.titles()).toEqual([
       'Contents sent (per minute)',
       'Cache size',
       'Contents waiting to be sent',
+      'Contents waiting for their transformation',
       'Delivery delay',
       'Warnings and errors'
     ]);

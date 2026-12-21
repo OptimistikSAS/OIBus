@@ -1,3 +1,4 @@
+import type { Instant } from '../../shared/model/common/types';
 import type { CacheMetadata } from '../../shared/model/domain/engine.model';
 
 import type { CacheSize } from './engine.model';
@@ -8,6 +9,15 @@ export interface CacheSizeEvents {
   'cache-size': CacheSize;
   /** Size delta of a single file just added to the cache (a counter increment). */
   'cache-content-size': number;
+}
+
+/** The contents of a cache, for its metrics */
+export interface CacheQueueState {
+  /** The contents waiting to be sent, and the creation time of the oldest one, null when none waits */
+  contents: number;
+  oldestCreatedAt: Instant | null;
+  /** The contents written to disk waiting for their transformation (see `CacheService.queueInput`): not sent as they are */
+  contentsToTransform: number;
 }
 
 /** Content to send: one cache entry, or several sent together as one JSON array (see `CacheService.getCacheContentToSend`) */

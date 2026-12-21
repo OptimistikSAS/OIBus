@@ -186,6 +186,7 @@ export class ConnectorMetricsHistoryComponent {
             ['archive', period => period.archiveSize]
           ]),
           chart('backlog', 'count', metrics.history, [['waiting', period => period.contentsWaiting]]),
+          chart('backlog-to-transform', 'count', metrics.history, [['waiting', period => period.contentsToTransform]]),
           chart('delivery-delay', 'duration', metrics.history, [
             ['average', period => period.deliveryDelayAverage],
             ['max', period => period.deliveryDelayMax]

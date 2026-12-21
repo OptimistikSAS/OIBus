@@ -3286,6 +3286,7 @@ const northMetricsPeriod: NorthMetricsPeriodDTO = {
   connectedDuration: 600_000,
   contentsWaiting: 2,
   oldestContentAge: 2000,
+  contentsToTransform: 3,
   cacheSize: 50_000,
   errorSize: 0,
   archiveSize: 0

@@ -105,7 +105,7 @@ describe('CacheService', () => {
     it('should start an empty cache', () => {
       assert.ok(logger.debug.mock.calls.some(call => call.arguments[0] === 'No content in cache'));
       assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: 0, archive: 0 });
-      assert.deepStrictEqual(service.getQueueState(), { contents: 0, oldestCreatedAt: null });
+      assert.deepStrictEqual(service.getQueueState(), { contents: 0, oldestCreatedAt: null, contentsToTransform: 0 });
       assert.strictEqual(service.cacheIsEmpty(), true);
     });
 
@@ -368,7 +368,7 @@ describe('CacheService', () => {
       assert.deepStrictEqual(sizeEvents, [{ cache: content.length, error: 0, archive: 0 }]);
       assert.deepStrictEqual(contentSizeEvents, [content.length]);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 3);
-      assert.deepStrictEqual(service.getQueueState(), { contents: 1, oldestCreatedAt: cached.metadata.createdAt });
+      assert.deepStrictEqual(service.getQueueState(), { contents: 1, oldestCreatedAt: cached.metadata.createdAt, contentsToTransform: 0 });
       assert.strictEqual(service.cacheIsEmpty(), false);
     });
 
@@ -1015,7 +1015,7 @@ describe('CacheService', () => {
 
       // In the size of the cache, not in what is sent
       assert.deepStrictEqual(service.getCacheContentSizes(), { cache: values(2).length + values(3).length + 3, error: 0, archive: 0 });
-      assert.strictEqual(service.getQueueState().contents, 1);
+      assert.partialDeepStrictEqual(service.getQueueState(), { contents: 1, contentsToTransform: 2 });
       assert.strictEqual(service.getNumberOfElementsInQueue(), 2);
       assert.strictEqual(service.getNumberOfRawFilesInQueue(), 0);
       assert.strictEqual(service.hasPendingInputs(), true);
