@@ -8,6 +8,9 @@ import { CustomExpressRequest } from '../express';
 import type OIBusService from '../../service/oibus.service';
 import type AuthenticationLimiter from './authentication-limiter';
 
+// Hash of a random password, with the parameters of the passwords of the users (the default ones of argon2)
+export const UNKNOWN_LOGIN_HASH = '$argon2id$v=19$m=65536,t=3,p=4$+Hxc9PcpMe9RdkVKRlJwHQ$WievP7n74U8hrANGpK5tMBqWENf0NUGlxvFGRHNYsO8';
+
 interface AuthConfig {
   userService: UserService;
   encryptionService: EncryptionService;
@@ -53,7 +56,9 @@ const createAuthMiddleware = (config: AuthConfig) => {
           basicUser.name,
           async () => {
             const storedPassword = config.userService.getHashedPasswordByLogin(basicUser.name);
-            return storedPassword && (await argon2.verify(storedPassword, basicUser.pass)) ? storedPassword : null;
+            // An unknown login takes as long as a wrong password, not to reveal which logins exist
+            const verified = await argon2.verify(storedPassword || UNKNOWN_LOGIN_HASH, basicUser.pass);
+            return storedPassword && verified ? storedPassword : null;
           }
         );
         if (retryAfter > 0) {
