@@ -2,7 +2,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
-import { authMiddleware } from './auth.middleware';
+import { authMiddleware, UNKNOWN_LOGIN_HASH } from './auth.middleware';
 import AuthenticationLimiter from './authentication-limiter';
 import UserServiceMock from '../../tests/__mocks__/service/user-service.mock';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
@@ -97,6 +97,21 @@ describe('authMiddleware', () => {
 
       assert.strictEqual(mockNext.mock.calls.length, 0);
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
+    });
+
+    it('should verify a password with the same parameters when the login is unknown, and always refuse it', async () => {
+      const parameters = (hash: string) => hash.split('$').slice(0, 4);
+      assert.deepStrictEqual(parameters(UNKNOWN_LOGIN_HASH), parameters(await argon2.hash('password')));
+      assert.strictEqual(await argon2.verify(UNKNOWN_LOGIN_HASH, 'password'), false);
+
+      userService.getHashedPasswordByLogin = mock.fn(() => null);
+      const verifyMock = mock.method(argon2, 'verify', async () => true);
+      const res = makeRes();
+      await buildMiddleware()(makeReq('/api/data', { authorization: basicAuthHeader('unknown', 'pass') }), res, mockNext);
+
+      assert.deepStrictEqual(verifyMock.mock.calls[0].arguments, [UNKNOWN_LOGIN_HASH, 'pass']);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 401);
+      assert.strictEqual(mockNext.mock.calls.length, 0);
     });
 
     it('should return 401 when password is wrong', async () => {
