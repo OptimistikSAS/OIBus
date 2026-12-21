@@ -3,7 +3,13 @@ name: Run OIBus tests
 on:
   pull_request:
     types: [ opened, synchronize, ready_for_review ]
-    paths-ignore: [ "build/**", "data-folder/**", "docker/**", "documentation/**", "**.md", "docker-compose.yml", "LICENSE" ]
+  # No paths-ignore: the workflow runs on every pull request so that the "Tests passed" job, required by the branch
+  # ruleset, always reports. The changes job decides which test jobs run.
+
+permissions:
+  contents: read
+  # dorny/paths-filter lists the files of the pull request through the API
+  pull-requests: read
 
 concurrency:
   # New commit on branch cancels running workflows of the same branch
@@ -23,17 +29,19 @@ jobs:
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
+          # A file counts only when it matches every pattern of the filter: one of the paths of the package, and not a
+          # Markdown file (documentation, build/**, docker/** and the like are in no package and start no test job)
+          predicate-quantifier: every
           filters: |
             backend:
-              - 'backend/**'
-              - '.github/workflows/tests.yml'
+              - '{backend/**,.github/workflows/tests.yml}'
+              - '!**/*.md'
             frontend:
-              - 'frontend/**'
-              - 'backend/shared/**'
-              - '.github/workflows/tests.yml'
+              - '{frontend/**,backend/shared/**,.github/workflows/tests.yml}'
+              - '!**/*.md'
             launcher:
-              - 'launcher/**'
-              - '.github/workflows/tests.yml'
+              - '{launcher/**,.github/workflows/tests.yml}'
+              - '!**/*.md'
 
   test-backend:
     name: Test backend on ${{ matrix.os }}
@@ -210,3 +218,25 @@ jobs:
         shell: bash
         working-directory: launcher
         run: npm test
+
+  tests-passed:
+    name: Tests passed
+    # The single check required by the branch ruleset, whatever the names of the matrix jobs: it fails when a needed job
+    # failed or was cancelled, and succeeds when they all succeeded or were skipped (no change in their package)
+    needs: [ changes, test-backend, test-frontend, test-launcher ]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of the test jobs
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results of the needed jobs: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::A test job ended with the result '$result'"
+              exit 1
+            fi
+          done
