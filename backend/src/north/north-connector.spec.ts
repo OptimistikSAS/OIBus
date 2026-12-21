@@ -1099,6 +1099,32 @@ describe('NorthConnector', () => {
       assert.strictEqual(cacheService.keepTransformationInput.mock.calls.length, 0);
     });
 
+    it('should write to disk the content of the queue whose transformation is interrupted by the stop of OIBus', async () => {
+      north['connector'].caching.throttling.maxNumberOfElements = 1;
+      const controller = new AbortController();
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+        controller.abort();
+        throw new Error('aborted');
+      });
+
+      await north.cacheContent(records(), southSource, controller.signal, 123);
+
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 0);
+      assert.deepStrictEqual(cacheService.queueInput.mock.calls[0].arguments, [
+        records(),
+        southSource,
+        { id: southSource.southId, name: southSource.southName },
+        123
+      ]);
+      assert.strictEqual(cacheService.keepTransformationInput.mock.calls.length, 0);
+      assert.ok(logged(logger.debug, 'Transformation interrupted by the stop: its input is written to disk, cached at the next start'));
+
+      // Already interrupted: written to disk without being transformed
+      await north.cacheContent(records(), southSource, controller.signal, 456);
+      assert.strictEqual(oiBusTransformer.transformInMemory.mock.calls.length, 1);
+      assert.strictEqual(cacheService.queueInput.mock.calls[1].arguments[3], 456);
+    });
+
     it('should transform again an input moved back to the cache, replacing it with its outputs', async () => {
       cacheService.updateCacheContent.mock.mockImplementation(async () => ['input']);
       cacheService.readTransformationInput.mock.mockImplementation(async () => ({
@@ -1354,14 +1380,17 @@ describe('NorthConnector', () => {
 
       await flushPromises();
       assert.strictEqual(cacheContent.mock.calls.length, 1);
-      assert.deepStrictEqual(cacheContent.mock.calls[0].arguments, [first.data, first.source]);
+      assert.deepStrictEqual(cacheContent.mock.calls[0].arguments.slice(0, 2), [first.data, first.source]);
+      // Received now: when OIBus stops, its transformation is interrupted and its input written to disk
+      assert.strictEqual(cacheContent.mock.calls[0].arguments[2], north['stopTransformation'].signal);
+      assert.strictEqual(cacheContent.mock.calls[0].arguments[3], Date.now());
       assert.deepStrictEqual(north.queuedContents, { count: 1, size: 0 });
 
       gates[0]();
       await flushPromises();
       assert.strictEqual(first.done.mock.calls.length, 1);
       assert.strictEqual(second.done.mock.calls.length, 0);
-      assert.deepStrictEqual(cacheContent.mock.calls[1].arguments, [second.data, second.source]);
+      assert.deepStrictEqual(cacheContent.mock.calls[1].arguments.slice(0, 2), [second.data, second.source]);
 
       gates[1]();
       await flushPromises();
@@ -1374,7 +1403,7 @@ describe('NorthConnector', () => {
       assert.strictEqual(cacheContent.mock.calls.length, 3);
     });
 
-    it('should drop the content arriving when the queue holds its maximum number of contents', async () => {
+    it('should write to disk the content arriving when the queue holds its maximum number of contents, and the next ones', async () => {
       north['connector'].caching.throttling.maxQueuedContents = 3;
       north.queueContent(queued(records('being cached')));
       await flushPromises();
@@ -1382,27 +1411,83 @@ describe('NorthConnector', () => {
         assert.strictEqual(north.queueContent(queued(records(`${i}`))), true);
       }
 
+      const overflow = queued(records('overflow'));
+      assert.strictEqual(north.queueContent(overflow), true);
+      assert.strictEqual(
+        logger.warn.mock.calls[0].arguments[0],
+        'The queue of content to cache is full (3 content(s) waiting): the next contents are written to disk, and cached once ' +
+          'the queue is empty. The North connector transforms and caches content slower than it receives it'
+      );
+      await flushPromises();
+      // The fifth content received in this millisecond
+      assert.deepStrictEqual(cacheService.queueInput.mock.calls[0].arguments, [overflow.data, overflow.source, null, Date.now() + 4]);
+      assert.strictEqual(overflow.done.mock.calls.length, 1);
+
+      // The next contents too, even with room in the queue: after the content written to disk
+      gates[0]();
+      await flushPromises();
+      const next = queued(records('next'));
+      assert.strictEqual(north.queueContent(next), true);
+      await flushPromises();
+      assert.deepStrictEqual(cacheService.queueInput.mock.calls[1].arguments[0], next.data);
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+    });
+
+    it('should give the contents received in the same millisecond distinct receive times, in order', async () => {
+      north['writingToDisk'] = true;
+      north.queueContent(queued(records('a')));
+      north.queueContent(queued(records('b')));
+      north.queueContent(queued(records('c')));
+      await flushPromises();
+
+      assert.deepStrictEqual(
+        cacheService.queueInput.mock.calls.map(call => call.arguments[3]),
+        [Date.now(), Date.now() + 1, Date.now() + 2]
+      );
+      // Not before the last one, once the clock catches up
+      mock.timers.tick(10);
+      north.queueContent(queued(records('d')));
+      await flushPromises();
+      assert.strictEqual(cacheService.queueInput.mock.calls[3].arguments[3], Date.now());
+    });
+
+    it('should drop the content arriving when the contents waiting to be written to disk reach the limits of the queue', async () => {
+      north['connector'].caching.throttling.maxQueuedContents = 1;
+      const writes: Array<() => void> = [];
+      cacheService.queueInput.mock.mockImplementation(() => new Promise<void>(resolve => writes.push(resolve)));
+      north.queueContent(queued(records('being cached')));
+      await flushPromises();
+      north.queueContent(queued(records('waiting')));
+      // Written, then waiting to be written
+      assert.strictEqual(north.queueContent(queued(records('being written'))), true);
+      assert.strictEqual(north.queueContent(queued(records('to write'))), true);
+
       const dropped = queued(records('dropped'));
       assert.strictEqual(north.queueContent(dropped), false);
       assert.strictEqual(dropped.done.mock.calls.length, 1);
-      assert.strictEqual(logger.warn.mock.calls.length, 1);
       assert.strictEqual(
-        logger.warn.mock.calls[0].arguments[0],
-        `1 content(s) dropped: the queue of content to cache is full (3 content(s) waiting, 0 MB in memory, ` +
-          '0 MB of files). The North connector transforms and caches content slower than it receives it'
+        logger.warn.mock.calls[1].arguments[0],
+        '1 content(s) dropped: the queue of content to cache is full, and so is the queue of content to write to disk (1 content(s) ' +
+          'waiting, 0 MB in memory, 0 MB of files). The North connector transforms and caches content slower than it receives it'
       );
 
       // At most one warning a minute, with the number dropped since the last one
       north.queueContent(queued(records('dropped 2')));
       north.queueContent(queued(records('dropped 3')));
-      assert.strictEqual(logger.warn.mock.calls.length, 1);
+      assert.strictEqual(logger.warn.mock.calls.length, 2);
       mock.timers.tick(60_000);
       north.queueContent(queued(records('dropped 4')));
-      assert.strictEqual(logger.warn.mock.calls.length, 2);
-      assert.ok((logger.warn.mock.calls[1].arguments[0] as string).startsWith('3 content(s) dropped'));
+      assert.strictEqual(logger.warn.mock.calls.length, 3);
+      assert.ok((logger.warn.mock.calls[2].arguments[0] as string).startsWith('3 content(s) dropped'));
+      // The content being written is no longer waiting
+      assert.deepStrictEqual(north.queuedContents.count, 2);
+
+      writes[0]();
+      await flushPromises();
+      assert.deepStrictEqual(north.queuedContents.count, 1);
     });
 
-    it('should drop the content that would make the queue hold too much memory, but accept any content when empty', async () => {
+    it('should write to disk the content that would make the queue hold too much memory, but accept any content when empty', async () => {
       // 1 MiB
       north['connector'].caching.throttling.maxQueuedContentSize = 1;
       const MAX_QUEUED_CONTENT_SIZE = 1024 * 1024;
@@ -1410,13 +1495,14 @@ describe('NorthConnector', () => {
       await flushPromises();
       // The content being cached is no longer in the queue, but its memory still counts
       assert.strictEqual(north.queueContent(queued(records('larger than the limit'), MAX_QUEUED_CONTENT_SIZE + 1)), true);
-      assert.strictEqual(north.queueContent(queued(records('small'), 1)), false);
-      assert.deepStrictEqual(north.queuedContents, { count: 1, size: MAX_QUEUED_CONTENT_SIZE + 11 });
+      const small = queued(records('small'), 1);
+      assert.strictEqual(north.queueContent(small), true);
+      // Being written to disk, its memory still counts
+      assert.deepStrictEqual(north.queuedContents, { count: 1, size: MAX_QUEUED_CONTENT_SIZE + 12 });
 
-      gates[0]();
       await flushPromises();
-      assert.deepStrictEqual(north.queuedContents, { count: 0, size: MAX_QUEUED_CONTENT_SIZE + 1 });
-      assert.strictEqual(north.queueContent(queued(records('small'), 1)), true);
+      assert.deepStrictEqual(cacheService.queueInput.mock.calls[0].arguments[0], small.data);
+      assert.deepStrictEqual(north.queuedContents, { count: 1, size: MAX_QUEUED_CONTENT_SIZE + 11 });
     });
 
     it('should apply a change of the limits of the queue to the next contents', async () => {
@@ -1433,8 +1519,13 @@ describe('NorthConnector', () => {
           throttling: { ...north.connectorConfiguration.caching.throttling, maxQueuedContents: 1 }
         }
       };
-      assert.strictEqual(north.queueContent(queued(records('c'))), false);
+      assert.strictEqual(north.queueContent(queued(records('c'))), true);
+      assert.strictEqual(north['writingToDisk'], true);
+      await flushPromises();
+      assert.strictEqual(cacheService.queueInput.mock.calls.length, 1);
       assert.deepStrictEqual(north.queuedContents.count, 2);
+      // Until the contents written to disk are cached
+      north['writingToDisk'] = false;
 
       north.connectorConfiguration = {
         ...north.connectorConfiguration,
@@ -1451,14 +1542,19 @@ describe('NorthConnector', () => {
       north.queueContent(queued(records('waiting'), 20));
       await flushPromises();
 
+      cacheService.queueInput.mock.mockImplementation(() => new Promise<void>(() => undefined));
       const flush = north.flushCacheQueue(1000);
+      await flushPromises();
+      mock.timers.tick(1000);
+      await flushPromises();
       mock.timers.tick(1000);
       await flush;
-      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 10 });
+      // The content waiting is being written: its memory still counts
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 30 });
 
       gates[0]();
       await flushPromises();
-      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 20 });
     });
 
     it('should drop a file when the cache and the files waiting to be cached reach the maximum storage size', async () => {
@@ -1511,10 +1607,13 @@ describe('NorthConnector', () => {
       assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
     });
 
-    it('should wait for the queue to be empty when flushing it', async () => {
+    it('should wait for the content being cached when flushing the queue', async () => {
       await north.flushCacheQueue(1000);
+      north['flushing'] = false;
+      north['writingToDisk'] = false;
 
       north.queueContent(queued(records('a')));
+      await flushPromises();
       let flushed = false;
       const flush = north.flushCacheQueue(1000).then(() => {
         flushed = true;
@@ -1525,21 +1624,179 @@ describe('NorthConnector', () => {
       gates[0]();
       await flush;
       assert.strictEqual(logger.warn.mock.calls.length, 0);
+      assert.strictEqual(north['stopTransformation'].signal.aborted, false);
     });
 
-    it('should discard the contents still queued once the flush times out', async () => {
+    it('should write to disk the contents waiting when flushing the queue, before those already waiting for the disk, and the next ones', async () => {
+      north['connector'].caching.throttling.maxQueuedContents = 1;
       north.queueContent(queued(records('being cached')));
-      const waiting = queued(records('waiting'), 10);
-      north.queueContent(waiting);
       await flushPromises();
+      const waiting = queued(records('waiting'));
+      north.queueContent(waiting);
+      mock.timers.tick(1);
+      const overflow = queued(records('overflow'));
+      north.queueContent(overflow);
 
       const flush = north.flushCacheQueue(1000);
+      north['connector'].caching.throttling.maxQueuedContents = 10;
+      const queuedWhileStopping = queued(records('queued while stopping'));
+      north.queueContent(queuedWhileStopping);
+      gates[0]();
+      await flush;
+
+      assert.deepStrictEqual(
+        cacheService.queueInput.mock.calls.map(call => [call.arguments[0], call.arguments[3]]),
+        [
+          [overflow.data, Date.now() + 1],
+          [waiting.data, Date.now()],
+          [queuedWhileStopping.data, Date.now() + 2]
+        ]
+      );
+      assert.ok(logged(logger.info, '1 content(s) waiting to be cached written to disk: cached at the next start'));
+      // Not cached after the content being cached: OIBus stops
+      assert.strictEqual(cacheContent.mock.calls.length, 1);
+      assert.strictEqual(cacheService.nextInput.mock.calls.length, 0);
+    });
+
+    it('should interrupt the content being cached once the flush times out, and discard the contents not written to disk', async () => {
+      cacheService.queueInput.mock.mockImplementation(() => new Promise<void>(() => undefined));
+      north.queueContent(queued(records('being cached')));
+      await flushPromises();
+      const beingWritten = queued(records('being written'), 10);
+      const waiting = queued(records('waiting'), 10);
+      north.queueContent(beingWritten);
+      north.queueContent(waiting);
+
+      const flush = north.flushCacheQueue(1000);
+      await flushPromises();
+      mock.timers.tick(1000);
+      await flushPromises();
+      assert.strictEqual(north['stopTransformation'].signal.aborted, true);
+      // Interrupted, the transformation ends
+      gates[0]();
+      await flushPromises();
       mock.timers.tick(1000);
       await flush;
 
       assert.strictEqual(waiting.done.mock.calls.length, 1);
-      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 0 });
+      assert.strictEqual(beingWritten.done.mock.calls.length, 0);
+      assert.deepStrictEqual(north.queuedContents, { count: 0, size: 10 });
       assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['1 content(s) waiting to be cached discarded']);
+    });
+
+    it('should cache the contents written to disk once the queue is empty, oldest first, then queue in memory again', async () => {
+      const outputs = [cacheEntry({ contentType: 'time-values' }, 'output')];
+      const transformGroup = mock.fn(async () => outputs);
+      north['transformGroup'] = transformGroup;
+      const inputs = ['input1', 'input2'];
+      cacheService.nextInput.mock.mockImplementation(() => inputs.shift() ?? null);
+      cacheService.readTransformationInput.mock.mockImplementation(async (id: string) => ({
+        data: records(id),
+        source: { source: 'test' },
+        stateChangedAt: 5
+      }));
+      north.queueContent(queued(records('in memory')));
+      north['writingToDisk'] = true;
+      await flushPromises();
+      assert.strictEqual(cacheService.nextInput.mock.calls.length, 0);
+
+      gates[0]();
+      await flushPromises();
+      assert.deepStrictEqual(
+        cacheService.commitCacheContents.mock.calls.map(call => call.arguments),
+        [
+          [outputs, { id: 'input1', stateChangedAt: 5 }],
+          [outputs, { id: 'input2', stateChangedAt: 5 }]
+        ]
+      );
+      assert.strictEqual(north['writingToDisk'], false);
+      assert.ok(logged(logger.info, 'The contents written to disk are cached: the next contents are queued in memory again'));
+      north.queueContent(queued(records('next')));
+      await flushPromises();
+      assert.strictEqual(cacheContent.mock.calls.length, 2);
+      assert.strictEqual(cacheService.queueInput.mock.calls.length, 0);
+    });
+
+    it('should move to the error folder a content written to disk that cannot be transformed', async () => {
+      const inputs = ['failing', 'unreadable', 'uncommitted'];
+      cacheService.nextInput.mock.mockImplementation(() => inputs.shift() ?? null);
+      cacheService.readTransformationInput.mock.mockImplementation(async (id: string) =>
+        id === 'unreadable' ? null : { data: records(id), source: { source: 'test' }, stateChangedAt: 5 }
+      );
+      north['transformGroup'] = mock.fn(async (group: { data: OIBusContent }) => {
+        if ((group.data.content as Array<{ pointId: string }>)[0].pointId === 'failing') {
+          throw new Error('boom');
+        }
+        return [cacheEntry({ contentType: 'time-values' }, 'output')];
+      });
+      cacheService.commitCacheContents.mock.mockImplementation(async () => {
+        throw new Error('disk full');
+      });
+      cacheService.failInput.mock.mockImplementation(async (id: string) => {
+        if (id === 'uncommitted') {
+          throw new Error('database closed');
+        }
+      });
+
+      north['writingToDisk'] = true;
+      north['startCacheQueueRun']();
+      await flushPromises();
+
+      assert.deepStrictEqual(
+        cacheService.failInput.mock.calls.map(call => call.arguments),
+        [
+          ['failing', 'Transformation failed: boom'],
+          ['unreadable', 'Its source cannot be read'],
+          ['uncommitted', 'Could not cache its transformation: disk full']
+        ]
+      );
+      assert.ok(logged(logger.error, 'Content "failing" written to disk moved to the error folder: Transformation failed: boom'));
+      assert.ok(
+        logged(
+          logger.error,
+          'Content "uncommitted" written to disk could not be cached (Could not cache its transformation: disk full), ' +
+            'nor moved to the error folder: database closed'
+        )
+      );
+      // Still in the cache: not taken again in a loop
+      assert.strictEqual(cacheService.nextInput.mock.calls.length, 3);
+      assert.strictEqual(north['writingToDisk'], true);
+    });
+
+    it('should leave on disk a content whose transformation is interrupted by the stop', async () => {
+      cacheService.nextInput.mock.mockImplementation(() => 'input');
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records('input'),
+        source: { source: 'test' },
+        stateChangedAt: 5
+      }));
+      north['transformGroup'] = mock.fn(async () => {
+        north['flushing'] = true;
+        north['stopTransformation'].abort();
+        throw new Error('aborted');
+      });
+      north['writingToDisk'] = true;
+      north['startCacheQueueRun']();
+      await flushPromises();
+
+      assert.strictEqual(cacheService.failInput.mock.calls.length, 0);
+      assert.ok(
+        logged(logger.debug, 'Transformation of content "input" written to disk interrupted by the stop: cached at the next start')
+      );
+    });
+
+    it('should cache at start the contents written to disk by the previous run', async () => {
+      cacheService.hasPendingInputs.mock.mockImplementation(() => true);
+      north['flushing'] = true;
+      north['stopTransformation'].abort();
+      north['connector'].enabled = false;
+
+      await north.start();
+      await flushPromises();
+
+      assert.strictEqual(north['flushing'], false);
+      assert.strictEqual(north['stopTransformation'].signal.aborted, false);
+      assert.ok(cacheService.nextInput.mock.calls.length > 0);
     });
 
     it('should discard the queued contents, refuse the next ones and wait for the content being cached when closed', async () => {

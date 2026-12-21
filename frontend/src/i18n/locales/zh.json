@@ -3534,6 +3534,7 @@
     "last-attempt": "最近一次尝试于 {{ date }}：{{ error }}",
     "not-transformed": "未转换",
     "not-transformed-hint": "因转换失败而按原样保留：重试时会使用当前的转换器重新转换，而不是直接发送",
+    "pending-transformation-hint": "因队列已满或 OIBus 停止而写入磁盘：在队列清空后转换，永远不会按原样发送",
     "cache": {
       "title": "缓存文件夹",
       "title-empty": "缓存文件夹（空）",
@@ -3703,7 +3704,7 @@
         "max-number-of-elements": "最大元素数量",
         "max-queued-contents": "等待缓存的最大内容数",
         "max-queued-content-size": "等待缓存的内容的最大内存",
-        "queue-hint": "North 连接器在转换和缓存先前内容时收到的内容会在内存中等待：超出这些限制时，它们会被丢弃并记录警告。修改立即生效。",
+        "queue-hint": "North 连接器在转换和缓存先前内容时收到的内容会在内存中等待：超出这些限制时，它们会被写入磁盘，并在队列清空后转换。修改立即生效。",
         "value": "最小运行延迟：{{ runMinDelay }} 毫秒 / 最大缓存大小：{{ maxSize }} MB / 最大元素数量：{{ maxNumberOfElements }}"
       },
       "error": {

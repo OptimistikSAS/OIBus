@@ -40,12 +40,16 @@ export interface CacheEntry {
 
 export type CacheEntryStage = 'input' | 'output';
 
-/** What the entries of one state hold. Raw files are counted apart from the elements of the other content types. */
+/**
+ * What the entries of one state hold. Raw files are counted apart from the elements of the other content types. The inputs
+ * (see `CacheEntryStage`) are in the count and the size, and counted apart: they hold no element to send.
+ */
 export interface CacheStateTotals {
   count: number;
   size: number;
   elements: number;
   rawFiles: number;
+  inputs: number;
 }
 
 export interface CacheEntrySearch {
@@ -143,8 +147,11 @@ export default class CacheMetadataStore {
   private readonly database: DatabaseType;
   private readonly insertStatement: Statement<[CacheEntry]>;
   private readonly getStatement: Statement<[string], CacheEntryRow>;
-  private readonly totalsStatement: Statement<[], { state: DataFolderType; raw: number; count: number; size: number; elements: number }>;
-  private readonly oldestStatement: Statement<[DataFolderType], CacheEntryRow>;
+  private readonly totalsStatement: Statement<
+    [],
+    { state: DataFolderType; stage: CacheEntryStage; raw: number; count: number; size: number; elements: number }
+  >;
+  private readonly oldestStatement: Statement<[CacheEntryStage], CacheEntryRow>;
   private readonly candidatesStatement: Statement<[string, string | null, number, string, number], CacheEntryRow>;
   private readonly oldestChangedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
   private readonly oldestCreatedStatement: Statement<[DataFolderType, number, number], CacheEntryRow>;
@@ -165,14 +172,18 @@ export default class CacheMetadataStore {
     );
     this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
     this.totalsStatement = this.database.prepare(
-      `SELECT state, content_type = 'file' AS raw, COUNT(*) AS count, COALESCE(SUM(content_size), 0) AS size,
+      `SELECT state, stage, content_type = 'file' AS raw, COUNT(*) AS count, COALESCE(SUM(content_size), 0) AS size,
          COALESCE(SUM(number_of_element), 0) AS elements
-       FROM cache_entries GROUP BY state, raw`
+       FROM cache_entries GROUP BY state, stage, raw`
     );
-    this.oldestStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE state = ? ORDER BY created_at, id LIMIT 1`);
+    // Reads the index cache_entries_stage
+    this.oldestStatement = this.database.prepare(
+      `SELECT * FROM cache_entries WHERE state = 'cache' AND stage = ? ORDER BY created_at, id LIMIT 1`
+    );
     // Reads the index cache_entries_batch: the entries of the other content types and data sources are not scanned
     this.candidatesStatement = this.database.prepare(
       `SELECT * FROM cache_entries WHERE state = 'cache' AND content_type = ? AND data_source_id IS ? AND (created_at, id) > (?, ?)
+         AND stage = 'output'
        ORDER BY created_at, id LIMIT ?`
     );
     this.oldestChangedStatement = this.database.prepare(
@@ -222,13 +233,15 @@ export default class CacheMetadataStore {
   totals(): Record<DataFolderType, CacheStateTotals> {
     const totals = {} as Record<DataFolderType, CacheStateTotals>;
     for (const state of DATA_FOLDERS) {
-      totals[state] = { count: 0, size: 0, elements: 0, rawFiles: 0 };
+      totals[state] = { count: 0, size: 0, elements: 0, rawFiles: 0, inputs: 0 };
     }
     for (const row of this.totalsStatement.all()) {
       const stateTotals = totals[row.state];
       stateTotals.count += row.count;
       stateTotals.size += row.size;
-      if (row.raw) {
+      if (row.stage === 'input') {
+        stateTotals.inputs += row.count;
+      } else if (row.raw) {
         stateTotals.rawFiles += row.count;
       } else {
         stateTotals.elements += row.elements;
@@ -237,9 +250,12 @@ export default class CacheMetadataStore {
     return totals;
   }
 
-  /** The entry of a state created first, the next one to send for the cache. */
-  oldest(state: DataFolderType): CacheEntry | null {
-    const row = this.oldestStatement.get(state);
+  /**
+   * The entry in cache of a stage created first: the next output to send, or the next input to transform (see
+   * `CacheEntryStage`).
+   */
+  oldest(stage: CacheEntryStage): CacheEntry | null {
+    const row = this.oldestStatement.get(stage);
     return row ? toEntry(row) : null;
   }
 
@@ -249,7 +265,7 @@ export default class CacheMetadataStore {
    * bytes. Raw files are sent alone, and so is an entry that fills a batch by itself. An entry is never split across two batches.
    */
   nextBatch(maxElements: number, maxSize: number): Array<CacheEntry> {
-    const head = this.oldestStatement.get('cache');
+    const head = this.oldestStatement.get('output');
     if (!head) {
       return [];
     }
