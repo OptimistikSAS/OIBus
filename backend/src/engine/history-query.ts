@@ -317,7 +317,7 @@ export default class HistoryQuery {
     // so counting how many of its slots are fully covered by currentIntervalEnd gives a stable
     // overall progress measure across restarts.
     const numberOfIntervals = this.intervals.length || 1;
-    const currentIntervalNumber = this.intervals.filter(interval => interval.end <= data.currentIntervalEnd).length;
+    const currentIntervalNumber = this.countIntervalsEndingBefore(data.currentIntervalEnd);
     return {
       running: true,
       intervalProgress: currentIntervalNumber / numberOfIntervals,
@@ -326,5 +326,24 @@ export default class HistoryQuery {
       currentIntervalNumber,
       numberOfIntervals
     };
+  }
+
+  /**
+   * Count the intervals which end at or before the given instant. This runs on each interval read by the south, and a long
+   * time range has hundreds of thousands of them: a binary search is possible because the constructor always generates
+   * this.intervals from oldest to newest, whatever the recovery strategy of the items is.
+   */
+  private countIntervalsEndingBefore(instant: Instant): number {
+    let low = 0;
+    let high = this.intervals.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (this.intervals[middle].end <= instant) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
   }
 }

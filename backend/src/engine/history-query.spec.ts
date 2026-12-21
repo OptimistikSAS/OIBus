@@ -514,6 +514,36 @@ describe('HistoryQuery enabled', () => {
     await progressHistoryQuery.stop();
   });
 
+  it('should report the progress of each interval, from oldest to newest and from newest to oldest', async () => {
+    for (const numberOfIntervals of [0, 1, 2, 7, 24]) {
+      const instant = (index: number) => new Date(Date.UTC(2020, 2, 15) + index * 1_800_000).toISOString();
+      // One-hour slots: instant(2 * i) is a bound and instant(2 * i + 1) is in the middle of a slot
+      const fixedIntervals = Array.from({ length: numberOfIntervals }, (_, i) => ({ start: instant(2 * i), end: instant(2 * i + 2) }));
+      utilsExports.generateIntervals = mock.fn(() => fixedIntervals);
+      const progressHistoryQuery = new HistoryQuery(testData.historyQueries.list[0], mockedNorth1, mockedSouth1);
+      const emitMock = mock.method(progressHistoryQuery.metricsEvent, 'emit');
+      mockedSouth1Mock.historyQueryHandler = mock.fn(async () => undefined);
+      await progressHistoryQuery.start();
+
+      const oldestFirst = Array.from({ length: 2 * numberOfIntervals + 3 }, (_, i) => instant(i - 1));
+      for (const currentIntervalEnd of [...oldestFirst, ...oldestFirst.toReversed()]) {
+        emitMock.mock.resetCalls();
+        mockedSouth1Mock.metricsEvent.emit('history-query-interval', { currentIntervalStart: instant(0), currentIntervalEnd });
+        const call = emitMock.mock.calls.find(c => c.arguments[0] === 'south-history-query-interval')!;
+        const expected = fixedIntervals.filter(interval => interval.end <= currentIntervalEnd).length;
+        assert.deepStrictEqual(call.arguments[1], {
+          running: true,
+          intervalProgress: expected / (numberOfIntervals || 1),
+          currentIntervalStart: instant(0),
+          currentIntervalEnd,
+          currentIntervalNumber: expected,
+          numberOfIntervals: numberOfIntervals || 1
+        });
+      }
+      await progressHistoryQuery.stop();
+    }
+  });
+
   it('should get north cache sizes', async () => {
     const cacheSizes = historyQuery.getNorthCacheSizes();
     assert.strictEqual(mockedNorth1Mock.getCacheSizes.mock.calls.length, 1);
