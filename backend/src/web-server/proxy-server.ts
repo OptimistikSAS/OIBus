@@ -14,6 +14,23 @@ import { encryptionService } from '../service/encryption.service';
 const VERIFIED_PASSWORD_LIFETIME = 60_000;
 
 /**
+ * The headers a client sends to this proxy server only (RFC 9110, section 7.6.1), its credentials included. Connection stays,
+ * as closing the connection once answered depends on it, and so does Transfer-Encoding, which delimits the body.
+ */
+const PROXY_ONLY_HEADERS = ['proxy-authorization', 'proxy-connection', 'keep-alive', 'te', 'trailer', 'upgrade'];
+
+/** The headers forwarded even when the Connection header names them: without them, the request would be read differently */
+const REQUIRED_HEADERS = ['connection', 'host', 'content-length', 'transfer-encoding'];
+
+/** Removes from a request the headers meant for this proxy server, and those its Connection header names */
+const removeProxyOnlyHeaders = (headers: http.IncomingHttpHeaders): void => {
+  const connectionHeaders = (headers.connection ?? '').split(',').map(name => name.trim().toLowerCase());
+  for (const name of [...PROXY_ONLY_HEADERS, ...connectionHeaders.filter(header => !REQUIRED_HEADERS.includes(header))]) {
+    delete headers[name];
+  }
+};
+
+/**
  * Class Server - Provides the web client and establish socket connections.
  */
 export default class ProxyServer {
@@ -57,6 +74,28 @@ export default class ProxyServer {
    */
   private initHttpProxy() {
     this.httpProxy = httpProxy.createProxyServer();
+    // Called before http-proxy copies the response, which it does not when an answer was already sent
+    this.httpProxy.on('proxyRes', (proxyRes, _req, res) => {
+      this.refuseInvalidResponse(proxyRes, res as http.ServerResponse);
+    });
+  }
+
+  /**
+   * Makes sure that a response can be relayed: Node.js reads statuses and reasons that it throws on when writing them, which
+   * would stop OIBus. Answers 502 to an invalid status, and removes the control characters of the reason.
+   * @returns whether the response was refused
+   */
+  private refuseInvalidResponse(proxyRes: http.IncomingMessage, res: http.ServerResponse): boolean {
+    if (proxyRes.statusCode! < 100) {
+      this._logger.error(`Proxy server error: invalid status ${proxyRes.statusCode} in the response`);
+      proxyRes.destroy();
+      res.writeHead(502);
+      res.end();
+      return true;
+    }
+    // eslint-disable-next-line no-control-regex
+    proxyRes.statusMessage = proxyRes.statusMessage?.replace(/[\x00-\x1f\x7f]/g, '');
+    return false;
   }
 
   /**
@@ -103,6 +142,7 @@ export default class ProxyServer {
     }
 
     this._logger.trace(`Forward ${req.method} request to ${req.url} from IP ${req.socket.remoteAddress}`);
+    removeProxyOnlyHeaders(req.headers);
 
     if (this.settings?.forward?.enabled) {
       this.handleHttpRequestViaUpstreamProxy(req, res);
@@ -132,6 +172,9 @@ export default class ProxyServer {
         headers
       };
       const upstreamReq = http.request(options, upstreamRes => {
+        if (this.refuseInvalidResponse(upstreamRes, res)) {
+          return;
+        }
         res.writeHead(upstreamRes.statusCode!, upstreamRes.headers);
         upstreamRes.pipe(res);
       });
