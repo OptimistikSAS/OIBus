@@ -48,6 +48,7 @@ class CacheContentComponentTester {
   readonly rows = this.root.getByCss('tbody tr');
   readonly filenames = this.root.getByCss('tbody td.filename');
   readonly transformers = this.root.getByCss('tbody td.transformer');
+  readonly notTransformed = this.root.getByCss('tbody td.transformer .not-transformed');
   readonly attempts = this.root.getByCss('tbody td.attempts');
   readonly errorReasons = this.root.getByCss('tbody td.error-reason');
   readonly headers = this.root.getByCss('thead th');
@@ -83,7 +84,8 @@ function cacheFile(index: number, contentFile: string, contentSize: number, crea
     attempts: 0,
     lastAttemptAt: null,
     errorReason: null,
-    transformerId: null
+    transformerId: null,
+    transformationInput: false
   };
 }
 
@@ -170,6 +172,21 @@ describe('CacheContentComponent', () => {
     await tester.expectFilenames(['c.csv', 'b.csv']);
     expect(tester.errorReasons.elements().map(cell => cell.textContent?.trim())).toEqual(['', 'HTTP 413']);
     await expect.element(tester.attempts).toHaveLength(0);
+  });
+
+  test('should mark the inputs of failed transformations as not transformed', async () => {
+    tester.host.cacheType.set('error');
+    tester.host.files.set([
+      { ...files[0], transformerId: 'transformer-1', transformationInput: true, errorReason: 'Transformation failed: boom' },
+      files[1]
+    ]);
+
+    await tester.expectFilenames(['c.csv', 'b.csv']);
+    await expect.element(tester.notTransformed).toHaveLength(1);
+    await expect.element(tester.notTransformed).toHaveTextContent('Not transformed');
+    // The second file, cached first, is shown first
+    await expect.element(tester.transformers.nth(1)).toMatchTextContent(/JSON to CSV$/);
+    await expect.element(tester.transformers.nth(0)).toHaveTextContent('');
   });
 
   test('should paginate the files', async () => {

@@ -23,6 +23,8 @@ const entry = (id: string, overrides: Partial<CacheEntry> = {}): CacheEntry => (
   attempts: 0,
   lastAttemptAt: null,
   transformerId: null,
+  stage: 'output',
+  source: null,
   ...overrides
 });
 
@@ -236,6 +238,33 @@ describe('CacheMetadataStore', () => {
     store.setContentSizes([{ id: 'a', size: 42 }]);
     assert.strictEqual(store.get('a')!.contentSize, 42);
     assert.deepStrictEqual(store.get('b'), entry('b'));
+  });
+
+  it('should insert entries and delete others in one transaction', () => {
+    const input = entry('input', { state: 'error', stage: 'input', source: '{"source":"south"}', errorReason: 'failed' });
+    store.insert(input);
+    assert.deepStrictEqual(store.get('input'), input);
+
+    store.replace([entry('a'), entry('b')], ['input']);
+    assert.strictEqual(store.get('input'), null);
+    assert.deepStrictEqual(
+      store.search('cache', { nameContains: null, createdFrom: null, createdTo: null, limit: 0 }).map(e => e.id),
+      ['a', 'b']
+    );
+
+    // A failing insert keeps everything as it was
+    assert.throws(() => store.replace([entry('c'), entry('a')], ['b']), /UNIQUE/);
+    assert.strictEqual(store.get('c'), null);
+    assert.notStrictEqual(store.get('b'), null);
+  });
+
+  it('should set the error reason of an entry in error only', () => {
+    store.insert(entry('errored', { state: 'error', stateChangedAt: 2_000, errorReason: 'first' }));
+    store.insert(entry('cached'));
+    store.setErrorReason('errored', 'second');
+    store.setErrorReason('cached', 'second');
+    assert.deepStrictEqual(store.get('errored'), entry('errored', { state: 'error', stateChangedAt: 2_000, errorReason: 'second' }));
+    assert.deepStrictEqual(store.get('cached'), entry('cached'));
   });
 
   it('should remove entries, by chunks', () => {

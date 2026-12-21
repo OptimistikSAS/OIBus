@@ -105,6 +105,15 @@ A search of the cache explorer returns at most 10,000 contents per folder, the o
 recent ones match it, counted up to 100,000: narrow the search by date or name to see them. The name searched is the
 name of the content, or its id.
 
+:::note Failed transformations
+A content whose transformation fails is not lost: the content the South connector or the history query sent is kept in
+the error folder as it came, marked **Not transformed** in the cache explorer, with the error of the transformer. Once
+the cause is fixed (a custom transformer corrected, for example), retrying it from the cache explorer transforms it again
+with the current transformers, and the contents produced replace it in the cache. If its transformation fails again, it
+stays in the error folder with the new error. The content of the OIBus API and of the OIAnalytics setpoints is not kept:
+their sender gets the error.
+:::
+
 :::tip Retryable Send
 Some North connectors, such as the [OIAnalytics North Connector](./oianalytics.md), will **indefinitely retry** sending
 data for specific errors, even after the retry count is exceeded. This covers network failures as well as certain HTTP

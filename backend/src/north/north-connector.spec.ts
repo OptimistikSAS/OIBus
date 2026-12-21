@@ -23,7 +23,7 @@ import type { NorthTransformerWithOptions, SourceOriginSouth } from '../model/tr
 import type CacheService from '../service/cache/cache.service';
 import type * as Utils from '../service/utils';
 import { CONNECTOR_IN_CLEAR_WARNING } from '../service/utils-clear-text';
-import { createCacheServiceMock } from '../tests/__mocks__/service/cache/cache-service.mock';
+import { cacheEntry, createCacheServiceMock } from '../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import OIBusTransformerMock from '../tests/__mocks__/service/transformers/oibus-transformer.mock';
 import testData from '../tests/utils/test-data';
@@ -959,9 +959,9 @@ describe('NorthConnector', () => {
     assert.deepStrictEqual(oiBusTransformer.transformInMemory.mock.calls[0].arguments[1], southSource);
     assert.strictEqual(oiBusTransformer.transformInMemory.mock.calls[0].arguments[2], null);
 
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputStream);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], outputStream);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: metadata.contentType,
       contentFilename: metadata.contentFile,
       numberOfElement: metadata.numberOfElement,
@@ -993,9 +993,9 @@ describe('NorthConnector', () => {
 
     assert.strictEqual(createTransformer.mock.calls.length, 1);
 
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 2);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputStream1);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls[1].arguments[0], outputStream2);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 2);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], outputStream1);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls[1].arguments[0], outputStream2);
   });
 
   it('should cache each chunk of a large batch before transforming the next one', async () => {
@@ -1008,13 +1008,240 @@ describe('NorthConnector', () => {
         output: Buffer.from('output')
       };
     });
-    cacheService.addCacheContent.mock.mockImplementation(async () => {
+    cacheService.writeCacheContent.mock.mockImplementation(async (_output, details) => {
       events.push('cache');
+      return cacheEntry(details);
     });
 
     await north.cacheContent({ type: 'record-list', content: testData.oibusContent[0].content!.slice(0, 3) as Array<never> }, southSource);
 
     assert.deepStrictEqual(events, ['transform', 'cache', 'transform', 'cache', 'transform', 'cache']);
+  });
+
+  describe('transformation failures', () => {
+    const records = () => testData.oibusContent[0] as OIBusContent;
+    const recordCount = () => (testData.oibusContent[0].content as Array<object>).length;
+    const output = () => ({
+      metadata: { contentFile: 'out.json', contentSize: 0, numberOfElement: 1, createdAt: '', contentType: 'time-values' },
+      output: Buffer.from('output')
+    });
+
+    it('should insert the outputs of a transformation together', async () => {
+      north['connector'].caching.throttling.maxNumberOfElements = 1;
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => output());
+
+      await north.cacheContent(records(), southSource);
+
+      assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, recordCount());
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 1);
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls[0].arguments[0].length, recordCount());
+    });
+
+    it('should keep the input of a south content whose transformation fails, without its outputs', async () => {
+      north['connector'].caching.throttling.maxNumberOfElements = 1;
+      let calls = 0;
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+        if (++calls === 2) {
+          throw new Error('boom');
+        }
+        return output();
+      });
+
+      await north.cacheContent(records(), southSource);
+
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 0);
+      assert.strictEqual(cacheService.discardCacheContents.mock.calls[0].arguments[0].length, 1);
+      assert.deepStrictEqual(cacheService.keepTransformationInput.mock.calls[0].arguments, [
+        records(),
+        southSource,
+        {
+          dataSource: { id: southSource.southId, name: southSource.southName },
+          transformerId: 'transformerId3',
+          errorReason: 'Transformation failed: boom'
+        }
+      ]);
+      assert.ok(
+        logged(
+          logger.error,
+          `Transformation of ${recordCount()} element(s) by transformer "transformerId3" failed, its input is kept in the error folder: boom`
+        )
+      );
+    });
+
+    it('should log a failed transformation whose input cannot be kept', async () => {
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+        throw new Error('boom');
+      });
+      cacheService.keepTransformationInput.mock.mockImplementation(async () => {
+        throw new Error('disk full');
+      });
+
+      await north.cacheContent({ type: 'file', content: 'a,b', filename: 'data.csv' }, southSource);
+
+      assert.ok(
+        logged(
+          logger.error,
+          'Transformation of file "data.csv" by transformer "transformerId3" failed (boom), and its input could not be kept: disk full'
+        )
+      );
+    });
+
+    it('should give the error to the sender of a content of the OIBus API, and to a stopping history query', async () => {
+      north['findTransformer'] = mock.fn((_metadataSource: CacheMetadataSource) => north['connector'].transformers[0]);
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+        throw new Error('boom');
+      });
+
+      await assert.rejects(north.cacheContent(records(), { source: 'oibus-api', dataSourceId: 'api' }), /boom/);
+      const controller = new AbortController();
+      controller.abort();
+      await assert.rejects(north.cacheContent(records(), southSource, controller.signal), /boom/);
+      assert.strictEqual(cacheService.keepTransformationInput.mock.calls.length, 0);
+    });
+
+    it('should transform again an input moved back to the cache, replacing it with its outputs', async () => {
+      cacheService.updateCacheContent.mock.mockImplementation(async () => ['input']);
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records(),
+        source: southSource,
+        stateChangedAt: 1
+      }));
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => output());
+
+      await north.updateCacheContent({
+        cache: { remove: [], move: [] },
+        error: { remove: [], move: [{ filename: 'input', to: 'cache' }] },
+        archive: { remove: [], move: [] }
+      });
+      await north['inputTransformationRun'];
+
+      assert.strictEqual(cacheService.readTransformationInput.mock.calls[0].arguments[0], 'input');
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 1);
+      assert.deepStrictEqual(cacheService.commitCacheContents.mock.calls[0].arguments[1], { id: 'input', stateChangedAt: 1 });
+      assert.ok(logged(logger.info, 'Input "input" transformed into 1 content(s) to send'));
+    });
+
+    it('should keep an input in error when its transformation fails again', async () => {
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records(),
+        source: southSource,
+        stateChangedAt: 1
+      }));
+      north['connector'].caching.throttling.maxNumberOfElements = 1;
+      let calls = 0;
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => {
+        if (++calls === 2) {
+          throw new Error('boom');
+        }
+        return output();
+      });
+
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 0);
+      // The output written before the failure is removed
+      assert.ok(cacheService.discardCacheContents.mock.calls.some(call => call.arguments[0].length === 1));
+      assert.deepStrictEqual(cacheService.recordTransformationFailure.mock.calls[0].arguments, ['input', 'Transformation failed: boom']);
+      assert.ok(logged(logger.error, 'Transformation of input "input" failed again, it stays in the error folder: boom'));
+    });
+
+    it('should skip an input removed since, and log when its outputs cannot be cached', async () => {
+      north.transformInputsAgain(['gone']);
+      await north['inputTransformationRun'];
+      assert.ok(logged(logger.debug, 'Input "gone" not found in the cache: not transformed again'));
+
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records(),
+        source: southSource,
+        stateChangedAt: 1
+      }));
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => output());
+      cacheService.commitCacheContents.mock.mockImplementation(async () => {
+        throw new Error('disk full');
+      });
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+      assert.ok(logged(logger.error, 'Could not cache the transformation of input "input", it stays in the error folder: disk full'));
+    });
+
+    it('should discard the transformation of an input moved or removed meanwhile', async () => {
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records(),
+        source: southSource,
+        stateChangedAt: 1
+      }));
+      oiBusTransformer.transformInMemory.mock.mockImplementation(async () => output());
+      cacheService.commitCacheContents.mock.mockImplementation(async () => false);
+
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+
+      assert.ok(logged(logger.info, 'Input "input" moved or removed while it was transformed again: its transformation is discarded'));
+    });
+
+    it('should keep an input that no transformer of the north takes any more', async () => {
+      cacheService.readTransformationInput.mock.mockImplementation(async () => ({
+        data: records(),
+        source: southSource,
+        stateChangedAt: 1
+      }));
+      north['findTransformer'] = mock.fn((_metadataSource: CacheMetadataSource) => undefined);
+
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+
+      assert.strictEqual(cacheService.commitCacheContents.mock.calls.length, 0);
+      assert.deepStrictEqual(cacheService.recordTransformationFailure.mock.calls[0].arguments, [
+        'input',
+        'Not transformed again: no transformer of the North takes its data'
+      ]);
+      assert.ok(
+        logged(logger.warn, 'Input "input" not transformed again: no transformer of the North takes its data, it stays in the error folder')
+      );
+    });
+
+    it('should keep an input in error while the cache is at its maximum size', async () => {
+      north['connector'].caching.throttling.maxSize = 1;
+      cacheService.getCacheContentSizes.mock.mockImplementation(() => ({ cache: 1024 * 1024, error: 0, archive: 0 }));
+
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+
+      assert.strictEqual(cacheService.readTransformationInput.mock.calls.length, 0);
+      assert.deepStrictEqual(cacheService.recordTransformationFailure.mock.calls[0].arguments, [
+        'input',
+        'Not transformed again: the cache reached its maximum size'
+      ]);
+      assert.ok(
+        logged(logger.warn, 'Input "input" not transformed again: the cache reached its maximum size, it stays in the error folder')
+      );
+    });
+
+    it('should go on with the next inputs after an unexpected error', async () => {
+      cacheService.readTransformationInput.mock.mockImplementationOnce(async () => {
+        throw new Error('database closed');
+      });
+      cacheService.recordTransformationFailure.mock.mockImplementationOnce(() => {
+        throw new Error('database closed');
+      });
+      north.transformInputsAgain(['first']);
+      north.transformInputsAgain(['second']);
+      await north['inputTransformationRun'];
+
+      assert.ok(logged(logger.error, 'Could not transform inputs again: database closed'));
+      assert.deepStrictEqual(
+        cacheService.readTransformationInput.mock.calls.map(call => call.arguments[0]),
+        ['first', 'second']
+      );
+    });
+
+    it('should not transform inputs again once the north is deleted', async () => {
+      await north.closeCacheQueue();
+      north.transformInputsAgain(['input']);
+      await north['inputTransformationRun'];
+      assert.strictEqual(cacheService.readTransformationInput.mock.calls.length, 0);
+    });
   });
 
   it('should split a multi-item time-values batch across per-item transformers', async () => {
@@ -1091,7 +1318,7 @@ describe('NorthConnector', () => {
     await north.cacheContent(testData.oibusContent[0], { source: 'test' });
 
     assert.strictEqual(findTransformerMock.mock.calls.length, 1);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 0);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 0);
     assert.ok(logged(logger.trace, `No transformer configured for data of type ${testData.oibusContent[0].type}. Data will be ignored.`));
   });
 
@@ -1440,7 +1667,7 @@ describe('NorthConnector', () => {
     await north.cacheContent(testData.oibusContent[0], southSource);
 
     // Content is still cached, but the retry stays paced by run() and caching.error.retryInterval
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
     assert.strictEqual(triggerRunIfNecessaryMock.mock.calls.length, 0);
   });
 
@@ -1453,9 +1680,9 @@ describe('NorthConnector', () => {
     });
     let transformer = fileToFile('other');
     north['findTransformer'] = mock.fn((_metadataSource: CacheMetadataSource) => transformer);
-    const cacheOtherFileMock = mock.fn(async () => undefined);
-    north['cacheOtherFile'] = cacheOtherFileMock;
-    const executeTransformationMock = mock.fn(async () => undefined);
+    const writeOtherFileMock = mock.fn(async () => cacheEntry({ contentType: 'file' }));
+    north['writeOtherFile'] = writeOtherFileMock;
+    const executeTransformationMock = mock.fn(async () => []);
     north['executeTransformation'] = executeTransformationMock;
 
     await north.cacheContent({ type: 'file', content: '{}' }, { source: 'test' });
@@ -1465,7 +1692,7 @@ describe('NorthConnector', () => {
     await north.cacheContent({ type: 'file', filePath: 'file.csv' }, { source: 'test' });
 
     // Records are written as a JSON file by the transformer itself, and CSV files converted
-    assert.strictEqual(cacheOtherFileMock.mock.calls.length, 2);
+    assert.strictEqual(writeOtherFileMock.mock.calls.length, 2);
     assert.strictEqual(executeTransformationMock.mock.calls.length, 2);
   });
 
@@ -1493,9 +1720,9 @@ describe('NorthConnector', () => {
         (oiBusTransformer.transform.mock.calls[0].arguments[2] as string).includes('1234567890')
     );
 
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputStream);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], outputStream);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: metadata.contentType,
       contentFilename: metadata.contentFile,
       numberOfElement: metadata.numberOfElement,
@@ -1519,7 +1746,7 @@ describe('NorthConnector', () => {
     const readStream = createMock<ReadStream>();
     createReadStream.mock.mockImplementation(() => readStream);
 
-    await north['cacheOtherFile'](
+    await north['writeOtherFile'](
       { type: 'file', filePath: 'path/file.csv' },
       otherFileOptions('@SourceFilename_copy@SourceExtension'),
       {
@@ -1530,9 +1757,9 @@ describe('NorthConnector', () => {
 
     assert.strictEqual(createReadStream.mock.calls.length, 1);
     assert.deepStrictEqual(createReadStream.mock.calls[0].arguments[0], 'path/file.csv');
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], readStream);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], readStream);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: 'file_copy.csv', // basename — full path is never leaked into cache metadata
       dataSource: null,
@@ -1541,14 +1768,14 @@ describe('NorthConnector', () => {
   });
 
   it('should keep the sub-folder of another file', async () => {
-    await north['cacheOtherFile'](
+    await north['writeOtherFile'](
       { type: 'file', filePath: 'path/sub/file.csv', filename: path.join('sub', 'file.csv') },
       otherFileOptions('@SourceFilename@SourceExtension'),
       { source: 'test' },
       'transformer-id'
     );
 
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: path.join('sub', 'file.csv'),
       dataSource: null,
@@ -1558,11 +1785,12 @@ describe('NorthConnector', () => {
 
   it('should name a payload without filename as a random JSON file', async () => {
     let cached = '';
-    cacheService.addCacheContent.mock.mockImplementation(async output => {
+    cacheService.writeCacheContent.mock.mockImplementation(async (output, details) => {
       cached = (await readOutput(output as Readable)).toString();
+      return cacheEntry(details);
     });
 
-    await north['cacheOtherFile'](
+    await north['writeOtherFile'](
       { type: 'file', content: '{}' },
       otherFileOptions('@SourceFilename@SourceExtension'),
       { source: 'test' },
@@ -1570,7 +1798,7 @@ describe('NorthConnector', () => {
     );
 
     assert.strictEqual(cached, '{}');
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: '1234567890.json',
       dataSource: null,
@@ -1581,11 +1809,12 @@ describe('NorthConnector', () => {
   it('should gzip another file', async () => {
     createReadStream.mock.mockImplementation(() => Readable.from(Buffer.from('content')) as ReadStream);
     let cached = Buffer.alloc(0);
-    cacheService.addCacheContent.mock.mockImplementation(async output => {
+    cacheService.writeCacheContent.mock.mockImplementation(async (output, details) => {
       cached = await readOutput(output as Readable);
+      return cacheEntry(details);
     });
 
-    await north['cacheOtherFile'](
+    await north['writeOtherFile'](
       { type: 'file', filePath: 'file.csv' },
       otherFileOptions('@SourceFilename@SourceExtension', true),
       {
@@ -1595,7 +1824,7 @@ describe('NorthConnector', () => {
     );
 
     assert.strictEqual(zlib.gunzipSync(cached).toString(), 'content');
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'file',
       contentFilename: 'file.csv.gz',
       dataSource: null,
@@ -1612,12 +1841,13 @@ describe('NorthConnector', () => {
           }
         }) as ReadStream
     );
-    cacheService.addCacheContent.mock.mockImplementation(async output => {
+    cacheService.writeCacheContent.mock.mockImplementation(async (output, details) => {
       await readOutput(output as Readable);
+      return cacheEntry(details);
     });
 
     await assert.rejects(
-      north['cacheOtherFile'](
+      north['writeOtherFile'](
         { type: 'file', filePath: 'file.csv' },
         otherFileOptions('@SourceFilename@SourceExtension', true),
         {
@@ -1760,9 +1990,9 @@ describe('NorthConnector', () => {
     assert.strictEqual(transformInMemory.mock.calls.length, 1);
     assert.deepStrictEqual(transformInMemory.mock.calls[0].arguments[1], { source: 'oianalytics-setpoints' });
     assert.strictEqual(transformInMemory.mock.calls[0].arguments[2], null);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputBuffer);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], outputBuffer);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'opcua',
       contentFilename: '',
       numberOfElement: 1,
@@ -1788,9 +2018,9 @@ describe('NorthConnector', () => {
     assert.strictEqual(transformInMemory.mock.calls.length, 1);
     assert.deepStrictEqual(transformInMemory.mock.calls[0].arguments[1], { source: 'oianalytics-setpoints' });
     assert.strictEqual(transformInMemory.mock.calls[0].arguments[2], null);
-    assert.strictEqual(cacheService.addCacheContent.mock.calls.length, 1);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[0], outputBuffer);
-    assert.deepStrictEqual(cacheService.addCacheContent.mock.calls[0].arguments[1], {
+    assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[0], outputBuffer);
+    assert.deepStrictEqual(cacheService.writeCacheContent.mock.calls[0].arguments[1], {
       contentType: 'opcua',
       contentFilename: '',
       numberOfElement: 1,
