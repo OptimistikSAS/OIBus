@@ -254,10 +254,37 @@ describe('NorthREST', () => {
     });
     north = new NorthREST(configuration, cacheService);
 
-    await north.testConnection();
+    const result = await north.testConnection();
 
-    const url = httpRequestMock.mock.calls[0].arguments[0] as URL;
-    assert.strictEqual((url as URL).searchParams.get('api_key'), 'secret');
+    const [url, options] = httpRequestMock.mock.calls[0].arguments as [URL, ReqOptions];
+    assert.strictEqual(url.toString(), 'https://api.example.com/health');
+    assert.deepStrictEqual(options.query, { api_key: 'secret' });
+    assert.ok(!JSON.stringify(result).includes('secret'));
+  });
+
+  it('should send the API Key with the other query params, and keep it out of the error', async () => {
+    const settings = north.connectorConfiguration.settings;
+    settings.endpoint = '/upload?site=a&tag=1';
+    settings.queryParams = [{ key: 'tag', value: '2' }];
+    settings.authentication = { type: 'api-key', apiKey: 'api_key', apiValue: 'secret', addTo: 'query-params' };
+    httpRequestMock.mock.mockImplementationOnce(async (_url: URL, _options: ReqOptions) => {
+      throw new Error('http error');
+    });
+
+    await assert.rejects(
+      north.handleContent(
+        new MockReadStream('file.txt') as unknown as ReadStream,
+        {
+          contentType: 'any',
+          contentFile: 'file.txt'
+        } as CacheMetadata
+      ),
+      new Error('Failed to reach file endpoint "https://api.example.com/upload": http error')
+    );
+
+    const [url, options] = httpRequestMock.mock.calls[0].arguments as [URL, ReqOptions];
+    assert.strictEqual(url.search, '');
+    assert.deepStrictEqual(options.query, { tag: ['2', '1'], site: 'a', api_key: 'secret' });
   });
 
   it('should upload file successfully via multipart stream', async () => {
