@@ -548,7 +548,8 @@ Appliquez le principe du moindre privilège pour chaque système auquel OIBus se
 
 - **Open source** : le code source complet est publiquement disponible sur
   [GitHub](https://github.com/OptimistikSAS/OIBus). Tous les commits passent par une revue d'équipe avant fusion.
-- **Builds officiels** : les binaires de release sont construits par GitHub Actions à partir de la source taguée. Le pipeline
+- **Builds officiels** : les binaires de release sont construits par GitHub Actions à partir de la source taguée, et
+  publiés seulement une fois qu'un mainteneur autre que celui qui a lancé la release l'a approuvée. Le pipeline
   de build est auditable via les workflows Actions du dépôt.
 - **Surveillance des dépendances** : [Dependabot](https://github.com/OptimistikSAS/OIBus/security/dependabot)
   analyse en continu les dépendances à la recherche de vulnérabilités connues et ouvre des pull requests pour les mettre à jour.

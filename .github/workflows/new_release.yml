@@ -19,6 +19,9 @@ jobs:
     name: 'Tag new version'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    # Holds the token release-please creates the release tags with: its deployment rule lets only the stable branch use
+    # it, so that no workflow of another branch can create a release tag
+    environment: release-please
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
