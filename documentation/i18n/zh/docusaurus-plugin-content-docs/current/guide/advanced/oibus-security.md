@@ -364,7 +364,7 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
   冒充它）时，连接器会拒绝连接并停止重试。连接器或历史查询的页面会显示所提供的身份：**查看并信任**会信任该身份并
   重启连接器。主页会列出拒绝其服务器的连接器、历史查询和注册，并附有指向各自页面的链接。OIBus 从不自行信任任何身份。
 - **TLS 连接器**：REST、OIAnalytics、MQTT 和 Azure Blob 连接器、启用 SSL 的 PostgreSQL 和 MySQL® / MariaDB™ 连接器、启用 SSL（TCPS，thin 模式）的 Oracle Database™ 连接器、使用 HTTPS 的 InfluxDB 连接器，以及 OIBus 在 OIAnalytics 的注册，
-  使用**标准**验证（Node.js 的证书颁发机构，以及引擎信任时操作系统的证书颁发机构，参见[标准验证](#standard-validation)）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
+  使用**标准**验证（Node.js 和操作系统的证书颁发机构，参见[标准验证](#standard-validation)）或根据[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的**受信任的证书**（证书颁发机构，或服务器本身的证书）
   验证其服务器的证书。在连接测试后信任服务器提供的身份会将其证书添加到存储并选中。OIAnalytics 的身份在注册页面中审核和信任。
 - **将日志导出到 Loki**：`https://` Loki 服务器在[日志设置](../engine/engine-settings.mdx#loki)中以同样的方式验证，
   其测试会显示其证书以便信任。只要其证书未通过验证，就不会发送任何日志。
@@ -395,8 +395,8 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
   标准验证将不再信任它，它签发的服务器会被拒绝。操作系统不信任的证书（Windows 的**不信任的证书**存储、钥匙串中的**永不信任**）
   不会因此被拒绝：请在那里吊销它们。
 - **受信任的证书**：**受信任的证书**验证只信任所选的证书，从不信任 Node.js 或操作系统的证书颁发机构。
-- **环境**：在两种情况下都会信任 `NODE_EXTRA_CA_CERTS` 环境变量中的证书颁发机构。无论 `NODE_USE_SYSTEM_CA` 如何，都由此设置
-  决定是否信任操作系统的证书颁发机构。证书错误可能会建议使用 `--use-system-ca` 运行 Node.js：在 OIBus 中，请改为更改此设置。
+- **环境**：`NODE_EXTRA_CA_CERTS` 环境变量中的证书颁发机构也会被信任。无论 `NODE_USE_SYSTEM_CA` 如何，操作系统的证书颁发机构
+  始终被信任：证书错误建议使用 `--use-system-ca` 运行 Node.js 时，这不适用于 OIBus，因为 OIBus 已经这样做了。
 
 ## 代理 {#proxy}
 

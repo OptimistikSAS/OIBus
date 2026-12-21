@@ -423,7 +423,7 @@ data.
   registration refusing their server, each with a link to its page. OIBus never trusts an identity by itself.
 - **TLS connectors**: the REST, OIAnalytics, MQTT and Azure Blob connectors, the PostgreSQL and MySQL® / MariaDB™ connectors with SSL, the Oracle Database™ connector with SSL (TCPS, in thin mode), the InfluxDB connector over HTTPS, and the
   registration of OIBus with OIAnalytics validate the certificate of their server with the **Standard** validation (the
-  certification authorities of Node.js, and the ones of the operating system when the engine trusts them, see
+  certification authorities of Node.js and of the operating system, see
   [Standard Validation](#standard-validation)), or against a **Trusted certificate** of the [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a
   certification authority, or the certificate of the server itself. Trusting the identity a server presents after a
   connection test adds its certificate to the store and selects it. The identity of OIAnalytics is reviewed and trusted
@@ -463,9 +463,9 @@ of Mozilla, the same on every machine) and the
   there.
 - **Trusted certificate**: the **Trusted certificate** validation trusts the selected certificate only, never the
   certification authorities of Node.js or of the operating system.
-- **Environment**: the certification authorities of the `NODE_EXTRA_CA_CERTS` environment variable are trusted in both
-  cases. The setting decides whether the ones of the operating system are trusted, whatever `NODE_USE_SYSTEM_CA`. A
-  certificate error may advise to run Node.js with `--use-system-ca`: in OIBus, change the setting instead.
+- **Environment**: the certification authorities of the `NODE_EXTRA_CA_CERTS` environment variable are trusted too.
+  The ones of the operating system are always trusted, whatever `NODE_USE_SYSTEM_CA`: a certificate error advising to
+  run Node.js with `--use-system-ca` does not apply to OIBus, which already does.
 
 ## Proxy {#proxy}
 
