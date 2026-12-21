@@ -7,6 +7,9 @@ import { SouthConnectorItemEntity } from '../model/south-connector.model';
 import { NorthMQTTSettings } from '../../shared/model/north-settings.model';
 import type { ILogger } from '../model/logger.model';
 
+// The MQTT client logs the packets it sends, and the connection packet contains the password
+const hidePassword = (key: string, value: unknown): unknown => (key === 'password' && value ? '***' : value);
+
 export const createConnectionOptions = async (
   connectorId: string,
   connectionSettings: NorthMQTTSettings | SouthMQTTSettings,
@@ -21,7 +24,7 @@ export const createConnectionOptions = async (
       // The MQTT client calls this on every internal event (chatty). Without
       // the gate, JSON.stringify runs even when no transport accepts trace.
       if (!logger.isLevelEnabled('trace')) return;
-      logger.trace(args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : arg)).join(' '));
+      logger.trace(args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg, hidePassword) : arg)).join(' '));
     },
     resubscribe: connectionSettings.persistent || false,
     clientId: connectorId

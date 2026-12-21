@@ -245,6 +245,17 @@ describe('Service utils MQTT', () => {
         }
       );
       assert.deepStrictEqual(decryptTextMock.mock.calls[0].arguments, ['password']);
+
+      // Packet logged by the MQTT client when it connects
+      result.log!('_writePacket :: packet: %O', { cmd: 'connect', clientId: 'connectorId', username: 'username', password: 'secret' });
+      result.log!('_writePacket :: packet: %O', { cmd: 'connect', password: Buffer.from('secret') });
+      assert.deepStrictEqual(
+        logger.trace.mock.calls.map(call => call.arguments[0]),
+        [
+          '_writePacket :: packet: %O {"cmd":"connect","clientId":"connectorId","username":"username","password":"***"}',
+          '_writePacket :: packet: %O {"cmd":"connect","password":"***"}'
+        ]
+      );
     });
 
     it('should create connection options with cert', async () => {
