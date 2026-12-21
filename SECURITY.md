@@ -8,12 +8,12 @@ OIBus receive security fixes, how to report a vulnerability, and what happens af
 Security fixes are released for the following versions only. Upgrade to the latest release of a supported line to get
 them: fixes are not backported to older patch releases.
 
-| Version              | Branch                         | Security fixes                                                  |
-| -------------------- | ------------------------------ | --------------------------------------------------------------- |
-| 4.x (latest minor)   | `main`                         | Yes, from the release of 4.0.0                                  |
-| 3.9.x (latest patch) | `stable`, then `release/3.9`   | Yes, until 12 months after the release of 4.0.0                 |
-| 4.0 pre-releases     | `main`                         | No: fixed in the next pre-release, never run them in production |
-| 3.8 and older        | -                              | No                                                              |
+| Version              | Branch                       | Security fixes                                                  |
+| -------------------- | ---------------------------- | --------------------------------------------------------------- |
+| 4.x (latest minor)   | `main`                       | Yes, from the release of 4.0.0                                  |
+| 3.9.x (latest patch) | `stable`, then `release/3.9` | Yes, until 12 months after the release of 4.0.0                 |
+| 4.0 pre-releases     | `main`                       | No: fixed in the next pre-release, never run them in production |
+| 3.8 and older        | -                            | No                                                              |
 
 Within the 4.x line, only the latest minor version is fixed: a vulnerability found while 4.1 is the latest minor
 version is fixed in a 4.1 patch, not in a 4.0 patch. Once 4.0.0 is released, the 3.9 fixes are released from the
@@ -79,15 +79,13 @@ We follow coordinated vulnerability disclosure:
 - We work on the fix in a private GitHub security advisory, where we can invite you to review it.
 - When the fix is released, we publish a [GitHub security advisory](https://github.com/OptimistikSAS/OIBus/security/advisories)
   with the affected and fixed versions, the severity, and the workarounds if any. We request a **CVE** identifier
-  through GitHub for every vulnerability of medium severity or above. The advisory is also published in the GitHub
-  Advisory Database (GHSA), which feeds Dependabot and the vulnerability scanners that use it.
+  through GitHub for every vulnerability of medium severity or above, which publishes it in the CVE list and the
+  National Vulnerability Database (NVD), where vulnerability scanners find it.
 - The release notes of the fixed versions reference the advisory.
 - If the vulnerability is actively exploited before a fix is available, we may publish an advisory with mitigations
   first. We tell you beforehand.
 
 We will not take legal action against anyone who reports a vulnerability in good faith and follows this policy.
-
-> **TODO(owner):** have this safe harbor sentence approved by Optimistik's legal counsel, or remove it.
 
 ## Credit
 
@@ -98,9 +96,13 @@ We do not run a bug bounty program and do not pay for reports.
 
 ## How users learn about security fixes
 
-- **GitHub security advisories**: watch the repository with **Custom → Security alerts** to be notified of new
-  advisories, or let Dependabot and your scanners pick them up from the GitHub Advisory Database.
-- **Releases**: watch the repository with **Custom → Releases**. The release notes list the security fixes.
+- **Releases**: watch the repository with **Custom → Releases**, or follow its
+  [releases feed](https://github.com/OptimistikSAS/OIBus/releases.atom). The release notes of a fixed version link its
+  advisory.
+- **GitHub security advisories**: the [advisories](https://github.com/OptimistikSAS/OIBus/security/advisories) of the
+  repository list every fixed vulnerability. GitHub sends no notification when one is published: follow the releases.
+- **CVE**: vulnerabilities of medium severity or above get a CVE identifier, which vulnerability scanners and databases
+  (CVE list, NVD) pick up.
 - **SBOM**: each stable release ships a CycloneDX SBOM (`oibus-sbom.json`) that vulnerability scanners can check.
 - **OIAnalytics**: customers whose OIBus instances are registered with OIAnalytics are informed of the security fixes
   that affect them, and can upgrade these instances remotely from OIAnalytics.
