@@ -241,6 +241,23 @@ describe('WebServer', () => {
       assert.equal((await post('/api/test-body', '{bad', { authorization: wrongCredentials })).status, 401);
     });
 
+    it('should answer a body which cannot be read with a 4xx, without internal details', async () => {
+      const malformed = await post('/api/test-body', '{bad', { authorization });
+      assert.equal(malformed.status, 422);
+      assert.deepEqual(await malformed.json(), { error: 'Unprocessable Entity', message: 'Invalid JSON payload' });
+
+      const tooLarge = await post('/api/test-body', JSON.stringify('x'.repeat(21 * 1024 * 1024)), { authorization });
+      assert.equal(tooLarge.status, 413);
+      assert.deepEqual(await tooLarge.json(), { error: 'Payload Too Large', message: 'The request body is too large' });
+
+      const unknownCharset = await post('/api/test-body', '{}', { authorization, 'content-type': 'application/json; charset=unknown' });
+      assert.equal(unknownCharset.status, 415);
+
+      const corruptGzip = await post('/api/test-body', 'not gzip', { authorization, 'content-encoding': 'gzip' });
+      assert.equal(corruptGzip.status, 400);
+      assert.deepEqual(await corruptGzip.json(), { error: 'Bad Request', message: 'Invalid request body' });
+    });
+
     it('should not parse the body sent to a route without authentication', async () => {
       for (const path of ['/api/status', '/test-body']) {
         const res = await post(path, '{bad');
@@ -282,7 +299,7 @@ describe('WebServer', () => {
       type SetupFn = () => (
         err: Error,
         req: unknown,
-        res: { status: (c: number) => { json: (b: unknown) => void } },
+        res: { headersSent?: boolean; status: (c: number) => { json: (b: unknown) => void } },
         next: unknown
       ) => void;
       const errMiddleware = (webServer as unknown as Record<string, SetupFn>).setupErrorHandling.call(webServer);
@@ -307,6 +324,14 @@ describe('WebServer', () => {
       assert.equal(mockRes.status.mock.calls[0]?.arguments[0], 500);
       process.env.NODE_ENV = origEnv;
 
+      // Response already started → left to Express
+      mockRes.status.mock.resetCalls();
+      const next = mock.fn();
+      const lateErr = new Error('late');
+      errMiddleware(lateErr, {}, { ...mockRes, headersSent: true } as never, next);
+      assert.equal(mockRes.status.mock.calls.length, 0);
+      assert.deepEqual(next.mock.calls[0].arguments, [lateErr]);
+
       // Non-Error truthy → 500
       mockRes.status.mock.resetCalls();
       errMiddleware('string-error' as never, {}, mockRes as never, mock.fn());
@@ -314,12 +339,6 @@ describe('WebServer', () => {
     });
 
     it('inline error handler via HTTP: routes throw OIBus error types → correct status codes', async () => {
-      // Express's own app.handle() always schedules a final onerror(err) via finalhandler
-      // regardless of our own error middleware having already responded to the request —
-      // that callback does `console.error(err.stack)` unconditionally outside of app.get('env')
-      // === 'test'. The /test-null-err case below deliberately hits the missing-index.html
-      // path, so silence console.error for this test rather than fighting Express's internals.
-      mock.method(console, 'error', () => undefined);
       await webServer.init();
       const base = `http://localhost:${TEST_PORT}`;
 
@@ -342,14 +361,10 @@ describe('WebServer', () => {
       const r5 = await fetch(`${base}/test-generic-error`);
       assert.equal(r5.status, 500);
 
-      // null error → next() is called → Angular fallback serves index.html (file not found = 500 from sendFile)
+      // null error → next() is called → web page, or the 404 of our own handler when the frontend is not built
       const r6 = await fetch(`${base}/test-null-err`);
-      // The response could be 200 (index.html found) or 404 from Angular fallback or handle404
-      assert.ok([200, 404, 500].includes(r6.status));
-      // finalhandler's onerror logging is scheduled via setImmediate, so it can still fire
-      // after this test function returns (and afterEach's mock.restoreAll() has already run).
-      // Give it a tick to flush now, while console.error is still mocked.
-      await new Promise(resolve => setImmediate(resolve));
+      assert.ok([200, 404].includes(r6.status));
+      assert.ok(!(await r6.text()).includes('node_modules'));
     });
   });
 });

@@ -40,6 +40,18 @@ const isApiRoute = (path: string): boolean => path.toLowerCase().startsWith('/ap
 
 const requiresAuthentication = (path: string): boolean => isApiRoute(path) && !PUBLIC_PATHS.includes(path);
 
+// The HTTP status carried by the errors of Express and its middlewares
+const statusOf = (err: unknown): number | undefined =>
+  err instanceof Error && 'status' in err && typeof err.status === 'number' ? err.status : undefined;
+
+// Answers to the request bodies which cannot be read, by HTTP status
+const BODY_ERRORS: Record<number, { error: string; message: string }> = {
+  400: { error: 'Bad Request', message: 'Invalid request body' },
+  413: { error: 'Payload Too Large', message: 'The request body is too large' },
+  415: { error: 'Unsupported Media Type', message: 'Unsupported request body encoding' },
+  422: { error: 'Unprocessable Entity', message: 'Invalid JSON payload' }
+};
+
 /**
  * OIBus web server - using express
  */
@@ -181,6 +193,7 @@ export default class WebServer {
     ]) {
       this.app.use((req, res, next) => (requiresAuthentication(req.path) ? parser(req, res, next) : next()));
     }
+    this.app.use(this.handleBodyParserErrors.bind(this));
 
     // Routes
     this.setupRoutes(this.app);
@@ -235,7 +248,6 @@ export default class WebServer {
 
     // Error handling
     this.app.use(this.handle404.bind(this));
-    this.app.use(this.handleBodyParserErrors.bind(this));
     this.app.use(this.setupErrorHandling());
 
     this.start();
@@ -291,20 +303,32 @@ export default class WebServer {
     });
   }
 
+  /**
+   * Answers the errors of the body parsers, which tell with a 4xx status that the request is at fault
+   */
   private handleBodyParserErrors(err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction): void {
-    if (err instanceof SyntaxError && 'body' in err) {
-      this.logger.warn(`Body parse error: ${err.message}`);
-      res.status(422).json({
-        error: 'Unprocessable Entity',
-        message: 'Invalid JSON payload'
-      });
-    } else {
+    const status = err instanceof SyntaxError && 'body' in err ? 422 : statusOf(err);
+    if (status === undefined || status < 400 || status >= 500) {
       next(err);
+      return;
     }
+    this.logger.warn(`Request body rejected: ${(err as Error).message}`);
+    res.status(status).json(BODY_ERRORS[status] ?? BODY_ERRORS[400]);
   }
 
   private setupErrorHandling(): express.ErrorRequestHandler {
-    return (err: Error, req: express.Request, res: express.Response) => {
+    // Express recognizes an error handler by its four parameters
+    return (err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (res.headersSent) {
+        // The response cannot be changed anymore: Express closes the connection
+        return next(err);
+      }
+
+      // A file not found, such as the web page of a build without its frontend
+      if (statusOf(err) === 404) {
+        return this.handle404(req, res);
+      }
+
       this.logger.error(`Unhandled error: ${err.stack}`);
 
       // Handle specific error types
