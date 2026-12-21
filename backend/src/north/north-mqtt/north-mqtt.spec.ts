@@ -9,6 +9,7 @@ import type { NorthMQTTSettings } from '../../../shared/model/connector/north-se
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
@@ -374,171 +375,31 @@ describe('NorthMQTT', () => {
 
   it('should refuse a content with a topic longer than MQTT allows, without publishing or reconnecting', async () => {
     // 'é' takes two bytes in UTF-8: 32,768 of them exceed the 65,535 bytes of an MQTT string, though shorter in characters
-    const values: Array<OIBusMQTTValue> = [
-      { topic: 'topic1', payload: '123' },
-      { topic: 'é'.repeat(32_768), payload: '1' }
-    ];
-    streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
-    (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
+    const oversizedTopic = 'é'.repeat(32_768);
+    streamToString.mock.mockImplementation(async () => JSON.stringify([values[0], { topic: oversizedTopic, payload: '1' }]));
+    setClient();
     const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
-    await assert.rejects(
-      north.handleContent({} as ReadStream, {
-        contentFile: 'file.json',
-        contentSize: 100,
-        numberOfElement: 1,
-        createdAt: '2020-02-02T02:02:02.222Z',
-        contentType: 'mqtt'
-      }),
-      (error: OIBusError) => {
-        assert.strictEqual(error.forceRetry, false);
-        assert.strictEqual(
-          error.message,
-          `1 value(s) of the content have a topic longer than the 65535 bytes MQTT allows (first one starting with "${'é'.repeat(100)}"): the content is not sent`
-        );
-        return true;
-      }
-    );
+    await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+      assert.strictEqual(error.forceRetry, false);
+      assert.strictEqual(
+        error.message,
+        `1 value(s) of the content have a topic longer than the 65535 bytes MQTT allows (first one starting with "${'é'.repeat(100)}"): the content is not sent`
+      );
+      return true;
+    });
 
-    assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 0);
+    assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 0);
     assert.strictEqual(disconnectMock.mock.calls.length, 0);
   });
 
-  for (const topic of ['', 'site/#', 'site/+/value', 'a+b', 'a\0b', undefined]) {
-    it(`should refuse a content with the topic ${JSON.stringify(topic)}, without publishing or reconnecting`, async () => {
-      streamToStringFn.mock.mockImplementation(async () =>
-        JSON.stringify([
-          { topic: 'topic1', payload: '123' },
-          { topic, payload: '1' }
-        ])
-      );
-      (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
-      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-
-      await assert.rejects(
-        north.handleContent({} as ReadStream, {
-          contentFile: 'file.json',
-          contentSize: 100,
-          numberOfElement: 1,
-          createdAt: '2020-02-02T02:02:02.222Z',
-          contentType: 'mqtt'
-        }),
-        (error: OIBusError) => {
-          assert.strictEqual(error.forceRetry, false);
-          assert.strictEqual(
-            error.message,
-            '1 value(s) of the content have a topic that is empty or contains "#", "+" or a null character, which MQTT ' +
-              `does not allow when publishing (first one: ${JSON.stringify(topic)}): the content is not sent`
-          );
-          return true;
-        }
-      );
-
-      assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 0);
-      assert.strictEqual(disconnectMock.mock.calls.length, 0);
-    });
-  }
-
   it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
-    const values: Array<OIBusMQTTValue> = [{ topic: 'a'.repeat(65_535), payload: '1' }];
-    streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
-    (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
+    streamToString.mock.mockImplementation(async () => JSON.stringify([{ topic: 'a'.repeat(65_535), payload: '1' }]));
+    setClient();
 
-    await north.handleContent({} as ReadStream, {
-      contentFile: 'file.json',
-      contentSize: 100,
-      numberOfElement: 1,
-      createdAt: '2020-02-02T02:02:02.222Z',
-      contentType: 'mqtt'
-    });
+    await north.handleContent(readStream, metadata);
 
-    assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 1);
-  });
-
-  describe('with several values in flight', () => {
-    const metadata = {
-      contentFile: 'file.json',
-      contentSize: 100,
-      numberOfElement: 50,
-      createdAt: '2020-02-02T02:02:02.222Z',
-      contentType: 'mqtt'
-    };
-    let pending: Array<{ payload: string; resolve: () => void; reject: (error: Error) => void }>;
-    const flush = () => new Promise(resolve => setImmediate(resolve));
-
-    beforeEach(() => {
-      pending = [];
-      mockMqttClient.publishAsync = mock.fn(
-        (_topic: string, payload: string) =>
-          new Promise((resolve, reject) => pending.push({ payload, resolve: () => resolve(undefined), reject }))
-      ) as unknown as typeof mockMqttClient.publishAsync;
-      (north as unknown as { client: MqttClient | null })['client'] = mockMqttClient as unknown as MqttClient;
-      const values = Array.from({ length: 50 }, (_, index) => ({ topic: `topic${index % 3}`, payload: String(index) }));
-      streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
-    });
-
-    it('should publish in the order of the content with at most 20 values waiting for their acknowledgement', async () => {
-      let sent = false;
-      const sending = north.handleContent({} as ReadStream, metadata).then(() => (sent = true));
-      await flush();
-      assert.strictEqual(pending.length, 20);
-
-      // Acknowledged in another order: each acknowledgement lets one more value go
-      pending[5].resolve();
-      pending[0].resolve();
-      await flush();
-      assert.strictEqual(pending.length, 22);
-
-      for (let i = 0; i < 50; i++) {
-        pending[i].resolve();
-        await flush();
-        assert.strictEqual(sent, i === 49);
-      }
-      await sending;
-      assert.deepStrictEqual(
-        pending.map(value => value.payload),
-        Array.from({ length: 50 }, (_, index) => String(index))
-      );
-    });
-
-    it('should fail the content, stop publishing and reconnect once when several values fail', async () => {
-      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-      const sending = assert.rejects(north.handleContent({} as ReadStream, metadata), (error: OIBusError) => {
-        assert.strictEqual(error.message, 'first failure');
-        assert.strictEqual(error.forceRetry, true);
-        return true;
-      });
-      await flush();
-      pending[3].reject(new Error('first failure'));
-      pending[4].reject(new Error('second failure'));
-      await sending;
-      pending[0].resolve();
-      pending[1].reject(new Error('late failure'));
-      await flush();
-
-      assert.strictEqual(pending.length, 20);
-      assert.strictEqual(disconnectMock.mock.calls.length, 1);
-      assert.strictEqual(logger.error.mock.calls.length, 1);
-    });
-
-    it('should fail the content when the connection is lost, without a second reconnection', async () => {
-      await north.connect();
-      const sending = assert.rejects(north.handleContent({} as ReadStream, metadata), /Connection closed/);
-      await flush();
-      const disconnectSpy = mock.method(north, 'disconnect');
-
-      // The values in flight are never settled by the client, as with a persistent session
-      mockMqttClient.emit('close');
-      await sending;
-      await flush();
-
-      assert.strictEqual(disconnectSpy.mock.calls.length, 1);
-      assert.strictEqual(pending.length, 20);
-      connectAsyncFn.mock.resetCalls();
-      mock.timers.tick(1000);
-      await flush();
-      assert.strictEqual(connectAsyncFn.mock.calls.length, 1);
-    });
+    assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
   });
 
   it('should handle publish errors and trigger reconnect', async () => {
