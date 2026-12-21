@@ -100,19 +100,61 @@ const countWildcardMatches = (
   return topicParts.length === wildcardParts.length ? captures : null;
 };
 
+// Positions of the items in their array: by topic for those without wildcard, which only match their own topic, and the
+// ones with a wildcard, which are checked one by one. Disabled items are included, since `enabled` is checked at each lookup.
+interface ItemIndex {
+  size: number;
+  exact: Map<string, Array<number>>;
+  wildcard: Array<number>;
+}
+// The items of a running connector are replaced by a new array when they change, so an array keeps the same index
+const itemIndexCache = new WeakMap<Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>, ItemIndex>();
+
+const getItemIndex = (items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>): ItemIndex => {
+  const cached = itemIndexCache.get(items);
+  if (cached && cached.size === items.length) {
+    return cached;
+  }
+  const index: ItemIndex = { size: items.length, exact: new Map(), wildcard: [] };
+  items.forEach((item, position) => {
+    const { topic, wildcardCount } = getItemMeta(item);
+    if (wildcardCount > 0) {
+      index.wildcard.push(position);
+      return;
+    }
+    const positions = index.exact.get(topic);
+    if (positions) {
+      positions.push(position);
+    } else {
+      index.exact.set(topic, [position]);
+    }
+  });
+  itemIndexCache.set(items, index);
+  return index;
+};
+
 export const getItem = (
   topic: string,
   items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>
 ): SouthConnectorItemEntity<SouthMQTTItemSettings> => {
   const topicParts = topic.split('/');
-  const matchingItems: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>> = [];
-
-  for (const item of items) {
-    if (!item.enabled) continue;
+  const matches = (item: SouthConnectorItemEntity<SouthMQTTItemSettings>): boolean => {
+    if (!item.enabled) return false;
     const meta = getItemMeta(item);
     const captures = countWildcardMatches(topicParts, meta.parts, topic, meta.topic);
-    if (captures !== null && captures === meta.wildcardCount) {
-      matchingItems.push(item);
+    return captures !== null && captures === meta.wildcardCount;
+  };
+
+  const index = getItemIndex(items);
+  let matchingItems = [...(index.exact.get(topic) ?? []), ...index.wildcard]
+    .filter(position => matches(items[position]))
+    .sort((a, b) => a - b)
+    .map(position => items[position]);
+  if (matchingItems.length === 0) {
+    // Should the topic of an item have been changed in place, the index is not up to date
+    matchingItems = items.filter(matches);
+    if (matchingItems.length > 0) {
+      itemIndexCache.delete(items);
     }
   }
 
