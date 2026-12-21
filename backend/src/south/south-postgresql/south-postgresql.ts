@@ -59,16 +59,32 @@ export default class SouthPostgreSQL
     };
   }
 
+  private createClient(config: ClientConfig): pg.Client {
+    const client = new pg.Client(config);
+    // The client emits an error when its connection is lost, with or without a pending query: without a listener, it would stop OIBus
+    client.on('error', error => this.logger.error(`PostgreSQL connection error: ${getErrorMessage(error)}`));
+    return client;
+  }
+
+  /** Closes a client, whose connection may already be lost: a failure is logged, not to hide the result or the error of the query */
+  private async closeClient(client: pg.Client): Promise<void> {
+    try {
+      await client.end();
+    } catch (error: unknown) {
+      this.logger.warn(`Error while closing the PostgreSQL connection: ${getErrorMessage(error)}`);
+    }
+  }
+
   override async testConnection(): Promise<OIBusConnectionTestResult> {
     const config = await this.createConnectionOptions();
 
     let connection;
     try {
-      connection = new pg.Client(config);
+      connection = this.createClient(config);
       await connection.connect();
     } catch (error: unknown) {
       if (connection) {
-        await connection.end();
+        await this.closeClient(connection);
       }
 
       // Dispatch is on the driver's raw .message (exact text / regex), not getErrorMessage(): pg
@@ -100,12 +116,12 @@ export default class SouthPostgreSQL
       `);
       table_count = rows[0]?.table_count ?? 0;
     } catch (error: unknown) {
-      await connection.end();
+      await this.closeClient(connection);
       throw new Error(`Unable to read tables in database "${this.connector.settings.database}". ${getErrorMessage(error)}`);
     }
 
     if (table_count === 0) {
-      await connection.end();
+      await this.closeClient(connection);
       throw new Error(`Database "${this.connector.settings.database}" has no tables`);
     }
 
@@ -121,7 +137,7 @@ export default class SouthPostgreSQL
       // Version info not available
     }
 
-    await connection.end();
+    await this.closeClient(connection);
     return { items };
   }
 
@@ -261,17 +277,15 @@ export default class SouthPostgreSQL
 
     let connection;
     try {
-      connection = new pg.Client(config);
+      connection = this.createClient(config);
       await connection.connect();
       const params = generateReplacementParameters(item.settings.query, postgresqlStartTime, postgresqlEndTime);
       const { rows } = await connection.query(adaptedQuery, params);
-      await connection.end();
       return rows;
-    } catch (error) {
+    } finally {
       if (connection) {
-        await connection.end();
+        await this.closeClient(connection);
       }
-      throw error;
     }
   }
 }

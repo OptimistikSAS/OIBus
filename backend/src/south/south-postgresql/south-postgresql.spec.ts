@@ -1,6 +1,8 @@
 import { describe, it, before, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import net from 'node:net';
 import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
 import SouthCacheRepositoryMock from '../../tests/__mocks__/repository/cache/south-cache-repository.mock';
@@ -14,11 +16,14 @@ import type {
   SouthPostgreSQLItemSettingsDateTimeFields,
   SouthPostgreSQLSettings
 } from '../../../shared/model/south-settings.model';
+import type * as pg from 'pg';
 import type SouthPostgreSQLClass from './south-postgresql';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { DateTime } from 'luxon';
 
 const nodeRequire = createRequire(import.meta.url);
+// Loaded before pg is mocked
+const { Client: RealClient } = nodeRequire('pg') as typeof pg;
 
 // Error messages handled by the test function
 // With the expected error messages to throw
@@ -57,11 +62,12 @@ describe('SouthPostgreSQL', () => {
     rows: [{ timestamp: '2020-02-01T00:00:00.000Z' }, { timestamp: '2020-03-01T00:00:00.000Z' }]
   }));
   const clientEnd = mock.fn(async () => undefined);
+  const clientOn = mock.fn((_event: string, _listener: (error: Error) => void) => undefined);
 
   const pgExports: Record<string, unknown> = {
     __esModule: true,
     Client: mock.fn(function () {
-      return { connect: clientConnect, query: clientQuery, end: clientEnd };
+      return { on: clientOn, connect: clientConnect, query: clientQuery, end: clientEnd };
     })
   };
   pgExports.default = pgExports;
@@ -113,9 +119,12 @@ describe('SouthPostgreSQL', () => {
     clientConnect.mock.resetCalls();
     clientQuery.mock.resetCalls();
     clientEnd.mock.resetCalls();
+    clientOn.mock.resetCalls();
+    logger.error.mock.resetCalls();
+    logger.warn.mock.resetCalls();
     addContentCallback.mock.resetCalls();
     pgExports.Client = mock.fn(function () {
-      return { connect: clientConnect, query: clientQuery, end: clientEnd };
+      return { on: clientOn, connect: clientConnect, query: clientQuery, end: clientEnd };
     });
     utilsExports.convertDateTimeToInstant = mock.fn((instant: unknown) => instant);
     utilsExports.formatInstant = mock.fn((instant: unknown) => instant);
@@ -434,6 +443,29 @@ describe('SouthPostgreSQL', () => {
       assert.strictEqual(clientEnd.mock.calls.length, 1);
     });
 
+    it('should return the query error when closing the connection fails', async () => {
+      clientQuery.mock.mockImplementationOnce(async () => {
+        throw new Error('query error');
+      });
+      clientEnd.mock.mockImplementationOnce(async () => {
+        throw new Error('end error');
+      });
+
+      await assert.rejects(south.queryData(configuration.items[0], '', ''), new Error('query error'));
+      assert.strictEqual(clientEnd.mock.calls.length, 1);
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['Error while closing the PostgreSQL connection: end error']);
+    });
+
+    it('should return the rows when closing the connection fails', async () => {
+      clientQuery.mock.mockImplementationOnce(async () => ({ rows: [{ value: 1 }] }));
+      clientEnd.mock.mockImplementationOnce(async () => {
+        throw new Error('end error');
+      });
+
+      assert.deepStrictEqual(await south.queryData(configuration.items[0], '', ''), [{ value: 1 }]);
+      assert.strictEqual(clientEnd.mock.calls.length, 1);
+    });
+
     it('should test item', async () => {
       const queryDataMock = mock.method(
         south,
@@ -715,6 +747,18 @@ describe('SouthPostgreSQL', () => {
       }
     });
 
+    it('should return the connection error when closing the connection fails', async () => {
+      clientConnect.mock.mockImplementationOnce(async () => {
+        throw new Error('connect ECONNREFUSED ::1:1234');
+      });
+      clientEnd.mock.mockImplementationOnce(async () => {
+        throw new Error('end error');
+      });
+
+      await assert.rejects(south.testConnection(), new Error('Please check host and port. connect ECONNREFUSED ::1:1234'));
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['Error while closing the PostgreSQL connection: end error']);
+    });
+
     it('System table unreachable', async () => {
       const errorMessage = 'information_schema.TABLES does not exist';
       clientQuery.mock.resetCalls();
@@ -754,6 +798,101 @@ describe('SouthPostgreSQL', () => {
         });
         await assert.rejects(south.testConnection(), new Error(`${ERROR_MESSAGES[errorMessage]} ${errorMessage}`));
       }
+    });
+  });
+
+  // Real driver and sockets: a lost connection must never raise an unhandled error, which stops OIBus (the test runner reports
+  // it as a failure of the test)
+  describe('SouthPostgreSQL losing its connection', () => {
+    const AUTHENTICATED = Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0]); // AuthenticationOk
+    const READY = Buffer.from([0x5a, 0, 0, 0, 5, 0x49]); // ReadyForQuery, idle
+
+    let server: net.Server;
+    let south: SouthPostgreSQLClass;
+    /** What the server does with the connection, once the client is connected and when it receives a query */
+    let onConnected: (socket: net.Socket) => void;
+    let onQuery: (socket: net.Socket) => void;
+
+    beforeEach(async () => {
+      onConnected = () => undefined;
+      onQuery = () => undefined;
+      server = net.createServer(socket => {
+        socket.on('error', () => undefined);
+        socket.once('data', () => {
+          socket.write(Buffer.concat([AUTHENTICATED, READY]), () => onConnected(socket));
+          socket.once('data', () => onQuery(socket));
+        });
+      });
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      pgExports.Client = RealClient;
+
+      south = new SouthPostgreSQL(
+        {
+          id: 'southId',
+          name: 'south',
+          type: 'postgresql',
+          description: '',
+          enabled: true,
+          settings: {
+            host: '127.0.0.1',
+            port: (server.address() as net.AddressInfo).port,
+            database: 'db',
+            sslMode: false,
+            username: 'username',
+            password: 'password',
+            connectionTimeout: 1000,
+            requestTimeout: 1000
+          },
+          groups: [],
+          items: [],
+          createdBy: '',
+          updatedBy: '',
+          createdAt: '',
+          updatedAt: ''
+        },
+        addContentCallback,
+        southCacheRepository,
+        'cacheFolder'
+      );
+    });
+
+    afterEach(() => {
+      server.close();
+    });
+
+    const item = {
+      id: 'id1',
+      name: 'item1',
+      settings: { query: 'SELECT 1', dateTimeFields: null }
+    } as unknown as SouthConnectorItemEntity<SouthPostgreSQLItemSettings>;
+
+    it('should reject a query whose connection is reset', async () => {
+      onQuery = socket => socket.resetAndDestroy();
+      await assert.rejects(south.queryData(item, '', ''), /read ECONNRESET/);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['PostgreSQL connection error: read ECONNRESET']);
+    });
+
+    it('should reject a query whose connection is closed by the server', async () => {
+      onQuery = socket => socket.end();
+      await assert.rejects(south.queryData(item, '', ''), /Connection terminated unexpectedly/);
+    });
+
+    it('should reject a connection test whose connection is reset', async () => {
+      onQuery = socket => socket.resetAndDestroy();
+      await assert.rejects(south.testConnection(), /Unable to read tables in database "db"\. read ECONNRESET/);
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['PostgreSQL connection error: read ECONNRESET']);
+    });
+
+    it('should log the loss of a connection without a pending query', async () => {
+      const client = south['createClient'](await south.createConnectionOptions());
+      const ended = once(client, 'end');
+      onConnected = socket => socket.resetAndDestroy();
+      await client.connect();
+      await ended.catch(() => undefined);
+      await south['closeClient'](client);
+
+      assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['PostgreSQL connection error: read ECONNRESET']);
     });
   });
 });
