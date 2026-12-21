@@ -1,12 +1,17 @@
 import http from 'node:http';
 import * as stream from 'node:stream';
 import net from 'node:net';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import httpProxy from 'http-proxy';
 import argon2 from 'argon2';
+import { DateTime } from 'luxon';
 import { testIPOnFilter } from '../service/utils';
 import { loggerService } from '../service/logger/logger.service';
 import { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
+
+/** How long a password is accepted without verifying its argon2 hash again, which takes tens of milliseconds, in ms */
+const VERIFIED_PASSWORD_LIFETIME = 60_000;
 
 /**
  * Class Server - Provides the web client and establish socket connections.
@@ -17,6 +22,10 @@ export default class ProxyServer {
   private httpProxy: httpProxy | null = null;
   private ipFilters: Array<string> = [];
   private settings: EngineSettings['proxyServer'] | null = null;
+  // The last password that matched the one of the settings, as a digest that can not be computed without the key of this
+  // process: only one password matches, so one entry is enough
+  private readonly digestKey = randomBytes(32);
+  private verifiedPassword: { digest: Buffer; expiresAt: number } | null = null;
 
   constructor(private readonly ignoreIpFilters: boolean) {
     this.refreshIpFilters([]);
@@ -28,6 +37,7 @@ export default class ProxyServer {
 
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;
+    this.verifiedPassword = null;
     if (this.settings.enabled) {
       this.initHttpProxy();
       this.initWebServer(this.settings.port!);
@@ -39,6 +49,7 @@ export default class ProxyServer {
    */
   stop(): void {
     this.webServer?.close();
+    this.verifiedPassword = null;
   }
 
   /**
@@ -269,10 +280,25 @@ export default class ProxyServer {
       return false;
     }
     try {
-      return await argon2.verify(this.settings!.password!, password);
+      return await this.verifyPassword(this.settings!.password!, password);
     } catch {
       return false;
     }
+  }
+
+  /** Verifies a password against its argon2 hash, unless it was successfully verified against the same hash recently */
+  private async verifyPassword(hash: string, password: string): Promise<boolean> {
+    // The digest covers the hash: a verification that ends after the settings changed is not reused with the new ones
+    const digest = createHmac('sha256', this.digestKey).update(`${hash}\n${password}`).digest();
+    const verified = this.verifiedPassword;
+    if (verified && DateTime.now().toMillis() < verified.expiresAt && timingSafeEqual(verified.digest, digest)) {
+      return true;
+    }
+    if (!(await argon2.verify(hash, password))) {
+      return false;
+    }
+    this.verifiedPassword = { digest, expiresAt: DateTime.now().toMillis() + VERIFIED_PASSWORD_LIFETIME };
+    return true;
   }
 
   private isIpAddressAllowed(req: http.IncomingMessage) {
