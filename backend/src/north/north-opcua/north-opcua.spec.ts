@@ -280,10 +280,12 @@ describe('NorthOPCUA', () => {
       )
     );
 
-    sessionWriteMock.mock.mockImplementation(async () => [
-      { isGood: () => false, name: 'Bad' },
-      { isGood: () => true, name: 'Good' }
-    ]);
+    sessionWriteMock.mock.mockImplementation(
+      seq(
+        async () => ({ isGood: () => false, name: 'Bad' }),
+        async () => ({ isGood: () => true, name: 'Good' })
+      )
+    );
 
     (north as unknown as { client: ClientSession })['client'] = mockSession;
     const readStream = {} as ReadStream;
@@ -303,12 +305,14 @@ describe('NorthOPCUA', () => {
       ['ns=1;s=Tag1', 'ns=1;s=Tag2', 'ns=1;s=Tag3', 'ns=1;s=Tag4'].map(nodeId => ({ nodeId, attributeId: AttributeIds.DataType }))
     );
 
-    // Only the values with a valid data type are written, in a single request
-    assert.strictEqual(sessionWriteMock.mock.calls.length, 1);
-    assert.deepStrictEqual(sessionWriteMock.mock.calls[0].arguments[0], [
-      { nodeId: 'ns=1;s=Tag3', attributeId: AttributeIds.Value, value: { value: { dataType: DataType.Double, value: 789 } } },
-      { nodeId: 'ns=1;s=Tag4', attributeId: AttributeIds.Value, value: { value: { dataType: DataType.Double, value: 111 } } }
-    ]);
+    // Only the values with a valid data type are written
+    assert.deepStrictEqual(
+      sessionWriteMock.mock.calls.map(call => call.arguments[0]),
+      [
+        { nodeId: 'ns=1;s=Tag3', attributeId: AttributeIds.Value, value: { value: { dataType: DataType.Double, value: 789 } } },
+        { nodeId: 'ns=1;s=Tag4', attributeId: AttributeIds.Value, value: { value: { dataType: DataType.Double, value: 111 } } }
+      ]
+    );
 
     // Each value has its own log, even when several values have the same node
     assert.strictEqual(logger.error.mock.calls.filter(c => c.arguments[0] === 'Invalid data type for node ID "ns=1;s=Tag2"').length, 2);
@@ -424,12 +428,16 @@ describe('NorthOPCUA', () => {
       return requests;
     };
 
-    const mockWrites = (onWrite: (nodeIds: Array<string>) => void = () => undefined): Array<Array<string>> => {
-      const requests: Array<Array<string>> = [];
-      sessionWriteMock.mock.mockImplementation(async (nodes: Array<NodeRequest>) => {
-        requests.push(nodes.map(node => `${node.nodeId}=${node.value!.value.value}`));
-        onWrite(nodes.map(node => node.nodeId));
-        return nodes.map(() => good);
+    /** Error of node-opcua when the server answers that it refuses the request */
+    const refusal = (message: string) => Object.assign(new Error(message), { response: {} });
+
+    /** Accept each write request, and return the values written, in order */
+    const mockWrites = (onWrite: (nodeId: string) => void = () => undefined): Array<string> => {
+      const requests: Array<string> = [];
+      sessionWriteMock.mock.mockImplementation(async (node: NodeRequest) => {
+        requests.push(`${node.nodeId}=${node.value!.value.value}`);
+        onWrite(node.nodeId);
+        return good;
       });
       return requests;
     };
@@ -452,8 +460,11 @@ describe('NorthOPCUA', () => {
       assert.strictEqual(sessionWriteMock.mock.calls.length, 0);
     });
 
+    const readLimits = () =>
+      sessionReadMock.mock.calls.filter(c => (c.arguments[0] as Array<NodeRequest>)[0].attributeId === AttributeIds.Value).length;
+
     it('should respect the operation limits of the server, read once per session', async () => {
-      const reads = mockReads([4, 3]);
+      const reads = mockReads([4]);
       const writes = mockWrites();
 
       await send(range(10));
@@ -462,36 +473,38 @@ describe('NorthOPCUA', () => {
         [4, 4, 2]
       );
       assert.deepStrictEqual(
-        writes.map(request => request.length),
-        [3, 3, 3, 1]
-      );
-      assert.deepStrictEqual(
-        writes.flat(),
+        writes,
         range(10).map(({ nodeId, value }) => `${nodeId}=${value}`)
       );
 
-      const readLimits = () =>
-        sessionReadMock.mock.calls.filter(c => (c.arguments[0] as Array<NodeRequest>)[0].attributeId === AttributeIds.Value).length;
-      await send(range(1));
+      await send(range(2));
       assert.strictEqual(readLimits(), 1);
 
       await north.disconnect();
       (north as unknown as { client: ClientSession })['client'] = mockSession;
-      await send(range(1));
+      await send(range(2));
       assert.strictEqual(readLimits(), 2);
     });
 
+    it('should not read the operation limits for a single node', async () => {
+      const reads = mockReads([4]);
+      const writes = mockWrites();
+      await send([
+        { nodeId: 'a', value: 1 },
+        { nodeId: 'a', value: 2 }
+      ]);
+      assert.strictEqual(readLimits(), 0);
+      assert.deepStrictEqual(reads, [['a']]);
+      assert.deepStrictEqual(writes, ['a=1', 'a=2']);
+    });
+
     it('should use batches of 100 nodes when the server has no limit, a higher one, or does not give it', async () => {
-      for (const limits of [[0, 0], [5000, 5000], [null, null], [], new Error('BadNodeIdUnknown')]) {
+      for (const limits of [[0], [5000], [null], [], refusal('BadNodeIdUnknown')]) {
         const reads = mockReads(limits);
-        const writes = mockWrites();
+        mockWrites();
         await send(range(250));
         assert.deepStrictEqual(
           reads.map(request => request.length),
-          [100, 100, 50]
-        );
-        assert.deepStrictEqual(
-          writes.map(request => request.length),
           [100, 100, 50]
         );
         await north.disconnect();
@@ -500,9 +513,18 @@ describe('NorthOPCUA', () => {
       assert.deepStrictEqual(errors(), []);
     });
 
-    it('should write the successive values of a node in successive requests', async () => {
-      const reads = mockReads([0, 0]);
-      const writes = mockWrites();
+    it('should write each value after the answer to the previous one, in the order of the content', async () => {
+      const reads = mockReads([0]);
+      const writes: Array<string> = [];
+      let writing = false;
+      sessionWriteMock.mock.mockImplementation(async (node: NodeRequest) => {
+        assert.strictEqual(writing, false);
+        writing = true;
+        await Promise.resolve();
+        writes.push(`${node.nodeId}=${node.value!.value.value}`);
+        writing = false;
+        return good;
+      });
 
       await send([
         { nodeId: 'a', value: 1 },
@@ -514,64 +536,94 @@ describe('NorthOPCUA', () => {
       ]);
 
       assert.deepStrictEqual(reads, [['a', 'b', 'c']]);
-      assert.deepStrictEqual(writes, [['a=1', 'b=1'], ['a=2', 'c=1', 'b=2'], ['b=3']]);
+      assert.deepStrictEqual(writes, ['a=1', 'b=1', 'a=2', 'c=1', 'b=2', 'b=3']);
     });
 
-    it('should send one request per node when a request fails because of one of them', async () => {
-      const failOn = (badNode: string) => (nodeIds: Array<string>) => {
-        if (nodeIds.includes(badNode)) throw new Error('BadNodeIdInvalid');
+    it('should send one request per node when the server refuses a read request because of one of them', async () => {
+      const failOn = (badNode: string) => (nodeIds: Array<string> | string) => {
+        if (nodeIds.includes(badNode)) throw refusal('BadNodeIdInvalid');
       };
-      const reads = mockReads([0, 0], failOn('n1'));
+      const reads = mockReads([0], failOn('n1'));
       const writes = mockWrites(failOn('n2'));
       const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
       await send([...range(4), { nodeId: 'n1', value: 10 }]);
 
       assert.deepStrictEqual(reads, [['n0', 'n1', 'n2', 'n3'], ['n0'], ['n1'], ['n2'], ['n3']]);
-      assert.deepStrictEqual(writes, [['n0=0', 'n2=2', 'n3=3'], ['n0=0'], ['n2=2'], ['n3=3']]);
+      assert.deepStrictEqual(writes, ['n0=0', 'n2=2', 'n3=3']);
       assert.deepStrictEqual(errors(), [
         'Write error on node ID "n1": BadNodeIdInvalid',
-        'Write error on node ID "n1": BadNodeIdInvalid',
-        'Write error on node ID "n2": BadNodeIdInvalid'
+        'Write error on node ID "n2": BadNodeIdInvalid',
+        'Write error on node ID "n1": BadNodeIdInvalid'
       ]);
       assert.strictEqual(disconnectMock.mock.calls.length, 0);
     });
 
-    it('should send one request per node when the server refuses the size of the request', async () => {
-      mockReads([0, 0]);
-      const writes = mockWrites(nodeIds => {
-        if (nodeIds.length > 1) throw new Error('BadTooManyOperations');
+    it('should reconnect at the first read without answer, then read the data types one by one', async () => {
+      const timeout = new Error('Transaction has timed out');
+      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+      const reconnected = () => {
+        clearTimeout(north['reconnectTimeout']!);
+        north['reconnectTimeout'] = null;
+      };
+      const writes = mockWrites();
+
+      // The server cannot answer in time to a request on several nodes
+      const reads = mockReads([0], nodeIds => {
+        if (nodeIds.length > 1) throw timeout;
       });
+      await assert.rejects(send(range(3)), /timed out/);
+      assert.deepStrictEqual(reads, [['n0', 'n1', 'n2']]);
+      assert.deepStrictEqual(writes, []);
+      assert.strictEqual(disconnectMock.mock.calls.length, 1);
 
+      reconnected();
       await send(range(3));
+      assert.deepStrictEqual(reads.slice(1), [['n0'], ['n1'], ['n2']]);
+      assert.deepStrictEqual(writes, ['n0=0', 'n1=1', 'n2=2']);
 
-      assert.deepStrictEqual(writes, [['n0=0', 'n1=1', 'n2=2'], ['n0=0'], ['n1=1'], ['n2=2']]);
-      assert.deepStrictEqual(errors(), []);
+      // Batches are used again after a success
+      const nextReads = mockReads([0]);
+      await send(range(3));
+      assert.deepStrictEqual(nextReads, [['n0', 'n1', 'n2']]);
     });
 
-    it('should stop at the first failing node and reconnect when the connection is lost', async () => {
-      mockReads([0, 0]);
-      const writes = mockWrites(() => {
-        throw new Error('Connection Lost');
+    it('should reconnect without any other request when the operation limits get no answer', async () => {
+      const reads = mockReads(new Error('Transaction has timed out'));
+      const writes = mockWrites();
+      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+
+      await assert.rejects(send(range(3)), /timed out/);
+
+      assert.strictEqual(sessionReadMock.mock.calls.length, 1);
+      assert.deepStrictEqual(reads, []);
+      assert.deepStrictEqual(writes, []);
+      assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    });
+
+    it('should not send a value again, nor the next ones, when a write gets no answer', async () => {
+      mockReads([0]);
+      const writes = mockWrites(nodeId => {
+        if (nodeId === 'n1') throw new Error('Transaction has timed out');
       });
       const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
-      await assert.rejects(send(range(3)), /Connection Lost/);
+      await assert.rejects(send(range(3)), /timed out/);
 
-      assert.deepStrictEqual(writes, [['n0=0', 'n1=1', 'n2=2'], ['n0=0']]);
-      assert.deepStrictEqual(errors(), ['Unexpected OPCUA error: Connection Lost']);
+      assert.deepStrictEqual(writes, ['n0=0', 'n1=1']);
+      assert.deepStrictEqual(errors(), ['Unexpected OPCUA error: Transaction has timed out']);
       assert.strictEqual(disconnectMock.mock.calls.length, 1);
     });
 
     it('should fail when the connector is disconnected between two requests', async () => {
-      mockReads([0, 2]);
+      mockReads([0]);
       const writes = mockWrites(() => {
         (north as unknown as { client: ClientSession | null })['client'] = null;
       });
 
       await assert.rejects(send(range(4)), /OPCUA client not set/);
 
-      assert.deepStrictEqual(writes, [['n0=0', 'n1=1']]);
+      assert.deepStrictEqual(writes, ['n0=0']);
     });
   });
 
