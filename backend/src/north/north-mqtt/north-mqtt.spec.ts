@@ -10,6 +10,7 @@ import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import OIBusTransformerMock from '../../tests/__mocks__/service/transformers/oibus-transformer.mock';
 import type { NorthMQTTSettings } from '../../../shared/model/north-settings.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type { OIBusError } from '../../model/engine.model';
 import type { OIBusMQTTValue } from '../../transformers/connector-types.model';
 import type { MqttClient } from 'mqtt';
 import type NorthMQTTClass from './north-mqtt';
@@ -324,6 +325,54 @@ describe('NorthMQTT', () => {
     assert.deepStrictEqual(streamToStringFn.mock.calls[0].arguments, [readStream]);
     assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 2);
     assert.deepStrictEqual(mockMqttClient.publishAsync.mock.calls[0].arguments, ['topic1', '123', { qos: 1 }]);
+  });
+
+  it('should refuse a content with a topic longer than MQTT allows, without publishing or reconnecting', async () => {
+    // 'é' takes two bytes in UTF-8: 32,768 of them exceed the 65,535 bytes of an MQTT string, though shorter in characters
+    const values: Array<OIBusMQTTValue> = [
+      { topic: 'topic1', payload: '123' },
+      { topic: 'é'.repeat(32_768), payload: '1' }
+    ];
+    streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
+    (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
+    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+
+    await assert.rejects(
+      north.handleContent({} as ReadStream, {
+        contentFile: 'file.json',
+        contentSize: 100,
+        numberOfElement: 1,
+        createdAt: '2020-02-02T02:02:02.222Z',
+        contentType: 'mqtt'
+      }),
+      (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, false);
+        assert.strictEqual(
+          error.message,
+          `1 value(s) of the content have a topic longer than the 65535 bytes MQTT allows (first one starting with "${'é'.repeat(100)}"): the content is not sent`
+        );
+        return true;
+      }
+    );
+
+    assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 0);
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+  });
+
+  it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
+    const values: Array<OIBusMQTTValue> = [{ topic: 'a'.repeat(65_535), payload: '1' }];
+    streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
+    (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
+
+    await north.handleContent({} as ReadStream, {
+      contentFile: 'file.json',
+      contentSize: 100,
+      numberOfElement: 1,
+      createdAt: '2020-02-02T02:02:02.222Z',
+      contentType: 'mqtt'
+    });
+
+    assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 1);
   });
 
   it('should handle publish errors and trigger reconnect', async () => {
