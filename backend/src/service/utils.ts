@@ -639,6 +639,47 @@ export const logQuery = (
   logger.info(logCtx, log);
 };
 
+const ISO_WITH_OFFSET_REGEX = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+/**
+ * Parse the usual form of an ISO string (full date and time, with "Z" or an explicit offset) without Luxon, which
+ * dominates the conversion of large contents. The result is always the one Luxon gives.
+ *
+ * Returns null for anything else (no offset, invalid value, other ISO forms...): the caller must then use Luxon, which
+ * decides what the string means and whether it is valid.
+ */
+const parseIsoWithOffset = (value: string): number | null => {
+  const match = ISO_WITH_OFFSET_REGEX.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  // Date.UTC reads the years 0 to 99 as 1900 to 1999
+  if (year < 100 || month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return null;
+  if (day > 28 && day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return null;
+  // Same computation as Luxon: truncating the digits instead would not always give the same millisecond
+  const millisecond = match[7] ? Math.floor(parseFloat(`0.${match[7]}`) * 1000) : 0;
+  const timestamp = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
+  if (!match[8]) return timestamp;
+  const offsetHour = Number(match[9]);
+  const offsetMinute = Number(match[10]);
+  if (offsetHour > 23 || offsetMinute > 59) return null;
+  const offset = (offsetHour * 60 + offsetMinute) * 60_000;
+  return match[8] === '-' ? timestamp + offset : timestamp - offset;
+};
+
+/** Same result as `DateTime.fromISO(instant).toMillis()` */
+const isoToMillis = (instant: string): number => parseIsoWithOffset(instant) ?? DateTime.fromISO(instant).toMillis();
+
+/** Same result as `DateTime.fromISO(instant, { zone: timezone })` */
+const isoToDateTime = (instant: string, timezone: Timezone | undefined): DateTime => {
+  const timestamp = parseIsoWithOffset(instant);
+  return timestamp === null ? DateTime.fromISO(instant, { zone: timezone }) : DateTime.fromMillis(timestamp, { zone: timezone });
+};
+
 export const formatInstant = (
   instant: Instant | undefined,
   options: { type: DateTimeType; timezone?: Timezone; format?: string; locale?: string }
@@ -646,23 +687,23 @@ export const formatInstant = (
   if (!instant) return '';
   switch (options.type) {
     case 'unix-epoch':
-      return Math.floor(DateTime.fromISO(instant).toMillis() / 1000);
+      return Math.floor(isoToMillis(instant) / 1000);
     case 'unix-epoch-ms':
-      return DateTime.fromISO(instant).toMillis();
+      return isoToMillis(instant);
     case 'string':
-      return DateTime.fromISO(instant, { zone: options.timezone }).toFormat(options.format!, {
+      return isoToDateTime(instant, options.timezone).toFormat(options.format!, {
         locale: options.locale
       });
     case 'iso-string':
       return instant;
     case 'date':
-      return DateTime.fromISO(instant, { zone: options.timezone }).toFormat('yyyy-MM-dd');
+      return isoToDateTime(instant, options.timezone).toFormat('yyyy-MM-dd');
     case 'small-date-time':
-      return DateTime.fromISO(instant, { zone: options.timezone }).toFormat('yyyy-MM-dd HH:mm:ss');
+      return isoToDateTime(instant, options.timezone).toFormat('yyyy-MM-dd HH:mm:ss');
     case 'date-time':
     case 'date-time-2':
     case 'timestamp':
-      return DateTime.fromISO(instant, { zone: options.timezone }).toFormat('yyyy-MM-dd HH:mm:ss.SSS');
+      return isoToDateTime(instant, options.timezone).toFormat('yyyy-MM-dd HH:mm:ss.SSS');
     case 'date-time-offset':
     case 'timestamptz':
     default:
@@ -677,7 +718,7 @@ export const convertDateTimeToInstant = (
   if (!dateTime) return '';
   // Early return if no conversion is needed (assume input is already an ISO string)
   if (!options.type) {
-    if (typeof dateTime === 'string' && DateTime.fromISO(dateTime).isValid) {
+    if (typeof dateTime === 'string' && (parseIsoWithOffset(dateTime) !== null || DateTime.fromISO(dateTime).isValid)) {
       return dateTime;
     }
     throw new Error(`The value must be a valid ISO string if no type is provided: "${dateTime}"`);
@@ -707,7 +748,8 @@ export const convertDateTimeToInstant = (
         if (typeof dateTime !== 'string') {
           throw new Error(`The value must be a string for type "iso-string": "${dateTime}"`);
         }
-        return DateTime.fromISO(dateTime).toUTC().toISO()!;
+        const timestamp = parseIsoWithOffset(dateTime);
+        return timestamp === null ? DateTime.fromISO(dateTime).toUTC().toISO()! : new Date(timestamp).toISOString();
       }
       case 'string': {
         if (typeof dateTime !== 'string' || !format || !timezone) {
