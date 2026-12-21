@@ -94,22 +94,43 @@ const DEPRECATED_SECURITY_POLICIES: ReadonlyArray<string> = ['basic256', 'basic1
  * server not authenticated), or else a deprecated security policy, and no certificate selected for OIBus to present: the
  * one generated in memory instead changes at each start of OIBus, and the server, which trusts a client by its
  * certificate, refuses OIBus after each restart. The policy and the certificate are not used with the security mode None.
+ * Whatever the security mode, the user authentication by certificate without a certificate selected: the connector cannot
+ * connect (see `selectsNoOPCUAUserCertificate`).
  */
 export const getOPCUASecurityWarnings = (
-  settings: Pick<SouthOPCUASettings | NorthOPCUASettings, 'securityMode' | 'securityPolicy' | 'certificateId'>
-): Array<Extract<SecurityWarning, 'opcua-security-none' | 'opcua-deprecated-policy' | 'opcua-certificate-missing'>> => {
+  settings: Pick<SouthOPCUASettings | NorthOPCUASettings, 'securityMode' | 'securityPolicy' | 'certificateId'> &
+    Partial<Pick<SouthOPCUASettings | NorthOPCUASettings, 'authentication'>>
+): Array<
+  Extract<
+    SecurityWarning,
+    'opcua-security-none' | 'opcua-deprecated-policy' | 'opcua-certificate-missing' | 'opcua-user-certificate-missing'
+  >
+> => {
+  const warnings: ReturnType<typeof getOPCUASecurityWarnings> = [];
   if (settings.securityMode === 'none') {
-    return ['opcua-security-none'];
+    warnings.push('opcua-security-none');
+  } else {
+    if (settings.securityPolicy && DEPRECATED_SECURITY_POLICIES.includes(settings.securityPolicy)) {
+      warnings.push('opcua-deprecated-policy');
+    }
+    if (!settings.certificateId) {
+      warnings.push('opcua-certificate-missing');
+    }
   }
-  const warnings: Array<Extract<SecurityWarning, 'opcua-deprecated-policy' | 'opcua-certificate-missing'>> = [];
-  if (settings.securityPolicy && DEPRECATED_SECURITY_POLICIES.includes(settings.securityPolicy)) {
-    warnings.push('opcua-deprecated-policy');
-  }
-  if (!settings.certificateId) {
-    warnings.push('opcua-certificate-missing');
+  if (selectsNoOPCUAUserCertificate(settings)) {
+    warnings.push('opcua-user-certificate-missing');
   }
   return warnings;
 };
+
+/**
+ * Whether the user authentication by certificate selects no certificate of the store (its configuration was imported
+ * without private keys, for instance): the connector cannot connect until a user selects one (the
+ * `opcua-user-certificate-missing` security warning)
+ */
+export const selectsNoOPCUAUserCertificate = (
+  settings: Partial<Pick<SouthOPCUASettings | NorthOPCUASettings, 'authentication'>>
+): boolean => settings.authentication?.type === 'cert' && !settings.authentication.certificateId;
 
 /** Logs the security warnings of the settings of an OPC UA connector (see `getOPCUASecurityWarnings`), once connected */
 export const logOPCUASecurityWarnings = (settings: SouthOPCUASettings | NorthOPCUASettings, logger: ILogger): void => {
@@ -133,6 +154,9 @@ export const logOPCUASecurityWarnings = (settings: SouthOPCUASettings | NorthOPC
             'restart, and the server refuses OIBus until it trusts the new one. Select a certificate of the certificate ' +
             'store in the Certificate setting, and have the server trust it'
         );
+        break;
+      case 'opcua-user-certificate-missing':
+        // never connected: the connection fails first (see `createSessionConfigs`)
         break;
     }
   }
@@ -502,8 +526,14 @@ export const createSessionConfigs = async (
       break;
     case 'cert': {
       // The certificate identifying the user, from the store: it is not the one securing the connection
+      if (!settings.authentication.certificateId) {
+        throw new Error(
+          'The user authentication by certificate selects no certificate: select the certificate identifying the user, from ' +
+            'the certificate store, in the authentication settings'
+        );
+      }
       const { certificate, privateKey } = certificateService.getKeyPair(
-        settings.authentication.certificateId!,
+        settings.authentication.certificateId,
         'client-authentication',
         OPCUA_CERTIFICATE_KEY_TYPES
       );

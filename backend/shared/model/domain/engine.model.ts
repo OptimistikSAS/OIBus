@@ -1170,6 +1170,8 @@ export interface OIBusConnectionTestResult {
  * - `opcua-certificate-missing`: an OPC UA connector with the security mode Sign or Sign and encrypt selects no certificate
  *   to present to the server (its configuration was imported without private keys, for instance), so it presents one
  *   generated at the start of OIBus: the server, which trusts a client by its certificate, refuses OIBus after each restart
+ * - `opcua-user-certificate-missing`: an OPC UA connector authenticates the user with a certificate but selects none in the
+ *   certificate store (its configuration was imported without private keys, for instance), so it cannot connect
  * - `clear-text-credentials`: a connector sends its credentials without TLS (see `southSendsCredentialsInClear`), so they
  *   cross the network in clear
  * - `client-certificate-missing`: an MQTT connector authenticates with a certificate but selects none in the certificate
@@ -1188,6 +1190,7 @@ export const SECURITY_WARNINGS = [
   'opcua-security-none',
   'opcua-deprecated-policy',
   'opcua-certificate-missing',
+  'opcua-user-certificate-missing',
   'clear-text-credentials',
   'client-certificate-missing',
   'connection-string-weakens-tls'

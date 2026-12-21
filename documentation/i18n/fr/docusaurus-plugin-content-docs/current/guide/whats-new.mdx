@@ -319,6 +319,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   qui authentifient leur utilisateur par certificat ne le lisent plus depuis des fichiers. Les chemins de ses fichiers
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
   [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
+  D'ici là, ils ne peuvent pas se connecter, et la page d'accueil les liste.
 - **Vérifiez le certificat client de vos connecteurs MQTT** : les connecteurs et requêtes d'historique MQTT qui
   s'authentifient par certificat ne le lisent plus depuis des fichiers. Lors de la mise à niveau, les fichiers du
   certificat et de la clé privée sont importés dans le [magasin de certificats](./engine/certificates.md) (au nom du

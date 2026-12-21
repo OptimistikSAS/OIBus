@@ -276,7 +276,7 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 ## 安全警告 {#security-warnings}
 
 只要 OIBus 的某个服务器让凭据和数据以明文在网络上传输，或出示没有任何证书颁发机构担保的证书，或 OIBus 或其某个连接器在没有 TLS 的情况下
-发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接或出示每次启动 OIBus 都会改变的证书，或某个 MQTT 连接器缺少其用于身份验证的证书，
+发送凭据或令牌，或某个 OPC UA® 连接器未保护其连接或出示每次启动 OIBus 都会改变的证书，或某个 MQTT 或 OPC UA 连接器缺少其用于身份验证的证书，
 或某个连接器的连接字符串关闭了其服务器证书验证或加密，OIBus 就会发出警告：
 
 | 警告                                 | 原因                                                                                                                                                                    | 解决方法                                                                          |
@@ -291,6 +291,7 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 | OPC UA 连接器使用安全模式 None       | 无签名、无加密，且服务器未经认证                                                                                                                                        | [选择 Sign and encrypt](../south-connectors/opcua.mdx#security-settings)          |
 | OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）                                                                                               | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
 | OPC UA 连接器未选择证书              | 在安全模式 Sign 或 Sign and encrypt 下，它未选择要出示的证书（例如，其配置在导入时不含私钥）：它出示的是每次启动 OIBus 时生成的证书，因此每次重启后服务器都会拒绝 OIBus | [选择其证书](../south-connectors/opcua.mdx#communication-certificate)             |
+| OPC UA 连接器未选择用户证书          | 它使用证书对用户进行身份验证，但未在证书存储中选择任何证书（例如，其配置在导入时不含私钥）：它无法连接                                                                  | [选择其用户证书](../south-connectors/opcua.mdx#authentication-certificate)        |
 | MQTT 连接器未选择客户端证书          | 它使用证书进行身份验证，但未在证书存储中选择任何证书（例如，其配置在导入时不含私钥）：它无法连接                                                                        | [选择其客户端证书](../south-connectors/mqtt.mdx#certificate-authentication)       |
 | 连接字符串削弱 TLS                   | MongoDB、ODBC 或 OLE DB 连接器的连接字符串关闭了服务器证书验证或加密                                                                                                    | [删除这些选项](#connection-strings-weakening-tls)                                 |
 

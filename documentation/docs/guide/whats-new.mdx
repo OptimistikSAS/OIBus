@@ -320,7 +320,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Select the user certificate of your OPC UA connectors**: the OPC UA connectors and history queries authenticating
   their user with a certificate no longer read it from files. The paths of its files are removed on upgrade: import the
   certificate and its private key into the [certificate store](./engine/certificates.md), and select it in their
-  **User certificate** setting.
+  **User certificate** setting. Until then, they can't connect, and the home page lists them.
 - **Check the client certificate of your MQTT connectors**: the MQTT connectors and history queries authenticating with
   a certificate no longer read it from files. On upgrade, the certificate and private key files are imported into the
   [certificate store](./engine/certificates.md) (named after the connector, with the client authentication purpose) and

@@ -319,7 +319,10 @@ présente, comme son certificat ou dans sa chaîne, est refusé.
 
 Lorsque l'**Authentification** est définie sur `Certificate`, sélectionnez le certificat identifiant l'_utilisateur_
 dans le paramètre **Certificat utilisateur**, depuis le [magasin de certificats](../engine/certificates.md), où il est
-importé avec sa clé privée. Il identifie l'utilisateur, indépendamment du certificat de communication ci-dessus.
+importé avec sa clé privée. Il identifie l'utilisateur, indépendamment du certificat de communication ci-dessus. Le
+paramètre n'est pas obligatoire, pour qu'une configuration importée sans clés privées soit acceptée, mais le connecteur ne
+peut pas se connecter sans lui : OIBus avertit tant qu'il n'en sélectionne aucun, sous le paramètre dans le formulaire et
+sur la page d'accueil (voir [Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
 
 Le serveur doit également faire confiance à ce certificat d'identité. Pour Prosys, importez-le dans :
 
