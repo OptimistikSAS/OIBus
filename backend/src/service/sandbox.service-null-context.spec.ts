@@ -37,7 +37,7 @@ describe('SandboxService - null context in finally block', () => {
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       ExternalCopy: function () {},
       // eslint-disable-next-line @typescript-eslint/no-empty-function
-      Reference: function () {}
+      Callback: function () {}
     }
   };
 

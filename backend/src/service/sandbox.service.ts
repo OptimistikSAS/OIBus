@@ -4,7 +4,72 @@ import { CustomTransformer } from '../model/transformer.model';
 import { CacheMetadata, CacheMetadataSource } from '../../shared/model/engine.model';
 import * as fs from 'node:fs';
 import { resolveBypassingExports } from './utils';
+import { BoundedCache } from './bounded-cache';
 import type { ILogger } from '../model/logger.model';
+
+const MAX_TRANSPILED_TRANSFORMERS = 100;
+// Limits on what a run can log: the messages are written by the main thread, outside the timeout of the transformer
+const MAX_LOGS_PER_RUN = 1_000;
+const MAX_LOG_LENGTH = 10_000;
+
+type SandboxLogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
+
+/**
+ * Defines the console of the custom transformers, inside the isolate. Each message is built there, within the memory and
+ * time limits of the transformer, and only a string of limited length is sent to OIBus.
+ *
+ * The transformer runs in the same context, so it must not get hold of `send` ($0), nor change how this code works by
+ * replacing the built-in functions: the ones needed are kept before the transformer runs, and strict mode hides the
+ * functions from the stack traces.
+ */
+const CONSOLE_CODE = `
+  'use strict';
+  const send = $0;
+  const maxLogs = $1;
+  const maxLength = $2;
+  const toText = String;
+  const apply = Reflect.apply;
+  const slice = String.prototype.slice;
+  const objectToString = Object.prototype.toString;
+  let logs = 0;
+
+  // Same text as Array.prototype.join, but never throws: logging must not make a transformer fail
+  const format = value => {
+    if (value === null || value === undefined) return '';
+    try {
+      return toText(value);
+    } catch {
+      try {
+        return apply(objectToString, value, []);
+      } catch {
+        return '[object]';
+      }
+    }
+  };
+
+  const createLog = level => (...args) => {
+    if (logs > maxLogs) return;
+    logs++;
+    if (logs > maxLogs) {
+      send('warn', 'Too many logs, the next ones of this run are ignored');
+      return;
+    }
+    let message = '';
+    for (let i = 0; i < args.length && message.length <= maxLength; i++) {
+      message += (i > 0 ? ' ' : '') + apply(slice, format(args[i]), [0, maxLength + 1]);
+    }
+    send(level, message.length > maxLength ? apply(slice, message, [0, maxLength]) + '... (truncated)' : message);
+  };
+
+  global.console = {
+    trace: createLog('trace'),
+    debug: createLog('debug'),
+    log: createLog('debug'),
+    info: createLog('info'),
+    warn: createLog('warn'),
+    error: createLog('error')
+  };
+`;
 
 // Shape returned by the in-sandbox wrapper (see `wrappedCode`). The wrapper normalises whatever the
 // custom transform returns into exactly this shape BEFORE it is copied out of the isolate:
@@ -22,7 +87,7 @@ export default class SandboxService {
   private readonly snapshot: ivm.ExternalCopy<ArrayBuffer> | null = null;
   private readonly initMessage: { level: 'info' | 'error'; text: string };
   private initLogged = false;
-  private readonly tsCache = new Map<string, string>();
+  private readonly tsCache = new BoundedCache<string, string>(MAX_TRANSPILED_TRANSFORMERS);
 
   constructor() {
     try {
@@ -91,24 +156,12 @@ export default class SandboxService {
       context = await isolate.createContext();
       const jail = context.global;
 
-      // These cannot be snapshotted, so we do them at execution time.
-      await jail.set('_trace', new ivm.Reference((...args: Array<unknown>) => logger.trace(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-      await jail.set('_debug', new ivm.Reference((...args: Array<unknown>) => logger.debug(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-      await jail.set('_log', new ivm.Reference((...args: Array<unknown>) => logger.debug(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-      await jail.set('_info', new ivm.Reference((...args: Array<unknown>) => logger.info(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-      await jail.set('_warn', new ivm.Reference((...args: Array<unknown>) => logger.warn(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-      await jail.set('_error', new ivm.Reference((...args: Array<unknown>) => logger.error(['CUSTOM TRANSFORMER:', ...args].join(' '))));
-
-      await context.eval(`
-        global.console = {
-          trace: (...args) => _trace.apply(undefined, args, { arguments: { copy: true } }),
-          debug: (...args) => _debug.apply(undefined, args, { arguments: { copy: true } }),
-          log: (...args) => _log.apply(undefined, args, { arguments: { copy: true } }),
-          info: (...args) => _info.apply(undefined, args, { arguments: { copy: true } }),
-          warn: (...args) => _warn.apply(undefined, args, { arguments: { copy: true } }),
-          error: (...args) => _error.apply(undefined, args, { arguments: { copy: true } })
-        };
-      `);
+      // This cannot be snapshotted, so we do it at execution time. In "ignored" mode, the isolate does not wait for the log
+      // to be written.
+      const sendLog = new ivm.Callback((level: SandboxLogLevel, message: string) => logger[level](`CUSTOM TRANSFORMER: ${message}`), {
+        ignored: true
+      });
+      await context.evalClosure(CONSOLE_CODE, [sendLog, MAX_LOGS_PER_RUN, MAX_LOG_LENGTH]);
 
       let codeToExecute = transformer.customCode;
       if (transformer.language === 'typescript') {

@@ -15,11 +15,10 @@ describe('SandboxService - TypeScript compilation error', () => {
   const logger = new PinoLogger();
 
   const releaseMock = mock.fn();
-  const contextGlobalSetMock = mock.fn(async () => undefined);
-  const contextEvalMock = mock.fn(async () => undefined);
+  const contextEvalClosureMock = mock.fn(async () => undefined);
   const mockContext = {
-    global: { set: contextGlobalSetMock },
-    eval: contextEvalMock,
+    global: {},
+    evalClosure: contextEvalClosureMock,
     release: releaseMock
   };
 
@@ -45,7 +44,7 @@ describe('SandboxService - TypeScript compilation error', () => {
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       ExternalCopy: function () {},
       // eslint-disable-next-line @typescript-eslint/no-empty-function
-      Reference: function () {}
+      Callback: function () {}
     }
   };
 
@@ -76,8 +75,7 @@ describe('SandboxService - TypeScript compilation error', () => {
     createContextMock.mock.resetCalls();
     disposeMock.mock.resetCalls();
     releaseMock.mock.resetCalls();
-    contextGlobalSetMock.mock.resetCalls();
-    contextEvalMock.mock.resetCalls();
+    contextEvalClosureMock.mock.resetCalls();
     logger.trace.mock.resetCalls();
     logger.debug.mock.resetCalls();
     logger.info.mock.resetCalls();
