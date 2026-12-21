@@ -22,6 +22,7 @@ import { OIBusConnectionTestResult, OIBusContent } from '../../../shared/model/e
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
+import { assertNotOIBusFile, isReadOnlyOIBusFile } from './oibus-files';
 
 /**
  * Class SouthSQLite - Retrieve data from SQLite databases and send them to the cache as CSV files.
@@ -42,7 +43,7 @@ export default class SouthSQLite extends SouthConnector<SouthSQLiteSettings, Sou
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
-    const dbPath = path.resolve(this.connector.settings.databasePath);
+    const dbPath = this.getDatabasePath();
 
     try {
       await fs.access(dbPath, fs.constants.F_OK);
@@ -50,7 +51,7 @@ export default class SouthSQLite extends SouthConnector<SouthSQLiteSettings, Sou
       throw new Error(`Access error on "${dbPath}". ${(error as Error).message}`);
     }
 
-    const database = db(dbPath);
+    const database = db(dbPath, { readonly: isReadOnlyOIBusFile(dbPath) });
     let result;
     let table_count;
     try {
@@ -210,6 +211,16 @@ export default class SouthSQLite extends SouthConnector<SouthSQLiteSettings, Sou
   }
 
   /**
+   * Get the path of the target SQLite database, and refuse the files used by OIBus itself.
+   * The path is trimmed because better-sqlite3 does it when it opens the file: the path checked must be the one opened.
+   */
+  private getDatabasePath(): string {
+    const dbPath = path.resolve(this.connector.settings.databasePath).trim();
+    assertNotOIBusFile(dbPath);
+    return dbPath;
+  }
+
+  /**
    * Apply the SQL query to the target SQLite database
    */
   queryData(
@@ -217,8 +228,9 @@ export default class SouthSQLite extends SouthConnector<SouthSQLiteSettings, Sou
     startTime: Instant,
     endTime: Instant
   ): Array<Record<string, string | number>> {
-    this.logger.debug(`Opening ${path.resolve(this.connector.settings.databasePath)} SQLite database`);
-    const database = db(path.resolve(this.connector.settings.databasePath));
+    const dbPath = this.getDatabasePath();
+    this.logger.debug(`Opening ${dbPath} SQLite database`);
+    const database = db(dbPath, { readonly: isReadOnlyOIBusFile(dbPath) });
 
     const referenceTimestampField = item.settings.dateTimeFields?.find(dateTimeField => dateTimeField.useAsReference);
     const sqliteStartTime = referenceTimestampField == null ? startTime : formatInstant(startTime, referenceTimestampField);
