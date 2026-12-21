@@ -53,7 +53,7 @@ only other manual step is the approval of its publication by a second maintainer
     ├── build (5-platform matrix) → build · sign · package              (environment: signing)
     ├── publish              → approval · attest · upload to the release (environment: release)
     ├── snyk                 → monitor the SBOM                         (stable only)
-    ├── docker               → build & push the multi-arch image to ghcr.io
+    ├── docker               → build, push, sign & attest the multi-arch image (ghcr.io)
     ├── deploy-documentation → build & publish the documentation site   (stable only)
     └── slack                → notification → #oibus-ci
 ```
@@ -177,6 +177,12 @@ The Docker image tags depend on the release kind:
 
 - **Stable releases** get the `latest` tag **and** the version tag.
 - **Pre-releases** get the `beta` tag **and** the version tag.
+
+The `docker` job then signs the image by its digest with cosign (keyless, Sigstore) and attests its build provenance
+(`attest-build-provenance`, pushed to the registry next to the image), then checks both with the commands of
+[Docker Image Signature](../guide/advanced/oibus-security.md#docker-image-signature). The signing certificate names
+`docker.yml` at the release tag. A pull request that changes the image builds and smoke-tests it, but never pushes nor
+signs it.
 
 ## 🆕 Creating a pre-release {#-creating-a-pre-release}
 

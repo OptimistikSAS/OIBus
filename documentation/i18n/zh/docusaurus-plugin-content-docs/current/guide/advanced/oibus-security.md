@@ -456,6 +456,45 @@ OIBus 实例信任其自签名证书，或签发它的证书颁发机构。
   并且只接受来自通过 `https://` 主机访问、且其证书经过验证（标准验证或基于受信任证书验证）的 OIAnalytics 的更新。
   否则它会拒绝更新，命令失败，日志中会说明原因。可以使用 `gh attestation verify <archive> --repo OptimistikSAS/OIBus`
   自行验证归档。参见[版本升级流程](../installation/oianalytics.mdx#version-upgrade-process)。
+- **已签名的 Docker 镜像**：镜像使用 Sigstore 签名并带有构建来源证明，两者都由发布工作流在发布获得批准后生成。参见
+  [Docker 镜像签名](#docker-image-signature)。
+
+### Docker 镜像签名 {#docker-image-signature}
+
+从 OIBus 4.0.0 起，发布工作流使用 [Sigstore](https://www.sigstore.dev/) 对其发布到 `ghcr.io/optimistiksas/oibus` 的多架构
+镜像进行无密钥签名：短期有效的签名证书标明了签名的工作流及其运行所基于的发布 tag，签名记录在公共的 Rekor 透明日志中。签名
+覆盖镜像索引，该索引列出了每个平台的镜像以及附加在其上的来源证明和 SBOM。使用
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 或更高版本检查某个版本的镜像：
+
+```bash
+cosign verify ghcr.io/optimistiksas/oibus:v4.0.0 \
+  --certificate-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v4.0.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+该命令会输出已签名镜像的摘要：请部署该摘要而不是标签，因为之后的推送可能会移动标签（`latest` 和 `beta` 在每次发布时都会移动）。
+
+与发布归档一样，镜像也带有[构建来源证明](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds)，记录了构建它的提交和工作流运行。使用 GitHub CLI 检查：
+
+```bash
+gh attestation verify oci://ghcr.io/optimistiksas/oibus:v4.0.0 \
+  --repo OptimistikSAS/OIBus \
+  --cert-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v4.0.0
+```
+
+如需接受任意发布版本（例如在镜像仓库或集群的策略中），请改用 `--certificate-identity-regexp`（cosign）或
+`--cert-identity-regex`（GitHub CLI）匹配身份：
+
+```text
+^https://github\.com/OptimistikSAS/OIBus/\.github/workflows/docker\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$
+```
+
+该表达式排除了预发布版本（`v4.1.0-beta-1`），它们不适用于生产环境。请保持它锚定在 `@refs/tags/` 上：从分支或 pull request
+运行的工作流会获得自己的证书，不能被接受。在 Kubernetes 中，验证 Sigstore 签名的准入控制器（例如 Sigstore
+policy-controller 或 Kyverno）可以拒绝镜像不符合该身份的 pod：请确认其版本支持 cosign 3 附加到镜像上的 Sigstore bundle。
+
+3.9 镜像从 OIBus 3.9.10 起由 `build.yml` 工作流签名：请使用
+`https://github.com/OptimistikSAS/OIBus/.github/workflows/build.yml@refs/tags/v3.9.10` 作为身份。它们没有构建来源证明。
 
 ## 报告漏洞 {#reporting-a-vulnerability}
 

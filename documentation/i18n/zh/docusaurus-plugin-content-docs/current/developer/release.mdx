@@ -52,7 +52,7 @@ OIBus 的正式发布——无论是稳定版还是预发布版——**只**由 
     ├── build (5-platform matrix) → build · sign · package              (environment: signing)
     ├── publish              → approval · attest · upload to the release (environment: release)
     ├── snyk                 → monitor the SBOM                         (stable only)
-    ├── docker               → build & push the multi-arch image to ghcr.io
+    ├── docker               → build, push, sign & attest the multi-arch image (ghcr.io)
     ├── deploy-documentation → build & publish the documentation site   (stable only)
     └── slack                → notification → #oibus-ci
 ```
@@ -175,6 +175,10 @@ Docker 镜像标签取决于发布类型：
 
 - **稳定版发布**同时获得 `latest` 标签**和**版本标签。
 - **预发布版**同时获得 `beta` 标签**和**版本标签。
+
+随后 `docker` job 使用 cosign 按摘要对镜像签名（无密钥，Sigstore），并生成其构建来源证明（`attest-build-provenance`，
+推送到镜像所在的仓库），再用[Docker 镜像签名](../guide/advanced/oibus-security.md#docker-image-signature)中的命令验证两者。
+签名证书标明的是发布 tag 上的 `docker.yml`。修改镜像的 pull request 会构建并冒烟测试镜像，但从不推送或签名。
 
 ## 🆕 创建预发布版本 {#-creating-a-pre-release}
 

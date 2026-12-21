@@ -557,6 +557,52 @@ Appliquez le principe du moindre privilège pour chaque système auquel OIBus se
   certificat de confiance. Sinon, il refuse la mise à jour, la commande échoue et les logs en donnent la raison.
   Vérifiez vous-même une archive avec `gh attestation verify <archive> --repo OptimistikSAS/OIBus`. Voir
   [Processus de mise à niveau de version](../installation/oianalytics.mdx#version-upgrade-process).
+- **Image Docker signée** : l'image est signée avec Sigstore et a une attestation de provenance de build, faites toutes
+  deux par le workflow de release une fois la release approuvée. Voir [Signature de l'image Docker](#docker-image-signature).
+
+### Signature de l'image Docker {#docker-image-signature}
+
+Depuis OIBus 4.0.0, le workflow de release signe l'image multi-architecture qu'il publie sur `ghcr.io/optimistiksas/oibus`
+avec [Sigstore](https://www.sigstore.dev/), sans clé : le certificat de signature, de courte durée, nomme le workflow qui
+a signé et le tag de release à partir duquel il s'est exécuté, et la signature est enregistrée dans le journal de
+transparence public Rekor. La signature couvre l'index de l'image, qui liste l'image de chaque plateforme ainsi que la
+provenance et le SBOM qui leur sont attachés. Vérifiez l'image d'une version avec
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 ou ultérieur :
+
+```bash
+cosign verify ghcr.io/optimistiksas/oibus:v4.0.0 \
+  --certificate-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v4.0.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+La commande affiche l'empreinte de l'image signée : déployez cette empreinte plutôt que le tag, qu'une publication
+ultérieure peut déplacer (`latest` et `beta` changent à chaque release).
+
+L'image a aussi une [attestation de provenance de build](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), comme les archives de la release, qui enregistre le
+commit et l'exécution du workflow qui l'a construite. Vérifiez-la avec la CLI GitHub :
+
+```bash
+gh attestation verify oci://ghcr.io/optimistiksas/oibus:v4.0.0 \
+  --repo OptimistikSAS/OIBus \
+  --cert-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v4.0.0
+```
+
+Pour accepter n'importe quelle release, par exemple dans la politique d'un registre ou d'un cluster, comparez plutôt
+l'identité avec `--certificate-identity-regexp` (cosign) ou `--cert-identity-regex` (CLI GitHub) :
+
+```text
+^https://github\.com/OptimistikSAS/OIBus/\.github/workflows/docker\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$
+```
+
+Cette expression exclut les pré-versions (`v4.1.0-beta-1`), qui ne sont pas destinées à la production. Gardez-la ancrée
+sur `@refs/tags/` : une exécution du workflow depuis une branche ou une pull request obtient son propre certificat, qui
+ne doit pas être accepté. Dans Kubernetes, un contrôleur d'admission qui vérifie les signatures Sigstore, comme le
+policy-controller de Sigstore ou Kyverno, peut refuser un pod dont l'image ne correspond pas à cette identité : vérifiez
+que sa version prend en charge les bundles Sigstore que cosign 3 attache à l'image.
+
+Les images 3.9 sont signées à partir d'OIBus 3.9.10, par le workflow `build.yml` : utilisez
+`https://github.com/OptimistikSAS/OIBus/.github/workflows/build.yml@refs/tags/v3.9.10` comme identité. Elles n'ont pas
+d'attestation de provenance de build.
 
 ## Signaler une vulnérabilité {#reporting-a-vulnerability}
 

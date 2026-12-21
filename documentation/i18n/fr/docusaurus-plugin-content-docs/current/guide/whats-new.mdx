@@ -227,6 +227,9 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   OIAnalytics vérifie l'attestation de provenance de build de l'archive de la release et envoie son empreinte SHA-256,
   et OIBus n'installe l'archive que si son empreinte correspond, reçue d'OIAnalytics sur un hôte `https://` dont il
   valide le certificat.
+- L'image Docker est [**signée**](./advanced/oibus-security.md#docker-image-signature) avec Sigstore par le workflow de
+  release et a une attestation de provenance de build : vérifiez-la avec `cosign verify` ou `gh attestation verify`
+  avant de la déployer.
 - Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :
   un utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
   Docker. Sous Linux et Windows, une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée
