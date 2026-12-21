@@ -225,6 +225,20 @@ describe('SandboxService', () => {
       assert.strictEqual(result2.output, 'second');
     });
 
+    it('should keep a limited number of transpiled transformers', async () => {
+      const { tsCache } = sandboxService as unknown as { tsCache: { set: (key: string, value: string) => void; map: Map<string, string> } };
+      for (let i = 0; i < 100; i++) {
+        tsCache.set(`code ${i}`, 'transpiled');
+      }
+      const customCode = `export default function transform(content: string): unknown { return { data: content }; }`;
+      const transformer = { language: 'typescript', customCode, timeout: 5000 } as CustomTransformer;
+      await sandboxService.execute('content', defaultSource, 'f.txt', transformer, {}, logger);
+
+      assert.strictEqual(tsCache.map.size, 100);
+      assert.ok(tsCache.map.has(customCode));
+      assert.ok(!tsCache.map.has('code 0'));
+    });
+
     it('should successfully require and use Luxon', async () => {
       const transformer = {
         language: 'javascript',
@@ -295,6 +309,127 @@ describe('SandboxService', () => {
           String((c.arguments[0] as Record<string, unknown>).msg).includes('Sandbox Execution Metrics')
       );
       assert.ok(hasMetricsLog, 'Expected a trace log with "Sandbox Execution Metrics"');
+    });
+  });
+
+  describe('Logs of the transformers', () => {
+    const PREFIX = 'CUSTOM TRANSFORMER: ';
+
+    const run = (body: string, timeout = 5000) =>
+      sandboxService.execute(
+        '',
+        { source: 'test' },
+        'log.txt',
+        { language: 'javascript', customCode: `function transform() { ${body}; return { data: 'ok' }; }`, timeout } as CustomTransformer,
+        {},
+        logger
+      );
+    const logsOf = (level: 'debug' | 'info' | 'warn') =>
+      logger[level].mock.calls
+        .map(call => call.arguments[0])
+        .filter((message): message is string => typeof message === 'string' && message.startsWith(PREFIX))
+        .map(message => message.slice(PREFIX.length));
+
+    it('should log several arguments of any type', async () => {
+      await run(`
+        console.log('a', 1, true, null, undefined, { b: 1 }, [1, [2, 3]], 10n);
+        console.log();
+        console.log(new Error('failure'), Symbol('s'), Object.create(null));
+        console.log({ toString() { throw new Error('no text'); } }, 'after');
+        console.log(new Proxy({}, { get() { throw new Error('no property'); } }), 'after');
+      `);
+      assert.deepStrictEqual(logsOf('debug'), [
+        'a 1 true   [object Object] 1,2,3 10',
+        '',
+        'Error: failure Symbol(s) [object Object]',
+        '[object Object] after',
+        '[object] after'
+      ]);
+    });
+
+    it('should not block OIBus beyond the timeout of the transformer', async () => {
+      let lastTick = performance.now();
+      let longestBlock = 0;
+      const timer = setInterval(() => {
+        const now = performance.now();
+        longestBlock = Math.max(longestBlock, now - lastTick);
+        lastTick = now;
+      }, 10);
+      try {
+        // An array whose text has a billion items, which would take minutes to build
+        await assert.rejects(
+          run(`let items = ['x']; for (let i = 0; i < 30; i++) { items = [items, items]; } while (true) { console.log(items); }`, 300),
+          /TIMEOUT_ERROR|MEMORY_LIMIT_EXCEEDED/
+        );
+      } finally {
+        clearInterval(timer);
+      }
+      assert.ok(longestBlock < 2000, `The main thread was blocked for ${longestBlock} ms`);
+    });
+
+    it('should truncate the long messages and ignore the logs above the limit of a run', async () => {
+      await run(`
+        console.info('x'.repeat(50000), 'end');
+        console.info('y'.repeat(10000));
+        for (let i = 0; i < 5000; i++) { console.info(i); }
+      `);
+      const logs = logsOf('info');
+      assert.strictEqual(logs[0], 'x'.repeat(10_000) + '... (truncated)');
+      assert.strictEqual(logs[1], 'y'.repeat(10_000));
+      assert.strictEqual(logs.length, 1_000);
+      assert.deepStrictEqual(logsOf('warn'), ['Too many logs, the next ones of this run are ignored']);
+
+      // The limit is the one of a run
+      await run(`console.info('next run')`);
+      assert.strictEqual(logsOf('info').at(-1), 'next run');
+    });
+
+    it('should keep the limits when the transformer replaces the built-in functions', async () => {
+      await run(`
+        const long = 'x'.repeat(50000);
+        String.prototype.slice = () => long;
+        Reflect.apply = () => long;
+        Function.prototype.call = Function.prototype.apply = () => long;
+        Array.prototype[Symbol.iterator] = function* () { yield long; };
+        Object.prototype.toString = () => long;
+        globalThis.String = () => long;
+        console.info('text', {});
+      `);
+      const logs = logsOf('info');
+      assert.strictEqual(logs.length, 1);
+      assert.strictEqual(logs[0], 'text ' + 'x'.repeat(9_995) + '... (truncated)');
+    });
+
+    it('should not give the transformer access to the functions of OIBus', async () => {
+      const result = await sandboxService.execute(
+        '',
+        { source: 'test' },
+        'log.txt',
+        {
+          language: 'javascript',
+          customCode: `
+            function transform() {
+              const found = Object.getOwnPropertyNames(globalThis).filter(name => /^(_(trace|debug|log|info|warn|error)|\\$\\d|send)$/.test(name));
+              // The functions calling this one, as given by the stack trace
+              Error.prepareStackTrace = (_error, callSites) => callSites;
+              let callers;
+              console.log({ toString() { callers = new Error().stack.map(site => site.getFunction()); return ''; } });
+              const reachable = callers.filter(caller => typeof caller === 'function').map(caller => caller.name);
+              let args;
+              try { args = String(console.log.arguments); } catch (e) { args = e.name; }
+              return { data: { found, reachable, args } };
+            }
+          `,
+          timeout: 5000
+        } as CustomTransformer,
+        {},
+        logger
+      );
+      const { found, reachable, args } = JSON.parse(result.output as string);
+      assert.deepStrictEqual(found, []);
+      // Neither the console functions nor "send" are given
+      assert.ok(!reachable.some((name: string) => ['send', 'format', 'createLog'].includes(name)), reachable.join());
+      assert.strictEqual(args, 'TypeError');
     });
   });
 
@@ -598,7 +733,7 @@ describe('SandboxService - failing heap stats', () => {
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       ExternalCopy: function () {},
       // eslint-disable-next-line @typescript-eslint/no-empty-function
-      Reference: function () {}
+      Callback: function () {}
     }
   };
 
@@ -678,7 +813,7 @@ describe('SandboxService - failing createContext', () => {
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       ExternalCopy: function () {},
       // eslint-disable-next-line @typescript-eslint/no-empty-function
-      Reference: function () {}
+      Callback: function () {}
     }
   };
 
