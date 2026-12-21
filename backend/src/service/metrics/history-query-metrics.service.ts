@@ -4,6 +4,7 @@ import type { OIBusRecord } from '../../../shared/model/common/content.model';
 import type { CacheMetadata, HistoryQueryItemStatus, HistoryQueryMetrics } from '../../../shared/model/domain/engine.model';
 
 import type HistoryQuery from '../../engine/history-query';
+import type { CacheQueueState } from '../../model/cache.service.model';
 import type { CacheSize } from '../../model/engine.model';
 import type { HistoryQueryPeriodCounters } from '../../model/metrics-history.model';
 import type { Instant } from '../../model/types';
@@ -317,7 +318,7 @@ export default class HistoryQueryMetricsService {
   }
 
   /** The number of contents waiting in the north cache to be sent, and the creation time of the oldest one */
-  getNorthCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+  getNorthCacheQueue(): CacheQueueState {
     return this.historyQuery.getNorthCacheQueue();
   }
 

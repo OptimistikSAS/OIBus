@@ -48,6 +48,9 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - 历史项可以在没有新数据的时间区间上推进其跟踪的时刻（**空区间策略**）。
 - 数据库类 South 连接器通过连接池**并行**执行查询。
 - North 连接器的缓存、错误和归档文件夹各自拥有最大容量，缓存的数据会保留其来源数据源。
+- 当 North 连接器的[队列](./north-connectors/common-settings.md#content-waiting-to-be-cached)已满时，新到达的内容会按原样写入其缓存，
+  而不是被丢弃，并在队列清空后按顺序转换；OIBus 停止时，队列中等待的内容也会写入磁盘，并在下次启动时转换。监控图表会显示等待转换的内容。
+- 转换失败的输入会保留在 North 连接器的错误文件夹中，而不是丢失：从缓存浏览器将其移回缓存后，会使用当前的转换器重新转换。
 
 ## 无需 OIBus Agent 的 Windows 驱动 {#windows-drivers-without-the-oibus-agent}
 

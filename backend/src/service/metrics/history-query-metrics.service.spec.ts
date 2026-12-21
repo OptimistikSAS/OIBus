@@ -307,9 +307,10 @@ describe('HistoryMetricsService', () => {
   });
 
   it('should give the north cache queue and sizes', () => {
-    historyQueryMock.getNorthCacheQueue.mock.mockImplementation(() => ({ contents: 3, oldestCreatedAt: testData.constants.dates.DATE_1 }));
+    const state = { contents: 3, oldestCreatedAt: testData.constants.dates.DATE_1, contentsToTransform: 0 };
+    historyQueryMock.getNorthCacheQueue.mock.mockImplementation(() => state);
 
-    assert.deepStrictEqual(service.getNorthCacheQueue(), { contents: 3, oldestCreatedAt: testData.constants.dates.DATE_1 });
+    assert.deepStrictEqual(service.getNorthCacheQueue(), state);
     assert.deepStrictEqual(service.getNorthCacheSizes(), { cache: 10, error: 20, archive: 30 });
   });
 });

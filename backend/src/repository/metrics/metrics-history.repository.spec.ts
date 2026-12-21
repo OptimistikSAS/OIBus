@@ -92,6 +92,7 @@ const northMetrics: NorthMetricsPeriod = {
   connectedDuration: 60_000,
   contentsWaiting: 3,
   oldestContentAge: 5000,
+  contentsToTransform: 4,
   cacheSize: 10,
   errorSize: 20,
   archiveSize: 30
@@ -277,6 +278,7 @@ describe('MetricsHistoryRepository', () => {
         deliveryDelayMax: 400,
         contentsWaiting: 0,
         oldestContentAge: null,
+        contentsToTransform: 1,
         cacheSize: 1,
         errorSize: 2,
         archiveSize: 3
@@ -302,6 +304,7 @@ describe('MetricsHistoryRepository', () => {
         connected_duration: 120_000,
         contents_waiting: 0,
         oldest_content_age: null,
+        contents_to_transform: 1,
         cache_size: 1,
         error_size: 2,
         archive_size: 3

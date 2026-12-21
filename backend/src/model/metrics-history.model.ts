@@ -116,6 +116,8 @@ export interface NorthMetricsPeriod {
   /** Contents waiting in the cache to be sent, and age (in ms) of the oldest one, null when none waits */
   contentsWaiting: number;
   oldestContentAge: number | null;
+  /** Contents written to disk waiting for their transformation, when the queue of the North was full or OIBus stopped */
+  contentsToTransform: number;
   cacheSize: number;
   errorSize: number;
   archiveSize: number;
@@ -174,7 +176,7 @@ export interface MetricsHistorySearchParam {
 export type SouthPeriodCounters = Omit<SouthMetricsPeriod, 'southId' | 'periodStart'>;
 export type NorthPeriodCounters = Omit<
   NorthMetricsPeriod,
-  'northId' | 'periodStart' | 'contentsWaiting' | 'oldestContentAge' | 'cacheSize' | 'errorSize' | 'archiveSize'
+  'northId' | 'periodStart' | 'contentsWaiting' | 'oldestContentAge' | 'contentsToTransform' | 'cacheSize' | 'errorSize' | 'archiveSize'
 >;
 export type HistoryQueryPeriodCounters = Omit<
   HistoryQueryMetricsPeriod,

@@ -321,6 +321,14 @@ export class MonitoringComponent {
             period => period.contentsWaiting
           ),
           entityChart(
+            'backlog-to-transform',
+            'count',
+            data.north,
+            norths,
+            period => period.northId,
+            period => period.contentsToTransform
+          ),
+          entityChart(
             'delivery-delay',
             'duration',
             data.north,

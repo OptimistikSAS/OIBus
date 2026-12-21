@@ -65,6 +65,13 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
 - Les connecteurs South de bases de données exécutent leurs requêtes **en parallèle** sur un pool de connexions.
 - Les dossiers de cache, d'erreurs et d'archive d'un connecteur North ont chacun leur propre taille maximale, et les
   données en cache conservent la source de données dont elles proviennent.
+- Quand la [file](./north-connectors/common-settings.md#content-waiting-to-be-cached) d'un connecteur North est pleine,
+  le contenu qui arrive est écrit tel quel dans son cache au lieu d'être abandonné, et transformé dans l'ordre une fois
+  la file vide ; quand OIBus s'arrête, le contenu en attente dans la file est aussi écrit sur disque, et transformé au
+  démarrage suivant. Les graphiques de la page Supervision montrent les contenus en attente de leur transformation.
+- L'entrée d'une transformation en échec est conservée dans le dossier d'erreurs du connecteur North au lieu d'être
+  perdue : remise dans le cache depuis l'explorateur de cache, elle est de nouveau transformée avec les transformateurs
+  actuels.
 
 ## Pilotes Windows sans l'agent OIBus {#windows-drivers-without-the-oibus-agent}
 

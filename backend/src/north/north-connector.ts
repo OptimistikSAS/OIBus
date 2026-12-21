@@ -24,7 +24,7 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import type { PresentedServerIdentity, ServerIdentity, ServerIdentityTrustStatus } from '../../shared/model/domain/server-identity.model';
 
-import type { CacheContentToSend } from '../model/cache.service.model';
+import type { CacheContentToSend, CacheQueueState } from '../model/cache.service.model';
 import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
 import { OIBusError } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
@@ -222,7 +222,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   /** The number of contents waiting in the cache to be sent, and the creation time of the oldest one */
-  getCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+  getCacheQueue(): CacheQueueState {
     return this.cacheService.getQueueState();
   }
 

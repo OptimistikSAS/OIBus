@@ -4454,6 +4454,7 @@
       "contents-sent": "发送的内容（每分钟）",
       "cache": "缓存大小",
       "backlog": "等待发送的内容",
+      "backlog-to-transform": "等待转换的内容",
       "delivery-delay": "发送延迟",
       "progress": "进度"
     },

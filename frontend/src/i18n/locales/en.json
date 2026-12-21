@@ -190,6 +190,7 @@
       "contents-sent": "Contents sent (per minute)",
       "cache": "Cache size",
       "backlog": "Contents waiting to be sent",
+      "backlog-to-transform": "Contents waiting for their transformation",
       "delivery-delay": "Delivery delay",
       "progress": "Progress"
     },

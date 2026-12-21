@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/model/domain/engine.model';
 
 import HistoryQuery from '../../engine/history-query';
+import type { CacheQueueState } from '../../model/cache.service.model';
 import type { CacheSize } from '../../model/engine.model';
 import type { HistoryQueryEntity } from '../../model/histor-query.model';
 import type NorthConnector from '../../north/north-connector';
@@ -46,9 +47,10 @@ export default class HistoryQueryMock extends HistoryQuery {
   override finish = mock.fn(async (): Promise<void> => undefined);
   override refreshLogger = mock.fn((): void => undefined);
   override getNorthCacheSizes = mock.fn((): CacheSize => ({ cache: 10, error: 20, archive: 30 }));
-  override getNorthCacheQueue = mock.fn((): { contents: number; oldestCreatedAt: string | null } => ({
+  override getNorthCacheQueue = mock.fn((): CacheQueueState => ({
     contents: 0,
-    oldestCreatedAt: null
+    oldestCreatedAt: null,
+    contentsToTransform: 0
   }));
   override triggerNorth = mock.fn((): void => undefined);
   override metricsEvent = new EventEmitter();

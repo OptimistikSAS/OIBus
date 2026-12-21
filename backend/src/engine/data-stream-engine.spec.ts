@@ -1150,7 +1150,7 @@ describe('DataStreamEngine', () => {
         takePeriodCounters: () => northCounters,
         getCacheSizes: () => ({ cache: 1, error: 2, archive: 3 }),
         // cached one minute before now
-        getCacheQueue: () => ({ contents: 4, oldestCreatedAt: '2021-01-01T23:59:00.000Z' })
+        getCacheQueue: () => ({ contents: 4, oldestCreatedAt: '2021-01-01T23:59:00.000Z', contentsToTransform: 5 })
       });
       const idleDisabledNorth = createMock<NorthConnectorMetricsService>({ takePeriodCounters: () => idleNorthCounters });
       const idleDisabledSouth = createMock<SouthConnectorMetricsService>({ takePeriodCounters: () => idleSouthCounters });
@@ -1213,6 +1213,7 @@ describe('DataStreamEngine', () => {
             ...northCounters,
             contentsWaiting: 4,
             oldestContentAge: 60_000,
+            contentsToTransform: 5,
             cacheSize: 1,
             errorSize: 2,
             archiveSize: 3
@@ -1272,6 +1273,7 @@ describe('DataStreamEngine', () => {
             ...northCounters,
             contentsWaiting: 0,
             oldestContentAge: null,
+            contentsToTransform: 0,
             cacheSize: 0,
             errorSize: 0,
             archiveSize: 0
