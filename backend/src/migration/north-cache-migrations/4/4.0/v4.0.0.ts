@@ -26,7 +26,6 @@ export async function createCacheEntriesTable(knex: Knex): Promise<void> {
       state TEXT NOT NULL,
       content_file TEXT NOT NULL,
       content_size INTEGER NOT NULL,
-      content_hash TEXT,
       content_type TEXT NOT NULL,
       number_of_element INTEGER NOT NULL,
       created_at INTEGER NOT NULL,
