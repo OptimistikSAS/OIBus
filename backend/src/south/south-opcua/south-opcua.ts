@@ -797,16 +797,25 @@ export default class SouthOPCUA
     // One request per item, so that the failure of an item has no effect on the others, but several requests at a time: with
     // thousands of items, waiting for each answer before sending the next request takes a long time on a slow network.
     const subscription = this.subscription;
-    for (let i = 0; i < items.length; i += MAX_CONCURRENT_MONITORED_ITEM_REQUESTS) {
+    let concurrency = MAX_CONCURRENT_MONITORED_ITEM_REQUESTS;
+    let i = 0;
+    while (i < items.length) {
       // The caller must know that these items are not subscribed, to subscribe to them again at the next connection
       if (this.disconnecting || this.subscription !== subscription) {
         throw new Error('OPC-UA subscription closed while creating the monitored items');
       }
-      const results = await Promise.allSettled(
-        items.slice(i, i + MAX_CONCURRENT_MONITORED_ITEM_REQUESTS).map(item => this.monitorItem(subscription, item))
-      );
+      const results = await Promise.allSettled(items.slice(i, i + concurrency).map(item => this.monitorItem(subscription, item)));
       const failure = results.find(result => result.status === 'rejected');
-      if (failure) {
+      if (!failure) {
+        i += concurrency;
+      } else if (concurrency > 1) {
+        // Some servers do not accept that many requests at a time: go on from the same items, those already created being
+        // skipped, with one request at a time. An item which still fails is then a real failure.
+        this.logger.debug(
+          `Could not create several monitored items at a time, creating them one by one: ${getErrorMessage(failure.reason)}`
+        );
+        concurrency = 1;
+      } else {
         throw failure.reason;
       }
     }

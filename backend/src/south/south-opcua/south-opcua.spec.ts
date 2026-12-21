@@ -1933,11 +1933,39 @@ describe('SouthOPCUA', () => {
       await subscribing;
     });
 
-    it('should keep the items created at the same time as a failing one', async () => {
+    it('should create the items one by one when the server refuses several requests at a time', async () => {
+      const subscribing = south.subscribe(items);
+      // The server only accepts 5 requests at a time
+      for (const request of requests.splice(5)) request.reject(new Error('BadTooManyOperations'));
+      await answer();
+
+      const nodeIds: Array<string> = [];
+      while (requests.length > 0) {
+        assert.strictEqual(requests.length, 1);
+        nodeIds.push(requests[0].nodeId);
+        await answer();
+      }
+      await subscribing;
+
+      // The items already created are not requested again
+      assert.deepStrictEqual(
+        nodeIds,
+        items.slice(5).map(item => item.settings.nodeId)
+      );
+      assert.strictEqual(south['monitoredItems'].size, 45);
+    });
+
+    it('should keep the items created before a failing one', async () => {
       const subscribing = south.subscribe(items);
       const rejection = assert.rejects(subscribing, /BadTimeout/);
       requests.splice(3, 1)[0].reject(new Error('BadTimeout'));
       await answer();
+      // Requested again alone, then given up
+      assert.deepStrictEqual(
+        requests.map(request => request.nodeId),
+        ['node-3']
+      );
+      requests.splice(0)[0].reject(new Error('BadTimeout'));
       await rejection;
 
       assert.strictEqual(south['monitoredItems'].size, 19);
