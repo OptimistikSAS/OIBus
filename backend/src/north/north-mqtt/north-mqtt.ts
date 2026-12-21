@@ -15,6 +15,8 @@ import { streamToString } from '../../service/utils';
 const MQTT_MAX_TOPIC_BYTES = 65_535;
 // The wildcards are reserved to the subscriptions, and a null character is not allowed in any MQTT string
 const INVALID_PUBLISH_TOPIC_CHARACTERS = ['#', '+', '\0'];
+// Values published without waiting for the acknowledgement of the previous ones. Brokers may limit it for each client
+const MAX_PUBLISH_IN_FLIGHT = 20;
 
 /**
  * Class NorthOPCUA - Write values in a MQTT broker
@@ -23,6 +25,8 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
   private client: mqtt.MqttClient | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // Fails the publication in progress, if any
+  private abortPublish: ((error: Error) => void) | null = null;
 
   constructor(configuration: NorthConnectorEntity<NorthMQTTSettings>, cacheService: ICacheService) {
     super(configuration, cacheService);
@@ -106,6 +110,8 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
       this.client.end(true);
       this.logger.info(`Disconnected from ${this.connector.settings.url}`);
       this.client = null;
+      // With a persistent session, the MQTT client never settles the publications that were waiting for an acknowledgement
+      this.abortPublish?.(new Error('Connection closed'));
     }
     await super.disconnect();
     this.disconnecting = false;
@@ -137,18 +143,50 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
         false
       );
     }
-    for (const value of values) {
-      try {
-        if (!this.client) {
-          throw new OIBusError('MQTT client not set. The connector cannot write values', true);
-        }
-        await this.client.publishAsync(value.topic, value.payload, { qos: parseInt(this.connector.settings.qos) as QoS });
-      } catch (error: unknown) {
-        const oibusError = new OIBusError((error as Error).message, true);
-        this.logger.error(`MQTT Publish error: ${oibusError.message}`);
-        await this.triggerReconnect();
-        throw oibusError;
+    const client = this.client;
+    try {
+      if (!client) {
+        throw new OIBusError('MQTT client not set. The connector cannot write values', true);
       }
+      await this.publishValues(client, values);
+    } catch (error: unknown) {
+      const oibusError = new OIBusError((error as Error).message, true);
+      this.logger.error(`MQTT Publish error: ${oibusError.message}`);
+      // When the connection is lost, its 'close' event has already scheduled the reconnection
+      if (this.client === client) {
+        await this.triggerReconnect();
+      }
+      throw oibusError;
+    }
+  }
+
+  /**
+   * Publish the values with at most MAX_PUBLISH_IN_FLIGHT of them waiting for their acknowledgement. They are all written
+   * on the same connection in the order of the content, so the broker receives the values of a topic in order. Nothing
+   * more is published once a value fails: the whole content is sent again.
+   */
+  private async publishValues(client: mqtt.MqttClient, values: Array<OIBusMQTTValue>): Promise<void> {
+    const qos = parseInt(this.connector.settings.qos) as QoS;
+    let next = 0;
+    let ended = false;
+    const publishNextValues = async () => {
+      while (!ended && next < values.length) {
+        const { topic, payload } = values[next++];
+        await client.publishAsync(topic, payload, { qos });
+      }
+    };
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        this.abortPublish = reject;
+        Promise.all(Array.from({ length: Math.min(MAX_PUBLISH_IN_FLIGHT, values.length) }, publishNextValues)).then(
+          () => resolve(),
+          reject
+        );
+      });
+    } finally {
+      ended = true;
+      this.abortPublish = null;
     }
   }
 
