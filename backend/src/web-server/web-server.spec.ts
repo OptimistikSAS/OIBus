@@ -152,15 +152,24 @@ describe('WebServer', () => {
 
   it('should return 401 for unauthenticated API calls', async () => {
     await webServer.init();
-    const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`);
+    const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`, { headers: { connection: 'close' } });
     assert.equal(res.status, 401);
   });
 
   it('should return 401 for unauthenticated API calls whatever the case of the path', async () => {
     await webServer.init();
     for (const path of ['/API/engine', '/Api/engine', '/api/ENGINE', '/API/content/file', '/API/users/authentication']) {
-      const res = await fetch(`http://localhost:${TEST_PORT}${path}`);
+      const res = await fetch(`http://localhost:${TEST_PORT}${path}`, { headers: { connection: 'close' } });
       assert.equal(res.status, 401, path);
+    }
+  });
+
+  it('should not require authentication for the status paths, whatever their case', async () => {
+    await webServer.init();
+    for (const path of ['/api/status', '/API/status', '/API/Engine/Status']) {
+      const res = await fetch(`http://localhost:${TEST_PORT}${path}`, { headers: { connection: 'close' } });
+      // Their controllers are not registered in this test
+      assert.equal(res.status, 404, path);
     }
   });
 
@@ -256,6 +265,16 @@ describe('WebServer', () => {
       const corruptGzip = await post('/api/test-body', 'not gzip', { authorization, 'content-encoding': 'gzip' });
       assert.equal(corruptGzip.status, 400);
       assert.deepEqual(await corruptGzip.json(), { error: 'Bad Request', message: 'Invalid request body' });
+    });
+
+    it('should not log the content of a body which cannot be read', async () => {
+      loggerMock.warn.mock.resetCalls();
+      const res = await post('/api/test-body', '{"newPassword":S3cretPwd!}', { authorization });
+      assert.equal(res.status, 422);
+      assert.deepEqual(
+        loggerMock.warn.mock.calls.map(call => call.arguments[0]),
+        ['Request body of POST /api/test-body rejected with status 422: Invalid JSON payload']
+      );
     });
 
     it('should not parse the body sent to a route without authentication', async () => {

@@ -38,7 +38,7 @@ const PUBLIC_PATHS = ['/api/engine/status', '/api/status'];
 // Express matches the routes regardless of the case of the path: the middlewares must recognize an API path the same way
 const isApiRoute = (path: string): boolean => path.toLowerCase().startsWith('/api/');
 
-const requiresAuthentication = (path: string): boolean => isApiRoute(path) && !PUBLIC_PATHS.includes(path);
+const requiresAuthentication = (path: string): boolean => isApiRoute(path) && !PUBLIC_PATHS.includes(path.toLowerCase());
 
 // The HTTP status carried by the errors of Express and its middlewares
 const statusOf = (err: unknown): number | undefined =>
@@ -306,14 +306,16 @@ export default class WebServer {
   /**
    * Answers the errors of the body parsers, which tell with a 4xx status that the request is at fault
    */
-  private handleBodyParserErrors(err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction): void {
+  private handleBodyParserErrors(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): void {
     const status = err instanceof SyntaxError && 'body' in err ? 422 : statusOf(err);
     if (status === undefined || status < 400 || status >= 500) {
       next(err);
       return;
     }
-    this.logger.warn(`Request body rejected: ${(err as Error).message}`);
-    res.status(status).json(BODY_ERRORS[status] ?? BODY_ERRORS[400]);
+    const response = BODY_ERRORS[status] ?? BODY_ERRORS[400];
+    // The message of the error is not logged: the one of a JSON error quotes the body, which can contain secrets
+    this.logger.warn(`Request body of ${req.method} ${req.path} rejected with status ${status}: ${response.message}`);
+    res.status(status).json(response);
   }
 
   private setupErrorHandling(): express.ErrorRequestHandler {
