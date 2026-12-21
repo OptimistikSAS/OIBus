@@ -586,6 +586,20 @@ describe('SouthFTP', () => {
       assert.strictEqual(mockFtpClient.close.mock.calls.length, 0);
     });
 
+    it('should write a file in the temp folder whatever the name the server gives', async () => {
+      const item = configuration.items[0];
+
+      for (const name of ['../../outside.csv', '..\\..\\outside.csv', '..']) {
+        mockFtpClient.downloadTo.mock.resetCalls();
+        await south.getFile(createMockFileInfo(name, new Date(DateTime.now().minus({ minutes: 2 }).toMillis())), item, []);
+
+        const localFile = mockFtpClient.downloadTo.mock.calls[0].arguments[0];
+        assert.strictEqual(path.dirname(localFile), path.resolve('cacheFolder', 'tmp'));
+        assert.ok(!path.basename(localFile).includes('\\'));
+        assert.strictEqual(mockFtpClient.downloadTo.mock.calls[0].arguments[1], `input/${name}`);
+      }
+    });
+
     it('should get file with compression', async () => {
       const fileInfo = createMockFileInfo('test.csv', new Date(DateTime.now().minus({ minutes: 2 }).toMillis()));
 

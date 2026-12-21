@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
 
 import SouthConnector from '../south-connector';
 import { checkAge, compress, getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import { resolveLocalFile } from '../../service/utils-local-file';
 
 import { encryptionService } from '../../service/encryption.service';
 import { SouthDirectQuery } from '../south-interface';
@@ -310,8 +310,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     const client = this.client;
 
     const fileToRetrieve = `${item.settings.remoteFolder}/${file.name}`;
-    const safeFilename = file.name.split(path.sep).join('_');
-    const resultingFile = path.resolve(this.tmpFolder, safeFilename);
+    const resultingFile = resolveLocalFile(this.tmpFolder, file.name);
 
     const startRequest = DateTime.now();
     await client.downloadTo(resultingFile, fileToRetrieve);
@@ -338,7 +337,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     if (this.connector.settings.compression) {
       try {
         // Compress and send the compressed file
-        const gzipPath = path.resolve(this.tmpFolder, `${safeFilename}.gz`);
+        const gzipPath = `${resultingFile}.gz`;
         await compress(resultingFile, gzipPath);
         await this.addContent({ type: 'any', filePath: gzipPath }, startRequest.toUTC().toISO(), [item]);
         try {
