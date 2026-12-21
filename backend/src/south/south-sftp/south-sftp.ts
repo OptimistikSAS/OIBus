@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import SouthConnector from '../south-connector';
 import { checkAge, compress, getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import { resolveLocalFile } from '../../service/utils-local-file';
+import { endSftpClient, SftpTimeoutError, withSftpTimeout } from '../../service/utils-sftp-timeout';
 
 import { SouthDirectQuery } from '../south-interface';
 import { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/south-settings.model';
@@ -56,7 +57,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
         close: () => this.handleUnexpectedDisconnect('SFTP client closed unexpectedly')
       });
       const connectStart = DateTime.now().toMillis();
-      await client.connect(connectionOptions);
+      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
       const connectDuration = DateTime.now().toMillis() - connectStart;
       this.client = client;
       this.logger.info(`Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectDuration} ms`);
@@ -92,6 +93,25 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     });
   }
 
+  /**
+   * Wait for an operation of the client, for a bounded time. When the server stops answering, the persistent connection is
+   * closed and a reconnection is scheduled. This is awaited by the caller, unlike in handleUnexpectedDisconnect(), so that a
+   * connector being stopped does not reconnect once its last task has ended.
+   */
+  private async waitFor<T>(client: sftpClient, description: string, operation: Promise<T>, getProgress?: () => number): Promise<T> {
+    try {
+      return await withSftpTimeout(client, description, operation, getProgress);
+    } catch (error: unknown) {
+      if (error instanceof SftpTimeoutError && client === this.client) {
+        await this.disconnect();
+        if (this.connector.enabled && !this.reconnectTimeout) {
+          this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
+        }
+      }
+      throw error;
+    }
+  }
+
   async disconnect(): Promise<void> {
     this.disconnecting = true;
     if (this.reconnectTimeout) {
@@ -103,7 +123,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       // a disconnect message to the server and waits for the socket to close), so it's worth timing.
       const disconnectStart = DateTime.now().toMillis();
       try {
-        await this.client.end();
+        await endSftpClient(this.client);
         this.logger.info(
           `Disconnected from SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${DateTime.now().toMillis() - disconnectStart} ms`
         );
@@ -127,7 +147,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await client.connect(connectionOptions);
+      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${DateTime.now().toMillis() - connectStart} ms`
       );
@@ -135,7 +155,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       throw new Error(`Access error on "${this.connector.settings.host}:${this.connector.settings.port}": ${getErrorMessage(error)}`);
     } finally {
       try {
-        await client.end();
+        await endSftpClient(client);
       } catch (error: unknown) {
         this.logger.error(`Error while closing SFTP test connection: ${getErrorMessage(error)}`);
       }
@@ -158,7 +178,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await client.connect(connectionOptions);
+      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
       const connectionDuration = DateTime.now().toMillis() - connectStart;
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectionDuration} ms`
@@ -180,7 +200,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       };
     } finally {
       try {
-        await client.end();
+        await endSftpClient(client);
       } catch (error: unknown) {
         this.logger.error(`Error while closing SFTP test connection: ${getErrorMessage(error)}`);
       }
@@ -198,7 +218,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     relativePrefix = ''
   ): Promise<Array<FileInfo>> {
     const files: Array<FileInfo> = [];
-    const fileList = await client.list(dirPath);
+    const fileList = await this.waitFor(client, `listing of "${dirPath}"`, client.list(dirPath));
 
     for (const fileInfo of fileList) {
       const entryRelative = relativePrefix ? `${relativePrefix}/${fileInfo.name}` : fileInfo.name;
@@ -311,7 +331,11 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     if (item.settings.recursive) {
       return await this.listFilesRecursively(client, item.settings.remoteFolder, item, filesPreserved);
     }
-    return await client.list(item.settings.remoteFolder, fileInfo => this.checkCondition(item, fileInfo, filesPreserved));
+    return await this.waitFor(
+      client,
+      `listing of "${item.settings.remoteFolder}"`,
+      client.list(item.settings.remoteFolder, fileInfo => this.checkCondition(item, fileInfo, filesPreserved))
+    );
   }
 
   /**
@@ -332,13 +356,19 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     const fileToRetrieve = `${item.settings.remoteFolder}/${file.name}`;
     const resultingFile = resolveLocalFile(this.tmpFolder, file.name);
     const startRequest = DateTime.now();
-    await client.fastGet(fileToRetrieve, resultingFile);
+    let downloadedBytes = 0;
+    await this.waitFor(
+      client,
+      `download of "${fileToRetrieve}"`,
+      client.fastGet(fileToRetrieve, resultingFile, { step: totalTransferred => (downloadedBytes = totalTransferred) }),
+      () => downloadedBytes
+    );
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
     this.logger.debug(logCtx, `File "${fileToRetrieve}" downloaded in ${requestDuration} ms`);
 
     if (!item.settings.preserveFiles) {
       try {
-        await client.delete(fileToRetrieve);
+        await this.waitFor(client, `removal of "${fileToRetrieve}"`, client.delete(fileToRetrieve));
       } catch (error: unknown) {
         this.logger.error(logCtx, `Error while removing "${fileToRetrieve}": ${getErrorMessage(error)}`);
       }

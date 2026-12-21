@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import NorthConnector from '../north-connector';
 import { encryptionService } from '../../service/encryption.service';
+import { endSftpClient, SftpTimeoutError, withSftpTimeout } from '../../service/utils-sftp-timeout';
 import { DateTime } from 'luxon';
 import { NorthSFTPSettings } from '../../../shared/model/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/engine.model';
@@ -29,9 +30,9 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     const connectionOptions = await this.createConnectionOptions();
     try {
       const client = new sftpClient();
-      await client.connect(connectionOptions);
-      folderExists = await client.exists(this.connector.settings.remoteFolder);
-      await client.end();
+      await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
+      folderExists = await withSftpTimeout(client, 'check of the remote folder', client.exists(this.connector.settings.remoteFolder));
+      await endSftpClient(client);
     } catch (error: unknown) {
       throw new Error(
         `Access error on "${this.connector.settings.remoteFolder}" on "${this.connector.settings.host}:${this.connector.settings.port}": ${(error as Error).message}`
@@ -70,9 +71,17 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     const connectionOptions = await this.createConnectionOptions();
 
     const client = new sftpClient();
-    await client.connect(connectionOptions);
-    await client.put(fileStream, target);
-    await client.end();
+    await withSftpTimeout(client, 'connection', client.connect(connectionOptions));
+    await withSftpTimeout(client, `upload of "${target}"`, client.put(fileStream, target), () => fileStream.bytesRead);
+    try {
+      await endSftpClient(client);
+    } catch (error: unknown) {
+      if (!(error instanceof SftpTimeoutError)) {
+        throw error;
+      }
+      // The file is already on the server: failing here would send it again
+      this.logger.warn(`Connection closed without waiting for the server: ${error.message}`);
+    }
   }
 
   private async createConnectionOptions(): Promise<ConnectOptions> {
