@@ -23,7 +23,8 @@ const httpCreateServerMock = mock.fn(() => ({ listen: httpListenMock }));
 const testIPOnFilterMock = mock.fn(() => true);
 const utilsExports = { testIPOnFilter: testIPOnFilterMock };
 
-// http-proxy is a third-party module and can be mocked via mockModule
+// http-proxy is a third-party module and can be mocked via mockModule. The specs with real sockets use the real one.
+const realHttpProxy = nodeRequire('http-proxy') as typeof httpProxy;
 const proxyOnMock = mock.fn();
 const proxyWebMock = mock.fn();
 const proxyWsMock = mock.fn();
@@ -161,6 +162,7 @@ describe('ProxyServer', () => {
     const mockReq = {
       method: 'GET',
       url: 'http://example.com',
+      headers: {},
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
@@ -335,6 +337,7 @@ describe('ProxyServer', () => {
     const mockReq = {
       method: 'GET',
       url: 'example.com:443',
+      headers: {},
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
@@ -359,6 +362,7 @@ describe('ProxyServer', () => {
     const mockReq = {
       method: 'GET',
       url: 'example.com:443',
+      headers: {},
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
@@ -1136,6 +1140,7 @@ describe('ProxyServer with real sockets', () => {
     loggerMock.error.mock.resetCalls();
     upstream = null;
     mock.method(nodeRequire('node:http'), 'createServer', realCreateServer);
+    createProxyServerMock.mock.mockImplementation((() => realHttpProxy.createProxyServer()) as never);
     proxyServer = new ProxyServer(false);
   });
 
@@ -1226,6 +1231,81 @@ describe('ProxyServer with real sockets', () => {
 
     assert.deepStrictEqual(errorLogs(), []);
   });
+
+  for (const viaUpstreamProxy of [false, true]) {
+    const path = viaUpstreamProxy ? 'the upstream proxy' : 'the target';
+
+    /** Sends a request through the proxy server to a server calling `onRequest`, and resolves with the beginning of the answer */
+    const request = async (headers: string, onRequest: (socket: net.Socket, request: string) => void): Promise<string> => {
+      upstream = realNet.createServer(socket => {
+        socket.on('error', () => undefined);
+        socket.once('data', data => onRequest(socket, data.toString()));
+      });
+      upstream.listen(0, '127.0.0.1');
+      await once(upstream, 'listening');
+      const url = `http://127.0.0.1:${(upstream.address() as net.AddressInfo).port}`;
+      await connectClient({
+        username: 'admin',
+        password: 'secret',
+        forward: viaUpstreamProxy ? { enabled: true, url, username: null, password: null } : disabledForward
+      });
+      const authorization = `Proxy-Authorization: Basic ${Buffer.from('admin:secret').toString('base64')}`;
+      client.write(`POST ${url}/ HTTP/1.1\r\nHost: example.com\r\n${authorization}\r\n${headers}\r\n`);
+      const [answer] = (await once(client, 'data')) as [Buffer];
+      return answer.toString();
+    };
+
+    it(`should answer 502 to an invalid status of ${path}`, async () => {
+      const answer = await request('Content-Length: 0\r\n', socket => socket.write('HTTP/1.1 099 Low\r\nContent-Length: 10\r\n\r\nabc'));
+      assert.ok(answer.startsWith('HTTP/1.1 502 '), answer);
+      assert.deepStrictEqual(errorLogs(), ['Proxy server error: invalid status 99 in the response']);
+    });
+
+    it(`should relay a response of ${path} without the control characters of its reason`, async () => {
+      const answer = await request('Content-Length: 0\r\n', socket => socket.write('HTTP/1.1 200 O\x01K\r\nContent-Length: 0\r\n\r\n'));
+      assert.ok(answer.startsWith('HTTP/1.1 200 OK\r\n'), answer);
+      assert.deepStrictEqual(errorLogs(), []);
+    });
+
+    it(`should not send the headers meant for the proxy server to ${path}`, async () => {
+      const received = Promise.withResolvers<string>();
+      const answer = await request(
+        'Proxy-Connection: keep-alive\r\nKeep-Alive: timeout=5\r\nTE: trailers\r\nX-Hop: 1\r\nX-Kept: 1\r\n' +
+          'Connection: close, X-Hop, Content-Length\r\nContent-Length: 0\r\n',
+        (socket, data) => {
+          received.resolve(data.toLowerCase());
+          socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
+        }
+      );
+      const names = (await received.promise)
+        .split('\r\n')
+        .slice(1)
+        .filter(line => line)
+        .map(line => line.split(':')[0]);
+      assert.ok(answer.startsWith('HTTP/1.1 200 '));
+      // Content-Length delimits the request: it is kept, whatever Connection names
+      assert.deepStrictEqual(names.sort(), ['connection', 'content-length', 'host', 'x-kept']);
+    });
+
+    it(`should keep the body of a chunked request sent to ${path}`, async () => {
+      const received = Promise.withResolvers<string>();
+      await request('Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n', (socket, data) => {
+        let all = data;
+        const answerWhenComplete = () => {
+          if (all.endsWith('0\r\n\r\n')) {
+            received.resolve(all);
+            socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
+          }
+        };
+        socket.on('data', chunk => {
+          all += chunk.toString();
+          answerWhenComplete();
+        });
+        answerWhenComplete();
+      });
+      assert.match(await received.promise, /transfer-encoding: chunked[^]*\r\n\r\n3\r\nabc\r\n0\r\n\r\n$/i);
+    });
+  }
 
   it('should survive an upstream proxy resetting in the middle of an HTTP response', async () => {
     const received = Promise.withResolvers<net.Socket>();
