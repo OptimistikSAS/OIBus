@@ -29,8 +29,8 @@ maintainers operating the pipeline.
 | `stable` | Release branch — receives `main` periodically, triggers the release workflow on push. |
 
 A release is initiated by **fast-forwarding `stable` to `main`** (typically via a PR from `main`). The
-only other manual step is the approval of its publication by a second maintainer (see
-[`publish`](#publish)) — the rest happens via Actions.
+only other manual step is the approval of its publication by a second maintainer or an administrator
+(see [`publish`](#publish)) — the rest happens via Actions.
 
 ## The pipeline at a glance {#the-pipeline-at-a-glance}
 
@@ -152,12 +152,14 @@ signing key: its deployment rule lets only the release tags (`v*`) use them.
 
 ### `publish` (`needs: build`) {#publish}
 
-Once every platform is built, waits for a reviewer of the `release` environment to approve the run (in the
-run, **Review deployments**). The reviewer, a maintainer other than the one who triggered the run, checks
-that the tag points to a reviewed commit of `main`, `stable` or `release/*`, then approves. The job then
-attests the build provenance of the archives, the installer and, for a stable release, the SBOM, and
-uploads them to the GitHub Release. Nothing is published before the approval, and a rejected run publishes
-nothing: the jobs below need this one.
+Once every platform is built, waits for a reviewer of the `release` environment to approve the run (in
+the run, **Review deployments**). The reviewer, a maintainer other than the one who triggered the run,
+checks that the tag points to a reviewed commit of `main`, `stable` or `release/*`, then approves. A
+repository administrator can also start the job without another approval (the environment lets
+administrators bypass it), for example to publish a pre-release alone. The job then attests the build
+provenance of the archives, the installer and, for a stable release, the SBOM, and uploads them to the
+GitHub Release. Nothing is published before the approval, and a rejected run publishes nothing: the jobs
+below need this one.
 
 The attestation names `build.yml` at the release tag: OIAnalytics checks it before sending an update to an
 OIBus.
@@ -206,9 +208,9 @@ separate release-asset upload is skipped.)
      download.
 
 3. Click **Publish release**: only the maintainers allowed to create release tags can. The publish event
-   fires `build.yml`; once every platform is built, another maintainer approves the
-   [`publish`](#publish) job, and the binaries and the `beta`-tagged Docker image are available a few
-   minutes later, alongside a Slack notification.
+   fires `build.yml`; once every platform is built, another maintainer approves the [`publish`](#publish)
+   job (an administrator can start it alone), and the binaries and the `beta`-tagged Docker image are
+   available a few minutes later, alongside a Slack notification.
 
 :::tip Pre-release naming
 Stick to the standard semver suffixes (`-alpha`, `-beta`, `-rc`) and a numeric counter. They sort
@@ -218,16 +220,16 @@ up automatically.
 
 ## Troubleshooting {#troubleshooting}
 
-| Symptom                                         | What to check                                                                                                                                                                                   |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No release PR appears after pushing to `stable` | release-please only opens a PR when there are bumping commits since the last tag. `chore:` / `docs:` alone don't bump.                                                                          |
-| Release PR opened but with the wrong version    | Inspect the commit subjects — a `feat!:` anywhere drives a major bump. Edit `release-please-manifest.json` if you need to correct the next version manually.                                    |
-| `build.yml` doesn't fire                        | Confirm a GitHub **Release** object was actually created (not just a tag). `build.yml` listens on `release: types: [published]` (or run it by hand from the release tag).                       |
-| Windows binaries unsigned                       | The signing steps need the `GCP_SERVICE_ACCOUNT_JSON` and `CERT` secrets of the `signing` environment, which only the release tags (`v*`) can use — they aren't available on contributor forks. |
-| Docker image not tagged `latest`                | The release was marked as pre-release. Stable releases get `latest`; pre-releases get `beta`. See the `docker` job in `build.yml`.                                                              |
-| Documentation site didn't update                | The `deploy-documentation` job (in `build.yml`) runs **only for non-prereleases** and `needs: docker` — confirm the release wasn't a pre-release and that the publish + docker jobs succeeded.  |
-| A single platform failed                        | Nothing is published until every platform is built (the `build` matrix is `fail-fast: false`, so the others finish). Re-run the failed jobs of the run, then approve the `publish` job.         |
-| `publish` is waiting                            | It waits for a reviewer of the `release` environment, other than the one who triggered the run, to approve it: **Review deployments** in the run.                                               |
+| Symptom                                         | What to check                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No release PR appears after pushing to `stable` | release-please only opens a PR when there are bumping commits since the last tag. `chore:` / `docs:` alone don't bump.                                                                                  |
+| Release PR opened but with the wrong version    | Inspect the commit subjects — a `feat!:` anywhere drives a major bump. Edit `release-please-manifest.json` if you need to correct the next version manually.                                            |
+| `build.yml` doesn't fire                        | Confirm a GitHub **Release** object was actually created (not just a tag). `build.yml` listens on `release: types: [published]` (or run it by hand from the release tag).                               |
+| Windows binaries unsigned                       | The signing steps need the `GCP_SERVICE_ACCOUNT_JSON` and `CERT` secrets of the `signing` environment, which only the release tags (`v*`) can use — they aren't available on contributor forks.         |
+| Docker image not tagged `latest`                | The release was marked as pre-release. Stable releases get `latest`; pre-releases get `beta`. See the `docker` job in `build.yml`.                                                                      |
+| Documentation site didn't update                | The `deploy-documentation` job (in `build.yml`) runs **only for non-prereleases** and `needs: docker` — confirm the release wasn't a pre-release and that the publish + docker jobs succeeded.          |
+| A single platform failed                        | Nothing is published until every platform is built (the `build` matrix is `fail-fast: false`, so the others finish). Re-run the failed jobs of the run, then approve the `publish` job.                 |
+| `publish` is waiting                            | It waits for a reviewer of the `release` environment, other than the one who triggered the run, to approve it: **Review deployments** in the run. An administrator can start it without approval there. |
 
 :::info Running on a fork
 The release workflows need the secrets `REPO_ACCESS_TOKEN` (in the `release-please` environment),

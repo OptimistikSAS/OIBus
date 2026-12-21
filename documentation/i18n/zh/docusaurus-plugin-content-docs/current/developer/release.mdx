@@ -28,7 +28,7 @@ OIBus 的正式发布——无论是稳定版还是预发布版——**只**由 
 | `stable` | 发布分支——定期接收来自 `main` 的更新，推送后触发发布工作流。            |
 
 发布是通过将 **`stable` 快进（fast-forward）到 `main`** 来启动的（通常是通过一个
-从 `main` 发起的 PR）。唯一的另一个手动步骤是由第二位维护者批准其发布（参见
+从 `main` 发起的 PR）。唯一的另一个手动步骤是由第二位维护者或管理员批准其发布（参见
 [`publish`](#publish)）——其余流程都由 Actions 自动完成。
 
 ## 流水线概览 {#the-pipeline-at-a-glance}
@@ -153,8 +153,9 @@ release PR 被合并、且 GitHub Release 对象被创建之后。**要重新构
 
 所有平台构建完成后，等待 `release` 环境的一位审核者批准该运行（在运行页面中点击
 **Review deployments**）。审核者是触发该运行者以外的另一位维护者，会检查该 tag
-指向 `main`、`stable` 或 `release/*` 上一个已审核的提交，然后批准。随后该 job
-为归档文件、安装程序以及（稳定版时的）SBOM 生成构建来源证明，并将它们上传到
+指向 `main`、`stable` 或 `release/*` 上一个已审核的提交，然后批准。代码仓库管理员也可以
+无需他人批准直接启动该 job（该环境允许管理员绕过保护规则），例如独自发布一个预发布版本。
+随后该 job 为归档文件、安装程序以及（稳定版时的）SBOM 生成构建来源证明，并将它们上传到
 GitHub Release。批准之前不会发布任何内容，被拒绝的运行也不会发布任何内容：
 下面的 job 都依赖于它。
 
@@ -206,8 +207,8 @@ Docker 镜像标签取决于发布类型：
 
 3. 点击 **Publish release**：只有获准创建发布 tag 的维护者才能执行此操作。发布事件
    会触发 `build.yml`；所有平台构建完成后，由另一位维护者批准 [`publish`](#publish)
-   job，几分钟后即可获得二进制文件和打上 `beta` 标签的 Docker 镜像，同时还会收到
-   一条 Slack 通知。
+   job（管理员可以独自启动它），几分钟后即可获得二进制文件和打上 `beta` 标签的
+   Docker 镜像，同时还会收到一条 Slack 通知。
 
 :::tip 预发布版本命名
 坚持使用标准的 semver 后缀（`-alpha`、`-beta`、`-rc`）加数字计数器。它们能够与
@@ -226,7 +227,7 @@ Docker 镜像标签取决于发布类型：
 | Docker 镜像未打上 `latest` 标签                | 该发布被标记为预发布版。稳定版发布会获得 `latest`；预发布版获得 `beta`。参见 `build.yml` 中的 `docker` job。                                                                                          |
 | 文档站点没有更新                               | `deploy-documentation` job（在 `build.yml` 中）**仅针对非预发布版本**运行，且依赖 `needs: docker`——请确认该发布不是预发布版本，并且 publish 和 docker job 均已成功。 |
 | 单个平台失败                                   | 在所有平台构建完成之前不会发布任何内容（`build` 矩阵设置了 `fail-fast: false`，其他平台会继续完成）。重新运行该运行中失败的 job，然后批准 `publish` job。 |
-| `publish` 处于等待状态                         | 它在等待 `release` 环境中触发该运行者以外的一位审核者批准：在运行页面中点击 **Review deployments**。 |
+| `publish` 处于等待状态                         | 它在等待 `release` 环境中触发该运行者以外的一位审核者批准：在运行页面中点击 **Review deployments**。管理员可以在那里无需批准直接启动它。 |
 
 :::info 在 fork 上运行
 发布工作流需要以下密钥：`REPO_ACCESS_TOKEN`（位于 `release-please` 环境）、

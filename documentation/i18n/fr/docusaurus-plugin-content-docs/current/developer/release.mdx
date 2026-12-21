@@ -31,7 +31,8 @@ pipeline.
 | `stable` | Branche de release — reçoit `main` périodiquement, déclenche le workflow de release lors d'un push. |
 
 Une release est initiée en **avançant rapidement `stable` vers `main`** (typiquement via une PR depuis
-`main`). La seule autre étape manuelle est l'approbation de sa publication par un second mainteneur (voir
+`main`). La seule autre étape manuelle est l'approbation de sa publication par un second mainteneur ou un
+administrateur (voir
 [`publish`](#publish)) — le reste se produit via Actions.
 
 ## Le pipeline en un coup d'œil {#the-pipeline-at-a-glance}
@@ -159,9 +160,11 @@ signature de code : sa règle de déploiement ne les accorde qu'aux tags de rele
 Une fois toutes les plateformes construites, attend qu'un relecteur de l'environnement `release` approuve
 l'exécution (dans l'exécution, **Review deployments**). Le relecteur, un mainteneur autre que celui qui a
 déclenché l'exécution, vérifie que le tag pointe vers un commit relu de `main`, `stable` ou `release/*`,
-puis approuve. Le job atteste alors la provenance de build des archives, de l'installateur et, pour une
-release stable, du SBOM, et les téléverse vers la GitHub Release. Rien n'est publié avant l'approbation, et
-une exécution refusée ne publie rien : les jobs ci-dessous dépendent de celui-ci.
+puis approuve. Un administrateur du dépôt peut aussi lancer le job sans autre approbation
+(l'environnement autorise les administrateurs à le contourner), par exemple pour publier seul une
+pré-version. Le job atteste alors la provenance de build des archives, de l'installateur et, pour une
+release stable, du SBOM, et les téléverse vers la GitHub Release. Rien n'est publié avant l'approbation,
+et une exécution refusée ne publie rien : les jobs ci-dessous dépendent de celui-ci.
 
 L'attestation nomme `build.yml` au tag de la release : OIAnalytics la vérifie avant d'envoyer une mise à
 jour à un OIBus.
@@ -212,8 +215,9 @@ seul le téléversement séparé en tant qu'asset de release est ignoré.)
 
 3. Cliquez sur **Publish release** : seuls les mainteneurs autorisés à créer des tags de release le
    peuvent. L'événement de publication déclenche `build.yml` ; une fois toutes les plateformes
-   construites, un autre mainteneur approuve le job [`publish`](#publish), et les binaires et l'image
-   Docker taguée `beta` sont disponibles quelques minutes plus tard, accompagnés d'une notification Slack.
+   construites, un autre mainteneur approuve le job [`publish`](#publish) (un administrateur peut le
+   lancer seul), et les binaires et l'image Docker taguée `beta` sont disponibles quelques minutes plus
+   tard, accompagnés d'une notification Slack.
 
 :::tip Nommage des pré-versions
 Tenez-vous-en aux suffixes semver standard (`-alpha`, `-beta`, `-rc`) et à un compteur numérique. Ils se
@@ -232,7 +236,7 @@ trient correctement par rapport aux futures releases stables (`v3.8.0-rc.1` < `v
 | Image Docker non taguée `latest`                    | La release a été marquée comme pré-version. Les releases stables obtiennent `latest` ; les pré-versions obtiennent `beta`. Voir le job `docker` dans `build.yml`.                                          |
 | Le site de documentation ne s'est pas mis à jour     | Le job `deploy-documentation` (dans `build.yml`) s'exécute **uniquement pour les non-pré-versions** et `needs: docker` — confirmez que la release n'était pas une pré-version et que les jobs publish + docker ont réussi. |
 | Une seule plateforme a échoué                       | Rien n'est publié tant que toutes les plateformes ne sont pas construites (la matrice `build` a `fail-fast: false`, les autres vont donc jusqu'au bout). Relancez les jobs en échec de l'exécution, puis approuvez le job `publish`. |
-| `publish` est en attente                            | Il attend qu'un relecteur de l'environnement `release`, autre que celui qui a déclenché l'exécution, l'approuve : **Review deployments** dans l'exécution. |
+| `publish` est en attente                            | Il attend qu'un relecteur de l'environnement `release`, autre que celui qui a déclenché l'exécution, l'approuve : **Review deployments** dans l'exécution. Un administrateur peut l'y lancer sans approbation. |
 
 :::info Exécution sur un fork
 Les workflows de release nécessitent les secrets `REPO_ACCESS_TOKEN` (dans l'environnement
