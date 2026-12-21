@@ -18,6 +18,9 @@ import { TlsServerTrust } from '../../service/utils-tls';
 import type { OIBusMQTTValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
+// An MQTT string (here a topic) is prefixed with its length in UTF-8 bytes on two bytes
+const MQTT_MAX_TOPIC_BYTES = 65_535;
+
 /**
  * Class NorthOPCUA - Write values in a MQTT broker
  */
@@ -164,6 +167,16 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
       throw new OIBusError('Connector is reconnecting...', true);
     }
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusMQTTValue>;
+    // Checked before publishing anything: a retry would publish again the values sent before the oversized one, and would
+    // fail the same way, so the content is not retried nor the connection restarted
+    const oversizedTopics = values.filter(value => Buffer.byteLength(value.topic, 'utf8') > MQTT_MAX_TOPIC_BYTES);
+    if (oversizedTopics.length > 0) {
+      throw new OIBusError(
+        `${oversizedTopics.length} value(s) of the content have a topic longer than the ${MQTT_MAX_TOPIC_BYTES} bytes MQTT allows ` +
+          `(first one starting with "${oversizedTopics[0].topic.slice(0, 100)}"): the content is not sent`,
+        false
+      );
+    }
     for (const value of values) {
       try {
         if (!this.client) {

@@ -9,6 +9,7 @@ import type { NorthMQTTSettings } from '../../../shared/model/connector/north-se
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
@@ -370,6 +371,35 @@ describe('NorthMQTT', () => {
     assert.deepStrictEqual(streamToString.mock.calls[0].arguments, [readStream]);
     assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 2);
     assert.deepStrictEqual(mqttClient.publishAsync.mock.calls[0].arguments, ['topic1', '123', { qos: 1 }]);
+  });
+
+  it('should refuse a content with a topic longer than MQTT allows, without publishing or reconnecting', async () => {
+    // 'é' takes two bytes in UTF-8: 32,768 of them exceed the 65,535 bytes of an MQTT string, though shorter in characters
+    const oversizedTopic = 'é'.repeat(32_768);
+    streamToString.mock.mockImplementation(async () => JSON.stringify([values[0], { topic: oversizedTopic, payload: '1' }]));
+    setClient();
+    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+
+    await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+      assert.strictEqual(error.forceRetry, false);
+      assert.strictEqual(
+        error.message,
+        `1 value(s) of the content have a topic longer than the 65535 bytes MQTT allows (first one starting with "${'é'.repeat(100)}"): the content is not sent`
+      );
+      return true;
+    });
+
+    assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 0);
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+  });
+
+  it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
+    streamToString.mock.mockImplementation(async () => JSON.stringify([{ topic: 'a'.repeat(65_535), payload: '1' }]));
+    setClient();
+
+    await north.handleContent(readStream, metadata);
+
+    assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
   });
 
   it('should handle publish errors and trigger reconnect', async () => {
