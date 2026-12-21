@@ -2,7 +2,16 @@ import { beforeEach, afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { DataType, DataValue, InMemoryCertificateStore, TimestampsToReturn, UserTokenType, Variant } from 'node-opcua';
+import crypto from 'node:crypto';
+import {
+  DataType,
+  DataValue,
+  InMemoryCertificateStore,
+  TimestampsToReturn,
+  UserIdentityInfoX509,
+  UserTokenType,
+  Variant
+} from 'node-opcua';
 import { encryptionService } from './encryption.service';
 import {
   createSessionConfigs,
@@ -135,6 +144,11 @@ describe('Service utils OPCUA', () => {
     });
 
     it('should properly create session configs with cert auth', async () => {
+      const userKey = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' }
+      });
       const northSettings: NorthOPCUASettings = {
         url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
         authentication: { type: 'cert', certFilePath: 'cert_file.pem', keyFilePath: 'key_file.pem' },
@@ -145,31 +159,39 @@ describe('Service utils OPCUA', () => {
       };
       readFileMock.mock.mockImplementation(async (filePath: unknown) => {
         if (String(filePath).endsWith('cert_file.pem')) return 'cert';
-        if (String(filePath).endsWith('key_file.pem')) return 'privateKey';
+        if (String(filePath).endsWith('key_file.pem')) return userKey.privateKey;
         return '';
       });
-      assert.deepStrictEqual(await createSessionConfigs('connectorId', 'connectorName', northSettings, undefined), {
-        options: {
-          applicationName: 'OIBus',
-          applicationUri: undefined,
-          certificateFile: path.resolve('cert_path'),
-          privateKeyFile: path.resolve('private_key_path'),
-          clientCertificateManager: new InMemoryCertificateStore({ autoAcceptUnknown: true }),
-          clientName: 'connectorName-connectorId',
-          connectionStrategy: { initialDelay: 1000, maxRetry: 1 },
-          endpointMustExist: false,
-          keepPendingSessionsOnDisconnect: false,
-          keepSessionAlive: false,
-          requestedSessionTimeout: undefined,
-          securityMode: 1,
-          securityPolicy: 'none'
-        },
-        userIdentity: {
-          type: UserTokenType.Certificate,
-          certificateData: 'cert',
-          privateKey: 'privateKey'
+      const { options, userIdentity } = await createSessionConfigs('connectorId', 'connectorName', northSettings, undefined);
+      const { keyOperations, ...identity } = userIdentity as UserIdentityInfoX509;
+      assert.deepStrictEqual(
+        { options, userIdentity: identity },
+        {
+          options: {
+            applicationName: 'OIBus',
+            applicationUri: undefined,
+            certificateFile: path.resolve('cert_path'),
+            privateKeyFile: path.resolve('private_key_path'),
+            clientCertificateManager: new InMemoryCertificateStore({ autoAcceptUnknown: true }),
+            clientName: 'connectorName-connectorId',
+            connectionStrategy: { initialDelay: 1000, maxRetry: 1 },
+            endpointMustExist: false,
+            keepPendingSessionsOnDisconnect: false,
+            keepSessionAlive: false,
+            requestedSessionTimeout: undefined,
+            securityMode: 1,
+            securityPolicy: 'none'
+          },
+          userIdentity: {
+            type: UserTokenType.Certificate,
+            certificateData: 'cert'
+          }
         }
-      });
+      );
+      // The user token is signed with the key of the user file, which is not handed to node-opcua as a raw PEM
+      const data = Buffer.from('user token');
+      const signature = await keyOperations!.sign(data, { padding: 'RSA-PKCS1-v1_5', hash: 'SHA-256' });
+      assert.ok(crypto.verify('sha256', data, userKey.publicKey, signature));
       // getOPCUAApplicationUri reads the OIBus cert (1 call), and cert-auth reads 2 user files.
       assert.strictEqual(readFileMock.mock.calls.length, 3);
       assert.deepStrictEqual(readFileMock.mock.calls[0].arguments[0], path.resolve('cert_path'));

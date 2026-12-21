@@ -26,7 +26,7 @@ import {
   UserTokenType,
   Variant
 } from 'node-opcua';
-import { convertPEMtoDER, exploreCertificate } from 'node-opcua-crypto';
+import { convertPEMtoDER, exploreCertificate, keyOperationsFromPrivateKey } from 'node-opcua-crypto';
 import { Instant } from '../../shared/model/types';
 import { DateTime } from 'luxon';
 import { HistoryReadValueIdOptions } from 'node-opcua-types/source/_generated_opcua_types';
@@ -140,7 +140,7 @@ export const createSessionConfigs = async (
       userIdentity = {
         type: UserTokenType.Certificate,
         certificateData: certContent,
-        privateKey: privateKeyContent.toString('utf8')
+        keyOperations: keyOperationsFromPrivateKey({ hidden: privateKeyContent.toString('utf8') })
       };
       break;
     default:
