@@ -382,9 +382,11 @@ jobs:
     needs: [ prepare, publish ]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Pushing, then signing the image with Sigstore: an OIDC token for the signing certificate
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -397,6 +399,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: "{{defaultContext}}:build/docker"
@@ -407,6 +410,27 @@ jobs:
           tags: |
             ghcr.io/optimistiksas/oibus:${{ needs.prepare.outputs.prerelease == 'true' && 'beta' || 'latest' }}
             ghcr.io/optimistiksas/oibus:${{ needs.prepare.outputs.release_name }}
+
+      # Keyless signature: the short-lived Sigstore certificate names the workflow that signed, this one at the tag of the
+      # release (https://github.com/OptimistikSAS/OIBus/.github/workflows/build.yml@refs/tags/<version>), and the
+      # signature is logged in the public Rekor transparency log: no key to keep. Signs the multi-arch index by digest,
+      # never by tag: the index lists the digest of each platform image, so the signature covers them too
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/optimistiksas/oibus@$DIGEST"
+
+      # Runs the command of the documentation (Docker installation page), so that what users check is what is published
+      - name: Verify the signature
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify "ghcr.io/optimistiksas/oibus@$DIGEST" \
+            --certificate-identity "https://github.com/${{ github.workflow_ref }}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
 
   deploy-documentation:
     name: 'Deploy documentation'
