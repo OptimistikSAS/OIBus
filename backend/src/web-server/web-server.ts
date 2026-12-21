@@ -7,7 +7,7 @@ import { ValidateError } from '@tsoa/runtime';
 import bodyParser from 'body-parser';
 import cors from 'cors';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import type { Express } from 'express-serve-static-core';
 import helmet from 'helmet';
 import Joi from 'joi';
