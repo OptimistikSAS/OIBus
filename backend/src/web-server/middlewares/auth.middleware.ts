@@ -6,11 +6,13 @@ import UserService from '../../service/user.service';
 import EncryptionService from '../../service/encryption.service';
 import { CustomExpressRequest } from '../express';
 import type OIBusService from '../../service/oibus.service';
+import type AuthenticationLimiter from './authentication-limiter';
 
 interface AuthConfig {
   userService: UserService;
   encryptionService: EncryptionService;
   oIBusService: OIBusService;
+  authenticationLimiter: AuthenticationLimiter;
 }
 
 // Helper function for authentication errors
@@ -46,13 +48,23 @@ const createAuthMiddleware = (config: AuthConfig) => {
           return createAuthError(res, unauthorizedMessage, unauthorizedStatus, shouldChallenge);
         }
 
-        const hashedPassword = config.userService.getHashedPasswordByLogin(basicUser.name);
-        if (!hashedPassword) {
-          return createAuthError(res, unauthorizedMessage, unauthorizedStatus, shouldChallenge);
+        const { result: hashedPassword, retryAfter } = await config.authenticationLimiter.attempt(
+          req.ip ?? '',
+          basicUser.name,
+          async () => {
+            const storedPassword = config.userService.getHashedPasswordByLogin(basicUser.name);
+            return storedPassword && (await argon2.verify(storedPassword, basicUser.pass)) ? storedPassword : null;
+          }
+        );
+        if (retryAfter > 0) {
+          res.set('Retry-After', retryAfter.toString());
+          return res.status(429).json({
+            error: 'Too Many Requests',
+            message: 'Too many failed authentications, please try again later',
+            status: 429
+          });
         }
-
-        const passwordVerified = await argon2.verify(hashedPassword, basicUser.pass);
-        if (!passwordVerified) {
+        if (!hashedPassword) {
           return createAuthError(res, unauthorizedMessage, unauthorizedStatus, shouldChallenge);
         }
 
@@ -121,8 +133,13 @@ const createAuthMiddleware = (config: AuthConfig) => {
 };
 
 // Factory function to create the middleware with dependencies
-export const authMiddleware = (userService: UserService, encryptionService: EncryptionService, oIBusService: OIBusService) => {
-  return createAuthMiddleware({ userService, encryptionService, oIBusService });
+export const authMiddleware = (
+  userService: UserService,
+  encryptionService: EncryptionService,
+  oIBusService: OIBusService,
+  authenticationLimiter: AuthenticationLimiter
+) => {
+  return createAuthMiddleware({ userService, encryptionService, oIBusService, authenticationLimiter });
 };
 
 export default authMiddleware;

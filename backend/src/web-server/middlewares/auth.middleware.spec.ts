@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { authMiddleware } from './auth.middleware';
+import AuthenticationLimiter from './authentication-limiter';
 import UserServiceMock from '../../tests/__mocks__/service/user-service.mock';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import OibusServiceMock from '../../tests/__mocks__/service/oibus-service.mock';
@@ -40,6 +41,7 @@ describe('authMiddleware', () => {
   let userService: UserServiceMock;
   let encryptionService: EncryptionServiceMock;
   let oIBusService: OibusServiceMock;
+  let authenticationLimiter: AuthenticationLimiter;
   let mockNext: ReturnType<typeof mock.fn>;
 
   beforeEach(() => {
@@ -47,6 +49,7 @@ describe('authMiddleware', () => {
     encryptionService = new EncryptionServiceMock();
     oIBusService = new OibusServiceMock();
     oIBusService.getEngineSettings = mock.fn(() => ({ webServer: { authTokenDuration: '7d' } }) as EngineSettings);
+    authenticationLimiter = new AuthenticationLimiter();
     mockNext = mock.fn();
   });
 
@@ -59,7 +62,8 @@ describe('authMiddleware', () => {
     authMiddleware(
       userService as unknown as UserService,
       encryptionService as unknown as EncryptionService,
-      oIBusService as unknown as OIBusService
+      oIBusService as unknown as OIBusService,
+      authenticationLimiter
     ) as LooseMiddleware;
 
   describe('Basic Auth', () => {
@@ -169,6 +173,70 @@ describe('authMiddleware', () => {
 
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
       assert.strictEqual(res.removeHeader.mock.calls.length, 1);
+    });
+  });
+
+  describe('Limit on the failed authentications', () => {
+    const attempt = async (path: string, login: string, password: string, ip = '10.0.0.1') => {
+      const res = makeRes();
+      await buildMiddleware()({ ...makeReq(path, { authorization: basicAuthHeader(login, password) }), ip }, res, mockNext);
+      return res;
+    };
+    const statuses = (responses: Array<ReturnType<typeof makeRes>>) => responses.map(res => res.status.mock.calls[0]?.arguments[0]);
+    let verifyMock: ReturnType<typeof mock.fn>;
+
+    beforeEach(() => {
+      userService.getHashedPasswordByLogin = mock.fn((login: string) => (login === 'alice' ? HASHED : null));
+      userService.findByLogin = mock.fn(() => FAKE_USER);
+      encryptionService.getPrivateKey = mock.fn(async () => 'privateKey');
+      mock.method(jwt, 'sign', () => 'fake-jwt-token');
+      verifyMock = mock.method(argon2, 'verify', async (_hash: string, password: string) => {
+        await new Promise(resolve => setImmediate(resolve));
+        return password === 'secret';
+      }) as unknown as ReturnType<typeof mock.fn>;
+    });
+
+    it('should check only 10 of many parallel wrong passwords, on any route', async () => {
+      const responses = await Promise.all([
+        ...Array.from({ length: 20 }, (_, i) => attempt('/api/users/authentication', 'alice', `wrong${i}`)),
+        ...Array.from({ length: 20 }, (_, i) => attempt('/api/data', 'alice', `wrong${i}`))
+      ]);
+
+      assert.strictEqual(verifyMock.mock.calls.length, 10);
+      assert.strictEqual(statuses(responses).filter(status => status === 403).length, 10);
+      assert.strictEqual(statuses(responses).filter(status => status === 429).length, 30);
+      assert.strictEqual(mockNext.mock.calls.length, 0);
+    });
+
+    it('should answer 429 with Retry-After once blocked, without checking the password', async () => {
+      for (let i = 0; i < 10; i++) {
+        await attempt('/api/data', i % 2 ? 'alice' : 'unknown', 'wrong');
+      }
+      verifyMock.mock.resetCalls();
+
+      const res = await attempt('/api/users/authentication', 'alice', 'secret');
+      assert.deepStrictEqual(statuses([res]), [429]);
+      const [header, value] = res.set.mock.calls[0].arguments as [string, string];
+      assert.strictEqual(header, 'Retry-After');
+      assert.ok(Number(value) > 0 && Number(value) <= 900);
+      assert.strictEqual((res.json.mock.calls[0].arguments[0] as { status: number }).status, 429);
+      assert.strictEqual(verifyMock.mock.calls.length, 0);
+      // Another address is not blocked
+      assert.deepStrictEqual(statuses([await attempt('/api/users/authentication', 'alice', 'secret', '10.0.0.2')]), [200]);
+    });
+
+    it('should accept any number of parallel valid requests', async () => {
+      await Promise.all(Array.from({ length: 200 }, () => attempt('/api/data', 'alice', 'secret')));
+      assert.strictEqual(mockNext.mock.calls.length, 200);
+    });
+
+    it('should not limit the bearer tokens of a blocked address', async () => {
+      await Promise.all(Array.from({ length: 10 }, () => attempt('/api/data', 'alice', 'wrong')));
+      mock.method(jwt, 'verify', () => ({ login: 'alice', password: HASHED }));
+
+      const req = { ...makeReq('/api/data', { authorization: bearerHeader('valid-token') }), ip: '10.0.0.1' };
+      await buildMiddleware()(req, makeRes(), mockNext);
+      assert.strictEqual(mockNext.mock.calls.length, 1);
     });
   });
 
