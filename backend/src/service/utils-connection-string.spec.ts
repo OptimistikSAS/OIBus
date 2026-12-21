@@ -79,10 +79,14 @@ describe('Connection string TLS checks', () => {
       ['Driver={PostgreSQL ANSI};Server=pg;sslmode=allow', ['sslmode=allow']],
       ['Driver={PostgreSQL Unicode(x64)};Server=pg;SSLMode=Prefer', ['SSLMode=Prefer']],
       ['Provider=PostgreSQL OLE DB Provider;Data Source=pg;SSL Mode=Disable', ['SSL Mode=Disable']],
+      // encrypted, without validating the certificate of the server
+      ['Driver={PostgreSQL Unicode};Server=pg;sslmode=require;', ['sslmode=require']],
+      ['Driver={PostgreSQL Unicode};Server=pg;SSLMode=Require;sslrootcert=C:\\certs\\root.crt', ['SSLMode=Require']],
       // MySQL Connector/ODBC
       ['Driver={MySQL ODBC 8.0 Unicode Driver};Server=mysql;Database=db;SSLMODE=DISABLED;', ['SSLMODE=DISABLED']],
       ['Driver={MySQL ODBC 9.0 ANSI Driver};Server=mysql;ssl-mode=PREFERRED', ['ssl-mode=PREFERRED']],
       ['Driver={MySQL ODBC 8.0 Unicode Driver};Server=mysql;SSL_MODE=preferred', ['SSL_MODE=preferred']],
+      ['Driver={MySQL ODBC 8.0 Unicode Driver};Server=mysql;SSLMODE=REQUIRED', ['SSLMODE=REQUIRED']],
       // Simba drivers
       [
         'Driver=Simba Spark ODBC Driver;Host=dbc.cloud.databricks.com;Port=443;SSL=1;AllowSelfSignedServerCert=1;AllowHostNameCNMismatch=1',
@@ -110,8 +114,9 @@ describe('Connection string TLS checks', () => {
       'Driver={ODBC Driver 18 for SQL Server};Server=sql;Encrypt=Mandatory',
       'Provider=MSOLEDBSQL19;Data Source=sql;Use Encryption for Data=Mandatory;Trust Server Certificate=False',
       'Driver={PostgreSQL Unicode};Server=pg;SSLmode=verify-full;',
-      'Driver={PostgreSQL Unicode};Server=pg;sslmode=require;',
+      'Driver={PostgreSQL Unicode};Server=pg;sslmode=verify-ca;',
       'Driver={MySQL ODBC 8.0 Unicode Driver};Server=mysql;SSL-MODE=VERIFY_IDENTITY',
+      'Driver={MySQL ODBC 8.0 Unicode Driver};Server=mysql;SSL-MODE=VERIFY_CA',
       'Driver=Simba Spark ODBC Driver;Host=dbc;SSL=1;AllowSelfSignedServerCert=0',
       'Driver={Oracle in instantclient_21_9};DBQ=tcps://ora:2484/svc?ssl_server_dn_match=true',
       // only as a parameter of its own
