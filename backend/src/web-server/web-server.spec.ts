@@ -198,7 +198,7 @@ describe('WebServer', () => {
   it('should apply the changes of the IP filters to the next requests', async () => {
     await webServer.init();
     // The requests of the test come from localhost, which is always allowed: take the address from a header instead
-    (webServer as unknown as { app: Express }).app.set('trust proxy', true);
+    (webServer as unknown as { app: Express }).app.set('trust proxy', 'loopback');
     const deniedBy = async () => {
       const headers = { 'x-forwarded-for': '10.0.0.5', connection: 'close' };
       const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`, { headers });
