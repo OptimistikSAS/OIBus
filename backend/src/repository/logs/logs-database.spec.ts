@@ -5,6 +5,7 @@ import { emptyDatabase, initDatabase } from '../../tests/utils/test-utils';
 import LogRepository from './log.repository';
 import testData from '../../tests/utils/test-data';
 import { createPageFromArray } from '../../../shared/model/types';
+import { PinoLog } from '../../model/logs.model';
 
 const TEST_DB_PATH = 'src/tests/test-logs-db.db';
 
@@ -366,6 +367,159 @@ describe('Repository with populated database', () => {
 
       const unfiltered = repository.suggestGroups('Shared');
       assert.strictEqual(unfiltered.length, 2);
+    });
+
+    describe('with many logs', () => {
+      const buildLog = (log: Partial<PinoLog>): PinoLog => ({
+        msg: 'message',
+        scopeType: 'south',
+        scopeId: undefined,
+        scopeName: undefined,
+        time: testData.constants.dates.DATE_1,
+        level: '30',
+        ...log
+      });
+
+      const searchParams = {
+        levels: [],
+        scopeIds: [],
+        scopeTypes: [],
+        itemIds: [],
+        groupIds: [],
+        messageContent: '',
+        page: 0,
+        start: testData.constants.dates.DATE_1,
+        end: testData.constants.dates.DATE_2
+      };
+
+      beforeEach(() => {
+        repository.delete(repository.count());
+      });
+
+      it('should suggest the same scopes, items and groups as a full scan of the table', () => {
+        const logs: Array<PinoLog> = [];
+        for (let i = 0; i < 3000; i++) {
+          // 7, 40 and 11 have no common divisor with each other: ids are interleaved in the table
+          const scope = i % 7;
+          const scopeLog = {
+            scopeId: `scope-${scope}`,
+            scopeName: `Connector ${scope}`,
+            scopeType: scope % 2 ? 'south' : 'north'
+          } as const;
+          logs.push(buildLog(scopeLog));
+          logs.push(buildLog({ ...scopeLog, itemId: `item-${scope}-${i % 40}`, itemName: `Item ${i % 40}` }));
+          logs.push(buildLog({ ...scopeLog, groupId: `group-${scope}-${i % 11}`, groupName: `Group ${i % 11}` }));
+          logs.push(buildLog({ scopeType: 'internal' }));
+          logs.push(buildLog({ scopeType: 'internal', scopeId: i % 2 ? 'web-server' : 'engine' }));
+        }
+        repository.saveAll(logs);
+
+        const scan = (columns: string, condition: string, ...params: Array<string>) =>
+          database.prepare(`SELECT DISTINCT ${columns} FROM logs WHERE ${condition}`).all(...params);
+
+        for (const name of ['', '1', 'conn', 'ENGINE', 'r', 'Item 3', 'nothing', '%', '_']) {
+          assert.deepStrictEqual(
+            repository.suggestScopes(name),
+            scan(
+              'scope_id AS scopeId, scope_name AS scopeName',
+              `scope_name LIKE '%' || ? || '%' OR (scope_type = 'internal' AND scope_id LIKE '%' || ? || '%')`,
+              name,
+              name
+            )
+          );
+          for (const type of ['item', 'group'] as const) {
+            const columns = `${type}_id AS ${type}Id, ${type}_name AS ${type}Name, scope_id AS scopeId, scope_name AS scopeName`;
+            const condition = `${type}_id IS NOT NULL AND ${type}_name LIKE '%' || ? || '%'`;
+            const suggest = (scopeId?: string) =>
+              type === 'item' ? repository.suggestItems(name, scopeId) : repository.suggestGroups(name, scopeId);
+            assert.deepStrictEqual(suggest(), scan(columns, condition, name));
+            assert.deepStrictEqual(suggest('scope-3'), scan(columns, `${condition} AND scope_id = ? ORDER BY ${type}_id`, name, 'scope-3'));
+          }
+        }
+      });
+
+      it('should not scan the table to suggest scopes, items and groups', () => {
+        const queries: Array<string> = [];
+        const spiedRepository = new LogRepository({
+          prepare: (query: string) => {
+            queries.push(query);
+            return database.prepare(query);
+          }
+        } as unknown as Database);
+        spiedRepository.suggestScopes('name');
+        spiedRepository.suggestItems('name', 'scope');
+        spiedRepository.suggestGroups('name', 'scope');
+
+        assert.strictEqual(queries.length, 3);
+        for (const query of queries) {
+          const params = new Array(query.split('?').length - 1).fill('name');
+          const plan = (database.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...params) as Array<{ detail: string }>).map(row => row.detail);
+          assert.ok(plan.some(detail => detail.startsWith('SEARCH logs USING COVERING INDEX')));
+          assert.deepStrictEqual(
+            plan.filter(detail => detail.startsWith('SCAN logs')),
+            []
+          );
+        }
+      });
+
+      it('should find a renamed scope or item by its first and its current name', () => {
+        repository.saveAll([
+          buildLog({ scopeId: 'scope', scopeName: 'Old South', itemId: 'item', itemName: 'Old Item' }),
+          buildLog({ scopeId: 'scope', scopeName: 'Old South', itemId: 'item', itemName: 'Old Item' }),
+          buildLog({ scopeId: 'scope', scopeName: 'New South', itemId: 'item', itemName: 'New Item' })
+        ]);
+
+        assert.deepStrictEqual(repository.suggestScopes('Old'), [{ scopeId: 'scope', scopeName: 'Old South' }]);
+        assert.deepStrictEqual(repository.suggestScopes('New'), [{ scopeId: 'scope', scopeName: 'New South' }]);
+        assert.strictEqual(repository.suggestScopes('South').length, 2);
+        assert.deepStrictEqual(repository.suggestItems('Old'), [
+          { itemId: 'item', itemName: 'Old Item', scopeId: 'scope', scopeName: 'Old South' }
+        ]);
+        assert.deepStrictEqual(repository.suggestItems('New'), [
+          { itemId: 'item', itemName: 'New Item', scopeId: 'scope', scopeName: 'New South' }
+        ]);
+      });
+
+      it('should limit the number of suggestions', () => {
+        repository.saveAll(
+          Array.from({ length: 600 }, (_, i) =>
+            buildLog({
+              scopeId: `scope-${i}`,
+              scopeName: `South ${i}`,
+              itemId: `item-${i}`,
+              itemName: `Item ${i}`,
+              groupId: `group-${i}`,
+              groupName: `Group ${i}`
+            })
+          )
+        );
+
+        assert.strictEqual(repository.suggestScopes('').length, 500);
+        assert.strictEqual(repository.suggestItems('').length, 500);
+        assert.strictEqual(repository.suggestGroups('').length, 500);
+        assert.strictEqual(repository.suggestItems('Item 599').length, 1);
+      });
+
+      it('should give the total number of logs on every page', () => {
+        repository.saveAll(Array.from({ length: 120 }, (_, i) => buildLog({ msg: `message ${i}` })));
+
+        const expectedLengths = [50, 50, 20, 0];
+        for (let page = 0; page < expectedLengths.length; page++) {
+          const result = repository.search({ ...searchParams, page });
+          assert.strictEqual(result.content.length, expectedLengths[page]);
+          assert.strictEqual(result.totalElements, 120);
+          assert.strictEqual(result.totalPages, 3);
+        }
+
+        const noMatch = repository.search({ ...searchParams, messageContent: 'nothing' });
+        assert.strictEqual(noMatch.totalElements, 0);
+        assert.strictEqual(noMatch.totalPages, 0);
+
+        repository.delete(20);
+        const fullLastPage = repository.search({ ...searchParams, page: 1 });
+        assert.strictEqual(fullLastPage.content.length, 50);
+        assert.strictEqual(fullLastPage.totalElements, 100);
+      });
     });
   });
 });
