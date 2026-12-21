@@ -442,8 +442,7 @@ machine ne peut ainsi pas se faire passer pour le serveur afin de récupérer le
   OIBus n'approuve jamais une identité de lui-même.
 - **Connecteurs TLS** : les connecteurs REST, OIAnalytics, MQTT et Azure Blob, les connecteurs PostgreSQL et MySQL® / MariaDB™ avec SSL, le connecteur Oracle Database™ avec SSL (TCPS, en mode thin), le connecteur InfluxDB en HTTPS, et
   l'enregistrement d'OIBus auprès d'OIAnalytics valident le certificat de leur serveur avec la validation **Standard**
-  (les autorités de certification de Node.js, et celles du système d'exploitation quand le moteur leur fait confiance,
-  voir [Validation standard](#standard-validation)), ou avec un **Certificat approuvé** du
+  (les autorités de certification de Node.js et du système d'exploitation, voir [Validation standard](#standard-validation)), ou avec un **Certificat approuvé** du
   [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) : une autorité de certification, ou le certificat du serveur lui-même. Approuver
   l'identité présentée par un serveur après un test de connexion ajoute son certificat au magasin et le sélectionne.
   L'identité d'OIAnalytics est vérifiée et approuvée depuis la page d'enregistrement.
@@ -483,9 +482,9 @@ certification fournies avec Node.js (la liste de Mozilla, la même sur toutes le
 - **Certificat approuvé** : la validation **Certificat approuvé** fait confiance au seul certificat sélectionné, jamais
   aux autorités de certification de Node.js ou du système d'exploitation.
 - **Environnement** : les autorités de certification de la variable d'environnement `NODE_EXTRA_CA_CERTS` sont
-  approuvées dans les deux cas. Le paramètre décide si celles du système d'exploitation sont approuvées, quelle que soit
-  `NODE_USE_SYSTEM_CA`. Une erreur de certificat peut conseiller de lancer Node.js avec `--use-system-ca` : dans OIBus,
-  changez plutôt le paramètre.
+  approuvées aussi. Celles du système d'exploitation sont toujours approuvées, quelle que soit `NODE_USE_SYSTEM_CA` : une
+  erreur de certificat conseillant de lancer Node.js avec `--use-system-ca` ne s'applique pas à OIBus, qui le fait
+  déjà.
 
 ## Proxy {#proxy}
 
