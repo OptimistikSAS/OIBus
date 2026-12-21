@@ -1422,6 +1422,129 @@ describe('Service utils', () => {
     });
   });
 
+  describe('ISO strings read without Luxon', () => {
+    // Deterministic pseudo random numbers: a failure can be reproduced
+    let seed: number;
+    const random = (max: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+      return ((value ^ (value >>> 14)) >>> 0) % max;
+    };
+    const pad = (value: number, length = 2): string => value.toString().padStart(length, '0');
+
+    // Out of range values on purpose, a few percent of the time: both must agree on what is invalid
+    const generateIsoString = (): string => {
+      const year = [random(10_000), 1900 + random(200), 1965 + random(10)][random(3)];
+      const date = `${pad(year, 4)}-${pad(random(50) === 0 ? random(20) : 1 + random(12))}-${pad(random(50) === 0 ? random(40) : 1 + random(31))}`;
+      const time = `${pad(random(random(50) === 0 ? 30 : 24))}:${pad(random(random(50) === 0 ? 70 : 60))}:${pad(random(random(50) === 0 ? 70 : 60))}`;
+      const fraction = Array.from({ length: random(13) }, () => random(10)).join('');
+      const offsets = [
+        'Z',
+        'Z',
+        `+${pad(random(15))}:${pad(random(60))}`,
+        `-${pad(random(15))}:${pad(random(60))}`,
+        '+00:00',
+        '-00:00',
+        '-00:30',
+        `+${pad(random(30))}:${pad(random(70))}`,
+        `+${pad(random(15))}`,
+        `-${pad(random(15))}30`,
+        ''
+      ];
+      return `${date}T${time}${fraction ? `.${fraction}` : ''}${offsets[random(offsets.length)]}`;
+    };
+
+    const edgeCases = [
+      '1970-01-01T00:00:00Z',
+      '1969-12-31T23:59:59.999Z',
+      '1969-12-31T23:59:59.9999999Z',
+      '0000-01-01T00:00:00Z',
+      '0099-12-31T23:59:59.999Z',
+      '0100-01-01T00:00:00+14:00',
+      '9999-12-31T23:59:59.999-12:00',
+      '2000-02-29T00:00:00Z',
+      '1900-02-29T00:00:00Z',
+      '2023-02-29T00:00:00Z',
+      '2024-04-31T00:00:00Z',
+      '2024-01-01T24:00:00Z',
+      '2024-01-01T24:00:01Z',
+      '2016-12-31T23:59:60Z',
+      '2024-01-01T00:00:00.Z',
+      '2024-01-01T00:00:00,123Z',
+      '2024-01-01T00:00:00.1234567890123456789012345678901Z',
+      '2024-01-01T00:00:00z',
+      '2024-01-01t00:00:00Z',
+      '2024-01-01 00:00:00Z',
+      ' 2024-01-01T00:00:00Z',
+      '2024-01-01T00:00:00Z\n',
+      '2024-01-01T00:00Z',
+      '2024-01-01',
+      '2024-W01-1T00:00:00Z',
+      '20240101T000000Z',
+      '+002024-01-01T00:00:00Z',
+      '2024-07-01T00:00:00+02:00[Europe/Paris]',
+      '2024-03-31T02:30:00',
+      'not a date'
+    ];
+
+    const assertSameAsLuxon = (value: string): void => {
+      const expected = DateTime.fromISO(value);
+      assert.strictEqual(utils.convertDateTimeToInstant(value, { type: 'iso-string' }), expected.toUTC().toISO(), value);
+      if (expected.isValid) {
+        assert.strictEqual(utils.convertDateTimeToInstant(value, {}), value);
+      } else {
+        assert.throws(() => utils.convertDateTimeToInstant(value, {}), /The value must be a valid ISO string/, value);
+      }
+      assert.strictEqual(utils.formatInstant(value, { type: 'unix-epoch-ms' }), expected.toMillis(), value);
+      assert.strictEqual(utils.formatInstant(value, { type: 'unix-epoch' }), Math.floor(expected.toMillis() / 1000), value);
+    };
+
+    beforeEach(() => {
+      seed = 1;
+    });
+
+    it('should give the same result as Luxon on edge cases', () => {
+      for (const value of edgeCases) {
+        assertSameAsLuxon(value);
+      }
+    });
+
+    it('should give the same result as Luxon on every millisecond, whatever the number of digits', () => {
+      for (let millisecond = 0; millisecond < 1000; millisecond++) {
+        assertSameAsLuxon(`2024-01-01T00:00:00.${pad(millisecond, 3)}Z`);
+        assertSameAsLuxon(`1950-01-01T00:00:00.${pad(millisecond, 3)}999+01:00`);
+        assertSameAsLuxon(`1950-01-01T00:00:00.${pad(millisecond, 3)}000000Z`);
+      }
+    });
+
+    it('should give the same result as Luxon on generated values', () => {
+      let numberOfValidValues = 0;
+      for (let i = 0; i < 20_000; i++) {
+        const value = generateIsoString();
+        assertSameAsLuxon(value);
+        numberOfValidValues += DateTime.fromISO(value).isValid ? 1 : 0;
+      }
+      assert.ok(numberOfValidValues > 15_000 && numberOfValidValues < 20_000);
+    });
+
+    it('should format generated values in a time zone as Luxon does', () => {
+      const format = "yyyy-MM-dd'T'HH:mm:ss.SSS ZZ EEE";
+      for (const value of [...edgeCases, ...Array.from({ length: 1000 }, generateIsoString)]) {
+        for (const timezone of ['UTC', 'Europe/Paris', 'Asia/Kolkata', 'Not/AZone', undefined]) {
+          const expected = DateTime.fromISO(value, { zone: timezone });
+          assert.strictEqual(
+            utils.formatInstant(value, { type: 'string', timezone, format, locale: 'fr' }),
+            expected.toFormat(format, { locale: 'fr' })
+          );
+          assert.strictEqual(utils.formatInstant(value, { type: 'date', timezone }), expected.toFormat('yyyy-MM-dd'));
+          assert.strictEqual(utils.formatInstant(value, { type: 'small-date-time', timezone }), expected.toFormat('yyyy-MM-dd HH:mm:ss'));
+          assert.strictEqual(utils.formatInstant(value, { type: 'date-time', timezone }), expected.toFormat('yyyy-MM-dd HH:mm:ss.SSS'));
+        }
+      }
+    });
+  });
+
   describe('convertDateTime', () => {
     it('should convert a valid ISO string to ISO string', () => {
       const result = utils.convertDateTime('2023-01-01T12:00:00+02:00', { type: 'iso-string' }, { type: 'iso-string' });
