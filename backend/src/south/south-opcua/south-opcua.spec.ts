@@ -1860,6 +1860,132 @@ describe('SouthOPCUA', () => {
     assert.strictEqual(south['monitoredItems'].size, 1);
   });
 
+  describe('monitored item requests', () => {
+    let items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>;
+    // Requests sent and not answered yet, in order
+    let requests: Array<{ nodeId: string; stream: CustomStream; resolve: () => void; reject: (error: Error) => void }>;
+    let subscription: ClientSubscription;
+
+    const buildSubscription = () =>
+      ({
+        terminate: mock.fn(async () => undefined),
+        monitor: mock.fn(
+          ({ nodeId }: { nodeId: string }) =>
+            new Promise((resolve, reject) => {
+              const stream = new CustomStream();
+              requests.push({ nodeId, stream, resolve: () => resolve(stream), reject });
+            })
+        )
+      }) as unknown as ClientSubscription;
+
+    const answer = async () => {
+      for (const request of requests.splice(0)) request.resolve();
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      requests = [];
+      items = Array.from({ length: 45 }, (_, i) => ({
+        ...configuration.items[2],
+        id: `monitored-${i}`,
+        name: `monitored ${i}`,
+        settings: { ...configuration.items[2].settings, nodeId: `node-${i}` }
+      }));
+      subscription = buildSubscription();
+      south['subscription'] = subscription;
+    });
+
+    it('should create the monitored items with a bounded number of requests at a time', async () => {
+      const subscribing = south.subscribe(items);
+      const sizes: Array<number> = [];
+      const nodeIds: Array<string> = [];
+      while (requests.length > 0) {
+        sizes.push(requests.length);
+        nodeIds.push(...requests.map(request => request.nodeId));
+        await answer();
+      }
+      await subscribing;
+
+      assert.deepStrictEqual(sizes, [20, 20, 5]);
+      assert.deepStrictEqual(
+        nodeIds,
+        items.map(item => item.settings.nodeId)
+      );
+      assert.deepStrictEqual(
+        Array.from(south['monitoredItems'].keys()),
+        items.map(item => item.id)
+      );
+    });
+
+    it('should receive the values of an item while other items are still being created', async () => {
+      utilsOpcuaExports.parseOPCUAValue.mock.mockImplementation(() => 'parsedValue');
+      const subscribing = south.subscribe(items.slice(0, 2));
+      const [first, second] = requests;
+      first.resolve();
+      await flushPromises();
+      first.stream.emit('changed', { value: { value: 1, dataType: DataType.Float }, statusCode: StatusCodes.Good });
+
+      assert.deepStrictEqual(
+        south['bufferedValues'].map(value => value.item.id),
+        ['monitored-0']
+      );
+      second.resolve();
+      await subscribing;
+    });
+
+    it('should keep the items created at the same time as a failing one', async () => {
+      const subscribing = south.subscribe(items);
+      const rejection = assert.rejects(subscribing, /BadTimeout/);
+      requests.splice(3, 1)[0].reject(new Error('BadTimeout'));
+      await answer();
+      await rejection;
+
+      assert.strictEqual(south['monitoredItems'].size, 19);
+      assert.strictEqual(south['monitoredItems'].has('monitored-3'), false);
+      // The next items are not requested
+      assert.strictEqual(requests.length, 0);
+
+      // Subscribing again only requests the missing items
+      const subscribingAgain = south.subscribe(items);
+      assert.deepStrictEqual(
+        requests.map(request => request.nodeId),
+        ['node-3']
+      );
+      while (requests.length > 0) await answer();
+      await subscribingAgain;
+      assert.strictEqual(south['monitoredItems'].size, 45);
+    });
+
+    it('should not register the items of a subscription closed in the meantime', async () => {
+      const subscribing = south.subscribe(items);
+      const rejection = assert.rejects(subscribing, /OPC-UA subscription closed while creating the monitored items/);
+      south['session'] = null;
+      await south.disconnect();
+      await answer();
+      await rejection;
+
+      assert.strictEqual(requests.length, 0);
+      assert.strictEqual(south['monitoredItems'].size, 0);
+
+      // All the items are monitored again with the next subscription
+      south['subscription'] = buildSubscription();
+      const subscribingAgain = south.subscribe(items);
+      while (requests.length > 0) await answer();
+      await subscribingAgain;
+      assert.strictEqual(south['monitoredItems'].size, 45);
+    });
+
+    it('should stop creating items while disconnecting', async () => {
+      const subscribing = south.subscribe(items);
+      const rejection = assert.rejects(subscribing, /OPC-UA subscription closed while creating the monitored items/);
+      south['disconnecting'] = true;
+      await answer();
+      await rejection;
+      assert.strictEqual(requests.length, 0);
+      south['disconnecting'] = false;
+    });
+  });
+
   it('should properly unsubscribe', async () => {
     const removeAllListeners = mock.fn();
     const terminate = mock.fn(async () => undefined);
