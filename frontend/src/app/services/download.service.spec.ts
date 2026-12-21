@@ -49,7 +49,6 @@ describe('DownloadService', () => {
     service.downloadFile({ blob: mockBlob, name: filename });
 
     expect(URL.createObjectURL).toHaveBeenCalledWith(mockBlob);
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
     expect(document.createElement).toHaveBeenCalledWith('a');
     expect(linkSpy.href).toBe('mock-url');
     expect(linkSpy.download).toBe(filename);
