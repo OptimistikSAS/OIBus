@@ -26,7 +26,8 @@ Query MongoDB document databases with OIBus.
 off the validation of the certificate of the server, or TLS. OIBus warns while the connection string contains one of
 them, without refusing it (see [connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). To use TLS, add `tls=true` (implied by
 `mongodb+srv://`), and `tlsCAFile` when the certificate of the server is issued by an internal certification
-authority.
+authority. OIBus also warns while the connector authenticates (a username in its settings or in the connection string)
+without TLS (see [credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
 :::
 
 :::tip Security Best Practices

@@ -137,19 +137,8 @@ export const getODBCWeakeningOptions = (connectionString: string | null | undefi
  * further: a `mongodb://` connection string without `tls=true` connects without TLS, which this check does not tell.
  */
 export const getMongoDBWeakeningOptions = (connectionString: string | null | undefined): Array<string> => {
-  const text = connectionString ?? '';
-  const query = text.indexOf('?');
-  if (query === -1) {
-    return [];
-  }
   const found: Array<string> = [];
-  for (const parameter of text.slice(query + 1).split('&')) {
-    const equal = parameter.indexOf('=');
-    if (equal === -1) {
-      continue;
-    }
-    const key = decode(parameter.slice(0, equal));
-    const value = decode(parameter.slice(equal + 1));
+  for (const { key, value } of parseMongoDBOptions(connectionString)) {
     const normalizedValue = value.trim().toLowerCase();
     switch (key.trim().toLowerCase()) {
       case 'tlsallowinvalidcertificates':
@@ -168,6 +157,26 @@ export const getMongoDBWeakeningOptions = (connectionString: string | null | und
     }
   }
   return found;
+};
+
+/**
+ * The options of a MongoDB connection string (`mongodb://` or `mongodb+srv://`), the parameters of its query, in their
+ * order: their key and value decoded, as written otherwise. A parameter without `=` is skipped.
+ */
+export const parseMongoDBOptions = (connectionString: string | null | undefined): Array<ConnectionStringOption> => {
+  const text = connectionString ?? '';
+  const query = text.indexOf('?');
+  if (query === -1) {
+    return [];
+  }
+  const options: Array<ConnectionStringOption> = [];
+  for (const parameter of text.slice(query + 1).split('&')) {
+    const equal = parameter.indexOf('=');
+    if (equal !== -1) {
+      options.push({ key: decode(parameter.slice(0, equal)), value: decode(parameter.slice(equal + 1)) });
+    }
+  }
+  return options;
 };
 
 /** A component of a URL query decoded, `+` standing for a space, or kept as is when it is not valid */

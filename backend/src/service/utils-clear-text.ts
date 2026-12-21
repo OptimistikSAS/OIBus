@@ -30,7 +30,8 @@ export const sendsLokiCredentialsInClear = (loki: Pick<EngineSettings['logger'][
 /** Logged when a connector connects while it sends its credentials without TLS (see `southSendsCredentialsInClear`) */
 export const CONNECTOR_IN_CLEAR_WARNING =
   'Connected without TLS with credentials: they cross the network in clear. Use a URL with TLS (https://, mqtts://, ' +
-  'wss://, or the https protocol), unless the network between OIBus and the server is trusted';
+  'wss://, or the https protocol), or tls=true in a MongoDB connection string, unless the network between OIBus and the ' +
+  'server is trusted';
 
 /**
  * Logged when a MongoDB, ODBC or OLE DB connector connects while its connection string turns off the validation of the
