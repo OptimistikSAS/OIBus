@@ -208,8 +208,32 @@ describe('SouthRestAPI connector', () => {
 
     await south.testConnection();
 
-    const url = httpRequestExports.HTTPRequest.mock.calls[0].arguments[0] as URL;
-    assert.strictEqual(url.searchParams.get('api_key'), 'secret');
+    const [url, options] = httpRequestExports.HTTPRequest.mock.calls[0].arguments as [URL, ReqOptions];
+    assert.strictEqual(url.search, '');
+    assert.deepStrictEqual(options.query, { api_key: 'secret' });
+  });
+
+  it('should query with the API key added to the query params of the item, without logging it', async () => {
+    const config = createConfiguration();
+    config.settings.authentication.type = 'api-key';
+    config.settings.authentication.apiKey = 'api_key';
+    config.settings.authentication.apiValue = 'secret';
+    config.settings.authentication.addTo = 'query-params';
+    south = new SouthRest(config, addContentCallback, southCacheRepository, 'cacheFolder');
+    httpRequestExports.HTTPRequest = mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(200, { data: [] }));
+    logger.info.mock.resetCalls();
+
+    await south.queryData(
+      createItem({ queryParams: [{ key: 'tag', value: 'a' }] }),
+      testData.constants.dates.DATE_1,
+      testData.constants.dates.DATE_2
+    );
+
+    const [url, options] = httpRequestExports.HTTPRequest.mock.calls[0].arguments as [URL, ReqOptions];
+    assert.strictEqual(url.search, '');
+    assert.deepStrictEqual(options.query, { tag: 'a', api_key: 'secret' });
+    assert.strictEqual(logger.info.mock.calls.length, 1);
+    assert.ok(!JSON.stringify(logger.info.mock.calls[0].arguments).includes('secret'));
   });
 
   // --------------------------------------------------------------------------
@@ -903,8 +927,8 @@ describe('SouthRestAPI connector', () => {
 
     await (south as unknown as Record<string, (o: ReqOptions, u: URL) => Promise<void>>)['handleApiKeyAuth'](options, url);
 
-    assert.strictEqual(url.searchParams.get('api_key'), 'secret-value');
-    assert.strictEqual(url.searchParams.get('existing'), 'true');
+    assert.strictEqual(url.toString(), 'https://api.example.com/data');
+    assert.deepStrictEqual(options.query, { existing: 'true', api_key: 'secret-value' });
     assert.strictEqual(options.headers, undefined);
   });
 

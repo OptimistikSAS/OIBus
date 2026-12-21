@@ -225,7 +225,14 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
         if (!options.headers) options.headers = {};
         (options.headers as Record<string, string>)[settings.authentication.apiKey] = apiValue;
       } else {
-        url.searchParams.append(settings.authentication.apiKey, apiValue);
+        // Sent with the query option and not in the URL: undici refuses a URL that has a query string when it also gets
+        // this option, and the URL is written in the error messages
+        const query: Record<string, unknown> = { ...options.query };
+        for (const [key, value] of [...url.searchParams, [settings.authentication.apiKey, apiValue]]) {
+          query[key] = Object.hasOwn(query, key) ? [query[key], value].flat() : value;
+        }
+        options.query = query;
+        url.search = '';
       }
     }
   }
