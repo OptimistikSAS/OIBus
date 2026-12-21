@@ -26,7 +26,8 @@ Interrogez des bases de données de documents MongoDB avec OIBus.
 désactivent la validation du certificat du serveur, ou TLS. OIBus avertit tant que la chaîne de connexion contient l'une
 d'elles, sans la refuser (voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). Pour utiliser TLS, ajoutez
 `tls=true` (implicite avec `mongodb+srv://`), et `tlsCAFile` lorsque le certificat du serveur est émis par une autorité de
-certification interne.
+certification interne. OIBus avertit aussi tant que le connecteur s'authentifie (un nom d'utilisateur dans ses paramètres
+ou dans la chaîne de connexion) sans TLS (voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
 :::
 
 :::tip Bonnes pratiques de sécurité

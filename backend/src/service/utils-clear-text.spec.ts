@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { NorthAzureBlobSettings, NorthMQTTSettings, NorthRESTSettings } from '../../shared/model/connector/north-settings.model';
-import type { SouthInfluxDBSettings, SouthMQTTSettings, SouthRestSettings } from '../../shared/model/connector/south-settings.model';
+import type {
+  SouthInfluxDBSettings,
+  SouthMongoDBSettings,
+  SouthMQTTSettings,
+  SouthRestSettings
+} from '../../shared/model/connector/south-settings.model';
 import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '../../shared/model/domain/clear-text-credentials.model';
 import { isClearTextUrl } from '../../shared/model/domain/engine.model';
 
@@ -151,6 +156,48 @@ describe('Clear text utils', () => {
         southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, token: '' } }),
         false
       );
+    });
+
+    it('should tell the MongoDB connectors with credentials on a connection without TLS', () => {
+      const mongoDB = (connectionString: string, username: string | null = 'user'): SouthMongoDBSettings => ({
+        connectionString,
+        connectionTimeout: 1000,
+        username,
+        password: username ? 'encrypted' : null
+      });
+      // mongodb:// connects without TLS unless tls=true or ssl=true, the last one written winning
+      for (const connectionString of [
+        'mongodb://mongo:27017/db',
+        'MONGODB://mongo:27017',
+        'mongodb://mongo:27017/db?tls=false',
+        'mongodb://mongo:27017/db?ssl=FALSE&appName=oibus',
+        'mongodb://mongo:27017/db?tls=true&tls=false',
+        'mongodb+srv://cluster.example.com/db?tls=false',
+        'mongodb+srv://cluster.example.com/db?ssl=false'
+      ]) {
+        assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB(connectionString)), true, connectionString);
+      }
+      for (const connectionString of [
+        'mongodb://mongo:27017/db?tls=true',
+        'mongodb://mongo:27017/db?SSL=True',
+        'mongodb://mongo:27017/db?tls=false&tls=true',
+        'mongodb+srv://cluster.example.com/db',
+        'mongodb+srv://cluster.example.com/db?retryWrites=true',
+        'mongodb+srv://cluster.example.com/db?tls=true',
+        // not a MongoDB connection string, which the driver refuses
+        'http://mongo:27017'
+      ]) {
+        assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB(connectionString)), false, connectionString);
+      }
+      // the user in the connection string, not in the settings
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://user:password@mongo:27017/db', null)), true);
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://user@mongo:27017', null)), true);
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://user%40corp:p%40ss@mongo:27017', null)), true);
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb+srv://user:password@cluster.example.com', null)), false);
+      // without credentials, nothing secret crosses the network
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://mongo:27017/db', null)), false);
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://mongo:27017/db?authSource=a@b', null)), false);
+      assert.strictEqual(southSendsCredentialsInClear('mongodb', mongoDB('mongodb://mongo:27017/db', '')), false);
     });
 
     it('should not check the other types, nor missing settings', () => {
