@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach, mock, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import argon2 from 'argon2';
 import Joi from 'joi';
 import IpFilterServiceMock from '../tests/__mocks__/service/ip-filter-service.mock';
 import OIBusServiceMock from '../tests/__mocks__/service/oibus-service.mock';
@@ -16,6 +17,7 @@ import TransformerServiceMock from '../tests/__mocks__/service/transformer-servi
 import HistoryQueryServiceMock from '../tests/__mocks__/service/history-query-service.mock';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import { fixTsoaModuleResolution, mockModule, reloadModule } from '../tests/utils/test-utils';
+import type { Express } from 'express-serve-static-core';
 import type WebServerClass from './web-server';
 import type IPFilterService from '../service/ip-filter.service';
 import type OIBusService from '../service/oibus.service';
@@ -55,6 +57,7 @@ describe('WebServer', () => {
   let ipFilterService: IpFilterServiceMock;
   let oIBusService: OIBusServiceMock;
   let encryptionMock: ReturnType<typeof buildEncryptionMock>;
+  let userService: UserServiceMock;
   const loggerMock = new PinoLogger();
 
   before(() => {
@@ -63,7 +66,10 @@ describe('WebServer', () => {
 
     // RegisterRoutes injects test error-throwing routes so the inline error handler can be tested via HTTP.
     mockModule(nodeRequire, './routes', {
-      RegisterRoutes: (app: { get: (path: string, handler: (req: unknown, res: unknown, next: (e: unknown) => void) => void) => void }) => {
+      RegisterRoutes: (app: Express) => {
+        app.post(['/api/test-body', '/api/status', '/test-body'], (req, res) =>
+          res.json({ parsed: req.body !== undefined, body: req.body })
+        );
         app.get('/test-notfound', (_req, _res, next) => next(new NotFoundError('test')));
         app.get('/test-oibus-validation', (_req, _res, next) => next(new OIBusValidationError('val')));
         app.get('/test-oibus-testing', (_req, _res, next) => next(new OIBusTestingError('test')));
@@ -80,6 +86,7 @@ describe('WebServer', () => {
     ipFilterService = new IpFilterServiceMock();
     oIBusService = new OIBusServiceMock();
     encryptionMock = buildEncryptionMock();
+    userService = new UserServiceMock();
 
     webServer = new WebServer(
       TEST_PORT,
@@ -88,7 +95,7 @@ describe('WebServer', () => {
       ipFilterService as unknown as IPFilterService,
       new CertificateServiceMock() as unknown as CertificateService,
       new LogServiceMock() as unknown as LogService,
-      new UserServiceMock() as unknown as UserService,
+      userService as unknown as UserService,
       new OIAnalyticsRegistrationServiceMock() as unknown as OIAnalyticsRegistrationService,
       new OIAnalyticsCommandServiceMock() as unknown as OIAnalyticsCommandService,
       oIBusService as unknown as OIBusService,
@@ -191,6 +198,56 @@ describe('WebServer', () => {
     } finally {
       process.env.NODE_ENV = origEnv;
     }
+  });
+
+  describe('request bodies', () => {
+    const url = `http://localhost:${TEST_PORT}`;
+    let authorization: string;
+
+    // Without connection: close, fetch would reuse the connections of the server stopped by the previous test
+    const post = (path: string, body: string, headers: Record<string, string> = {}) =>
+      fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close', ...headers }, body });
+
+    beforeEach(async () => {
+      userService.getHashedPasswordByLogin.mock.mockImplementation(() => 'hash');
+      userService.findByLogin.mock.mockImplementation(() => ({ id: 'userId', login: 'admin' }));
+      mock.method(argon2, 'verify', async (_hash: string, password: string) => password === 'secret');
+      authorization = `Basic ${Buffer.from('admin:secret').toString('base64')}`;
+      await webServer.init();
+    });
+
+    it('should parse the JSON, text and urlencoded bodies of the authenticated requests', async () => {
+      const json = await post('/api/test-body', '{"a":1}', { authorization });
+      assert.deepEqual(await json.json(), { parsed: true, body: { a: 1 } });
+
+      const text = await post('/api/test-body', 'some text', { authorization, 'content-type': 'text/plain' });
+      assert.deepEqual(await text.json(), { parsed: true, body: 'some text' });
+
+      const urlencoded = await post('/api/test-body', 'a[b]=1', { authorization, 'content-type': 'application/x-www-form-urlencoded' });
+      assert.deepEqual(await urlencoded.json(), { parsed: true, body: { a: { b: '1' } } });
+    });
+
+    it('should accept a large body once authenticated', async () => {
+      const content = 'x'.repeat(15 * 1024 * 1024);
+      const res = await post('/api/test-body', JSON.stringify({ content }), { authorization });
+      assert.equal(res.status, 200);
+      assert.equal(((await res.json()) as { body: { content: string } }).body.content.length, content.length);
+    });
+
+    it('should not parse the body of a request which is not authenticated', async () => {
+      // A malformed body would be answered as such if it was parsed
+      assert.equal((await post('/api/test-body', '{bad')).status, 401);
+      const wrongCredentials = `Basic ${Buffer.from('admin:wrong').toString('base64')}`;
+      assert.equal((await post('/api/test-body', '{bad', { authorization: wrongCredentials })).status, 401);
+    });
+
+    it('should not parse the body sent to a route without authentication', async () => {
+      for (const path of ['/api/status', '/test-body']) {
+        const res = await post(path, '{bad');
+        assert.equal(res.status, 200, path);
+        assert.deepEqual(await res.json(), { parsed: false }, path);
+      }
+    });
   });
 
   describe('error handling middleware', () => {
