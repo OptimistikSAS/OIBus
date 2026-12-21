@@ -48,6 +48,8 @@ const WAIT_TASK_ID = 'wait';
 const CACHE_SPACE_WARNING_INTERVAL_MS = 60_000;
 // Minimum delay between two warnings about content dropped because the queue is full, see NorthConnector.queueContent
 const QUEUE_FULL_WARNING_INTERVAL_MS = 60_000;
+// Time left to the transformation interrupted by a stop to keep its input on disk, see NorthConnector.flushCacheQueue
+const STOP_GRACE_MS = 1_000;
 
 /** A part of a content to cache, transformed by a single transformer (see NorthConnector.buildRoutingGroups) */
 interface RoutingGroup {
@@ -58,6 +60,11 @@ interface RoutingGroup {
 
 /** The name of a file content, without the folders of its path */
 const fileContentName = (data: OIBusFileContent): string => data.filename ?? path.basename(data.filePath ?? '');
+
+/** A queued content, with the time the north received it: the order in which it is cached, even when written to disk */
+interface ReceivedContent extends QueuedContent {
+  receivedAt: number;
+}
 
 /** A content waiting in the queue of a north to be cached, see NorthConnector.queueContent */
 export interface QueuedContent {
@@ -154,15 +161,32 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
   private stopping = false;
 
-  // The contents waiting to be cached, see queueContent
-  private cacheQueue: Array<QueuedContent> = [];
+  // The contents waiting in memory to be cached, see queueContent
+  private cacheQueue: Array<ReceivedContent> = [];
   // The memory held by the contents of cacheQueue and the content being cached, in bytes
   private cacheQueueSize = 0;
-  // The size of the files on disk kept for the contents of cacheQueue and the content being cached, in bytes
+  // The size of the files on disk kept for the contents of cacheQueue, of diskQueue and the content being cached, in bytes
   private cacheQueueFileSize = 0;
-  // Set while drainCacheQueue caches the contents of the queue, with the promise resolved once it is empty
+  // Set while drainCacheQueue caches the contents of the queue, then those written to disk, with the promise resolved once
+  // both are empty
   private cacheQueueRunning = false;
   private cacheQueueRun: Promise<void> = Promise.resolve();
+  // Set while contents written to disk wait for their transformation: the next contents are written to disk too, after them,
+  // so that the contents are cached in the order received. Reset once they are all transformed, see drainCacheQueue
+  private writingToDisk = false;
+  // The contents waiting in memory to be written to disk, see queueToDisk, and the memory they hold, in bytes
+  private diskQueue: Array<ReceivedContent> = [];
+  private diskQueueSize = 0;
+  // Set while drainDiskQueue writes the contents of diskQueue, with the promise resolved once it is empty
+  private diskQueueRunning = false;
+  private diskQueueRun: Promise<void> = Promise.resolve();
+  // Set while OIBus stops (see flushCacheQueue): no other content is transformed, and the one being transformed is interrupted
+  // once the stop deadline is reached
+  private flushing = false;
+  private stopTransformation = new AbortController();
+  // The receive time of the last content queued (see ReceivedContent): one more millisecond for the next content received in
+  // the same millisecond, to order the contents written to disk
+  private lastReceivedAt = 0;
   // The inputs being transformed again, after those asked before, see transformInputsAgain
   private inputTransformationRun: Promise<void> = Promise.resolve();
   // Set once the north is deleted: no content is queued any more
@@ -322,6 +346,17 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     this.logger.debug(`North connector "${this.connector.name}" enabled`);
     this.serverIdentityVerifier.reset();
     await this.cacheService.start();
+    if (this.flushing) {
+      // Started again after a stop of OIBus (see flushCacheQueue)
+      this.flushing = false;
+      this.stopTransformation = new AbortController();
+      this.writingToDisk = this.diskQueueRunning;
+    }
+    // Contents written to disk by the previous run (queue full, or OIBus stopping): cached before the next ones
+    if (this.cacheService.hasPendingInputs() && !this.cacheQueueClosed) {
+      this.writingToDisk = true;
+      this.startCacheQueueRun();
+    }
     if (this.isEnabled()) {
       await this.connect();
     }
@@ -632,8 +667,9 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * Queue content to be cached (see `cacheContent`), in the order received, and return at once: a north slow to
    * transform or cache content does not delay the souths nor the other norths. The content arriving while the queue holds
    * `caching.throttling.maxQueuedContents` contents, or would make the queue and the content being cached hold more than
-   * `caching.throttling.maxQueuedContentSize` MiB of memory, is dropped with a warning, as when the cache is full; an empty
-   * queue accepts any content, whatever its size. The limits are read for each content: a change applies at once.
+   * `caching.throttling.maxQueuedContentSize` MiB of memory, is written to disk (see `queueToDisk`), and so is every content
+   * after it until the contents written to disk are transformed; an empty queue accepts any content, whatever its size. The
+   * limits are read for each content: a change applies at once.
    *
    * The content is cached even while the north is stopped (its settings being updated, for example), as `cacheContent`
    * was. Returns false when the content is dropped. Either way, `done` is called once the north no longer needs it.
@@ -643,52 +679,138 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       content.done();
       return false;
     }
+    // Contents written to disk are transformed by receive time, then by id, random within a millisecond: never twice the same
+    this.lastReceivedAt = Math.max(Date.now(), this.lastReceivedAt + 1);
+    const received: ReceivedContent = { ...content, receivedAt: this.lastReceivedAt };
     const { maxQueuedContents, maxQueuedContentSize } = this.connector.caching.throttling;
     if (
-      this.cacheQueue.length > 0 &&
-      (this.cacheQueue.length >= maxQueuedContents || this.cacheQueueSize + content.size > maxQueuedContentSize * 1024 * 1024)
+      this.writingToDisk ||
+      (this.cacheQueue.length > 0 &&
+        (this.cacheQueue.length >= maxQueuedContents || this.cacheQueueSize + content.size > maxQueuedContentSize * 1024 * 1024))
     ) {
-      this.dropQueuedContent('the queue of content to cache is full');
-      content.done();
-      return false;
+      return this.queueToDisk(received);
     }
     if (content.fileSize > 0 && this.cacheAndQueuedFilesExceedMaxSize()) {
       this.dropQueuedContent('the cache and the files waiting to be cached reach the maximum storage size');
       content.done();
       return false;
     }
-    this.cacheQueue.push(content);
+    this.cacheQueue.push(received);
     this.cacheQueueSize += content.size;
     this.cacheQueueFileSize += content.fileSize;
-    if (!this.cacheQueueRunning) {
-      this.cacheQueueRunning = true;
-      this.cacheQueueRun = this.drainCacheQueue();
+    this.startCacheQueueRun();
+    return true;
+  }
+
+  /**
+   * Write a content to disk instead of queuing it in memory (see `CacheService.queueInput`): the queue is full, or contents
+   * written to disk wait for their transformation. Transformed once the queue in memory is empty (see `drainCacheQueue`). The
+   * contents to write wait in memory, within the same limits as the queue: beyond, and once the cache reaches its maximum
+   * storage size, the content is dropped.
+   */
+  private queueToDisk(content: ReceivedContent): boolean {
+    const { maxQueuedContents, maxQueuedContentSize, maxSize } = this.connector.caching.throttling;
+    if (
+      this.diskQueue.length > 0 &&
+      (this.diskQueue.length >= maxQueuedContents || this.diskQueueSize + content.size > maxQueuedContentSize * 1024 * 1024)
+    ) {
+      this.dropQueuedContent('the queue of content to cache is full, and so is the queue of content to write to disk');
+      content.done();
+      return false;
+    }
+    if (
+      maxSize > 0 &&
+      this.cacheService.getCacheContentSizes().cache + this.cacheQueueFileSize + content.fileSize >= maxSize * 1024 * 1024
+    ) {
+      this.dropQueuedContent('the cache and the files waiting to be cached reach the maximum storage size');
+      content.done();
+      return false;
+    }
+    if (!this.writingToDisk) {
+      this.writingToDisk = true;
+      this.logger.warn(
+        `The queue of content to cache is full (${this.cacheQueue.length} content(s) waiting): the next contents are written to ` +
+          'disk, and cached once the queue is empty. The North connector transforms and caches content slower than it receives it'
+      );
+    }
+    this.diskQueue.push(content);
+    this.diskQueueSize += content.size;
+    this.cacheQueueFileSize += content.fileSize;
+    if (!this.diskQueueRunning) {
+      this.diskQueueRunning = true;
+      this.diskQueueRun = this.drainDiskQueue();
     }
     return true;
   }
 
+  /** Write the contents of diskQueue to disk, in the order received, then let drainCacheQueue transform them */
+  private async drainDiskQueue(): Promise<void> {
+    let content: ReceivedContent | undefined;
+    while ((content = this.diskQueue.shift())) {
+      try {
+        await this.cacheService.queueInput(content.data, content.source, toCacheDataSource(content.source), content.receivedAt);
+      } catch (error: unknown) {
+        this.logger.error(`Could not write content to disk, it is dropped: ${(error as Error).message}`);
+      } finally {
+        this.diskQueueSize -= content.size;
+        this.cacheQueueFileSize -= content.fileSize;
+        content.done();
+      }
+    }
+    this.diskQueueRunning = false;
+    if (!this.flushing) {
+      this.startCacheQueueRun();
+    }
+  }
+
+  private startCacheQueueRun(): void {
+    if (!this.cacheQueueRunning) {
+      this.cacheQueueRunning = true;
+      this.cacheQueueRun = this.drainCacheQueue();
+    }
+  }
+
   /** The number of contents waiting to be cached, and the memory they and the content being cached hold, in bytes */
   get queuedContents(): { count: number; size: number } {
-    return { count: this.cacheQueue.length, size: this.cacheQueueSize };
+    return { count: this.cacheQueue.length + this.diskQueue.length, size: this.cacheQueueSize + this.diskQueueSize };
   }
 
   /**
-   * Wait for the queue to be empty, at most `timeout` ms: then the contents still waiting are discarded with a warning
-   * (the content being cached goes on). Used when OIBus stops.
+   * Called when OIBus stops. The contents waiting in memory are written to disk at once, and so is every content queued
+   * after (by the souths stopping): they are cached at the next start, before the contents received then. The content being
+   * cached has until `timeout` ms to be cached: then its transformation is interrupted and its input written to disk too.
+   * The contents not written to disk by then are discarded with a warning.
    */
   async flushCacheQueue(timeout: number): Promise<void> {
-    if (!this.cacheQueueRunning) {
-      return;
+    this.flushing = true;
+    if (this.cacheQueue.length > 0) {
+      const waiting = this.cacheQueue.splice(0);
+      for (const content of waiting) {
+        this.cacheQueueSize -= content.size;
+        this.diskQueueSize += content.size;
+      }
+      // Received before the contents already waiting to be written to disk
+      this.diskQueue.unshift(...waiting);
+      this.logger.info(`${waiting.length} content(s) waiting to be cached written to disk: cached at the next start`);
+      if (!this.diskQueueRunning) {
+        this.diskQueueRunning = true;
+        this.diskQueueRun = this.drainDiskQueue();
+      }
     }
+    // The contents queued until the north stops are written to disk too
+    this.writingToDisk = true;
+    const flushed = Promise.all([this.cacheQueueRun, this.diskQueueRun]).then(() => false);
     let timer: NodeJS.Timeout | undefined;
     const timedOut = await Promise.race([
-      this.cacheQueueRun.then(() => false),
+      flushed,
       new Promise<boolean>(resolve => {
         timer = setTimeout(() => resolve(true), timeout);
       })
     ]);
     clearTimeout(timer);
     if (timedOut) {
+      this.stopTransformation.abort();
+      await Promise.race([flushed, new Promise(resolve => setTimeout(resolve, STOP_GRACE_MS))]);
       this.discardCacheQueue();
     }
   }
@@ -701,6 +823,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     this.cacheQueueClosed = true;
     this.discardCacheQueue();
     await this.cacheQueueRun;
+    await this.diskQueueRun;
     await this.inputTransformationRun;
   }
 
@@ -769,29 +892,121 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     }
   }
 
+  /**
+   * Cache the contents of the queue, in the order received, then the contents written to disk (see `queueToDisk`), oldest
+   * first, until none is left: then the next contents are queued in memory again.
+   */
   private async drainCacheQueue(): Promise<void> {
     // Not in the call of the south: the synchronous part of a transformation would delay it
     await setImmediate();
-    let content: QueuedContent | undefined;
-    // No await between the last check of the queue and the reset of cacheQueueRunning: content queued meanwhile is not left
-    while ((content = this.cacheQueue.shift())) {
-      try {
-        await this.cacheContent(content.data, content.source);
-      } catch (error: unknown) {
-        this.logger.error(`Error while caching content: ${(error as Error).message}`);
-      } finally {
-        this.cacheQueueSize -= content.size;
-        this.cacheQueueFileSize -= content.fileSize;
-        content.done();
+    // No await between the last check of the queues and the reset of cacheQueueRunning: content queued meanwhile is not left
+    while (!this.flushing) {
+      const content = this.cacheQueue.shift();
+      if (content) {
+        await this.cacheQueuedContent(content);
+        continue;
       }
+      if (!this.writingToDisk || this.cacheQueueClosed) {
+        break;
+      }
+      let inputId: string | null;
+      try {
+        inputId = this.cacheService.nextInput();
+      } catch (error: unknown) {
+        this.logger.error(`Could not read the contents written to disk: ${(error as Error).message}`);
+        break;
+      }
+      if (inputId) {
+        if (await this.cachePendingInput(inputId)) {
+          continue;
+        }
+        // Left in the cache: taken again at the next content, not in a loop
+        break;
+      }
+      // Every content written to disk is cached: unless others are being written, the next contents are queued in memory
+      if (this.diskQueue.length === 0 && !this.diskQueueRunning) {
+        this.writingToDisk = false;
+        this.logger.info('The contents written to disk are cached: the next contents are queued in memory again');
+      }
+      break;
     }
     this.cacheQueueRunning = false;
   }
 
-  private discardCacheQueue(): void {
-    const discarded = this.cacheQueue.splice(0);
-    for (const content of discarded) {
+  private async cacheQueuedContent(content: ReceivedContent): Promise<void> {
+    try {
+      await this.cacheContent(content.data, content.source, this.stopTransformation.signal, content.receivedAt);
+    } catch (error: unknown) {
+      this.logger.error(`Error while caching content: ${(error as Error).message}`);
+    } finally {
       this.cacheQueueSize -= content.size;
+      this.cacheQueueFileSize -= content.fileSize;
+      content.done();
+    }
+  }
+
+  /**
+   * Transform a content written to disk (see `queueToDisk`): its outputs replace it at once. When its transformation fails,
+   * it is moved to the error folder, to transform it again once the cause is fixed (see `transformInputsAgain`). Interrupted
+   * by a stop, it stays on disk, transformed at the next start. Returns false when it is still waiting in the cache.
+   */
+  private async cachePendingInput(id: string): Promise<boolean> {
+    const written: Array<CacheEntry> = [];
+    let kept: { id: string; stateChangedAt: number };
+    try {
+      const input = await this.cacheService.readTransformationInput(id);
+      if (!input) {
+        // Not to be read again and again: moved away, unless it is gone
+        return this.failPendingInput(id, 'Its source cannot be read');
+      }
+      kept = { id, stateChangedAt: input.stateChangedAt };
+      for (const group of this.buildRoutingGroups(input.data, input.source)) {
+        written.push(...(await this.transformGroup(group, this.stopTransformation.signal)));
+      }
+    } catch (error: unknown) {
+      await this.cacheService.discardCacheContents(written);
+      if (this.stopTransformation.signal.aborted) {
+        this.logger.debug(`Transformation of content "${id}" written to disk interrupted by the stop: cached at the next start`);
+        return false;
+      }
+      return this.failPendingInput(id, `Transformation failed: ${(error as Error).message}`);
+    }
+    try {
+      await this.cacheService.commitCacheContents(written, kept);
+    } catch (error: unknown) {
+      return this.failPendingInput(id, `Could not cache its transformation: ${(error as Error).message}`);
+    }
+    if (this.errorCount === 0) {
+      this.triggerRunIfNecessary();
+    }
+    return true;
+  }
+
+  /** Move a content written to disk to the error folder, returns false when it could not (still in the cache) */
+  private async failPendingInput(id: string, reason: string): Promise<boolean> {
+    try {
+      await this.cacheService.failInput(id, reason);
+      this.logger.error(`Content "${id}" written to disk moved to the error folder: ${reason}`);
+      return true;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Content "${id}" written to disk could not be cached (${reason}), nor moved to the error folder: ${(error as Error).message}`
+      );
+      return false;
+    }
+  }
+
+  private discardCacheQueue(): void {
+    const inMemory = this.cacheQueue.splice(0);
+    const toWrite = this.diskQueue.splice(0);
+    for (const content of inMemory) {
+      this.cacheQueueSize -= content.size;
+    }
+    for (const content of toWrite) {
+      this.diskQueueSize -= content.size;
+    }
+    const discarded = [...inMemory, ...toWrite];
+    for (const content of discarded) {
       this.cacheQueueFileSize -= content.fileSize;
       content.done();
     }
@@ -843,8 +1058,17 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * trigger threshold (file count, element count) can promote this batch to
    * an immediate send instead of waiting for the next cron tick. Skipped while
    * a send is failing: the retry is paced by `caching.error.retryInterval`.
+   *
+   * `receivedAt` is when the north received a content of its queue (see `drainCacheQueue`): when OIBus stops, `signal` is then
+   * the one of the stop, and the routing groups not cached yet are written to disk instead, cached at the next start (see
+   * `flushCacheQueue`).
    */
-  async cacheContent(data: OIBusContent, source: CacheMetadataSource, signal?: AbortSignal): Promise<void> {
+  async cacheContent(
+    data: OIBusContent,
+    source: CacheMetadataSource,
+    signal?: AbortSignal,
+    receivedAt: number | null = null
+  ): Promise<void> {
     if (this.cacheService.cacheIsFull(this.connector.caching.throttling.maxSize)) {
       return;
     }
@@ -854,7 +1078,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // `buildRoutingGroups` splits the batch so every group is transformed by the transformer that
     // actually targets it, instead of routing the whole batch to a single (earliest) transformer.
     for (const group of this.buildRoutingGroups(data, source)) {
-      await this.cacheGroup(group, signal);
+      await this.cacheGroup(group, signal, receivedAt);
     }
 
     // While a send is failing, `run()` already schedules the retry after `caching.error.retryInterval`.
@@ -871,13 +1095,22 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * been cached. Its outputs are inserted together once the transformation succeeds. When it fails, the content of a south
    * (or of a history query) is kept in the error folder as it came, to transform it again once the cause is fixed (see
    * `transformInputsAgain`); the content of the OIBus API and of the OIAnalytics setpoints is not kept: its sender gets the
-   * error. Neither is the content of a history query stopping.
+   * error. Neither is the content of a history query stopping. The content of the queue whose transformation is interrupted
+   * by the stop of OIBus is written to disk, cached at the next start (see `flushCacheQueue`).
    */
-  private async cacheGroup(group: RoutingGroup, signal?: AbortSignal): Promise<void> {
+  private async cacheGroup(group: RoutingGroup, signal: AbortSignal | undefined, receivedAt: number | null): Promise<void> {
     let outputs: Array<CacheEntry>;
     try {
+      if (receivedAt !== null && signal?.aborted) {
+        throw signal.reason;
+      }
       outputs = await this.transformGroup(group, signal);
     } catch (error: unknown) {
+      if (receivedAt !== null && signal?.aborted) {
+        await this.cacheService.queueInput(group.data, group.source, toCacheDataSource(group.source), receivedAt);
+        this.logger.debug('Transformation interrupted by the stop: its input is written to disk, cached at the next start');
+        return;
+      }
       if (group.source.source !== 'south' || signal?.aborted) {
         throw error;
       }

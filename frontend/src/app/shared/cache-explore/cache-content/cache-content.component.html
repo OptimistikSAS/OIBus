@@ -156,7 +156,10 @@
               @if (file.transformationInput) {
                 <span
                   class="badge text-bg-warning me-1 not-transformed"
-                  [ngbTooltip]="'explore-cache.not-transformed-hint' | translate"
+                  [ngbTooltip]="
+                    (currentCacheType === 'cache' ? 'explore-cache.pending-transformation-hint' : 'explore-cache.not-transformed-hint')
+                      | translate
+                  "
                   translate="explore-cache.not-transformed"
                 ></span>
               }

@@ -49,6 +49,7 @@ class CacheContentComponentTester {
   readonly filenames = this.root.getByCss('tbody td.filename');
   readonly transformers = this.root.getByCss('tbody td.transformer');
   readonly notTransformed = this.root.getByCss('tbody td.transformer .not-transformed');
+  readonly tooltip = page.getByRole('tooltip');
   readonly attempts = this.root.getByCss('tbody td.attempts');
   readonly errorReasons = this.root.getByCss('tbody td.error-reason');
   readonly headers = this.root.getByCss('thead th');
@@ -187,6 +188,17 @@ describe('CacheContentComponent', () => {
     // The second file, cached first, is shown first
     await expect.element(tester.transformers.nth(1)).toMatchTextContent(/JSON to CSV$/);
     await expect.element(tester.transformers.nth(0)).toHaveTextContent('');
+    await tester.notTransformed.hover();
+    await expect.element(tester.tooltip).toMatchTextContent(/^Kept as it came because its transformation failed/);
+  });
+
+  test('should mark the contents written to disk, waiting for their transformation, as not transformed', async () => {
+    tester.host.cacheType.set('cache');
+    tester.host.files.set([{ ...files[0], transformationInput: true }, files[1]]);
+
+    await expect.element(tester.notTransformed).toHaveLength(1);
+    await tester.notTransformed.hover();
+    await expect.element(tester.tooltip).toMatchTextContent(/^Written to disk because the queue was full or OIBus stopped/);
   });
 
   test('should paginate the files', async () => {

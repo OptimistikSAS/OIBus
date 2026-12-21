@@ -1,5 +1,5 @@
 import type { ReadStream } from 'node:fs';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { constants as fsConstants, createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -114,6 +114,16 @@ export const normalizeContentFilename = (name: string): string =>
     .join('/');
 
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+
+/**
+ * Copy a file, as a copy-on-write clone where the file system can (APFS, Btrfs, XFS...): nothing is copied until one of them
+ * changes. Not a hard link: the file of a south is queued for each of its norths, and a user editing the input of one north
+ * (in its error folder) would change it for the others too. Returns its size.
+ */
+const cloneFile = async (source: string, destination: string): Promise<number> => {
+  await fs.copyFile(source, destination, fsConstants.COPYFILE_FICLONE);
+  return (await fs.stat(destination)).size;
+};
 
 /** Where the elements of a JSON array content are, from its first to its last byte (inclusive): `end < start` when empty */
 interface ArrayBounds {
@@ -234,6 +244,8 @@ export default class CacheService {
 
   // Kept up to date with every change, instead of read from the database: computing them reads every row
   private queue = { count: 0, elements: 0, rawFiles: 0 };
+  // The inputs in cache, waiting for their transformation (see `queueInput`): not in the queue, which holds what to send
+  private pendingInputs = 0;
   private entryCount: Record<DataFolderType, number> = { cache: 0, error: 0, archive: 0 };
   private cacheSize: CacheSize = { cache: 0, error: 0, archive: 0 };
   private _cacheSizeEventEmitter: TypedEventEmitter<CacheSizeEvents> = new TypedEventEmitter<CacheSizeEvents>();
@@ -293,6 +305,9 @@ export default class CacheService {
     } else {
       this.logger.debug('No content in cache');
     }
+    if (this.pendingInputs > 0) {
+      this.logger.info(`${this.pendingInputs} content written to disk, waiting for its transformation`);
+    }
     // Publish the sizes so the metrics services pick up any pre-existing backlog
     this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
 
@@ -340,7 +355,8 @@ export default class CacheService {
 
   private loadTotals(store: CacheMetadataStore): void {
     const totals = store.totals();
-    this.queue = { count: totals.cache.count, elements: totals.cache.elements, rawFiles: totals.cache.rawFiles };
+    this.queue = { count: totals.cache.count - totals.cache.inputs, elements: totals.cache.elements, rawFiles: totals.cache.rawFiles };
+    this.pendingInputs = totals.cache.inputs;
     this.cacheSize = { cache: totals.cache.size, error: totals.error.size, archive: totals.archive.size };
     this.entryCount = { cache: totals.cache.count, error: totals.error.count, archive: totals.archive.count };
   }
@@ -630,7 +646,7 @@ export default class CacheService {
     if (this.queue.count === 0) {
       return { contents: 0, oldestCreatedAt: null };
     }
-    const oldest = this.store.oldest('cache');
+    const oldest = this.store.oldest('output');
     return { contents: this.queue.count, oldestCreatedAt: oldest ? new Date(oldest.createdAt).toISOString() : null };
   }
 
@@ -921,12 +937,66 @@ export default class CacheService {
     source: CacheMetadataSource,
     details: { dataSource: CacheMetadataDataSource | null; transformerId: string | null; errorReason: string }
   ): Promise<void> {
+    const entry = await this.keepInput(data, source, details, { state: 'error', errorReason: truncateErrorReason(details.errorReason) });
+    this.logger.trace(`Input "${entry.id}" kept in error`);
+  }
+
+  /**
+   * Write to disk a content waiting for its transformation, in the cache, as an input (see `nextInput`): the queue of the north
+   * is full, or OIBus stops. `createdAt` is when the north received it: the inputs are transformed in that order.
+   */
+  async queueInput(
+    data: OIBusContent,
+    source: CacheMetadataSource,
+    dataSource: CacheMetadataDataSource | null,
+    createdAt: number
+  ): Promise<void> {
+    const entry = await this.keepInput(data, source, { dataSource, transformerId: null }, { state: 'cache', errorReason: null }, createdAt);
+    this.logger.trace(`Content "${entry.id}" written to disk, waiting for its transformation`);
+  }
+
+  /** Whether contents written to disk wait for their transformation (see `queueInput`) */
+  hasPendingInputs(): boolean {
+    return this.pendingInputs > 0;
+  }
+
+  /** The id of the oldest content written to disk waiting for its transformation (see `queueInput`), null when none */
+  nextInput(): string | null {
+    return this.store.oldest('input')?.id ?? null;
+  }
+
+  /**
+   * Move to the error folder a content written to disk whose transformation failed (see `queueInput`): it is kept there, to
+   * transform it again once the cause is fixed, like the input of a failed transformation (see `keepTransformationInput`).
+   */
+  async failInput(id: string, errorReason: string): Promise<void> {
+    await this.withCacheLock(() => {
+      const entry = this.store.get(id);
+      if (entry?.state !== 'cache' || entry.stage !== 'input') {
+        return;
+      }
+      this.store.moveTo([id], 'error', Date.now(), truncateErrorReason(errorReason));
+      this.countMoved([entry], 'error');
+    });
+    this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+  }
+
+  /**
+   * Write an input: a record list as its JSON array, a file content as it is. A file on disk is cloned (see `cloneFile`).
+   */
+  private async keepInput(
+    data: OIBusContent,
+    source: CacheMetadataSource,
+    details: { dataSource: CacheMetadataDataSource | null; transformerId: string | null },
+    entryState: Pick<CacheEntry, 'state' | 'errorReason'>,
+    createdAt?: number
+  ): Promise<CacheEntry> {
     const output =
       data.type === 'record-list'
         ? Buffer.from(JSON.stringify(data.content))
         : data.content !== undefined
           ? Buffer.from(data.content)
-          : createReadStream(data.filePath!);
+          : { cloneFrom: data.filePath! };
     const entry = await this.writeContent(
       output,
       {
@@ -936,12 +1006,8 @@ export default class CacheService {
         dataSource: details.dataSource,
         transformerId: details.transformerId
       },
-      {
-        state: 'error',
-        stage: 'input',
-        source: JSON.stringify(source),
-        errorReason: truncateErrorReason(details.errorReason)
-      }
+      { ...entryState, stage: 'input', source: JSON.stringify(source) },
+      createdAt
     );
     try {
       this.store.insert(entry);
@@ -953,7 +1019,7 @@ export default class CacheService {
     }
     this.countAdded(entry);
     this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
-    this.logger.trace(`Input "${entry.id}" kept in error`);
+    return entry;
   }
 
   /**
@@ -980,9 +1046,10 @@ export default class CacheService {
   }
 
   private async writeContent(
-    output: Buffer | ReadStream | Readable,
+    output: Buffer | ReadStream | Readable | { cloneFrom: string },
     details: CacheContentDetails,
-    entryState: Pick<CacheEntry, 'state' | 'stage' | 'source' | 'errorReason'>
+    entryState: Pick<CacheEntry, 'state' | 'stage' | 'source' | 'errorReason'>,
+    createdAt?: number
   ): Promise<CacheEntry> {
     const id = generateCacheEntryId();
     const contentPath = path.join(this.contentFolder, id);
@@ -996,6 +1063,8 @@ export default class CacheService {
       if (Buffer.isBuffer(output)) {
         await fs.writeFile(contentPath, output, { flag: 'w' });
         contentSize = output.length;
+      } else if ('cloneFrom' in output) {
+        contentSize = await cloneFile(output.cloneFrom, contentPath);
       } else {
         let bytes = 0;
         const counter = new Transform({
@@ -1021,7 +1090,7 @@ export default class CacheService {
       contentSize,
       contentType: details.contentType,
       numberOfElement: details.numberOfElement || 0,
-      createdAt: now,
+      createdAt: createdAt ?? now,
       stateChangedAt: now,
       dataSourceId: details.dataSource?.id ?? null,
       dataSourceName: details.dataSource?.name ?? null,
@@ -1125,7 +1194,9 @@ export default class CacheService {
   private countAdded(entry: CacheEntry): void {
     this.cacheSize[entry.state] += entry.contentSize;
     this.entryCount[entry.state]++;
-    if (entry.state === 'cache') {
+    if (entry.state === 'cache' && entry.stage === 'input') {
+      this.pendingInputs++;
+    } else if (entry.state === 'cache') {
       this.queue.count++;
       if (isRawFile(entry)) {
         this.queue.rawFiles++;
@@ -1139,7 +1210,9 @@ export default class CacheService {
     for (const entry of entries) {
       this.cacheSize[entry.state] -= entry.contentSize;
       this.entryCount[entry.state]--;
-      if (entry.state === 'cache') {
+      if (entry.state === 'cache' && entry.stage === 'input') {
+        this.pendingInputs--;
+      } else if (entry.state === 'cache') {
         this.queue.count--;
         if (isRawFile(entry)) {
           this.queue.rawFiles--;

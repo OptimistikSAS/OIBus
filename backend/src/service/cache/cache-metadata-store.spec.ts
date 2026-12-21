@@ -65,11 +65,11 @@ describe('CacheMetadataStore', () => {
     assert.throws(() => store.insert(entry('a')), /UNIQUE constraint failed/);
   });
 
-  it('should compute the totals of each state, raw files apart', () => {
+  it('should compute the totals of each state, raw files and inputs apart', () => {
     assert.deepStrictEqual(store.totals(), {
-      cache: { count: 0, size: 0, elements: 0, rawFiles: 0 },
-      error: { count: 0, size: 0, elements: 0, rawFiles: 0 },
-      archive: { count: 0, size: 0, elements: 0, rawFiles: 0 }
+      cache: { count: 0, size: 0, elements: 0, rawFiles: 0, inputs: 0 },
+      error: { count: 0, size: 0, elements: 0, rawFiles: 0, inputs: 0 },
+      archive: { count: 0, size: 0, elements: 0, rawFiles: 0, inputs: 0 }
     });
 
     store.insert(entry('a', { contentSize: 10, numberOfElement: 3 }));
@@ -77,24 +77,28 @@ describe('CacheMetadataStore', () => {
     store.insert(entry('c', { contentSize: 30, contentType: 'file', numberOfElement: 0 }));
     store.insert(entry('d', { state: 'error', contentSize: 40, numberOfElement: 5 }));
     store.insert(entry('e', { state: 'archive', contentSize: 50, contentType: 'file', numberOfElement: 0 }));
+    store.insert(entry('f', { contentSize: 5, contentType: 'record-list', numberOfElement: 9, stage: 'input', source: '{}' }));
+    store.insert(entry('g', { contentSize: 6, contentType: 'file', stage: 'input', source: '{}' }));
 
     assert.deepStrictEqual(store.totals(), {
-      cache: { count: 3, size: 60, elements: 7, rawFiles: 1 },
-      error: { count: 1, size: 40, elements: 5, rawFiles: 0 },
-      archive: { count: 1, size: 50, elements: 0, rawFiles: 1 }
+      cache: { count: 5, size: 71, elements: 7, rawFiles: 1, inputs: 2 },
+      error: { count: 1, size: 40, elements: 5, rawFiles: 0, inputs: 0 },
+      archive: { count: 1, size: 50, elements: 0, rawFiles: 1, inputs: 0 }
     });
   });
 
-  it('should return the oldest entry of a state, by creation time then id', () => {
-    assert.strictEqual(store.oldest('cache'), null);
+  it('should return the oldest output and the oldest input in cache, by creation time then id', () => {
+    assert.strictEqual(store.oldest('output'), null);
     store.insert(entry('b', { createdAt: 2 }));
     store.insert(entry('c', { createdAt: 1 }));
     store.insert(entry('a', { createdAt: 1 }));
     store.insert(entry('z', { createdAt: 0, state: 'error' }));
+    store.insert(entry('i2', { createdAt: 0, stage: 'input', source: '{}' }));
+    store.insert(entry('i1', { createdAt: 0, stage: 'input', source: '{}' }));
+    store.insert(entry('i0', { createdAt: 0, state: 'error', stage: 'input', source: '{}' }));
 
-    assert.strictEqual(store.oldest('cache')!.id, 'a');
-    assert.strictEqual(store.oldest('error')!.id, 'z');
-    assert.strictEqual(store.oldest('archive'), null);
+    assert.strictEqual(store.oldest('output')!.id, 'a');
+    assert.strictEqual(store.oldest('input')!.id, 'i1');
   });
 
   describe('nextBatch', () => {
@@ -127,6 +131,14 @@ describe('CacheMetadataStore', () => {
 
       assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a', 'c']);
       assert.deepStrictEqual(ids(store.nextBatch(110, NO_SIZE_LIMIT)), ['a', 'c', 'e']);
+    });
+
+    it('should never send an input waiting for its transformation', () => {
+      store.insert(entry('input1', { createdAt: 1, stage: 'input', source: '{}' }));
+      store.insert(entry('a', { createdAt: 2 }));
+      store.insert(entry('input2', { createdAt: 3, stage: 'input', source: '{}' }));
+      store.insert(entry('b', { createdAt: 4 }));
+      assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a', 'b']);
     });
 
     it('should group entries without a data source together', () => {

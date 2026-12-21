@@ -70,11 +70,19 @@ sur disque ne compte que pour son nom), fixés par le **Nombre maximal de conten
 **Mémoire maximale des contenus en attente de mise en cache** de ses [paramètres de limitation](#throttling), de 1 à
 100000 contenus et de 1 à 16384 Mio (16 Gio). Une
 modification s'applique immédiatement, sans redémarrer le connecteur North. Ne les augmentez que si la machine dispose
-de la mémoire nécessaire, pour chaque connecteur North. Quand elle est pleine, un nouveau contenu n'est pas mis en cache pour ce connecteur North, qui
-journalise un avertissement au plus une fois par minute avec le nombre de contenus abandonnés, comme lorsque la
-**Taille maximale de stockage** est atteinte. Un tel avertissement signifie que le connecteur North transforme et met en
-cache le contenu moins vite qu'il ne le reçoit : vérifiez ses transformateurs et les modes d'acquisition des connecteurs
-South.
+de la mémoire nécessaire, pour chaque connecteur North. Quand elle est pleine, un nouveau contenu est écrit tel quel
+dans le cache du connecteur North, en attente de sa transformation, ainsi que chaque contenu qui le suit, pour les garder
+dans l'ordre : le connecteur North les transforme, du plus ancien au plus récent, une fois sa file vide, puis met de
+nouveau les contenus suivants en file en mémoire. Il journalise un avertissement quand il commence à écrire du contenu
+sur disque. Un tel avertissement signifie que le connecteur North transforme et met en cache le contenu moins vite qu'il
+ne le reçoit : vérifiez ses transformateurs et les modes d'acquisition des connecteurs South. Les contenus en attente
+d'écriture sur disque sont gardés en mémoire dans les mêmes limites : au-delà, un nouveau contenu est abandonné, avec un
+avertissement au plus une fois par minute donnant le nombre de contenus abandonnés, comme lorsque la **Taille maximale
+de stockage** est atteinte.
+
+Les contenus écrits sur disque comptent dans la **Taille maximale de stockage**, et l'explorateur de cache
+les montre dans le cache, marqués comme non transformés : ils ne sont jamais envoyés tels quels. Celui dont la
+transformation échoue est déplacé dans le dossier d'erreurs, comme l'entrée de toute [transformation en échec](#errors).
 
 Un fichier d'un connecteur South est conservé dans le dossier `cache/queue` du dossier de données jusqu'à ce que chaque
 connecteur North l'ait mis en cache : le connecteur South supprime ou déplace son propre fichier dès qu'il est mis en
@@ -82,10 +90,12 @@ file. Les fichiers en attente dans sa file comptent dans la **Taille maximale de
 nouveau fichier est abandonné, avec le même avertissement, dès que son cache et les fichiers en attente l'atteignent.
 
 Quand OIBus s'arrête ou redémarre (y compris un redémarrage depuis l'interface web ou OIAnalytics, une mise à jour ou un
-import de configuration), les connecteurs North mettent en cache le contenu de leur file pendant l'arrêt des connecteurs
-South, pendant au plus 5 secondes en tout. Le contenu encore en file après ce délai, ou lors d'un arrêt inattendu
-d'OIBus, est perdu : les fichiers restés dans `cache/queue` sont supprimés au démarrage suivant, avec un avertissement
-qui les liste.
+import de configuration), les connecteurs North écrivent sur disque le contenu en attente dans leur file, et le contenu
+mis en file pendant l'arrêt des connecteurs South : ils le mettent en cache au démarrage suivant, avant le contenu reçu
+alors. Le contenu en cours de transformation a au plus 5 secondes en tout pour être mis en cache : sa transformation est
+ensuite interrompue, et il est écrit sur disque lui aussi. Le contenu qui n'est pas écrit sur disque à ce moment-là, ou
+qui attend en mémoire lors d'un arrêt inattendu d'OIBus, est perdu : les fichiers restés dans `cache/queue` sont
+supprimés au démarrage suivant, avec un avertissement qui les liste.
 
 Les requêtes d'historique, l'API OIBus et les consignes OIAnalytics n'utilisent pas cette file. Une requête d'historique
 attend que son connecteur North ait mis en cache son contenu, et que son cache repasse sous sa **Taille maximale de

@@ -3982,7 +3982,7 @@
         "max-number-of-elements": "Maximum number of elements",
         "max-queued-contents": "Maximum contents waiting to be cached",
         "max-queued-content-size": "Maximum memory of the contents waiting to be cached",
-        "queue-hint": "The contents received while the North connector transforms and caches the previous ones wait in memory: beyond these limits, they are dropped with a warning. A change applies at once.",
+        "queue-hint": "The contents received while the North connector transforms and caches the previous ones wait in memory: beyond these limits, they are written to disk, and transformed once the queue is empty. A change applies at once.",
         "value": "Run min delay: {{ runMinDelay }} ms / Max cache size: {{ maxSize }} MB / Max number of elements: {{ maxNumberOfElements }}"
       },
       "error": {
@@ -4525,6 +4525,7 @@
     "last-attempt": "Last attempt on {{ date }}: {{ error }}",
     "not-transformed": "Not transformed",
     "not-transformed-hint": "Kept as it came because its transformation failed: retried, it is transformed again with the current transformers instead of being sent",
+    "pending-transformation-hint": "Written to disk because the queue was full or OIBus stopped: transformed once the queue is empty, never sent as it is",
     "cache": {
       "title": "Cache folder",
       "title-empty": "Cache folder (empty)",
