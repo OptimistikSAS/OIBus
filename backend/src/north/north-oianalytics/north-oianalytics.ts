@@ -12,6 +12,7 @@ import { OIBusError } from '../../model/engine.model';
 import type { ICacheService } from '../../model/cache.service.model';
 import { buildHttpOptions, getHost, getUrl, testOIAnalyticsConnection } from '../../service/utils-oianalytics';
 import { getErrorMessage } from '../../service/utils';
+import { createMultipartFile } from '../../service/utils-multipart';
 import type { ILogger } from '../../model/logger.model';
 
 /**
@@ -29,16 +30,6 @@ function gzipStream(source: Readable, logger: ILogger, level?: number): zlib.Gzi
     }
   });
   return gzip;
-}
-
-async function* multipartStream(boundary: string, filename: string, dataStream: AsyncIterable<Buffer>) {
-  yield Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`
-  );
-  for await (const chunk of dataStream) {
-    yield chunk;
-  }
-  yield Buffer.from(`\r\n--${boundary}--\r\n`);
 }
 
 /**
@@ -132,8 +123,6 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
     const readStream = compress ? gzipStream(fileStream, this.logger, 9) : fileStream;
     const filename = compress ? `${cacheMetadata.contentFile}.gz` : cacheMetadata.contentFile;
 
-    const boundary = `OIBusBoundary${Date.now()}`;
-
     const registrationSettings = this.oIAnalyticsRegistrationRepository.get()!;
     const httpOptions = await buildHttpOptions(
       'POST',
@@ -148,9 +137,10 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
       getHost(this.connector.settings.useOiaModule, registrationSettings, this.connector.settings.specificSettings),
       { useApiGateway: registrationSettings.useApiGateway, apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint }
     );
-    httpOptions.body = Readable.from(multipartStream(boundary, filename, readStream));
+    const multipart = createMultipartFile(filename, readStream);
+    httpOptions.body = multipart.body;
     httpOptions.query = { dataSourceId: this.connector.name };
-    httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
+    httpOptions.headers = { ...httpOptions.headers, 'content-type': multipart.contentType };
     let response: ReqResponse;
     try {
       response = await HTTPRequest(url, httpOptions);
