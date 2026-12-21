@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import Joi from 'joi';
 import authMiddleware from './middlewares/auth.middleware';
+import AuthenticationLimiter from './middlewares/authentication-limiter';
 import EncryptionService from '../service/encryption.service';
 import * as Http from 'http';
 import SouthService from '../service/south.service';
@@ -176,9 +177,10 @@ export default class WebServer {
     this.app.use(apiRateLimiter);
 
     // Authentication middleware for API routes. Ignore public path routes
+    const authenticate = authMiddleware(this.userService, this.encryptionService, this.oIBusService, new AuthenticationLimiter());
     this.app.use((req, res, next) => {
       if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
-        return authMiddleware(this.userService, this.encryptionService, this.oIBusService)(req, res, next);
+        return authenticate(req, res, next);
       }
       return next();
     });
