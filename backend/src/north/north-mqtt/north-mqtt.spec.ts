@@ -359,6 +359,41 @@ describe('NorthMQTT', () => {
     assert.strictEqual(disconnectMock.mock.calls.length, 0);
   });
 
+  for (const topic of ['', 'site/#', 'site/+/value', 'a+b', 'a\0b', undefined]) {
+    it(`should refuse a content with the topic ${JSON.stringify(topic)}, without publishing or reconnecting`, async () => {
+      streamToStringFn.mock.mockImplementation(async () =>
+        JSON.stringify([
+          { topic: 'topic1', payload: '123' },
+          { topic, payload: '1' }
+        ])
+      );
+      (north as unknown as { client: MqttClient })['client'] = mockMqttClient as unknown as MqttClient;
+      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+
+      await assert.rejects(
+        north.handleContent({} as ReadStream, {
+          contentFile: 'file.json',
+          contentSize: 100,
+          numberOfElement: 1,
+          createdAt: '2020-02-02T02:02:02.222Z',
+          contentType: 'mqtt'
+        }),
+        (error: OIBusError) => {
+          assert.strictEqual(error.forceRetry, false);
+          assert.strictEqual(
+            error.message,
+            '1 value(s) of the content have a topic that is empty or contains "#", "+" or a null character, which MQTT ' +
+              `does not allow when publishing (first one: ${JSON.stringify(topic)}): the content is not sent`
+          );
+          return true;
+        }
+      );
+
+      assert.strictEqual(mockMqttClient.publishAsync.mock.calls.length, 0);
+      assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    });
+  }
+
   it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
     const values: Array<OIBusMQTTValue> = [{ topic: 'a'.repeat(65_535), payload: '1' }];
     streamToStringFn.mock.mockImplementation(async () => JSON.stringify(values));
