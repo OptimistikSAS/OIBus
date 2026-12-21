@@ -195,6 +195,27 @@ describe('WebServer', () => {
     assert.deepEqual(webServer.whiteList, ['10.0.0.1']);
   });
 
+  it('should apply the changes of the IP filters to the next requests', async () => {
+    await webServer.init();
+    // The requests of the test come from localhost, which is always allowed: take the address from a header instead
+    (webServer as unknown as { app: Express }).app.set('trust proxy', true);
+    const deniedBy = async () => {
+      const headers = { 'x-forwarded-for': '10.0.0.5', connection: 'close' };
+      const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`, { headers });
+      return (await res.text()).startsWith('Access denied') ? 'ip filter' : 'authentication';
+    };
+    assert.equal(await deniedBy(), 'ip filter');
+
+    ipFilterService.whiteListEvent.emit('update-white-list', ['10.0.0.5']);
+    assert.equal(await deniedBy(), 'authentication');
+
+    const newLogger = new PinoLogger();
+    oIBusService.loggerEvent.emit('updated', newLogger);
+    ipFilterService.whiteListEvent.emit('update-white-list', []);
+    assert.equal(await deniedBy(), 'ip filter');
+    assert.equal(newLogger.error.mock.calls.length, 1);
+  });
+
   it('should enable CORS in development mode', async () => {
     const origEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'development';

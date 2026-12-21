@@ -3,9 +3,12 @@ import { testIPOnFilter } from '../../service/utils';
 import type { ILogger } from '../../model/logger.model';
 
 export default class IpFilterMiddleware {
+  /**
+   * The allowed addresses and the logger can be replaced while the web server runs: they are read at each request
+   */
   constructor(
-    private whiteList: Array<string>,
-    private logger: ILogger,
+    private getWhiteList: () => Array<string>,
+    private getLogger: () => ILogger,
     private ignoreIpFilters: boolean
   ) {}
 
@@ -15,11 +18,11 @@ export default class IpFilterMiddleware {
         return next();
       }
 
-      if (req.ip && testIPOnFilter(this.whiteList, req.ip)) {
+      if (req.ip && testIPOnFilter(this.getWhiteList(), req.ip)) {
         return next();
       }
 
-      this.logger.error(new Error(`IP address ${req.ip} is not authorized.`));
+      this.getLogger().error(new Error(`IP address ${req.ip} is not authorized.`));
       return res.status(401).send(`Access denied. IP ADDRESS ${req.ip} UNAUTHORIZED`);
     };
   }
