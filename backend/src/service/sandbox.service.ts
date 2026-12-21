@@ -8,8 +8,9 @@ import { BoundedCache } from './bounded-cache';
 import type { ILogger } from '../model/logger.model';
 
 const MAX_TRANSPILED_TRANSFORMERS = 100;
-// Limits on what a run can log: the messages are written by the main thread, outside the timeout of the transformer
-const MAX_LOGS_PER_RUN = 1_000;
+// Limits on what a run can log with each function of the console: the messages are written by the main thread, outside the
+// timeout of the transformer
+const MAX_LOGS = 1_000;
 const MAX_LOG_LENGTH = 10_000;
 
 type SandboxLogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
@@ -31,7 +32,6 @@ const CONSOLE_CODE = `
   const apply = Reflect.apply;
   const slice = String.prototype.slice;
   const objectToString = Object.prototype.toString;
-  let logs = 0;
 
   // Same text as Array.prototype.join, but never throws: logging must not make a transformer fail
   const format = value => {
@@ -47,27 +47,31 @@ const CONSOLE_CODE = `
     }
   };
 
-  const createLog = level => (...args) => {
-    if (logs > maxLogs) return;
-    logs++;
-    if (logs > maxLogs) {
-      send('warn', 'Too many logs, the next ones of this run are ignored');
-      return;
-    }
-    let message = '';
-    for (let i = 0; i < args.length && message.length <= maxLength; i++) {
-      message += (i > 0 ? ' ' : '') + apply(slice, format(args[i]), [0, maxLength + 1]);
-    }
-    send(level, message.length > maxLength ? apply(slice, message, [0, maxLength]) + '... (truncated)' : message);
+  // Each function has its own count: many debug logs must not hide an error
+  const createLog = (name, level) => {
+    let logs = 0;
+    return (...args) => {
+      if (logs > maxLogs) return;
+      logs++;
+      if (logs > maxLogs) {
+        send(level, 'Too many console.' + name + ' calls, the next ones of this run are ignored');
+        return;
+      }
+      let message = '';
+      for (let i = 0; i < args.length && message.length <= maxLength; i++) {
+        message += (i > 0 ? ' ' : '') + apply(slice, format(args[i]), [0, maxLength + 1]);
+      }
+      send(level, message.length > maxLength ? apply(slice, message, [0, maxLength]) + '... (truncated)' : message);
+    };
   };
 
   global.console = {
-    trace: createLog('trace'),
-    debug: createLog('debug'),
-    log: createLog('debug'),
-    info: createLog('info'),
-    warn: createLog('warn'),
-    error: createLog('error')
+    trace: createLog('trace', 'trace'),
+    debug: createLog('debug', 'debug'),
+    log: createLog('log', 'debug'),
+    info: createLog('info', 'info'),
+    warn: createLog('warn', 'warn'),
+    error: createLog('error', 'error')
   };
 `;
 
@@ -161,7 +165,7 @@ export default class SandboxService {
       const sendLog = new ivm.Callback((level: SandboxLogLevel, message: string) => logger[level](`CUSTOM TRANSFORMER: ${message}`), {
         ignored: true
       });
-      await context.evalClosure(CONSOLE_CODE, [sendLog, MAX_LOGS_PER_RUN, MAX_LOG_LENGTH]);
+      await context.evalClosure(CONSOLE_CODE, [sendLog, MAX_LOGS, MAX_LOG_LENGTH]);
 
       let codeToExecute = transformer.customCode;
       if (transformer.language === 'typescript') {

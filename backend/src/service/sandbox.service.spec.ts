@@ -324,7 +324,7 @@ describe('SandboxService', () => {
         {},
         logger
       );
-    const logsOf = (level: 'debug' | 'info' | 'warn') =>
+    const logsOf = (level: 'debug' | 'info' | 'warn' | 'error') =>
       logger[level].mock.calls
         .map(call => call.arguments[0])
         .filter((message): message is string => typeof message === 'string' && message.startsWith(PREFIX))
@@ -367,7 +367,7 @@ describe('SandboxService', () => {
       assert.ok(longestBlock < 2000, `The main thread was blocked for ${longestBlock} ms`);
     });
 
-    it('should truncate the long messages and ignore the logs above the limit of a run', async () => {
+    it('should truncate the long messages and ignore the calls above the limit of a run', async () => {
       await run(`
         console.info('x'.repeat(50000), 'end');
         console.info('y'.repeat(10000));
@@ -376,12 +376,24 @@ describe('SandboxService', () => {
       const logs = logsOf('info');
       assert.strictEqual(logs[0], 'x'.repeat(10_000) + '... (truncated)');
       assert.strictEqual(logs[1], 'y'.repeat(10_000));
-      assert.strictEqual(logs.length, 1_000);
-      assert.deepStrictEqual(logsOf('warn'), ['Too many logs, the next ones of this run are ignored']);
+      assert.strictEqual(logs.length, 1_001);
+      assert.strictEqual(logs.at(-1), 'Too many console.info calls, the next ones of this run are ignored');
 
       // The limit is the one of a run
       await run(`console.info('next run')`);
       assert.strictEqual(logsOf('info').at(-1), 'next run');
+    });
+
+    it('should still log the warnings and errors after many debug logs', async () => {
+      await run(`
+        for (let i = 0; i < 1500; i++) { console.log(i); console.debug(i); console.trace(i); }
+        console.info('done');
+        console.warn('warning');
+        console.error('invalid batch');
+      `);
+      assert.deepStrictEqual(logsOf('info'), ['done']);
+      assert.deepStrictEqual(logsOf('warn'), ['warning']);
+      assert.deepStrictEqual(logsOf('error'), ['invalid batch']);
     });
 
     it('should keep the limits when the transformer replaces the built-in functions', async () => {
