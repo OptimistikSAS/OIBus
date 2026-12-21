@@ -56,7 +56,7 @@ administrateur (voir
     ├── build (5-platform matrix) → build · sign · package              (environment: signing)
     ├── publish              → approval · attest · upload to the release (environment: release)
     ├── snyk                 → monitor the SBOM                         (stable only)
-    ├── docker               → build & push the multi-arch image to ghcr.io
+    ├── docker               → build, push, sign & attest the multi-arch image (ghcr.io)
     ├── deploy-documentation → build & publish the documentation site   (stable only)
     └── slack                → notification → #oibus-ci
 ```
@@ -182,6 +182,12 @@ Les tags de l'image Docker dépendent du type de release :
 
 - Les **releases stables** obtiennent le tag `latest` **et** le tag de version.
 - Les **pré-versions** obtiennent le tag `beta` **et** le tag de version.
+
+Le job `docker` signe ensuite l'image par son empreinte avec cosign (sans clé, Sigstore) et atteste sa provenance de
+build (`attest-build-provenance`, poussée dans le registre à côté de l'image), puis vérifie les deux avec les commandes de
+[Signature de l'image Docker](../guide/advanced/oibus-security.md#docker-image-signature). Le certificat de signature
+nomme `docker.yml` au tag de la release. Une pull request qui modifie l'image la construit et la teste, mais ne la
+pousse ni ne la signe jamais.
 
 ## 🆕 Créer une pré-version {#-creating-a-pre-release}
 

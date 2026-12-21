@@ -125,3 +125,5 @@ not change what you can expect from us as a reporter.
 - Release binaries are built by GitHub Actions from the tagged source, and published only once a maintainer other
   than the one who started the release, or a repository administrator, approves it. The code signing key is only
   available to the builds of release tags.
+- The Docker image is signed with Sigstore by the release workflow, after this approval: check it with `cosign verify`
+  (see [Docker Image Signature](https://oibus.optimistik.com/docs/guide/advanced/oibus-security#docker-image-signature)).

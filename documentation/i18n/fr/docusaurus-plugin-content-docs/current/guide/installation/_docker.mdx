@@ -5,6 +5,23 @@ import packageInfo from '../../../../../../package.json';
 
 <CodeBlock language="bash">{`docker pull ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}</CodeBlock>
 
+## Vérifier l'image {#verify-the-image}
+
+Le workflow de release du dépôt OIBus signe l'image qu'il publie avec [Sigstore](https://www.sigstore.dev/). Vérifiez
+que l'image a été publiée par ce workflow pour sa version avec
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 ou ultérieur :
+
+<CodeBlock language="bash">
+  {`cosign verify ghcr.io/optimistiksas/oibus:v${packageInfo.version} \\
+  --certificate-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v${packageInfo.version} \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com`}
+</CodeBlock>
+
+La commande échoue si l'image n'a pas cette signature, et sinon affiche l'empreinte de l'image signée : déployez cette
+empreinte (`ghcr.io/optimistiksas/oibus@sha256:…`) plutôt que le tag, qu'une publication ultérieure peut déplacer. Voir
+[Signature de l'image Docker](../advanced/oibus-security.md#docker-image-signature) pour vérifier sa provenance de build,
+accepter n'importe quelle release ou imposer la signature dans Kubernetes.
+
 ## Lancer le conteneur {#run-the-container}
 
 OIBus s'exécute sous l'utilisateur `nonroot` de l'image (uid et gid `65532`), qui doit pouvoir écrire dans le dossier de

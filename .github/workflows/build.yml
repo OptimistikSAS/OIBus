@@ -436,9 +436,12 @@ jobs:
     name: 'Publish Docker image'
     # Builds the image from the binaries of the release: after they are published
     needs: [ prepare, publish ]
+    # Pushes the image, then signs and attests it with Sigstore (see docker.yml)
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/docker.yml
     with:
       version: ${{ needs.prepare.outputs.release_name }}

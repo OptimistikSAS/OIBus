@@ -226,6 +226,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - The updates sent from OIAnalytics are [**verified**](./advanced/oibus-security.md#software-integrity): OIAnalytics
   checks the build provenance attestation of the release archive and sends its SHA-256 digest, and OIBus installs the
   archive only if its digest matches, received from OIAnalytics on an `https://` host whose certificate it validates.
+- The Docker image is [**signed**](./advanced/oibus-security.md#docker-image-signature) with Sigstore by the release
+  workflow and has a build provenance attestation: check it with `cosign verify` or `gh attestation verify` before
+  deploying it.
 - A new installation runs OIBus under an [**account of its own**](./advanced/oibus-security.md#service-account): a
   system user per instance on Linux, a virtual account on Windows and a non-root user (65532) in Docker. On Linux and
   Windows, an existing instance keeps its account (root, LocalSystem) when installed again or updated, and moves only

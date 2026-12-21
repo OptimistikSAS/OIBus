@@ -5,6 +5,21 @@ import packageInfo from '../../../../../../package.json';
 
 <CodeBlock language="bash">{`docker pull ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}</CodeBlock>
 
+## 验证镜像 {#verify-the-image}
+
+OIBus 仓库的发布工作流使用 [Sigstore](https://www.sigstore.dev/) 对其发布的镜像签名。使用
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 或更高版本，检查镜像是否由该工作流为其版本发布：
+
+<CodeBlock language="bash">
+  {`cosign verify ghcr.io/optimistiksas/oibus:v${packageInfo.version} \\
+  --certificate-identity https://github.com/OptimistikSAS/OIBus/.github/workflows/docker.yml@refs/tags/v${packageInfo.version} \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com`}
+</CodeBlock>
+
+如果镜像没有这样的签名，命令会失败；否则会输出已签名镜像的摘要：请部署该摘要（`ghcr.io/optimistiksas/oibus@sha256:…`），
+而不是标签，因为之后的推送可能会移动标签。如需检查其构建来源证明、接受任意发布版本或在 Kubernetes 中强制要求签名，请参见
+[Docker 镜像签名](../advanced/oibus-security.md#docker-image-signature)。
+
 ## 运行容器 {#run-the-container}
 
 OIBus 以镜像的 `nonroot` 用户（uid 和 gid 为 `65532`）运行，该用户必须能够写入数据文件夹。命名卷（下文的
