@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ReadStream } from 'node:fs';
+import { constants as fsConstants, ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -992,6 +992,91 @@ describe('CacheService', () => {
         stateChangedAt: kept(file).stateChangedAt
       });
       assert.strictEqual(await fs.readFile(path.join(contentFolder, payload.filename), 'utf-8'), '{}');
+    });
+
+    it('should write to disk a content waiting for its transformation, neither sent nor counted as to send', async () => {
+      await addValues(2);
+      const records = JSON.parse(values(3).toString());
+      await service.queueInput({ type: 'record-list', content: records }, southSource, { id: 'southId', name: 'South' }, 1_000);
+      const filePath = path.join(folder, 'queued.csv');
+      await fs.writeFile(filePath, 'a,b');
+      await service.queueInput({ type: 'file', filePath, filename: 'data.csv' }, southSource, null, 500);
+
+      const result = await search();
+      const [file, recordList] = result.cache.filter(entry => entry.transformationInput);
+      assert.strictEqual(file.metadata.createdAt, new Date(500).toISOString());
+      assert.strictEqual(file.metadata.contentFile, 'data.csv');
+      assert.strictEqual(recordList.metadata.numberOfElement, 3);
+      assert.strictEqual(recordList.errorReason, null);
+      // A copy of its own: changing it does not change the file queued for the other norths
+      assert.notStrictEqual((await fs.stat(path.join(contentFolder, file.filename))).ino, (await fs.stat(filePath)).ino);
+      await fs.writeFile(path.join(contentFolder, file.filename), 'edited');
+      assert.strictEqual(await fs.readFile(filePath, 'utf-8'), 'a,b');
+
+      // In the size of the cache, not in what is sent
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: values(2).length + values(3).length + 3, error: 0, archive: 0 });
+      assert.strictEqual(service.getQueueState().contents, 1);
+      assert.strictEqual(service.getNumberOfElementsInQueue(), 2);
+      assert.strictEqual(service.getNumberOfRawFilesInQueue(), 0);
+      assert.strictEqual(service.hasPendingInputs(), true);
+      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames.length, 1);
+
+      // The oldest received first
+      assert.strictEqual(service.nextInput(), file.filename);
+      assert.deepStrictEqual(await service.readTransformationInput(recordList.filename), {
+        data: { type: 'record-list', content: records },
+        source: southSource,
+        stateChangedAt: Date.now()
+      });
+
+      // Counted the same once the cache is opened again
+      service.stop();
+      await service.start();
+      assert.strictEqual(service.hasPendingInputs(), true);
+      assert.strictEqual(service.getQueueState().contents, 1);
+    });
+
+    it('should clone a file where the file system can, copy it elsewhere', async () => {
+      const filePath = path.join(folder, 'queued.csv');
+      await fs.writeFile(filePath, 'a,b');
+      const copyFile = mock.method(fs, 'copyFile');
+      await service.queueInput({ type: 'file', filePath }, southSource, null, 1);
+
+      const [input] = (await search()).cache;
+      // Node.js copies the file when it cannot clone it
+      assert.deepStrictEqual(copyFile.mock.calls[0].arguments, [
+        filePath,
+        path.join(contentFolder, input.filename),
+        fsConstants.COPYFILE_FICLONE
+      ]);
+      assert.strictEqual(await fs.readFile(path.join(contentFolder, input.filename), 'utf-8'), 'a,b');
+      assert.strictEqual(input.metadata.contentSize, 3);
+    });
+
+    it('should replace a content written to disk with its outputs, and move to error one that cannot be transformed', async () => {
+      await service.queueInput({ type: 'record-list', content: [] }, southSource, null, 1);
+      await service.queueInput({ type: 'record-list', content: [] }, southSource, null, 2);
+      const [transformed, failing] = (await search()).cache;
+      const output = await service.writeCacheContent(values(1), { contentType: 'time-values', numberOfElement: 1 });
+
+      assert.strictEqual(await service.commitCacheContents([output], kept(transformed)), true);
+      await service.failInput(failing.filename, 'Transformation failed: boom');
+      // Not a content written to disk any more: left as it is
+      await service.failInput(output.id, 'Transformation failed: boom');
+
+      const result = await search();
+      assert.deepStrictEqual(
+        result.cache.map(entry => entry.filename),
+        [output.id]
+      );
+      assert.deepStrictEqual(
+        result.error.map(entry => [entry.filename, entry.errorReason, entry.transformationInput]),
+        [[failing.filename, 'Transformation failed: boom', true]]
+      );
+      assert.strictEqual(service.hasPendingInputs(), false);
+      assert.strictEqual(service.nextInput(), null);
+      assert.strictEqual(service.getQueueState().contents, 1);
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: values(1).length, error: 2, archive: 0 });
     });
 
     it('should not read an output or a missing entry as an input', async () => {

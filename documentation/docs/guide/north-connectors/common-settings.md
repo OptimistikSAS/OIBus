@@ -69,10 +69,18 @@ The queue of a North connector holds at most 100 contents and 64 MiB of content 
 from disk only counts for its name), set by **Maximum contents waiting to be cached** and **Maximum memory of the
 contents waiting to be cached** in its [throttling settings](#throttling), from 1 to 100000 contents and from 1 to
 16384 MiB (16 GiB). A change applies at once, without restarting
-the North connector. Raise them only if the machine has the memory for them, for each North connector. When it is full, a new content is not cached for that North connector, which logs a warning
-at most once a minute with the number of contents dropped, as when the **Maximum storage size** is reached. Such a
-warning means the North connector transforms and caches content slower than it receives it: check its transformers and
-the scan modes of the South connectors.
+the North connector. Raise them only if the machine has the memory for them, for each North connector. When it is full,
+a new content is written to the cache of the North connector as it came, waiting for its transformation, and so is every
+content after it, to keep them in order: the North connector transforms them, oldest first, once its queue is empty, then
+queues the next contents in memory again. It logs a warning when it starts writing content to disk. Such a warning means
+the North connector transforms and caches content slower than it receives it: check its transformers and the scan modes
+of the South connectors. The contents waiting to be written to disk are held in memory within the same limits: beyond,
+a new content is dropped, with a warning at most once a minute with the number of contents dropped, as when the
+**Maximum storage size** is reached.
+
+The contents written to disk count towards the **Maximum storage size**, and the cache explorer shows
+them in the cache, marked as not transformed: they are never sent as they are. One whose transformation fails is moved
+to the error folder, like the input of any [failed transformation](#errors).
 
 A file of a South connector is kept in the `cache/queue` folder of the data folder until every North connector has
 cached it: the South connector removes or moves its own file as soon as it is queued. The files waiting in its queue
@@ -80,9 +88,11 @@ count towards the **Maximum storage size** of a North connector: a new file is d
 cache and the files waiting reach it.
 
 When OIBus stops or restarts (including a restart from the web interface or OIAnalytics, an upgrade or a configuration
-import), the North connectors cache the content queued for them while the South connectors stop, for up to 5 seconds
-in all. The content still queued after that, or when OIBus stops unexpectedly, is lost: the files left in `cache/queue`
-are removed at the next start, with a warning listing them.
+import), the North connectors write to disk the content waiting in their queue, and the content queued while the South
+connectors stop: they cache it at the next start, before the content received then. The content being transformed has
+up to 5 seconds in all to be cached: then its transformation is interrupted, and it is written to disk too. The content
+not written to disk by then, or waiting in memory when OIBus stops unexpectedly, is lost: the files left in
+`cache/queue` are removed at the next start, with a warning listing them.
 
 History queries, the OIBus API and the OIAnalytics setpoints do not use this queue. A history query waits for its North
 connector to cache its content, and for its cache to go below its **Maximum storage size**, instead of dropping content.

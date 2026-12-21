@@ -55,7 +55,7 @@ describe('North cache migration v4.0.0_0_1', () => {
     const databasePath = path.join(folder, 'beta.db');
     const migrationsFolder = path.resolve(__dirname, '../../..', 'north-cache-migrations');
     const allMigrations = specFilteredMigrationSource(migrationsFolder);
-    // The migrations of 4.0.0-beta-0: every one but this one
+    // The migrations of 4.0.0-beta-0, without this one
     const beta = knex({
       client: 'better-sqlite3',
       connection: { filename: databasePath },
@@ -65,7 +65,9 @@ describe('North cache migration v4.0.0_0_1', () => {
         migrationSource: {
           ...allMigrations,
           getMigrations: async extensions =>
-            (await allMigrations.getMigrations(extensions)).filter(migration => migration.file !== 'v4.0.0_0_1.ts')
+            (await allMigrations.getMigrations(extensions)).filter(migration =>
+              ['v4.0.0.ts', 'v4.0.0_0.ts', 'v4.0.0_1.ts'].includes(migration.file)
+            )
         }
       }
     });

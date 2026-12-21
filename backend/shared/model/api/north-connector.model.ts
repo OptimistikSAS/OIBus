@@ -127,14 +127,14 @@ export interface NorthConnectorTypedDTO<T extends OIBusNorthType, S> extends Bas
       maxNumberOfElements: number;
       /**
        * The most contents waiting in the queue of the north to be cached: the content received while the queue is full is
-       * dropped with a warning.
+       * written to disk, transformed once the queue is empty.
        *
        * @example 100
        */
       maxQueuedContents: number;
       /**
        * The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received
-       * while the queue is full is dropped with a warning.
+       * while the queue is full is written to disk, transformed once the queue is empty.
        *
        * @example 64
        */
@@ -331,14 +331,14 @@ export interface NorthConnectorCommandTypedDTO<T extends OIBusNorthType, S> {
       maxNumberOfElements: number;
       /**
        * The most contents waiting in the queue of the north to be cached: the content received while the queue is full is
-       * dropped with a warning.
+       * written to disk, transformed once the queue is empty.
        *
        * @example 100
        */
       maxQueuedContents: number;
       /**
        * The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received
-       * while the queue is full is dropped with a warning.
+       * while the queue is full is written to disk, transformed once the queue is empty.
        *
        * @example 64
        */

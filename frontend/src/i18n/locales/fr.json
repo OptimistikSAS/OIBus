@@ -3534,6 +3534,7 @@
     "last-attempt": "Dernier essai le {{ date }} : {{ error }}",
     "not-transformed": "Non transformé",
     "not-transformed-hint": "Conservé tel qu'il est arrivé car sa transformation a échoué : relancé, il est de nouveau transformé avec les transformateurs actuels au lieu d'être envoyé",
+    "pending-transformation-hint": "Écrit sur disque car la file était pleine ou OIBus s'arrêtait : transformé une fois la file vide, jamais envoyé tel quel",
     "cache": {
       "title": "Dossier cache",
       "title-empty": "Dossier cache (vide)",
@@ -3703,7 +3704,7 @@
         "max-number-of-elements": "Nombre maximal d'éléments",
         "max-queued-contents": "Nombre maximal de contenus en attente de mise en cache",
         "max-queued-content-size": "Mémoire maximale des contenus en attente de mise en cache",
-        "queue-hint": "Les contenus reçus pendant que le connecteur North transforme et met en cache les précédents attendent en mémoire : au-delà de ces limites, ils sont abandonnés avec un avertissement. Une modification s'applique immédiatement.",
+        "queue-hint": "Les contenus reçus pendant que le connecteur North transforme et met en cache les précédents attendent en mémoire : au-delà de ces limites, ils sont écrits sur disque, et transformés une fois la file vide. Une modification s'applique immédiatement.",
         "value": "Délai min. d'exécution : {{ runMinDelay }} ms / Taille max. du cache : {{ maxSize }} Mo / Nombre max. d'éléments : {{ maxNumberOfElements }}"
       },
       "error": {
