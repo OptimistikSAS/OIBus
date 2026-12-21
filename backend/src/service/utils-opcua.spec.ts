@@ -523,6 +523,44 @@ describe('Service utils OPCUA', () => {
       ]);
     });
 
+    it('should warn about the user authentication by certificate without certificate, whatever the security mode', () => {
+      for (const certificateId of [null, undefined, '']) {
+        assert.deepStrictEqual(
+          getOPCUASecurityWarnings({
+            securityMode: 'none',
+            securityPolicy: 'none',
+            certificateId: null,
+            authentication: { type: 'cert', certificateId }
+          }),
+          ['opcua-security-none', 'opcua-user-certificate-missing']
+        );
+        assert.deepStrictEqual(
+          getOPCUASecurityWarnings({
+            securityMode: 'sign-and-encrypt',
+            securityPolicy: 'basic256-sha256',
+            certificateId: 'certificateId',
+            authentication: { type: 'cert', certificateId }
+          }),
+          ['opcua-user-certificate-missing']
+        );
+      }
+      for (const authentication of [
+        { type: 'cert', certificateId: 'userCertificateId' },
+        { type: 'basic', username: 'user', password: 'password' },
+        { type: 'none' }
+      ] as const) {
+        assert.deepStrictEqual(
+          getOPCUASecurityWarnings({
+            securityMode: 'sign-and-encrypt',
+            securityPolicy: 'basic256-sha256',
+            certificateId: 'certificateId',
+            authentication
+          }),
+          []
+        );
+      }
+    });
+
     it('should log the warnings', () => {
       const logger = new PinoLogger();
       const settings = { ...testData.south.list[2].settings, certificateId: 'certificateId' } as SouthOPCUASettings;
@@ -531,6 +569,11 @@ describe('Service utils OPCUA', () => {
       logOPCUASecurityWarnings({ ...settings, securityMode: 'sign', securityPolicy: 'aes256-sha256-rsa-pss' }, logger);
       logOPCUASecurityWarnings(
         { ...settings, securityMode: 'sign-and-encrypt', securityPolicy: 'basic256-sha256', certificateId: null },
+        logger
+      );
+      // never connected: the connection fails first
+      logOPCUASecurityWarnings(
+        { ...settings, securityMode: 'sign-and-encrypt', securityPolicy: 'basic256-sha256', authentication: { type: 'cert' } },
         logger
       );
 
@@ -842,6 +885,27 @@ describe('Service utils OPCUA', () => {
         certificateService.getKeyPair.mock.calls.map(call => call.arguments),
         [['user-certificate-id', 'client-authentication', OPCUA_CERTIFICATE_KEY_TYPES]]
       );
+    });
+
+    it('should refuse the cert auth without a certificate selected', async () => {
+      const northSettings: NorthOPCUASettings = {
+        url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
+        authentication: { type: 'cert', certificateId: null },
+        securityMode: 'none',
+        securityPolicy: 'none',
+        keepSessionAlive: false,
+        connectionTimeout: 20_000,
+        writeTimeout: 5000,
+        retryInterval: 10_000
+      };
+      await assert.rejects(
+        createSessionConfigs('connectorId', 'connectorName', northSettings, 5000, certificateService, isServerTrusted),
+        new Error(
+          'The user authentication by certificate selects no certificate: select the certificate identifying the user, from ' +
+            'the certificate store, in the authentication settings'
+        )
+      );
+      assert.strictEqual(certificateService.getKeyPair.mock.calls.length, 0);
     });
   });
 

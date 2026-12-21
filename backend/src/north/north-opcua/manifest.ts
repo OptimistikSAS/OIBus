@@ -301,7 +301,11 @@ const manifest: NorthConnectorManifest = {
             translationKey: 'configuration.oibus.manifest.north.opcua.authentication-certificate-id',
             purpose: 'client-authentication',
             keyTypes: ['rsa'],
+            // to select with the certificate authentication (its enabling condition). Not required: a configuration imported
+            // (without private keys) selects none, the connector then refusing to connect. The form warns about it, like the
+            // home page (opcua-user-certificate-missing)
             validators: [],
+            warnedWhenEmpty: true,
             displayProperties: {
               row: 0,
               columns: 4,
