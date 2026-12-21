@@ -831,7 +831,7 @@ describe('DataStreamEngine', () => {
       await engine.start(northList, southList, historyList);
     });
 
-    it('should restart the connectors and history queries using a certificate revoked', async () => {
+    it('should restart the connectors and history queries using a certificate renewed', async () => {
       const reloadSouth = mock.method(engine, 'reloadSouth', async () => undefined);
       const reloadNorth = mock.method(engine, 'reloadNorth', async () => undefined);
       const reloadHistoryQuery = mock.method(engine, 'reloadHistoryQuery', async () => undefined);
@@ -846,7 +846,7 @@ describe('DataStreamEngine', () => {
           // not in the engine
           { type: 'south', id: 'unknown', name: 'Unknown', purpose: 'trust' }
         ],
-        false
+        'renewed'
       );
 
       assert.deepStrictEqual(
@@ -874,10 +874,11 @@ describe('DataStreamEngine', () => {
           { type: 'south', id: testData.south.list[0].id, name: 'South', purpose: 'client-authentication' },
           { type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }
         ],
-        false
+        'reinstated'
       );
 
       assert.strictEqual(reloadNorth.mock.callCount(), 1);
+      assert.ok(loggedError('after the reinstatement of a certificate: restart failed'));
     });
 
     it('should also reconnect what checks the identity of its server after a revocation, closing the HTTP connections', async () => {
@@ -901,7 +902,7 @@ describe('DataStreamEngine', () => {
       await engine.restartCertificateUsers(
         // a user of the certificate is restarted once
         [{ type: 'north', id: testData.north.list[0].id, name: 'North', purpose: 'trust' }],
-        true
+        'revoked'
       );
 
       assert.strictEqual(clearProxyAgentCache.mock.callCount(), 1);
@@ -938,12 +939,12 @@ describe('DataStreamEngine', () => {
       httpRequestUtils.resetDefaultAgents.mock.resetCalls();
 
       // a certificate of a server: the SDKs of the standard validation check no revocation, so they keep their connections
-      await engine.restartCertificateUsers([], true);
+      await engine.restartCertificateUsers([], 'revoked');
       assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 0);
       assert.strictEqual(reloadNorth.mock.callCount(), 0);
 
       // a certification authority reinstated: trusted again by the standard validation
-      await engine.restartCertificateUsers([], false, true);
+      await engine.restartCertificateUsers([], 'reinstated', true);
       assert.strictEqual(httpRequestUtils.clearProxyAgentCache.mock.callCount(), 2);
       assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 1);
       assert.deepStrictEqual(
@@ -973,7 +974,7 @@ describe('DataStreamEngine', () => {
       httpRequestUtils.clearProxyAgentCache.mock.resetCalls();
       httpRequestUtils.resetDefaultAgents.mock.resetCalls();
 
-      await engine.restartCertificateUsers([], true, true);
+      await engine.restartCertificateUsers([], 'revoked', true);
 
       assert.strictEqual(httpRequestUtils.clearProxyAgentCache.mock.callCount(), 1);
       assert.strictEqual(httpRequestUtils.resetDefaultAgents.mock.callCount(), 1);

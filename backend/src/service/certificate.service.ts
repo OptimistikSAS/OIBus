@@ -23,7 +23,7 @@ import type {
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
-import type { Certificate, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
+import type { Certificate, CertificateChangeListener, CertificateImportCommand, CertificateKeyPair } from '../model/certificate.model';
 import type { ILogger } from '../model/logger.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type CertificateRepository from '../repository/config/certificate.repository';
@@ -64,10 +64,9 @@ import { sameFingerprint } from './utils-server-identity';
 import { findServersReachedThrough } from './utils-tls';
 
 export default class CertificateService {
-  // restarts what uses a certificate revoked or reinstated, so that it stops or starts again presenting or trusting it (set
-  // by the engine, see `index.ts`)
-  private revocationListener: ((usages: Array<CertificateUsage>, revoked: boolean, certificate: Certificate) => Promise<void>) | null =
-    null;
+  // restarts what uses a certificate revoked, reinstated or renewed, so that it stops or starts again presenting or trusting
+  // it, or presents its new content (set by the engine, see `index.ts`)
+  private changeListener: CertificateChangeListener | null = null;
   // the host name of OIAnalytics for the registration and the certification authorities through which it last reached it
   // (kept across restarts), `null` when OIBus is not registered (set in `index.ts`)
   private getRegistrationReach: () => { host: string; authorities: Array<string> } | null = () => null;
@@ -102,8 +101,8 @@ export default class CertificateService {
     return this.certificateRepository.findUsages(certificateId);
   }
 
-  setRevocationListener(listener: (usages: Array<CertificateUsage>, revoked: boolean, certificate: Certificate) => Promise<void>): void {
-    this.revocationListener = listener;
+  setChangeListener(listener: CertificateChangeListener): void {
+    this.changeListener = listener;
   }
 
   setRegistrationReach(getRegistrationReach: () => { host: string; authorities: Array<string> } | null): void {
@@ -235,8 +234,8 @@ export default class CertificateService {
       `Certification authority "${authority.subject}" (${authority.fingerprint}) of ${origin === 'nodejs' ? 'Node.js' : 'the operating system'} ` +
         `revoked by ${revokedBy}: the servers it issued are refused`
     );
-    if (this.revocationListener) {
-      await this.revocationListener([], true, this.findById(entry.id));
+    if (this.changeListener) {
+      await this.changeListener([], 'revoked', this.findById(entry.id));
     }
   }
 
@@ -387,6 +386,10 @@ export default class CertificateService {
     return certificate;
   }
 
+  /**
+   * Renames a certificate, changes its purposes, or regenerates it in place (a key pair which is not revoked): what uses it
+   * then restarts, to present the new certificate
+   */
   async update(certificateId: string, command: CertificateCommandDTO, updatedBy: string): Promise<void> {
     await this.validator.validate(certificateSchema, command);
     const certificate = this.findById(certificateId);
@@ -426,10 +429,15 @@ export default class CertificateService {
         expiry: readCertificate(cert.cert).expiry,
         updatedBy
       });
+      this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+      // what presents it would keep presenting the previous certificate until it reconnects: it restarts
+      if (this.changeListener) {
+        await this.changeListener(this.certificateRepository.findUsages(certificate.id), 'renewed', this.findById(certificate.id));
+      }
     } else {
       this.certificateRepository.updateNameDescriptionAndPurposes(certificate.id, command.name, command.description, purposes, updatedBy);
+      this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     }
-    this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
   }
 
   /**
@@ -567,8 +575,8 @@ export default class CertificateService {
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     // what uses it, and what may be connected to a server presenting it
-    if (this.revocationListener) {
-      await this.revocationListener(usages, true, this.findById(certificate.id));
+    if (this.changeListener) {
+      await this.changeListener(usages, 'revoked', this.findById(certificate.id));
     }
   }
 
@@ -592,8 +600,8 @@ export default class CertificateService {
         `reinstated by ${reinstatedBy}`
     );
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
-    if (this.revocationListener) {
-      await this.revocationListener(usages, false, certificate);
+    if (this.changeListener) {
+      await this.changeListener(usages, 'reinstated', certificate);
     }
   }
 
@@ -783,8 +791,8 @@ export default class CertificateService {
     this.certificateRepository.delete(certificate.id, userId);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     // an expired certification authority revoked: the standard validation trusts it again as Node.js or the operating system do
-    if (certificate.status === 'revoked' && this.revocationListener) {
-      await this.revocationListener([], false, certificate);
+    if (certificate.status === 'revoked' && this.changeListener) {
+      await this.changeListener([], 'reinstated', certificate);
     }
   }
 }

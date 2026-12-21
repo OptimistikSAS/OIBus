@@ -70,8 +70,8 @@ sert OIBus en HTTPS à sa place, ignorez l'avertissement depuis la page d'accuei
 :::note
 Si le certificat ne peut plus être chargé au démarrage du serveur web (il a été supprimé, ou sa clé privée
 manque), OIBus sert en HTTP et journalise une erreur, afin que l'interface web reste accessible pour corriger les
-paramètres. Un certificat du magasin régénéré ou réimporté pendant son utilisation n'est appliqué qu'au redémarrage du
-serveur web.
+paramètres. Lorsque le certificat qu'il sert est régénéré dans le magasin, le serveur web redémarre pour servir le
+nouveau.
 :::
 
 ### Strict-Transport-Security {#strict-transport-security}
@@ -532,7 +532,8 @@ En TLS, OIBus valide le certificat du serveur syslog selon la **Validation du ce
 Un certificat révoqué dans le magasin est refusé quelle que soit la validation, y compris sur une connexion déjà
 ouverte : OIBus le vérifie de nouveau chaque minute. Pour s'authentifier auprès d'un serveur syslog qui exige un
 certificat client (TLS mutuel), sélectionnez un **Certificat client** du magasin de certificats, avec sa clé privée et
-l'usage _authentification client_.
+l'usage _authentification client_. Lorsqu'il est régénéré ou révoqué dans le magasin, l'export des journaux redémarre
+pour présenter le nouveau, ou cesser de le présenter.
 
 **Tester syslog** envoie un message de test en TCP ou en TLS : il indique si le serveur syslog est joignable et accepte
 la connexion, y compris un certificat client qu'il exige (un serveur syslog ne répond rien en UDP, qui ne peut donc pas
