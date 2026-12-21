@@ -65,7 +65,7 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   并显示在主页上，每个用户都可以在主页上忽略与其无关的警告（请参阅[**安全警告**](./advanced/oibus-security.md#security-warnings)）。
 - 只要 OIBus 以明文发送其凭据，也会发出警告：在 `http://` 主机上注册 OIAnalytics，或通过 `http://` 地址带凭据将日志
   导出到 Loki。这两种设置仍被接受，适用于受信任的网络。
-- 只要 MQTT、REST 或 InfluxDB 连接器在没有 TLS 的情况下发送其凭据，OIBus 也会发出警告（请参阅[**以明文发送的凭据**](./advanced/oibus-security.md#credentials-sent-in-clear)）：
+- 只要 MQTT、REST、InfluxDB 或 MongoDB 连接器在没有 TLS 的情况下发送其凭据，OIBus 也会发出警告（请参阅[**以明文发送的凭据**](./advanced/oibus-security.md#credentials-sent-in-clear)）：
   在其连接时、主页上、连接器页面上及其表单中。这些设置仍被接受。
 - 只要 MongoDB、ODBC 或 OLE DB 连接器的连接字符串关闭了服务器证书验证或加密（`TrustServerCertificate=yes`、`Encrypt=no`、
   `SSLMode=disable`、`tlsAllowInvalidCertificates=true`……，请参阅[**削弱 TLS 的连接字符串**](./advanced/oibus-security.md#connection-strings-weakening-tls)），

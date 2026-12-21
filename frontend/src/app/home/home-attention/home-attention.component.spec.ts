@@ -383,7 +383,7 @@ describe('HomeAttentionComponent', () => {
       .element(tester.securityWarnings)
       .toHaveTextContent(
         'North Broker: sends its credentials without TLS, so they cross the network in clear: use a URL with TLS (https://, ' +
-          'mqtts://, wss://), unless the network is trusted. How to fix itIgnore'
+          'mqtts://, wss://), or tls=true in a MongoDB connection string, unless the network is trusted. How to fix itIgnore'
       );
     await expect.element(tester.securityWarnings.getByRole('link', { name: 'North Broker' })).toHaveAttribute('href', '/north/northId');
     await expect

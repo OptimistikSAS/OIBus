@@ -1332,6 +1332,45 @@ describe('EditSouthComponent', () => {
     });
   });
 
+  describe('MongoDB credentials without TLS', () => {
+    /** A MongoDB connector: its connection string may connect without TLS */
+    const mongoDBManifest: SouthConnectorManifest = {
+      ...manifest,
+      id: 'mongodb',
+      settings: {
+        ...manifest.settings,
+        attributes: [
+          {
+            ...manifest.items.rootAttribute.attributes[0],
+            key: 'connectionString',
+            translationKey: 'configuration.oibus.manifest.south.mongodb.connection-string',
+            validators: []
+          }
+        ]
+      }
+    };
+
+    beforeEach(() => southConnectorService.getSouthManifest.mockReturnValue(of(mongoDBManifest)));
+
+    test('should warn while the connection string authenticates without TLS', async () => {
+      const tester = await createTester('edit', 'settings');
+      const connectionString = tester.root.getByRole('textbox', { name: 'Connection string' });
+      const hint = tester.root.getByCss('.clear-text-credentials-hint');
+
+      await connectionString.fill('mongodb://user:password@mongo:27017/db');
+      await expect
+        .element(hint)
+        .toHaveTextContent(
+          'With these settings, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or ' +
+            'the https protocol), or tls=true in a MongoDB connection string, unless OIBus reaches the server through a trusted ' +
+            'network.'
+        );
+
+      await connectionString.fill('mongodb://user:password@mongo:27017/db?tls=true');
+      await expect.element(hint).not.toBeInTheDocument();
+    });
+  });
+
   describe('server identity', () => {
     const identity = testData.serverTrust.identities.x509;
     const url = 'opc.tcp://server:4840';

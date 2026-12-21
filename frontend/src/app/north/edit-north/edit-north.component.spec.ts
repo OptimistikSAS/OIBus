@@ -715,8 +715,9 @@ describe('EditNorthComponent', () => {
       await expect
         .element(hint)
         .toHaveTextContent(
-          'With this URL, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or the ' +
-            'https protocol), unless OIBus reaches the server through a trusted network.'
+          'With these settings, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or ' +
+            'the https protocol), or tls=true in a MongoDB connection string, unless OIBus reaches the server through a trusted ' +
+            'network.'
         );
 
       await tester.host.fill('https://api.example.com');

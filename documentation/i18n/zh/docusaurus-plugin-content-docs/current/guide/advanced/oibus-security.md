@@ -287,7 +287,7 @@ OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[�
 | 代理服务器使用自签名证书             | 其客户端除非明确信任该证书，否则无法验证它                                                                                                                              | [替换证书](../engine/engine-settings.mdx#replacing-the-self-signed-certificate)   |
 | 在 `http://` 主机上注册 OIAnalytics  | OIBus 已在 `http://` 主机上注册或正在等待注册：其令牌和命令以明文传输                                                                                                   | [在 `https://` 主机上注册](../installation/oianalytics.mdx#network-configuration) |
 | 通过 `http://` 地址将日志导出到 Loki | 日志通过 `http://` 地址带用户名或密码导出到 Loki                                                                                                                        | [使用 `https://` 地址](../engine/engine-settings.mdx#loki)                        |
-| 连接器在没有 TLS 的情况下发送凭据    | MQTT、REST 或 InfluxDB 连接器在没有 TLS 的 URL 上进行认证                                                                                                               | [使用带 TLS 的 URL](#credentials-sent-in-clear)                                   |
+| 连接器在没有 TLS 的情况下发送凭据    | MQTT、REST、InfluxDB 或 MongoDB 连接器在没有 TLS 的情况下进行认证                                                                                                       | [使用带 TLS 的 URL](#credentials-sent-in-clear)                                   |
 | OPC UA 连接器使用安全模式 None       | 无签名、无加密，且服务器未经认证                                                                                                                                        | [选择 Sign and encrypt](../south-connectors/opcua.mdx#security-settings)          |
 | OPC UA 连接器使用已弃用的策略        | Basic256 或 Basic128-RSA15，已被 OPC 基金会弃用（SHA-1、RSA PKCS#1 v1.5）                                                                                               | [选择较新的策略](../south-connectors/opcua.mdx#security-settings)                 |
 | OPC UA 连接器未选择证书              | 在安全模式 Sign 或 Sign and encrypt 下，它未选择要出示的证书（例如，其配置在导入时不含私钥）：它出示的是每次启动 OIBus 时生成的证书，因此每次重启后服务器都会拒绝 OIBus | [选择其证书](../south-connectors/opcua.mdx#communication-certificate)             |
@@ -312,13 +312,16 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 
 连接器在没有 TLS 的连接上进行认证时，会以明文发送其凭据：
 
-| 连接器                                                                               | 以明文发送凭据的情况                                         | 解决方法                        |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------- |
-| [MQTT 南向](../south-connectors/mqtt.mdx)和 [MQTT 北向](../north-connectors/mqtt.md) | 在 `mqtt://`、`ws://` 或 `tcp://` URL 上使用用户名或密码     | 使用 `mqtts://` 或 `wss://` URL |
-| [REST 南向](../south-connectors/rest.mdx)和 [REST 北向](../north-connectors/rest.md) | 在 `http://` 主机上进行认证（basic、bearer 令牌或 API 密钥） | 使用 `https://` 主机            |
-| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                 | 选择 `https` 协议               |
-| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                  | 使用 `https://` URL             |
-| [Azure Blob 北向](../north-connectors/azure-blob.md)                                 | 在 `http://` 自定义 URL 上使用 SAS 令牌                      | 使用 `https://` 自定义 URL      |
+| 连接器                                                                               | 以明文发送凭据的情况                                                                              | 解决方法                                 |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| [MQTT 南向](../south-connectors/mqtt.mdx)和 [MQTT 北向](../north-connectors/mqtt.md) | 在 `mqtt://`、`ws://` 或 `tcp://` URL 上使用用户名或密码                                          | 使用 `mqtts://` 或 `wss://` URL          |
+| [REST 南向](../south-connectors/rest.mdx)和 [REST 北向](../north-connectors/rest.md) | 在 `http://` 主机上进行认证（basic、bearer 令牌或 API 密钥）                                      | 使用 `https://` 主机                     |
+| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                                                      | 选择 `https` 协议                        |
+| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                                                       | 使用 `https://` URL                      |
+| [MongoDB 南向](../south-connectors/mongodb.mdx)                                      | 在不带 `tls=true` 或带有 `tls=false` 的 `mongodb://` 连接字符串上，使用设置或连接字符串中的用户名 | 添加 `tls=true`，或使用 `mongodb+srv://` |
+| [Azure Blob 北向](../north-connectors/azure-blob.md)                                 | 在 `http://` 自定义 URL 上使用 SAS 令牌                                                           | 使用 `https://` 自定义 URL               |
+
+MongoDB 默认使用 SCRAM 进行认证，它不会发送密码本身：但其交换的内容仍可能被截获，用于离线猜测密码，而且查询及其结果以明文在网络上传输。
 
 连接器每次连接时都会记录该警告。
 
