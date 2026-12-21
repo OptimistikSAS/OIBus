@@ -53,6 +53,8 @@ const DEVICE_ERROR_CODES = [
 // full reconnect that tore down the shared session for every other, healthy device on the same server.
 const DEVICE_ERROR_MESSAGE_PATTERNS = [/Transaction has timed out/];
 
+const MAX_CONCURRENT_MONITORED_ITEM_REQUESTS = 20;
+
 function isDeviceError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
@@ -792,51 +794,72 @@ export default class SouthOPCUA
       this.resetSubscriptionWatchdog();
     }
 
-    for (const item of items) {
-      if (this.monitoredItems.has(item.id)) {
-        continue;
+    // One request per item, so that the failure of an item has no effect on the others, but several requests at a time: with
+    // thousands of items, waiting for each answer before sending the next request takes a long time on a slow network.
+    const subscription = this.subscription;
+    for (let i = 0; i < items.length; i += MAX_CONCURRENT_MONITORED_ITEM_REQUESTS) {
+      // The caller must know that these items are not subscribed, to subscribe to them again at the next connection
+      if (this.disconnecting || this.subscription !== subscription) {
+        throw new Error('OPC-UA subscription closed while creating the monitored items');
       }
-      let nodeId;
-      try {
-        nodeId = resolveNodeId(item.settings.nodeId);
-      } catch (error: unknown) {
-        this.logger.error(`Error when parsing node ID ${item.settings.nodeId} for item ${item.name}: ${getErrorMessage(error)}`);
-        continue;
-      }
-      const monitoredItem = await this.subscription.monitor(
-        {
-          nodeId,
-          attributeId: AttributeIds.Value
-        },
-        {
-          samplingInterval: -1,
-          discardOldest: true,
-          queueSize: 10
-        },
-        TimestampsToReturn.Neither
+      const results = await Promise.allSettled(
+        items.slice(i, i + MAX_CONCURRENT_MONITORED_ITEM_REQUESTS).map(item => this.monitorItem(subscription, item))
       );
-      monitoredItem.on('changed', (dataValue: DataValue) => {
-        this.resetSubscriptionWatchdog();
-        const parsedValue = parseOPCUAValue(item.name, dataValue.value, this.logger);
-        if (parsedValue) {
-          this.bufferedValues.push({
-            item: item,
-            timestamp: DateTime.now().toUTC().toISO(),
-            value: parsedValue,
-            quality: dataValue.statusCode.name
-          });
-          if (this.bufferedValues.length >= this.connector.settings.maxNumberOfMessages) {
-            // flushMessages() is async; keep the event handler synchronous so any
-            // rejection from flush is handled inside flushMessages itself rather than
-            // becoming an unhandled rejection from an async event handler.
-            this.flushMessages().catch((err: unknown) => {
-              this.logger.error(`Error flushing messages from subscription: ${getErrorMessage(err)}`);
-            });
-          }
-        }
-      });
-      this.monitoredItems.set(item.id, monitoredItem);
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) {
+        throw failure.reason;
+      }
     }
+  }
+
+  private async monitorItem(subscription: ClientSubscription, item: SouthConnectorItemEntity<SouthOPCUAItemSettings>): Promise<void> {
+    if (this.monitoredItems.has(item.id)) {
+      return;
+    }
+    let nodeId;
+    try {
+      nodeId = resolveNodeId(item.settings.nodeId);
+    } catch (error: unknown) {
+      this.logger.error(`Error when parsing node ID ${item.settings.nodeId} for item ${item.name}: ${getErrorMessage(error)}`);
+      return;
+    }
+    const monitoredItem = await subscription.monitor(
+      {
+        nodeId,
+        attributeId: AttributeIds.Value
+      },
+      {
+        samplingInterval: -1,
+        discardOldest: true,
+        queueSize: 10
+      },
+      TimestampsToReturn.Neither
+    );
+    // Disconnected in the meantime: registering the item would prevent it from being monitored at the next connection
+    if (this.subscription !== subscription) {
+      throw new Error('OPC-UA subscription closed while creating the monitored items');
+    }
+    monitoredItem.on('changed', (dataValue: DataValue) => {
+      this.resetSubscriptionWatchdog();
+      const parsedValue = parseOPCUAValue(item.name, dataValue.value, this.logger);
+      if (parsedValue) {
+        this.bufferedValues.push({
+          item: item,
+          timestamp: DateTime.now().toUTC().toISO(),
+          value: parsedValue,
+          quality: dataValue.statusCode.name
+        });
+        if (this.bufferedValues.length >= this.connector.settings.maxNumberOfMessages) {
+          // flushMessages() is async; keep the event handler synchronous so any
+          // rejection from flush is handled inside flushMessages itself rather than
+          // becoming an unhandled rejection from an async event handler.
+          this.flushMessages().catch((err: unknown) => {
+            this.logger.error(`Error flushing messages from subscription: ${getErrorMessage(err)}`);
+          });
+        }
+      }
+    });
+    this.monitoredItems.set(item.id, monitoredItem);
   }
 
   async flushMessages(): Promise<void> {
