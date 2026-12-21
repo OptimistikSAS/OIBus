@@ -34,18 +34,14 @@ jobs:
           predicate-quantifier: every
           filters: |
             backend:
-              - 'backend/**'
-              - 'pnpm-workspace.yaml'
-              - '.github/workflows/tests.yml'
+              - '{backend/**,pnpm-workspace.yaml,.github/workflows/tests.yml}'
+              - '!**/*.md'
             frontend:
-              - 'frontend/**'
-              - 'backend/shared/**'
-              - 'pnpm-workspace.yaml'
-              - '.github/workflows/tests.yml'
+              - '{frontend/**,backend/shared/**,pnpm-workspace.yaml,.github/workflows/tests.yml}'
+              - '!**/*.md'
             launcher:
-              - 'launcher/**'
-              - 'pnpm-workspace.yaml'
-              - '.github/workflows/tests.yml'
+              - '{launcher/**,pnpm-workspace.yaml,.github/workflows/tests.yml}'
+              - '!**/*.md'
 
   test-backend:
     name: Test backend on ${{ matrix.os }}
@@ -247,3 +243,25 @@ jobs:
         shell: bash
         working-directory: launcher
         run: pnpm test
+
+  tests-passed:
+    name: Tests passed
+    # The single check required by the branch ruleset, whatever the names of the matrix jobs: it fails when a needed job
+    # failed or was cancelled, and succeeds when they all succeeded or were skipped (no change in their package)
+    needs: [ changes, test-backend, test-frontend, test-launcher ]
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of the test jobs
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results of the needed jobs: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::A test job ended with the result '$result'"
+              exit 1
+            fi
+          done
