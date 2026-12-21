@@ -5942,6 +5942,7 @@ const models: TsoaRoute.Models = {
             "connectedDuration": {"dataType":"double","required":true},
             "contentsWaiting": {"dataType":"double","required":true},
             "oldestContentAge": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}],"required":true},
+            "contentsToTransform": {"dataType":"double","required":true},
             "cacheSize": {"dataType":"double","required":true},
             "errorSize": {"dataType":"double","required":true},
             "archiveSize": {"dataType":"double","required":true},

@@ -118,6 +118,7 @@ const NORTH_COLUMNS: Columns<NorthMetricsPeriod> = [
   ['connected_duration', 'connectedDuration', 'add'],
   ['contents_waiting', 'contentsWaiting', 'replace'],
   ['oldest_content_age', 'oldestContentAge', 'replace'],
+  ['contents_to_transform', 'contentsToTransform', 'replace'],
   ['cache_size', 'cacheSize', 'replace'],
   ['error_size', 'errorSize', 'replace'],
   ['archive_size', 'archiveSize', 'replace']

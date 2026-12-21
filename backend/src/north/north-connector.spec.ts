@@ -2297,8 +2297,9 @@ describe('NorthConnector', () => {
   });
 
   it('should get the cache queue from the cache service', () => {
-    cacheService.getQueueState.mock.mockImplementation(() => ({ contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 }));
-    assert.deepStrictEqual(north.getCacheQueue(), { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1 });
+    const state = { contents: 2, oldestCreatedAt: testData.constants.dates.DATE_1, contentsToTransform: 1 };
+    cacheService.getQueueState.mock.mockImplementation(() => state);
+    assert.deepStrictEqual(north.getCacheQueue(), state);
   });
 
   it('should resolve an oianalytics-setpoint transformer and only keep the first one found', () => {

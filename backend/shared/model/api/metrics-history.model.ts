@@ -142,6 +142,8 @@ export interface NorthMetricsPeriodDTO {
   /** Contents waiting in the cache to be sent, and age of the oldest one (null when none waits) */
   contentsWaiting: number;
   oldestContentAge: number | null;
+  /** Contents written to disk waiting for their transformation, when the queue of the North was full or OIBus stopped */
+  contentsToTransform: number;
   cacheSize: number;
   errorSize: number;
   archiveSize: number;

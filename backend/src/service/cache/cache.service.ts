@@ -22,7 +22,7 @@ import type {
 import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../shared/model/domain/engine.model';
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
-import type { CacheContentToSend, CacheSizeEvents } from '../../model/cache.service.model';
+import type { CacheContentToSend, CacheQueueState, CacheSizeEvents } from '../../model/cache.service.model';
 import type { CacheMetadataSource, CacheSize } from '../../model/engine.model';
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
@@ -641,13 +641,17 @@ export default class CacheService {
     }
   }
 
-  /** The number of contents waiting to be sent, and the creation time of the oldest one */
-  getQueueState(): { contents: number; oldestCreatedAt: Instant | null } {
+  /** The contents waiting to be sent, the creation time of the oldest one, and the contents waiting for their transformation */
+  getQueueState(): CacheQueueState {
     if (this.queue.count === 0) {
-      return { contents: 0, oldestCreatedAt: null };
+      return { contents: 0, oldestCreatedAt: null, contentsToTransform: this.pendingInputs };
     }
     const oldest = this.store.oldest('output');
-    return { contents: this.queue.count, oldestCreatedAt: oldest ? new Date(oldest.createdAt).toISOString() : null };
+    return {
+      contents: this.queue.count,
+      oldestCreatedAt: oldest ? new Date(oldest.createdAt).toISOString() : null,
+      contentsToTransform: this.pendingInputs
+    };
   }
 
   getNumberOfElementsInQueue(): number {

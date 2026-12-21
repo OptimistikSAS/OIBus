@@ -527,6 +527,7 @@ export default class DataStreamEngine {
         ...counters,
         contentsWaiting: 0,
         oldestContentAge: null,
+        contentsToTransform: 0,
         cacheSize: 0,
         errorSize: 0,
         archiveSize: 0
@@ -633,6 +634,7 @@ export default class DataStreamEngine {
           ...counters,
           contentsWaiting: queue.contents,
           oldestContentAge: oldestContentAge(queue.oldestCreatedAt, now),
+          contentsToTransform: queue.contentsToTransform,
           cacheSize: cache,
           errorSize: error,
           archiveSize: archive

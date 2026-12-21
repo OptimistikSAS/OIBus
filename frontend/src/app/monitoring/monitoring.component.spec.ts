@@ -135,6 +135,7 @@ describe('MonitoringComponent', () => {
     expect(tester.legendLabels('south', 'Files retrieved')).toEqual(['Time', 'South 1', 'southId2']);
     expect(tester.legendLabels('logs', 'Errors')).toEqual(['Time', 'Internal', 'South 1']);
     expect(tester.legendLabels('north', 'Cache size')).toEqual(['Time', 'North 1']);
+    expect(tester.legendLabels('north', 'Contents waiting for their transformation')).toEqual(['Time', 'North 1']);
     expect(tester.legendLabels('history-queries', 'Progress')).toEqual(['Time', 'historyId1']);
     await expect
       .element(tester.root.getByCss('.oi-chart-marker').first())

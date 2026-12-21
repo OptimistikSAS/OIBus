@@ -24455,6 +24455,11 @@
 						"format": "double",
 						"nullable": true
 					},
+					"contentsToTransform": {
+						"type": "number",
+						"format": "double",
+						"description": "Contents written to disk waiting for their transformation, when the queue of the North was full or OIBus stopped"
+					},
 					"cacheSize": {
 						"type": "number",
 						"format": "double"
@@ -24485,6 +24490,7 @@
 					"connectedDuration",
 					"contentsWaiting",
 					"oldestContentAge",
+					"contentsToTransform",
 					"cacheSize",
 					"errorSize",
 					"archiveSize"

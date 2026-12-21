@@ -44,7 +44,7 @@ user.
 | **Engine**              | CPU used by OIBus (as a share of one core: above 100% when it uses several) and by the whole machine, memory of OIBus, event loop utilization and delay, free disk space, size of the databases |
 | **Warnings and errors** | Number of errors and of warnings logged by each connector, history query and internal service                                                                                                   |
 | **South**               | Values retrieved per minute by each South connector, and files retrieved per minute when any connector retrieves files                                                                          |
-| **North**               | Contents sent per minute, cache size, contents waiting to be sent and average delivery delay of each North connector                                                                            |
+| **North**               | Contents sent per minute, cache size, contents waiting to be sent, contents written to disk waiting for their transformation and average delivery delay of each North connector                 |
 | **History queries**     | Progress through the time range and values retrieved per minute of each history query                                                                                                           |
 
 A chart shows one line per connector or history query, deleted ones being named by their id. Beyond eight, the ones
@@ -65,7 +65,8 @@ of that connector over a time range of its own:
 - South connector: values retrieved per minute (and files, when it retrieves files), runs and failed runs, warnings
   and errors
 - North connector: contents sent per minute, size of the cache, error and archive folders, contents waiting to be
-  sent, delivery delay (average and maximum), warnings and errors
+  sent, contents written to disk waiting for their transformation (see
+  [content waiting to be cached](../north-connectors/common-settings.md#content-waiting-to-be-cached)), delivery delay (average and maximum), warnings and errors
 - History query: progress, values retrieved and contents sent per minute, cache size, warnings and errors
 
 The changes of the connector or history query itself are marked on these charts.

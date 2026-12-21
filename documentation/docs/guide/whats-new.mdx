@@ -64,6 +64,12 @@ the caches, and a configuration exported from OIBus 3.9 can be imported. A few c
 - The cache of a North connector keeps the metadata of its content in a database, `metadata.db`: it starts in seconds
   with a million contents waiting, and the contents are grouped when they are sent instead of being rewritten into one
   file, so a crash while preparing a send no longer loses nor duplicates cached data.
+- When the [queue](./north-connectors/common-settings.md#content-waiting-to-be-cached) of a North connector is full,
+  the content arriving is written to its cache as it came instead of being dropped, and transformed in order once the
+  queue is empty; when OIBus stops, the content waiting in the queue is written to disk too, and transformed at the next
+  start. The Monitoring charts show the contents waiting for their transformation.
+- The input of a failed transformation is kept in the error folder of the North connector instead of being lost: moved
+  back to the cache from the cache explorer, it is transformed again with the current transformers.
 - The failed send attempts of a cached content are counted across restarts, and the cache explorer shows them with the
   error of the last one, why a content is in the error folder, and the transformer that produced each content.
 - The cache explorer returns at most 10,000 contents per folder, and says how many more match the search.

@@ -15,6 +15,7 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import { DEFAULT_NORTH_CACHE_QUEUE_LIMITS } from '../../shared/model/domain/engine.model';
 
+import type { CacheQueueState } from '../model/cache.service.model';
 import type { CacheMetadataSource, CacheSize } from '../model/engine.model';
 import type { HistoryQueryEntity } from '../model/histor-query.model';
 import type { ILogger } from '../model/logger.model';
@@ -136,7 +137,7 @@ export default class HistoryQuery {
   }
 
   /** The number of contents waiting in the north cache to be sent, and the creation time of the oldest one */
-  getNorthCacheQueue(): { contents: number; oldestCreatedAt: Instant | null } {
+  getNorthCacheQueue(): CacheQueueState {
     return this.north.getCacheQueue();
   }
 
