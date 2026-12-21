@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import { describe, it, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import AuthenticationLimiter from './authentication-limiter';
 
@@ -8,14 +8,11 @@ const invalid = async () => null;
 
 describe('AuthenticationLimiter', () => {
   let limiter: AuthenticationLimiter;
+  let now: number;
 
   beforeEach(() => {
-    mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-01T00:00:00Z') });
-    limiter = new AuthenticationLimiter();
-  });
-
-  afterEach(() => {
-    mock.timers.reset();
+    now = 5_000;
+    limiter = new AuthenticationLimiter(() => now);
   });
 
   const fail = async (ip: string, login: string, times = 10) => {
@@ -29,17 +26,17 @@ describe('AuthenticationLimiter', () => {
     assert.deepStrictEqual(await limiter.attempt('10.0.0.1', 'alice', invalid), { result: null, retryAfter: 0 });
   });
 
-  it('should block an address after 10 failures, until 15 minutes after the first one', async () => {
+  it('should block a login from an address after 10 failures, until 15 minutes after the first one', async () => {
     await fail('10.0.0.1', 'alice', 1);
-    mock.timers.tick(60_000);
-    await fail('10.0.0.1', 'bob', 9);
+    now += 60_000;
+    await fail('10.0.0.1', 'alice', 9);
 
     const check = mock.fn(valid);
     assert.deepStrictEqual(await limiter.attempt('10.0.0.1', 'alice', check), { result: null, retryAfter: 14 * 60 });
     assert.strictEqual(check.mock.calls.length, 0);
     assert.strictEqual((await limiter.attempt('10.0.0.2', 'alice', valid)).result, 'hash');
 
-    mock.timers.tick(WINDOW_MS - 60_000);
+    now += WINDOW_MS - 60_000;
     assert.strictEqual((await limiter.attempt('10.0.0.1', 'alice', valid)).result, 'hash');
   });
 
@@ -78,36 +75,78 @@ describe('AuthenticationLimiter', () => {
     assert.strictEqual((await limiter.attempt('10.0.0.1', 'alice', valid)).result, 'hash');
   });
 
-  it('should count apart a login already authenticated from the address', async () => {
-    await limiter.attempt('10.0.0.1', 'integration', valid);
-    await fail('10.0.0.1', 'admin');
+  it('should not block a login for the failures of another one, even when it has never been authenticated', async () => {
+    await fail('10.0.0.1', 'outdated', 100);
+    assert.strictEqual((await limiter.attempt('10.0.0.1', 'outdated', valid)).retryAfter, 900);
+    assert.strictEqual((await limiter.attempt('10.0.0.1', 'integration', valid)).result, 'hash');
+  });
 
-    assert.strictEqual((await limiter.attempt('10.0.0.1', 'admin', valid)).retryAfter, 900);
+  it('should block an address after 50 failures with any login, except the logins already authenticated from it', async () => {
+    await limiter.attempt('10.0.0.1', 'integration', valid);
+    const check = mock.fn(invalid);
+    await Promise.all(Array.from({ length: 200 }, (_, i) => limiter.attempt('10.0.0.1', `login${i}`, check)));
+    assert.strictEqual(check.mock.calls.length, 50);
+
+    assert.strictEqual((await limiter.attempt('10.0.0.1', 'alice', valid)).retryAfter, 900);
+    assert.strictEqual((await limiter.attempt('10.0.0.2', 'alice', valid)).result, 'hash');
     assert.strictEqual((await limiter.attempt('10.0.0.1', 'integration', valid)).result, 'hash');
 
-    // It is limited too
+    // They are limited too
     await fail('10.0.0.1', 'integration');
     assert.strictEqual((await limiter.attempt('10.0.0.1', 'integration', valid)).retryAfter, 900);
   });
 
-  it('should count together the addresses of an IPv6 subnet, but not the IPv4-mapped ones', async () => {
-    await fail('2001:db8::1', 'alice');
-    assert.strictEqual((await limiter.attempt('2001:db8::2', 'alice', valid)).retryAfter, 900);
-    assert.strictEqual((await limiter.attempt('2001:db9::1', 'alice', valid)).result, 'hash');
+  it('should not count the attempts rejected by the limit of the address as failures of their login', async () => {
+    await Promise.all(Array.from({ length: 50 }, (_, i) => limiter.attempt('10.0.0.1', `login${i}`, invalid)));
+    now += WINDOW_MS - 1_000;
+    await fail('10.0.0.1', 'alice', 20);
+    now += 1_000;
+    assert.strictEqual((await limiter.attempt('10.0.0.1', 'alice', valid)).result, 'hash');
+  });
 
-    await fail('::ffff:10.0.0.1', 'alice');
-    assert.strictEqual((await limiter.attempt('10.0.0.1', 'alice', valid)).retryAfter, 900);
-    assert.strictEqual((await limiter.attempt('::ffff:10.0.0.2', 'alice', valid)).result, 'hash');
+  it('should count together the addresses of a public IPv6 subnet, but not the local nor the IPv4-mapped ones', async () => {
+    const retryAfter = async (ip: string) => (await limiter.attempt(ip, 'alice', valid)).retryAfter;
+    await fail('2001:db8::1', 'alice');
+    assert.strictEqual(await retryAfter('2001:db8::2'), 900);
+    assert.strictEqual(await retryAfter('2001:db9::1'), 0);
+
+    for (const [failing, other] of [
+      ['fd00::10', 'fd00::20'],
+      ['fe80::10%eth0', 'fe80::20%eth0'],
+      ['::ffff:10.0.0.1', '::ffff:10.0.0.2']
+    ]) {
+      await fail(failing, 'alice');
+      assert.strictEqual(await retryAfter(failing), 900, failing);
+      assert.strictEqual(await retryAfter(other), 0, other);
+    }
+    assert.strictEqual(await retryAfter('10.0.0.1'), 900);
+  });
+
+  it('should not depend on the clock of the machine', async () => {
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-02T00:00:00Z') });
+    try {
+      limiter = new AuthenticationLimiter();
+      await fail('10.0.0.1', 'alice');
+      mock.timers.setTime(new Date('2026-01-01T00:00:00Z').getTime());
+      const { retryAfter } = await limiter.attempt('10.0.0.1', 'alice', valid);
+      assert.ok(retryAfter > 0 && retryAfter <= 900);
+    } finally {
+      mock.timers.reset();
+    }
   });
 
   it('should forget the ended windows', async () => {
     const { attemptsByKey } = limiter as unknown as { attemptsByKey: Map<string, unknown> };
     await fail('10.0.0.1', 'alice');
     await fail('10.0.0.2', 'alice');
-    assert.strictEqual(attemptsByKey.size, 2);
+    assert.strictEqual(attemptsByKey.size, 4);
 
-    mock.timers.tick(WINDOW_MS);
+    now += WINDOW_MS;
     await fail('10.0.0.3', 'alice', 1);
-    assert.deepStrictEqual([...attemptsByKey.keys()], ['10.0.0.3']);
+    assert.deepStrictEqual([...attemptsByKey.keys()], ['10.0.0.3 alice', '10.0.0.3']);
+
+    // Nothing is kept for the successes
+    await limiter.attempt('10.0.0.4', 'alice', valid);
+    assert.strictEqual(attemptsByKey.size, 2);
   });
 });

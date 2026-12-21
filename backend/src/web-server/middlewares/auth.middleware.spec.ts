@@ -210,7 +210,7 @@ describe('authMiddleware', () => {
 
     it('should answer 429 with Retry-After once blocked, without checking the password', async () => {
       for (let i = 0; i < 10; i++) {
-        await attempt('/api/data', i % 2 ? 'alice' : 'unknown', 'wrong');
+        await attempt('/api/data', 'alice', 'wrong');
       }
       verifyMock.mock.resetCalls();
 
