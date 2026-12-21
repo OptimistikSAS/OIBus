@@ -339,6 +339,32 @@ describe('HomeAttentionComponent', () => {
       .toHaveAttribute('href', '/documentation/docs/guide/south-connectors/opcua#communication-certificate');
   });
 
+  test('should list the OPC UA connectors authenticating the user with a certificate they do not select', async () => {
+    engineService.getSecurityWarnings.mockReturnValue(
+      of([
+        {
+          warning: 'opcua-user-certificate-missing',
+          certificateId: null,
+          certificateName: null,
+          connector: { type: 'south', id: 'southId', name: 'Plant', side: null },
+          ignored: false
+        }
+      ])
+    );
+    const tester = new HomeAttentionComponentTester();
+
+    await expect
+      .element(tester.securityWarnings)
+      .toHaveTextContent(
+        'South Plant: authenticates the user with a certificate but selects none in the certificate store, so it cannot connect: ' +
+          'select the certificate identifying the user in its User certificate setting. How to select itIgnore'
+      );
+    await expect.element(tester.securityWarnings.getByRole('link', { name: 'South Plant' })).toHaveAttribute('href', '/south/southId');
+    await expect
+      .element(tester.securityWarnings.getByRole('link', { name: 'How to select it' }))
+      .toHaveAttribute('href', '/documentation/docs/guide/south-connectors/opcua#authentication-certificate');
+  });
+
   test('should list the connectors sending their credentials without TLS', async () => {
     engineService.getSecurityWarnings.mockReturnValue(
       of([

@@ -2086,6 +2086,38 @@ describe('OIBus Service', () => {
         assert.deepStrictEqual(userService.ignoreWarning.mock.calls[0].arguments, ['userId', command]);
       });
 
+      it('should warn about the OPC UA connectors authenticating the user with a certificate they do not select', () => {
+        northService.findSettings.mock.mockImplementation(() => ({
+          ...opcuaSettings('sign-and-encrypt', 'basic256-sha256'),
+          authentication: { type: 'cert', certificateId: null }
+        }));
+        historyQueryService.findSettings.mock.mockImplementation(() => ({
+          southSettings: {
+            ...(opcuaSouth.settings as SouthOPCUASettings),
+            securityMode: 'sign',
+            securityPolicy: 'basic256-sha256',
+            certificateId: 'certificateId',
+            authentication: { type: 'cert' }
+          },
+          northSettings: {
+            ...opcuaSettings('sign', 'basic256-sha256'),
+            authentication: { type: 'cert', certificateId: 'userCertificateId' }
+          }
+        }));
+
+        assert.deepStrictEqual(
+          service.getSecurityWarnings('userId').map(({ warning, connector }) => ({ warning, connector })),
+          [
+            { warning: 'opcua-security-none', connector: { type: 'south', id: opcuaSouth.id, name: opcuaSouth.name, side: null } },
+            { warning: 'opcua-user-certificate-missing', connector: { type: 'north', id: north.id, name: north.name, side: null } },
+            {
+              warning: 'opcua-user-certificate-missing',
+              connector: { type: 'history-query', id: historyQuery.id, name: historyQuery.name, side: 'south' }
+            }
+          ]
+        );
+      });
+
       it('should warn about the connectors sending their credentials without TLS, enabled or running', () => {
         const mqtt: SouthMQTTSettings = {
           url: 'mqtt://broker:1883',

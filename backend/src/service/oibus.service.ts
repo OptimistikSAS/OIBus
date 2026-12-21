@@ -1041,7 +1041,8 @@ export default class OIBusService {
   /**
    * The security warnings of the settings of the enabled connectors and of the sides of the running history queries, like
    * the reviews of the identity of their server (a disabled connector connects to nothing): an OPC UA connector with the
-   * security mode None, a deprecated security policy or no certificate to present, a connector sending its credentials
+   * security mode None, a deprecated security policy, no certificate to present or no certificate for the user it
+   * authenticates by certificate, a connector sending its credentials
    * without TLS, an MQTT connector authenticating with a certificate it does not select, a MongoDB, ODBC or OLE DB
    * connector whose connection string turns off the validation of the certificate of the server or the encryption. Only
    * the settings

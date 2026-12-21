@@ -313,7 +313,10 @@ certificate or in its chain, is refused.
 
 When **Authentication** is set to `Certificate`, select the certificate identifying the _user_ in the **User
 certificate** setting, from the [certificate store](../engine/certificates.md), where it is imported with its private
-key. It identifies the user, independently of the communication certificate above.
+key. It identifies the user, independently of the communication certificate above. The setting is not required, so that
+a configuration imported without private keys is accepted, but the connector can't connect without it: OIBus warns while
+it selects none, under the setting in the form and on the home page (see
+[Security Warnings](../advanced/oibus-security.md#security-warnings)).
 
 The server must also trust this identity certificate. For Prosys, import it into:
 
