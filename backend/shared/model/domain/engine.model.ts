@@ -1106,10 +1106,17 @@ export interface CacheContentEntry {
    */
   errorReason: string | null;
   /**
-   * The id of the transformer that produced the content, null for content cached by a version before 4.0.
+   * The id of the transformer that produced the content, or whose transformation of it failed for an input, null for
+   * content cached by a version before 4.0.
    * @example "record-list-to-csv"
    */
   transformerId: string | null;
+  /**
+   * True for the input of a transformation that failed, kept as the South connector sent it: moved back to the cache, it is
+   * transformed again instead of being sent.
+   * @example false
+   */
+  transformationInput: boolean;
 }
 
 export type DataFolderType = 'cache' | 'error' | 'archive';

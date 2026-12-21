@@ -11155,6 +11155,7 @@ const models: TsoaRoute.Models = {
             "lastAttemptAt": {"dataType":"union","subSchemas":[{"ref":"Instant"},{"dataType":"enum","enums":[null]}],"required":true},
             "errorReason": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "transformerId": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "transformationInput": {"dataType":"boolean","required":true},
         },
         "additionalProperties": false,
     },

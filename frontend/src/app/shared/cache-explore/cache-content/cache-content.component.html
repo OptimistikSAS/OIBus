@@ -153,6 +153,13 @@
             <td>{{ file.metadata.contentSize | fileSize }}</td>
             @let transformer = transformerLabel(file.transformerId);
             <td class="transformer">
+              @if (file.transformationInput) {
+                <span
+                  class="badge text-bg-warning me-1 not-transformed"
+                  [ngbTooltip]="'explore-cache.not-transformed-hint' | translate"
+                  translate="explore-cache.not-transformed"
+                ></span>
+              }
               <span [ngbTooltip]="transformer" placement="top-start">{{ transformer }}</span>
             </td>
             @switch (currentCacheType) {

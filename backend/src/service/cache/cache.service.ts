@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
 
+import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
 import type {
   CacheContentEntry,
@@ -22,7 +23,7 @@ import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../share
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import type { CacheContentToSend, CacheSizeEvents } from '../../model/cache.service.model';
-import type { CacheSize } from '../../model/engine.model';
+import type { CacheMetadataSource, CacheSize } from '../../model/engine.model';
 import { CONTENT_FOLDER, METADATA_FOLDER } from '../../model/engine.model';
 import type { ILogger } from '../../model/logger.model';
 import DeferredPromise from '../deferred-promise';
@@ -58,6 +59,20 @@ const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'
 /** Share of its maximum size a full error or archive folder is reduced to (see `CacheService.enforceFolderMaxSize`) */
 const FOLDER_CLEANUP_TARGET_RATIO = 0.9;
 
+/** What a content written to the cache is, besides its bytes */
+export interface CacheContentDetails {
+  contentFilename?: string;
+  numberOfElement?: number;
+  contentType: string;
+  dataSource?: CacheMetadataDataSource | null;
+  // The transformer that produced the content
+  transformerId?: string | null;
+}
+
+/** An error kept with entries, to its first {@link MAX_ERROR_REASON_LENGTH} characters: some carry a whole response */
+const truncateErrorReason = (error: string): string =>
+  error.length > MAX_ERROR_REASON_LENGTH ? `${error.slice(0, MAX_ERROR_REASON_LENGTH)}…` : error;
+
 const toMetadata = (entry: CacheEntry): CacheMetadata => ({
   contentFile: entry.contentFile,
   contentSize: entry.contentSize,
@@ -73,7 +88,8 @@ const toCacheContent = (entry: CacheEntry): CacheContentEntry => ({
   attempts: entry.attempts,
   lastAttemptAt: entry.lastAttemptAt !== null ? new Date(entry.lastAttemptAt).toISOString() : null,
   errorReason: entry.errorReason,
-  transformerId: entry.transformerId
+  transformerId: entry.transformerId,
+  transformationInput: entry.stage === 'input'
 });
 
 const parseInstant = (instant: Instant | undefined): number | null => {
@@ -512,8 +528,7 @@ export default class CacheService {
    * response, and it is stored on every entry sent.
    */
   recordSendFailure(content: CacheContentToSend, error: string, counted = true): Promise<number> {
-    const reason = error.length > MAX_ERROR_REASON_LENGTH ? `${error.slice(0, MAX_ERROR_REASON_LENGTH)}…` : error;
-    return this.withCacheLock(() => this.store.recordAttempt(content.filenames, Date.now(), reason, counted));
+    return this.withCacheLock(() => this.store.recordAttempt(content.filenames, Date.now(), truncateErrorReason(error), counted));
   }
 
   /** Sending a missing content file fails like a network error: it would be retried forever, blocking the queue */
@@ -702,9 +717,12 @@ export default class CacheService {
 
   /**
    * Remove and move entries. An entry moved to the cache is sent as its content file is now: its size is recorded again, so
-   * that a content edited to fix it is not taken for a damaged one (see `checkEntry`).
+   * that a content edited to fix it is not taken for a damaged one (see `checkEntry`). An input (see `keepTransformationInput`)
+   * is never sent as it is: moved to the cache, it stays where it is, and its id is returned, for the north to transform it
+   * again.
    */
-  async updateCacheContent(updateCommand: CacheContentUpdateCommand): Promise<void> {
+  async updateCacheContent(updateCommand: CacheContentUpdateCommand): Promise<Array<string>> {
+    const inputsToTransform: Array<string> = [];
     const lock = await this.acquireCacheLock();
     try {
       for (const folder of DATA_FOLDERS) {
@@ -714,7 +732,12 @@ export default class CacheService {
         for (const to of DATA_FOLDERS) {
           const filenames = updateCommand[folder].move.filter(operation => operation.to === to).map(operation => operation.filename);
           const entries = this.entriesIn(folder, filenames);
-          this.moveEntries(to === 'cache' ? await this.recordContentSizes(entries) : entries, to);
+          if (to === 'cache') {
+            inputsToTransform.push(...entries.filter(entry => entry.stage === 'input').map(entry => entry.id));
+            this.moveEntries(await this.recordContentSizes(entries.filter(entry => entry.stage === 'output')), to);
+          } else {
+            this.moveEntries(entries, to);
+          }
         }
       }
     } finally {
@@ -722,6 +745,7 @@ export default class CacheService {
       this.releaseCacheLock(lock);
     }
     this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+    return inputsToTransform;
   }
 
   /** The entries with these ids that are in a state. Others are logged and ignored. */
@@ -818,24 +842,155 @@ export default class CacheService {
     await Promise.all(Array.from({ length: Math.min(FILE_REMOVAL_CONCURRENCY, ids.length) }, worker));
   }
 
-  async addCacheContent(
-    output: Buffer | ReadStream | Readable,
-    details: {
-      contentFilename?: string;
-      numberOfElement?: number;
-      contentType: string;
-      dataSource?: CacheMetadataDataSource | null;
-      // The transformer that produced the content
-      transformerId?: string | null;
+  /** Cache a content to send: written, then its entry inserted (see `writeCacheContent` and `commitCacheContents`) */
+  async addCacheContent(output: Buffer | ReadStream | Readable, details: CacheContentDetails): Promise<void> {
+    await this.commitCacheContents([await this.writeCacheContent(output, details)]);
+  }
+
+  /**
+   * Write a content to send to the content folder, and return its entry, not inserted yet: the content does not exist until
+   * `commitCacheContents` inserts it, or is removed by `discardCacheContents`. The outputs of a transformation are written
+   * one by one, and inserted together once it succeeds: a transformation failing halfway leaves nothing to send.
+   */
+  writeCacheContent(output: Buffer | ReadStream | Readable, details: CacheContentDetails): Promise<CacheEntry> {
+    return this.writeContent(output, details, { state: 'cache', stage: 'output', source: null, errorReason: null });
+  }
+
+  /**
+   * Insert written contents (see `writeCacheContent`) in one transaction, removing the input they were transformed from, if
+   * any: the outputs and the input never exist together, nor none of them. When that input was moved or removed since it was
+   * read (`stateChangedAt` changed), the contents are discarded instead, and false is returned: the user changed their mind.
+   */
+  async commitCacheContents(
+    entries: ReadonlyArray<CacheEntry>,
+    replacedInput: { id: string; stateChangedAt: number } | null = null
+  ): Promise<boolean> {
+    const removed: Array<CacheEntry> = [];
+    if (replacedInput) {
+      const current = this.store.get(replacedInput.id);
+      if (current?.stage !== 'input' || current.stateChangedAt !== replacedInput.stateChangedAt) {
+        await this.discardCacheContents(entries);
+        return false;
+      }
+      removed.push(current);
     }
+    try {
+      this.store.replace(
+        entries,
+        removed.map(({ id }) => id)
+      );
+    } catch (error: unknown) {
+      await this.discardCacheContents(entries);
+      throw error;
+    }
+    for (const entry of entries) {
+      this.writing.delete(entry.id);
+    }
+    this.countRemoved(removed);
+    for (const entry of entries) {
+      this.countAdded(entry);
+    }
+    this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+    for (const entry of entries) {
+      // Cumulative counter of all content ever cached — the delta is this file's size.
+      this.cacheSizeEventEmitter.emit('cache-content-size', entry.contentSize);
+      this.logger.trace(`File "${entry.id}" added to cache`);
+      this.logCacheState(entry);
+    }
+    if (removed.length > 0) {
+      await this.removeContentFiles(removed.map(({ id }) => id));
+      this.logger.trace(`Input "${removed[0].id}" replaced by ${entries.length} content(s) in cache`);
+    }
+    return true;
+  }
+
+  /** Remove contents written but not inserted (see `writeCacheContent`) */
+  async discardCacheContents(entries: ReadonlyArray<CacheEntry>): Promise<void> {
+    await this.removeContentFiles(entries.map(({ id }) => id));
+    for (const entry of entries) {
+      this.writing.delete(entry.id);
+    }
+  }
+
+  /**
+   * Keep in the error folder the input of a transformation that failed, with its source, to transform it again once the
+   * cause is fixed (see `readTransformationInput`). A record list is kept as its JSON array, a file as it is.
+   */
+  async keepTransformationInput(
+    data: OIBusContent,
+    source: CacheMetadataSource,
+    details: { dataSource: CacheMetadataDataSource | null; transformerId: string | null; errorReason: string }
   ): Promise<void> {
+    const output =
+      data.type === 'record-list'
+        ? Buffer.from(JSON.stringify(data.content))
+        : data.content !== undefined
+          ? Buffer.from(data.content)
+          : createReadStream(data.filePath!);
+    const entry = await this.writeContent(
+      output,
+      {
+        contentType: data.type,
+        contentFilename: data.type === 'file' ? (data.filename ?? path.basename(data.filePath ?? '')) : undefined,
+        numberOfElement: data.type === 'record-list' ? data.content.length : 0,
+        dataSource: details.dataSource,
+        transformerId: details.transformerId
+      },
+      {
+        state: 'error',
+        stage: 'input',
+        source: JSON.stringify(source),
+        errorReason: truncateErrorReason(details.errorReason)
+      }
+    );
+    try {
+      this.store.insert(entry);
+    } catch (error: unknown) {
+      await this.discardCacheContents([entry]);
+      throw error;
+    } finally {
+      this.writing.delete(entry.id);
+    }
+    this.countAdded(entry);
+    this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
+    this.logger.trace(`Input "${entry.id}" kept in error`);
+  }
+
+  /**
+   * The content and the source of an input kept by `keepTransformationInput`, as its transformation receives them: a file
+   * is read from the content folder. Null when the entry is gone or is not an input.
+   */
+  async readTransformationInput(id: string): Promise<{ data: OIBusContent; source: CacheMetadataSource; stateChangedAt: number } | null> {
+    const entry = this.store.get(id);
+    if (entry?.stage !== 'input' || !entry.source) {
+      return null;
+    }
+    const contentPath = path.join(this.contentFolder, entry.id);
+    const source = JSON.parse(entry.source) as CacheMetadataSource;
+    const { stateChangedAt } = entry;
+    if (entry.contentType === 'record-list') {
+      return { data: { type: 'record-list', content: JSON.parse(await fs.readFile(contentPath, 'utf-8')) }, source, stateChangedAt };
+    }
+    return { data: { type: 'file', filePath: contentPath, filename: entry.contentFile }, source, stateChangedAt };
+  }
+
+  /** Record why the transformation of an input failed again: it stays in the error folder */
+  recordTransformationFailure(id: string, errorReason: string): void {
+    this.store.setErrorReason(id, truncateErrorReason(errorReason));
+  }
+
+  private async writeContent(
+    output: Buffer | ReadStream | Readable,
+    details: CacheContentDetails,
+    entryState: Pick<CacheEntry, 'state' | 'stage' | 'source' | 'errorReason'>
+  ): Promise<CacheEntry> {
     const id = generateCacheEntryId();
     const contentPath = path.join(this.contentFolder, id);
 
     // Size computed while writing: no second read of the content
     let contentSize: number;
-    let entry: CacheEntry;
-    // A stream may pause for longer than the sweep waits before removing a file without a row
+    // A stream may pause for longer than the sweep waits before removing a file without a row. Kept until the entry is
+    // inserted or discarded
     this.writing.add(id);
     try {
       if (Buffer.isBuffer(output)) {
@@ -852,39 +1007,28 @@ export default class CacheService {
         await pipeline(output, counter, createWriteStream(contentPath, { flags: 'w' }));
         contentSize = bytes;
       }
-
-      const now = Date.now();
-      entry = {
-        id,
-        state: 'cache',
-        contentFile: normalizeContentFilename(details.contentFilename ?? '') || `${id}.json`,
-        contentSize,
-        contentType: details.contentType,
-        numberOfElement: details.numberOfElement || 0,
-        createdAt: now,
-        stateChangedAt: now,
-        dataSourceId: details.dataSource?.id ?? null,
-        dataSourceName: details.dataSource?.name ?? null,
-        errorReason: null,
-        attempts: 0,
-        lastAttemptAt: null,
-        transformerId: details.transformerId ?? null
-      };
-      // The row is what makes the entry exist: inserted last, once the content is complete
-      this.store.insert(entry);
     } catch (error: unknown) {
       // Do not leave a partial content file behind: without its row, nothing would ever send it
       await fs.rm(contentPath, RM_OPTIONS).catch(() => undefined);
-      throw error;
-    } finally {
       this.writing.delete(id);
+      throw error;
     }
-    this.countAdded(entry);
-    this.cacheSizeEventEmitter.emit('cache-size', this.cacheSize);
-    // Cumulative counter of all content ever cached — the delta is this file's size.
-    this.cacheSizeEventEmitter.emit('cache-content-size', contentSize);
-    this.logger.trace(`File "${id}" added to cache`);
-    this.logCacheState(entry);
+    const now = Date.now();
+    return {
+      id,
+      ...entryState,
+      contentFile: normalizeContentFilename(details.contentFilename ?? '') || `${id}.json`,
+      contentSize,
+      contentType: details.contentType,
+      numberOfElement: details.numberOfElement || 0,
+      createdAt: now,
+      stateChangedAt: now,
+      dataSourceId: details.dataSource?.id ?? null,
+      dataSourceName: details.dataSource?.name ?? null,
+      attempts: 0,
+      lastAttemptAt: null,
+      transformerId: details.transformerId ?? null
+    };
   }
 
   /**

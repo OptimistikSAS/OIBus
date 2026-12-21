@@ -28,9 +28,17 @@ export interface CacheEntry {
   attempts: number;
   // Milliseconds since the epoch, null before the first failed attempt
   lastAttemptAt: number | null;
-  // The transformer that produced the content, null for content cached by a previous version
+  // The transformer that produced the content (whose transformation failed, for an input), null for content cached by a
+  // previous version
   transformerId: string | null;
+  // `output`: a content produced by a transformer, to send. `input`: a content whose transformation failed, kept to be
+  // transformed again
+  stage: CacheEntryStage;
+  // The source of an input, as JSON (see CacheMetadataSource): what its transformation receives. Null for an output
+  source: string | null;
 }
+
+export type CacheEntryStage = 'input' | 'output';
 
 /** What the entries of one state hold. Raw files are counted apart from the elements of the other content types. */
 export interface CacheStateTotals {
@@ -77,6 +85,8 @@ interface CacheEntryRow {
   attempts: number;
   last_attempt_at: number | null;
   transformer_id: string | null;
+  stage: CacheEntryStage;
+  source: string | null;
 }
 
 export const CACHE_DATABASE_FILE = 'metadata.db';
@@ -112,7 +122,9 @@ const toEntry = (row: CacheEntryRow): CacheEntry => ({
   errorReason: row.error_reason,
   attempts: row.attempts,
   lastAttemptAt: row.last_attempt_at,
-  transformerId: row.transformer_id
+  transformerId: row.transformer_id,
+  stage: row.stage,
+  source: row.source
 });
 
 /**
@@ -147,9 +159,9 @@ export default class CacheMetadataStore {
     this.database.pragma('synchronous = NORMAL');
     this.insertStatement = this.database.prepare(
       `INSERT INTO cache_entries (id, state, content_file, content_size, content_type, number_of_element, created_at, state_changed_at,
-         data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id)
+         data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id, stage, source)
        VALUES (@id, @state, @contentFile, @contentSize, @contentType, @numberOfElement, @createdAt, @stateChangedAt, @dataSourceId,
-         @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId)`
+         @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId, @stage, @source)`
     );
     this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
     this.totalsStatement = this.database.prepare(
@@ -177,6 +189,24 @@ export default class CacheMetadataStore {
 
   insert(entry: CacheEntry): void {
     this.insertStatement.run(entry);
+  }
+
+  /**
+   * Insert entries and delete others in one transaction: the outputs of a transformation and the input they replace appear
+   * and disappear together. The content files of the deleted entries are removed by the caller, after.
+   */
+  replace(entries: ReadonlyArray<CacheEntry>, removedIds: ReadonlyArray<string>): void {
+    this.database.transaction(() => {
+      for (const entry of entries) {
+        this.insertStatement.run(entry);
+      }
+      this.deleteIds(removedIds);
+    })();
+  }
+
+  /** Set why an entry in error is there, keeping when it was moved there */
+  setErrorReason(id: string, errorReason: string): void {
+    this.database.prepare(`UPDATE cache_entries SET error_reason = ? WHERE id = ? AND state = 'error'`).run(errorReason, id);
   }
 
   get(id: string): CacheEntry | null {
