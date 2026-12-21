@@ -32,22 +32,22 @@
     "Optimistik"
   ],
   "dependencies": {
-    "argon2": "0.45.2",
+    "argon2": "0.45.3",
     "better-sqlite3": "^13.0.3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@yao-pkg/pkg": "6.26.3",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-simple-import-sort": "14.0.0",
-    "prettier": "3.10.2",
-    "rimraf": "6.1.4",
-    "tsx": "4.23.15",
+    "prettier": "3.10.3",
+    "rimraf": "6.1.5",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.76.0"
   },
   "pkg": {
     "assets": [
