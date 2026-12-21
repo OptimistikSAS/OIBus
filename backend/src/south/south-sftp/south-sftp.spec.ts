@@ -585,6 +585,21 @@ describe('SouthSFTP', () => {
       assert.ok(logIncludes(logger.debug, 'Max size limit (1 MB) reached for item item1, skipping remaining files'));
     });
 
+    it('should write a file in the temp folder whatever the name the server gives', async () => {
+      const addContentMock = mock.method(south, 'addContent', async () => undefined);
+
+      for (const name of ['../../outside.csv', '..\\..\\outside.csv', '..']) {
+        mockSftpClient.fastGet.mock.resetCalls();
+        await south.getFile({ name, size: 123 } as FileInfo, configuration.items[0], []);
+
+        const [remoteFile, localFile] = mockSftpClient.fastGet.mock.calls[0].arguments as unknown as [string, string];
+        assert.strictEqual(remoteFile, `input/${name}`);
+        assert.strictEqual(path.dirname(localFile), path.resolve('cacheFolder', 'tmp'));
+        assert.ok(!path.basename(localFile).includes('\\'));
+      }
+      assert.strictEqual(addContentMock.mock.calls.length, 3);
+    });
+
     it('should properly get file using the persistent client', async () => {
       mock.method(
         south,
