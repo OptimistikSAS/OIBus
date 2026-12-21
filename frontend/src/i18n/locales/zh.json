@@ -3532,6 +3532,8 @@
     "attempts": "发送失败次数",
     "error-reason": "错误",
     "last-attempt": "最近一次尝试于 {{ date }}：{{ error }}",
+    "not-transformed": "未转换",
+    "not-transformed-hint": "因转换失败而按原样保留：重试时会使用当前的转换器重新转换，而不是直接发送",
     "cache": {
       "title": "缓存文件夹",
       "title-empty": "缓存文件夹（空）",

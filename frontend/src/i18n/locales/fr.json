@@ -3532,6 +3532,8 @@
     "attempts": "Échecs d'envoi",
     "error-reason": "Erreur",
     "last-attempt": "Dernier essai le {{ date }} : {{ error }}",
+    "not-transformed": "Non transformé",
+    "not-transformed-hint": "Conservé tel qu'il est arrivé car sa transformation a échoué : relancé, il est de nouveau transformé avec les transformateurs actuels au lieu d'être envoyé",
     "cache": {
       "title": "Dossier cache",
       "title-empty": "Dossier cache (vide)",

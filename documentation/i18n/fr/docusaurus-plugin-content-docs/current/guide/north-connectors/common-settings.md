@@ -101,6 +101,15 @@ Gérez la manière dont OIBus traite les échecs de transmission :
 | **Nombre de tentatives**                                  | Nombre de tentatives avant de déplacer les données en échec vers le dossier d'erreurs.                   | `3`               |
 | **Durée de rétention des données en erreur**              | Durée (en heures) de conservation des données en erreur. Réglez sur `0` pour une conservation illimitée. | `72`              |
 
+:::note Transformations en échec
+Un contenu dont la transformation échoue n'est pas perdu : le contenu envoyé par le connecteur South ou la requête
+d'historique est conservé tel quel dans le dossier d'erreurs, marqué **Non transformé** dans l'explorateur de cache, avec
+l'erreur du transformateur. Une fois la cause corrigée (un transformateur personnalisé corrigé, par exemple), le relancer
+depuis l'explorateur de cache le transforme de nouveau avec les transformateurs actuels, et les contenus produits le
+remplacent dans le cache. Si sa transformation échoue de nouveau, il reste dans le dossier d'erreurs avec la nouvelle
+erreur. Le contenu de l'API OIBus et des consignes d'OIAnalytics n'est pas conservé : son émetteur reçoit l'erreur.
+:::
+
 :::tip Envoi avec nouvelles tentatives
 Certains connecteurs North, comme le [connecteur North OIAnalytics](./oianalytics.md), **réessaieront indéfiniment**
 d'envoyer les données pour certaines erreurs, même après que le nombre de tentatives ait été dépassé. Cela couvre les

@@ -32,6 +32,7 @@ import type { NorthConnectorEntity } from '../model/north-connector.model';
 import type { ScanMode } from '../model/scan-mode.model';
 import type { NorthTransformerWithOptions } from '../model/transformer.model';
 import type CacheService from '../service/cache/cache.service';
+import type { CacheEntry } from '../service/cache/cache-metadata-store';
 import DeferredPromise from '../service/deferred-promise';
 import { loggerService } from '../service/logger/logger.service';
 import ServerIdentityVerifier from '../service/server-identity-verifier';
@@ -47,6 +48,16 @@ const WAIT_TASK_ID = 'wait';
 const CACHE_SPACE_WARNING_INTERVAL_MS = 60_000;
 // Minimum delay between two warnings about content dropped because the queue is full, see NorthConnector.queueContent
 const QUEUE_FULL_WARNING_INTERVAL_MS = 60_000;
+
+/** A part of a content to cache, transformed by a single transformer (see NorthConnector.buildRoutingGroups) */
+interface RoutingGroup {
+  transformer: NorthTransformerWithOptions | undefined;
+  data: OIBusContent;
+  source: CacheMetadataSource;
+}
+
+/** The name of a file content, without the folders of its path */
+const fileContentName = (data: OIBusFileContent): string => data.filename ?? path.basename(data.filePath ?? '');
 
 /** A content waiting in the queue of a north to be cached, see NorthConnector.queueContent */
 export interface QueuedContent {
@@ -152,6 +163,8 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   // Set while drainCacheQueue caches the contents of the queue, with the promise resolved once it is empty
   private cacheQueueRunning = false;
   private cacheQueueRun: Promise<void> = Promise.resolve();
+  // The inputs being transformed again, after those asked before, see transformInputsAgain
+  private inputTransformationRun: Promise<void> = Promise.resolve();
   // Set once the north is deleted: no content is queued any more
   private cacheQueueClosed = false;
   // Contents dropped since the last warning, and time of that warning, see dropQueuedContent
@@ -688,6 +701,72 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     this.cacheQueueClosed = true;
     this.discardCacheQueue();
     await this.cacheQueueRun;
+    await this.inputTransformationRun;
+  }
+
+  /**
+   * Transform again inputs kept in the error folder (see `cacheGroup`), moved back to the cache from the cache explorer, one
+   * after the other, after those asked before, with the current transformers. An input stays in the error folder until its
+   * outputs are cached: they replace it at once. When its transformation fails again, the input stays there with the new
+   * error. Returns at once.
+   */
+  transformInputsAgain(ids: ReadonlyArray<string>): void {
+    this.inputTransformationRun = this.inputTransformationRun
+      .then(async () => {
+        for (const id of ids) {
+          if (this.cacheQueueClosed) {
+            return;
+          }
+          await this.transformInputAgain(id);
+        }
+        if (this.errorCount === 0) {
+          this.triggerRunIfNecessary();
+        }
+      })
+      // A rejected run would skip the inputs asked after it
+      .catch((error: unknown) => this.logger.error(`Could not transform inputs again: ${(error as Error).message}`));
+  }
+
+  private async transformInputAgain(id: string): Promise<void> {
+    if (this.cacheExceedsMaxSize()) {
+      this.cacheService.recordTransformationFailure(id, 'Not transformed again: the cache reached its maximum size');
+      this.logger.warn(`Input "${id}" not transformed again: the cache reached its maximum size, it stays in the error folder`);
+      return;
+    }
+    const written: Array<CacheEntry> = [];
+    let kept: { id: string; stateChangedAt: number };
+    try {
+      const input = await this.cacheService.readTransformationInput(id);
+      if (!input) {
+        this.logger.debug(`Input "${id}" not found in the cache: not transformed again`);
+        return;
+      }
+      kept = { id, stateChangedAt: input.stateChangedAt };
+      const groups = this.buildRoutingGroups(input.data, input.source);
+      // Without a transformer, its data would be dropped: the input is kept, to be removed by the user
+      if (groups.some(group => !group.transformer)) {
+        this.cacheService.recordTransformationFailure(id, 'Not transformed again: no transformer of the North takes its data');
+        this.logger.warn(`Input "${id}" not transformed again: no transformer of the North takes its data, it stays in the error folder`);
+        return;
+      }
+      for (const group of groups) {
+        written.push(...(await this.transformGroup(group)));
+      }
+    } catch (error: unknown) {
+      await this.cacheService.discardCacheContents(written);
+      this.cacheService.recordTransformationFailure(id, `Transformation failed: ${(error as Error).message}`);
+      this.logger.error(`Transformation of input "${id}" failed again, it stays in the error folder: ${(error as Error).message}`);
+      return;
+    }
+    try {
+      if (await this.cacheService.commitCacheContents(written, kept)) {
+        this.logger.info(`Input "${id}" transformed into ${written.length} content(s) to send`);
+      } else {
+        this.logger.info(`Input "${id}" moved or removed while it was transformed again: its transformation is discarded`);
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Could not cache the transformation of input "${id}", it stays in the error folder: ${(error as Error).message}`);
+    }
   }
 
   private async drainCacheQueue(): Promise<void> {
@@ -775,7 +854,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // `buildRoutingGroups` splits the batch so every group is transformed by the transformer that
     // actually targets it, instead of routing the whole batch to a single (earliest) transformer.
     for (const group of this.buildRoutingGroups(data, source)) {
-      await this.applyTransformer(group.data, group.transformer, group.source, signal);
+      await this.cacheGroup(group, signal);
     }
 
     // While a send is failing, `run()` already schedules the retry after `caching.error.retryInterval`.
@@ -788,18 +867,55 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   }
 
   /**
-   * Transform and cache a single routing group. Does NOT trigger a run — `cacheContent` triggers
-   * once after all groups have been cached.
+   * Transform and cache a single routing group. Does NOT trigger a run — `cacheContent` triggers once after all groups have
+   * been cached. Its outputs are inserted together once the transformation succeeds. When it fails, the content of a south
+   * (or of a history query) is kept in the error folder as it came, to transform it again once the cause is fixed (see
+   * `transformInputsAgain`); the content of the OIBus API and of the OIAnalytics setpoints is not kept: its sender gets the
+   * error. Neither is the content of a history query stopping.
    */
-  private async applyTransformer(
-    data: OIBusContent,
-    transformerConfig: NorthTransformerWithOptions | undefined,
-    source: CacheMetadataSource,
-    signal?: AbortSignal
-  ): Promise<void> {
+  private async cacheGroup(group: RoutingGroup, signal?: AbortSignal): Promise<void> {
+    let outputs: Array<CacheEntry>;
+    try {
+      outputs = await this.transformGroup(group, signal);
+    } catch (error: unknown) {
+      if (group.source.source !== 'south' || signal?.aborted) {
+        throw error;
+      }
+      await this.keepFailedInput(group, (error as Error).message);
+      return;
+    }
+    await this.cacheService.commitCacheContents(outputs);
+  }
+
+  private async keepFailedInput(group: RoutingGroup, error: string): Promise<void> {
+    const transformerId = group.transformer?.transformer.id ?? null;
+    const content = group.data.type === 'record-list' ? `${group.data.content.length} element(s)` : `file "${fileContentName(group.data)}"`;
+    try {
+      await this.cacheService.keepTransformationInput(group.data, group.source, {
+        dataSource: toCacheDataSource(group.source),
+        transformerId,
+        errorReason: `Transformation failed: ${error}`
+      });
+      this.logger.error(
+        `Transformation of ${content} by transformer "${transformerId}" failed, its input is kept in the error folder: ${error}`
+      );
+    } catch (keepError: unknown) {
+      this.logger.error(
+        `Transformation of ${content} by transformer "${transformerId}" failed (${error}), and its input could not be kept: ` +
+          (keepError as Error).message
+      );
+    }
+  }
+
+  /**
+   * Transform a routing group, and return its outputs, written but not inserted (see `CacheService.writeCacheContent`).
+   * When the transformation fails, the outputs already written are removed.
+   */
+  private async transformGroup(group: RoutingGroup, signal?: AbortSignal): Promise<Array<CacheEntry>> {
+    const { data, transformer: transformerConfig, source } = group;
     if (!transformerConfig) {
       this.logger.trace(`No transformer configured for data of type ${data.type}. Data will be ignored.`);
-      return;
+      return [];
     }
 
     const fileToFileOptions = transformerConfig.options as Partial<TransformerFileToFileSettings>;
@@ -809,13 +925,15 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       transformerConfig.transformer.functionName === FileToFileTransformer.transformerName &&
       fileToFileOptions.input?.fileType === 'other'
     ) {
-      return this.cacheOtherFile(data, fileToFileOptions as TransformerFileToFileSettings, source, transformerConfig.transformer.id);
+      return [
+        await this.writeOtherFile(data, fileToFileOptions as TransformerFileToFileSettings, source, transformerConfig.transformer.id)
+      ];
     }
 
     this.logger.trace(
       `Transforming data of type ${data.type} into ${transformerConfig.transformer.outputType} using transformer ${transformerConfig.transformer.id}`
     );
-    await this.executeTransformation(data, transformerConfig, source, signal);
+    return await this.executeTransformation(data, transformerConfig, source, signal);
   }
 
   /**
@@ -827,10 +945,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
    * all resolve to the same transformer (e.g. a south-level-only transformer) — is returned as a
    * single group, preserving the previous behaviour with no extra work.
    */
-  private buildRoutingGroups(
-    data: OIBusContent,
-    source: CacheMetadataSource
-  ): Array<{ transformer: NorthTransformerWithOptions | undefined; data: OIBusContent; source: CacheMetadataSource }> {
+  private buildRoutingGroups(data: OIBusContent, source: CacheMetadataSource): Array<RoutingGroup> {
     const singleGroup = () => [{ transformer: this.findTransformer(source), data, source }];
 
     if (source.source !== 'south' || data.type !== 'record-list') {
@@ -945,7 +1060,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     config: NorthTransformerWithOptions,
     source: CacheMetadataSource,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<Array<CacheEntry>> {
     const transformer = createTransformer(config, this.connector, this.logger);
 
     // In-memory payloads (record-list / file content) go through
@@ -956,27 +1071,36 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     // stay on the stream API. Large time-value batches are chunked.
     // Each output (one per chunk of a large batch) is written before the next one is produced
     const outputs = runTransformerOnContent(transformer, data, source, this.connector.caching.throttling.maxNumberOfElements, signal);
-    for await (const { metadata, output } of outputs) {
-      await this.cacheService.addCacheContent(output, {
-        contentType: metadata.contentType,
-        contentFilename: metadata.contentFile,
-        numberOfElement: metadata.numberOfElement,
-        dataSource: toCacheDataSource(source),
-        transformerId: config.transformer.id
-      });
+    const written: Array<CacheEntry> = [];
+    try {
+      for await (const { metadata, output } of outputs) {
+        written.push(
+          await this.cacheService.writeCacheContent(output, {
+            contentType: metadata.contentType,
+            contentFilename: metadata.contentFile,
+            numberOfElement: metadata.numberOfElement,
+            dataSource: toCacheDataSource(source),
+            transformerId: config.transformer.id
+          })
+        );
+      }
+    } catch (error: unknown) {
+      await this.cacheService.discardCacheContents(written);
+      throw error;
     }
+    return written;
   }
 
   /**
-   * Cache a file or a payload through the standard 'file-to-file' transformer for other files: streamed as it is or
+   * Write a file or a payload through the standard 'file-to-file' transformer for other files: streamed as it is or
    * gzipped, under its new name (see `otherFileName`).
    */
-  private async cacheOtherFile(
+  private async writeOtherFile(
     data: OIBusFileContent,
     options: TransformerFileToFileSettings,
     source: CacheMetadataSource,
     transformerId: string
-  ) {
+  ): Promise<CacheEntry> {
     // Use the logical filename when provided (preserves relative sub-paths like "subdir/file.json").
     // Fall back to the basename so that absolute paths are never leaked into cache metadata.
     const sourceFilename = data.filename ?? (data.filePath ? path.basename(data.filePath) : null);
@@ -988,7 +1112,7 @@ export default abstract class NorthConnector<T extends NorthSettings> {
       content.once('error', error => gzip.destroy(error));
       output = content.pipe(gzip);
     }
-    await this.cacheService.addCacheContent(output, {
+    return await this.cacheService.writeCacheContent(output, {
       contentType: 'file',
       contentFilename: otherFileName(options, source, sourceFilename),
       dataSource: toCacheDataSource(source),
@@ -1057,7 +1181,10 @@ export default abstract class NorthConnector<T extends NorthSettings> {
 
   /** Apply a cache update, then keep the error and archive folders under their maximum sizes. */
   private async updateCacheAndEnforceSizes(updateCommand: CacheContentUpdateCommand): Promise<void> {
-    await this.cacheService.updateCacheContent(updateCommand);
+    const inputs = await this.cacheService.updateCacheContent(updateCommand);
+    if (inputs.length > 0) {
+      this.transformInputsAgain(inputs);
+    }
     await this.cacheService.enforceFolderMaxSize('error', this.connector.caching.error.maxSize);
     await this.cacheService.enforceFolderMaxSize('archive', this.connector.caching.archive.maxSize);
   }

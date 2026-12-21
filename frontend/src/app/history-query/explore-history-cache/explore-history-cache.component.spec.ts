@@ -119,7 +119,8 @@ describe('ExploreHistoryCacheComponent', () => {
             attempts: 0,
             lastAttemptAt: null,
             errorReason: null,
-            transformerId: transformer.id
+            transformerId: transformer.id,
+            transformationInput: false
           }
         ]
       })

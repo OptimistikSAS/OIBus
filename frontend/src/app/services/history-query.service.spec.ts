@@ -109,7 +109,8 @@ const cacheSearchResult: CacheSearchResult = {
       attempts: 0,
       lastAttemptAt: null,
       errorReason: null,
-      transformerId: null
+      transformerId: null,
+      transformationInput: false
     }
   ],
   error: [],

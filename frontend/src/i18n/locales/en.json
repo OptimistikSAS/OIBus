@@ -4523,6 +4523,8 @@
     "attempts": "Failed attempts",
     "error-reason": "Error",
     "last-attempt": "Last attempt on {{ date }}: {{ error }}",
+    "not-transformed": "Not transformed",
+    "not-transformed-hint": "Kept as it came because its transformation failed: retried, it is transformed again with the current transformers instead of being sent",
     "cache": {
       "title": "Cache folder",
       "title-empty": "Cache folder (empty)",

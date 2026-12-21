@@ -6,11 +6,11 @@ import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { CacheContentUpdateCommand } from '../../../shared/model/domain/engine.model';
+import type { CacheContentEntry, CacheContentUpdateCommand } from '../../../shared/model/domain/engine.model';
 import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../shared/model/domain/engine.model';
 
 import { migrateNorthCache } from '../../migration/migration-service';
-import type { CacheSize } from '../../model/engine.model';
+import type { CacheMetadataSource, CacheSize } from '../../model/engine.model';
 import { CONTENT_FOLDER } from '../../model/engine.model';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
@@ -439,7 +439,7 @@ describe('CacheService', () => {
     });
 
     it('should remove the content when its row cannot be inserted', async () => {
-      mock.method(service['store'], 'insert', () => {
+      mock.method(service['store'], 'replace', () => {
         throw new Error('disk full');
       });
       await assert.rejects(addValues(1), /disk full/);
@@ -883,6 +883,224 @@ describe('CacheService', () => {
         /database error/
       );
       assert.strictEqual(service['updateCache$'], null);
+    });
+  });
+
+  describe('outputs and transformation inputs', () => {
+    const southSource: CacheMetadataSource = {
+      source: 'south',
+      southId: 'southId',
+      southName: 'South',
+      queryTime: '2026-01-01T00:00:00.000Z',
+      queryStartTime: null,
+      queryEndTime: null,
+      items: []
+    };
+
+    const keepRecords = async (count: number): Promise<CacheContentEntry> => {
+      mock.timers.tick(1);
+      await service.keepTransformationInput({ type: 'record-list', content: JSON.parse(values(count).toString()) }, southSource, {
+        dataSource: { id: 'southId', name: 'South' },
+        transformerId: 'transformerId',
+        errorReason: 'Transformation failed: boom'
+      });
+      return (await search()).error.at(-1)!;
+    };
+
+    /** An input as the north read it, to replace it (see `readTransformationInput`) */
+    const kept = (entry: CacheContentEntry) => ({
+      id: entry.filename,
+      stateChangedAt: readStore(store => store.get(entry.filename)!.stateChangedAt)
+    });
+
+    it('should insert written contents only once committed, and remove discarded ones', async () => {
+      mock.timers.tick(1);
+      const first = await service.writeCacheContent(values(1), { contentType: 'time-values', numberOfElement: 1 });
+      mock.timers.tick(1);
+      const second = await service.writeCacheContent(Readable.from([values(2)]), { contentType: 'time-values', numberOfElement: 2 });
+      const discarded = await service.writeCacheContent(values(3), { contentType: 'time-values', numberOfElement: 3 });
+      assert.strictEqual(service.cacheIsEmpty(), true);
+      // Written, not inserted: kept by the sweep
+      assert.ok(service['writing'].has(first.id));
+
+      await service.commitCacheContents([first, second]);
+      await service.discardCacheContents([discarded]);
+
+      assert.deepStrictEqual(
+        (await search()).cache.map(entry => entry.filename),
+        [first.id, second.id]
+      );
+      assert.strictEqual(service.getNumberOfElementsInQueue(), 3);
+      assert.deepStrictEqual(await contentFiles(), [first.id, second.id].sort());
+      assert.strictEqual(service['writing'].size, 0);
+    });
+
+    it('should remove the written contents when they cannot be inserted', async () => {
+      const entry = await service.writeCacheContent(values(1), { contentType: 'time-values', numberOfElement: 1 });
+      mock.method(service['store'], 'replace', () => {
+        throw new Error('disk full');
+      });
+      await assert.rejects(service.commitCacheContents([entry]), /disk full/);
+      assert.deepStrictEqual(await contentFiles(), []);
+      assert.strictEqual(service['writing'].size, 0);
+    });
+
+    it('should keep the input of a failed transformation in error, with its source', async () => {
+      const input = await keepRecords(2);
+
+      assert.strictEqual(input.transformationInput, true);
+      assert.strictEqual(input.errorReason, 'Transformation failed: boom');
+      assert.strictEqual(input.transformerId, 'transformerId');
+      assert.deepStrictEqual(input.metadata, {
+        contentFile: `${input.filename}.json`,
+        contentSize: values(2).length,
+        numberOfElement: 2,
+        createdAt: input.metadata.createdAt,
+        contentType: 'record-list',
+        dataSource: { id: 'southId', name: 'South' }
+      });
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 0, error: values(2).length, archive: 0 });
+      assert.strictEqual(service.cacheIsEmpty(), true);
+      assert.deepStrictEqual(await service.readTransformationInput(input.filename), {
+        data: { type: 'record-list', content: JSON.parse(values(2).toString()) },
+        source: southSource,
+        stateChangedAt: kept(input).stateChangedAt
+      });
+    });
+
+    it('should keep a file input as it is, under its name', async () => {
+      const filePath = path.join(folder, 'data.csv');
+      await fs.writeFile(filePath, 'a,b');
+      await service.keepTransformationInput({ type: 'file', filePath }, southSource, {
+        dataSource: null,
+        transformerId: null,
+        errorReason: 'x'.repeat(MAX_ERROR_REASON_LENGTH + 1)
+      });
+      mock.timers.tick(1);
+      await service.keepTransformationInput({ type: 'file', content: '{}', filename: 'payload.json' }, southSource, {
+        dataSource: null,
+        transformerId: null,
+        errorReason: 'failed'
+      });
+
+      const [file, payload] = (await search()).error;
+      assert.strictEqual(file.metadata.contentFile, 'data.csv');
+      assert.strictEqual(file.errorReason, `${'x'.repeat(MAX_ERROR_REASON_LENGTH)}…`);
+      assert.deepStrictEqual(await service.readTransformationInput(file.filename), {
+        data: { type: 'file', filePath: path.join(contentFolder, file.filename), filename: 'data.csv' },
+        source: southSource,
+        stateChangedAt: kept(file).stateChangedAt
+      });
+      assert.strictEqual(await fs.readFile(path.join(contentFolder, payload.filename), 'utf-8'), '{}');
+    });
+
+    it('should not read an output or a missing entry as an input', async () => {
+      await addValues(1);
+      const [output] = (await search()).cache;
+      assert.strictEqual(await service.readTransformationInput(output.filename), null);
+      assert.strictEqual(await service.readTransformationInput('missing'), null);
+    });
+
+    it('should replace an input with its outputs at once', async () => {
+      const input = await keepRecords(2);
+      const output = await service.writeCacheContent(values(2), { contentType: 'time-values', numberOfElement: 2 });
+
+      assert.strictEqual(await service.commitCacheContents([output], kept(input)), true);
+
+      const result = await search();
+      assert.deepStrictEqual(result.error, []);
+      assert.deepStrictEqual(
+        result.cache.map(entry => entry.filename),
+        [output.id]
+      );
+      assert.deepStrictEqual(await contentFiles(), [output.id]);
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: values(2).length, error: 0, archive: 0 });
+    });
+
+    it('should not remove an output given as the input replaced', async () => {
+      await addValues(1);
+      const [existing] = (await search()).cache;
+      const output = await service.writeCacheContent(values(2), { contentType: 'time-values', numberOfElement: 2 });
+
+      assert.strictEqual(await service.commitCacheContents([output], kept(existing)), false);
+
+      assert.deepStrictEqual(
+        (await search()).cache.map(entry => entry.filename),
+        [existing.filename]
+      );
+      assert.ok(!(await contentFiles()).includes(output.id));
+    });
+
+    it('should discard the outputs of an input moved or removed since it was read', async () => {
+      const archived = await keepRecords(1);
+      const removed = await keepRecords(1);
+      const read = kept(archived);
+      mock.timers.tick(1);
+      await service.updateCacheContent({
+        ...emptyCommand(),
+        error: { remove: [removed.filename], move: [{ filename: archived.filename, to: 'archive' }] }
+      });
+      const first = await service.writeCacheContent(values(1), { contentType: 'time-values', numberOfElement: 1 });
+      const second = await service.writeCacheContent(values(1), { contentType: 'time-values', numberOfElement: 1 });
+
+      assert.strictEqual(await service.commitCacheContents([first], read), false);
+      assert.strictEqual(await service.commitCacheContents([second], { id: removed.filename, stateChangedAt: 0 }), false);
+
+      const result = await search();
+      assert.deepStrictEqual(result.cache, []);
+      assert.deepStrictEqual(
+        result.archive.map(entry => entry.filename),
+        [archived.filename]
+      );
+      assert.deepStrictEqual(await contentFiles(), [archived.filename]);
+    });
+
+    it('should record a new failure of an input, keeping it in error', async () => {
+      const input = await keepRecords(1);
+      service.recordTransformationFailure(input.filename, 'Transformation failed: again');
+      const [kept] = (await search()).error;
+      assert.strictEqual(kept.errorReason, 'Transformation failed: again');
+      assert.strictEqual(kept.metadata.createdAt, input.metadata.createdAt);
+    });
+
+    it('should return the inputs moved to the cache instead of moving them, and move the others', async () => {
+      const input = await keepRecords(1);
+      await addValues(1);
+      const [output] = (await search()).cache;
+      await service.updateCacheContent({ ...emptyCommand(), cache: { remove: [], move: [{ filename: output.filename, to: 'error' }] } });
+
+      const inputs = await service.updateCacheContent({
+        ...emptyCommand(),
+        error: {
+          remove: [],
+          move: [
+            { filename: input.filename, to: 'cache' },
+            { filename: output.filename, to: 'cache' }
+          ]
+        }
+      });
+
+      assert.deepStrictEqual(inputs, [input.filename]);
+      const result = await search();
+      assert.deepStrictEqual(
+        result.error.map(entry => entry.filename),
+        [input.filename]
+      );
+      assert.deepStrictEqual(
+        result.cache.map(entry => entry.filename),
+        [output.filename]
+      );
+
+      // Archived, then moved back to the cache: transformed again too
+      await service.updateCacheContent({ ...emptyCommand(), error: { remove: [], move: [{ filename: input.filename, to: 'archive' }] } });
+      assert.deepStrictEqual(
+        await service.updateCacheContent({
+          ...emptyCommand(),
+          archive: { remove: [], move: [{ filename: input.filename, to: 'cache' }] }
+        }),
+        [input.filename]
+      );
+      assert.strictEqual((await search()).archive[0].filename, input.filename);
     });
   });
 
