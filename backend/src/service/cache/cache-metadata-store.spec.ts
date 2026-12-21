@@ -13,7 +13,6 @@ const entry = (id: string, overrides: Partial<CacheEntry> = {}): CacheEntry => (
   state: 'cache',
   contentFile: `${id}.json`,
   contentSize: 100,
-  contentHash: `sha256:${id}`,
   contentType: 'time-values',
   numberOfElement: 10,
   createdAt: 1_000,
@@ -229,6 +228,14 @@ describe('CacheMetadataStore', () => {
     store.moveTo(['a', 'b'], 'cache', 7_000);
     assert.deepStrictEqual(store.get('a'), entry('a', { stateChangedAt: 7_000 }));
     assert.deepStrictEqual(store.get('b'), entry('b', { stateChangedAt: 7_000 }));
+  });
+
+  it('should set the size of the content of entries', () => {
+    store.insert(entry('a'));
+    store.insert(entry('b'));
+    store.setContentSizes([{ id: 'a', size: 42 }]);
+    assert.strictEqual(store.get('a')!.contentSize, 42);
+    assert.deepStrictEqual(store.get('b'), entry('b'));
   });
 
   it('should remove entries, by chunks', () => {

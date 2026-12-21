@@ -14,7 +14,6 @@ export interface CacheEntry {
   state: DataFolderType;
   contentFile: string;
   contentSize: number;
-  contentHash: string | null;
   contentType: string;
   numberOfElement: number;
   // Milliseconds since the epoch: the queue is sent in creation order
@@ -68,7 +67,6 @@ interface CacheEntryRow {
   state: DataFolderType;
   content_file: string;
   content_size: number;
-  content_hash: string | null;
   content_type: string;
   number_of_element: number;
   created_at: number;
@@ -105,7 +103,6 @@ const toEntry = (row: CacheEntryRow): CacheEntry => ({
   state: row.state,
   contentFile: row.content_file,
   contentSize: row.content_size,
-  contentHash: row.content_hash,
   contentType: row.content_type,
   numberOfElement: row.number_of_element,
   createdAt: row.created_at,
@@ -149,10 +146,10 @@ export default class CacheMetadataStore {
     this.database.pragma('journal_mode = WAL');
     this.database.pragma('synchronous = NORMAL');
     this.insertStatement = this.database.prepare(
-      `INSERT INTO cache_entries (id, state, content_file, content_size, content_hash, content_type, number_of_element, created_at,
-         state_changed_at, data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id)
-       VALUES (@id, @state, @contentFile, @contentSize, @contentHash, @contentType, @numberOfElement, @createdAt, @stateChangedAt,
-         @dataSourceId, @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId)`
+      `INSERT INTO cache_entries (id, state, content_file, content_size, content_type, number_of_element, created_at, state_changed_at,
+         data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id)
+       VALUES (@id, @state, @contentFile, @contentSize, @contentType, @numberOfElement, @createdAt, @stateChangedAt, @dataSourceId,
+         @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId)`
     );
     this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
     this.totalsStatement = this.database.prepare(
@@ -302,6 +299,16 @@ export default class CacheMetadataStore {
         attempts = Math.max(attempts, row.attempts ?? 0);
       }
       return attempts;
+    })();
+  }
+
+  /** Set the size of the content of entries, in one transaction */
+  setContentSizes(sizes: ReadonlyArray<{ id: string; size: number }>): void {
+    const statement = this.database.prepare(`UPDATE cache_entries SET content_size = ? WHERE id = ?`);
+    this.database.transaction(() => {
+      for (const { id, size } of sizes) {
+        statement.run(size, id);
+      }
     })();
   }
 

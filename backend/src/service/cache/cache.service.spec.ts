@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
-
-import Database from 'better-sqlite3';
 
 import type { CacheContentUpdateCommand } from '../../../shared/model/domain/engine.model';
 import { MAX_CACHE_SEARCH_RESULTS, MAX_CACHE_SEARCH_TOTAL } from '../../../shared/model/domain/engine.model';
@@ -37,8 +34,6 @@ before(() => {
   CacheService = cacheServiceModule.default;
   MAX_ERROR_REASON_LENGTH = cacheServiceModule.MAX_ERROR_REASON_LENGTH;
 });
-
-const sha256 = (content: string | Buffer): string => `sha256:${createHash('sha256').update(content).digest('hex')}`;
 
 const emptyCommand = (): CacheContentUpdateCommand => ({
   cache: { remove: [], move: [] },
@@ -364,7 +359,6 @@ describe('CacheService', () => {
       assert.deepStrictEqual(cached.metadata, {
         contentFile: `${cached.filename}.json`,
         contentSize: content.length,
-        contentHash: sha256(content),
         numberOfElement: 3,
         createdAt: cached.metadata.createdAt,
         contentType: 'time-values',
@@ -387,7 +381,6 @@ describe('CacheService', () => {
       const [cached] = (await search()).cache;
       assert.strictEqual(cached.metadata.contentFile, 'data.csv');
       assert.strictEqual(cached.metadata.contentSize, 8);
-      assert.strictEqual(cached.metadata.contentHash, sha256('a,b\n1,2\n'));
       assert.strictEqual(cached.metadata.numberOfElement, 0);
       assert.strictEqual(cached.metadata.dataSource, null);
       assert.strictEqual(cached.transformerId, null);
@@ -472,16 +465,6 @@ describe('CacheService', () => {
         chunks.push(Buffer.from(chunk as Buffer));
       }
       return Buffer.concat(chunks);
-    };
-
-    /** Remove the hash of an entry, as for an entry cached by a previous version */
-    const removeHash = (filename: string): void => {
-      const database = new Database(path.join(folder, CACHE_DATABASE_FILE));
-      try {
-        database.prepare('UPDATE cache_entries SET content_hash = NULL WHERE id = ?').run(filename);
-      } finally {
-        database.close();
-      }
     };
 
     it('should return nothing when the cache is empty', async () => {
@@ -581,32 +564,25 @@ describe('CacheService', () => {
       assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [truncated.filename]);
     });
 
-    it('should group an entry without hash only when its content parses', async () => {
-      await addValues(1);
-      await addValues(1, 1);
-      await addContent(Buffer.from('[{"a":1},,{"a":2}]'), { numberOfElement: 2, contentType: 'time-values' });
-      const [first, second, invalid] = (await search()).cache;
-      removeHash(second.filename);
-      removeHash(invalid.filename);
+    it('should group contents larger than the bytes read at their ends, up to one whose end was lost', async () => {
+      await addValues(300);
+      await addValues(300, 300);
+      await addValues(300, 600);
+      await addValues(1, 900);
+      const [first, second, zeroed] = (await search()).cache;
+      assert.ok(first.metadata.contentSize > 2 * 4_096);
+      // Same size, its end never written (a power loss before the content was flushed to the disk)
+      const content = await fs.readFile(path.join(contentFolder, zeroed.filename));
+      content.fill(0, content.length - 100);
+      await fs.writeFile(path.join(contentFolder, zeroed.filename), content);
 
-      const content = await service.getCacheContentToSend(100);
+      const sent = await service.getCacheContentToSend(1_000);
 
-      assert.deepStrictEqual(content!.filenames, [first.filename, second.filename]);
-      assert.deepStrictEqual(JSON.parse((await read(service.createContentStream(content!))).toString()), [
-        ...JSON.parse(values(1).toString()),
-        ...JSON.parse(values(1, 1).toString())
+      assert.deepStrictEqual(sent!.filenames, [first.filename, second.filename]);
+      assert.deepStrictEqual(JSON.parse((await read(service.createContentStream(sent!))).toString()), [
+        ...JSON.parse(values(300).toString()),
+        ...JSON.parse(values(300, 300).toString())
       ]);
-    });
-
-    it('should send alone a single entry cached without hash, and remove it once its content is gone', async () => {
-      await addContent(Buffer.from('a,b'), { contentType: 'file' });
-      const [entry] = (await search()).cache;
-      removeHash(entry.filename);
-      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [entry.filename]);
-
-      await fs.rm(path.join(contentFolder, entry.filename));
-      assert.strictEqual(await service.getCacheContentToSend(100), null);
-      assert.strictEqual(service.cacheIsEmpty(), true);
     });
 
     it('should move to error a content altered, and remove an entry whose content is gone', async () => {
@@ -615,7 +591,7 @@ describe('CacheService', () => {
       await addValues(1, 2);
       await addValues(1, 3);
       const [first, second, third, fourth] = (await search()).cache;
-      await fs.writeFile(path.join(contentFolder, first.filename), values(1, 9));
+      await fs.writeFile(path.join(contentFolder, first.filename), values(1).subarray(0, -1));
       await fs.rm(path.join(contentFolder, second.filename));
       const onAltered = mock.fn();
 
@@ -634,7 +610,7 @@ describe('CacheService', () => {
       );
       assert.deepStrictEqual(service.getCacheContentSizes().error, first.metadata.contentSize);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 2);
-      const reason = `hash ${sha256(values(1, 9))} instead of ${first.metadata.contentHash}`;
+      const reason = `${first.metadata.contentSize - 1} bytes instead of ${first.metadata.contentSize}`;
       assert.ok(
         logger.error.mock.calls.some(
           call =>
@@ -684,14 +660,11 @@ describe('CacheService', () => {
     it('should send alone an entry whose content cannot be checked for now', async () => {
       await addValues(1);
       await addValues(1, 1);
-      for (const entry of (await search()).cache) {
-        removeHash(entry.filename);
-      }
-      const readFile = mock.method(fs, 'readFile', async () => {
+      const open = mock.method(fs, 'open', async () => {
         throw Object.assign(new Error('locked'), { code: 'EBUSY' });
       });
       const content = await service.getCacheContentToSend(100);
-      readFile.mock.restore();
+      open.mock.restore();
       assert.strictEqual(content!.filenames.length, 1);
       assert.ok(logger.debug.mock.calls.some(call => String(call.arguments[0]).endsWith(': locked')));
     });
@@ -705,7 +678,7 @@ describe('CacheService', () => {
         }
       }
       const entries = (await search()).cache;
-      await fs.writeFile(path.join(contentFolder, entries[20].filename), values(1, 99));
+      await fs.writeFile(path.join(contentFolder, entries[20].filename), values(1, 100));
 
       const content = await service.getCacheContentToSend(100);
 
@@ -831,6 +804,48 @@ describe('CacheService', () => {
       assert.deepStrictEqual(result.archive, []);
       assert.strictEqual(service.getNumberOfElementsInQueue(), 6);
       assert.deepStrictEqual(service.getCacheContentSizes().archive, 0);
+    });
+
+    it('should send a content edited in the error folder once it is moved back to the cache, with its new size', async () => {
+      await addContent(Buffer.from('a,b'), { contentType: 'file' });
+      await addContent(Buffer.from('c,d'), { contentType: 'file' });
+      const [edited, gone] = (await search()).cache;
+      await service.updateCacheContent({
+        ...emptyCommand(),
+        cache: {
+          remove: [],
+          move: [
+            { filename: edited.filename, to: 'error' },
+            { filename: gone.filename, to: 'error' }
+          ]
+        }
+      });
+      await fs.writeFile(path.join(contentFolder, edited.filename), 'a,b,fixed');
+      await fs.rm(path.join(contentFolder, gone.filename));
+
+      await service.updateCacheContent({
+        ...emptyCommand(),
+        error: {
+          remove: [],
+          move: [
+            { filename: edited.filename, to: 'cache' },
+            { filename: gone.filename, to: 'cache' }
+          ]
+        }
+      });
+
+      assert.deepStrictEqual(service.getCacheContentSizes(), { cache: 12, error: 0, archive: 0 });
+      assert.strictEqual(
+        readStore(store => store.get(gone.filename)!.contentSize),
+        3
+      );
+      assert.ok(
+        logger.debug.mock.calls.some(
+          call => call.arguments[0] === `Content "${edited.filename}" moved to the cache with its new size: 9 bytes instead of 3`
+        )
+      );
+      // Sent as it is now, instead of being moved back to the error folder
+      assert.deepStrictEqual((await service.getCacheContentToSend(100))!.filenames, [edited.filename]);
     });
 
     it('should ignore the entries that are not in the folder named', async () => {

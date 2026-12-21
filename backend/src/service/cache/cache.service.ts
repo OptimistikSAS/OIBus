@@ -1,4 +1,3 @@
-import { createHash, type Hash } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
 import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -59,35 +58,9 @@ const DATA_FOLDERS: ReadonlyArray<DataFolderType> = ['cache', 'error', 'archive'
 /** Share of its maximum size a full error or archive folder is reduced to (see `CacheService.enforceFolderMaxSize`) */
 const FOLDER_CLEANUP_TARGET_RATIO = 0.9;
 
-// Hash of the content kept in its metadata, to detect a content altered since it was cached (disk error, truncation after a
-// power loss, manual edit)
-const CONTENT_HASH_ALGORITHM = 'sha256';
-
-const formatContentHash = (hash: Hash): string => `${CONTENT_HASH_ALGORITHM}:${hash.digest('hex')}`;
-
-/**
- * Why a content does not match its metadata, or null when it does. The size is compared first: a truncated content is
- * detected without hashing it. Content cached without a hash (by an older version) is not checked: its size may not be exact.
- */
-const findContentMismatch = async (
-  metadata: CacheMetadata,
-  size: number,
-  computeHash: () => string | Promise<string>
-): Promise<string | null> => {
-  if (!metadata.contentHash) {
-    return null;
-  }
-  if (size !== metadata.contentSize) {
-    return `${size} bytes instead of ${metadata.contentSize}`;
-  }
-  const contentHash = await computeHash();
-  return contentHash === metadata.contentHash ? null : `hash ${contentHash} instead of ${metadata.contentHash}`;
-};
-
 const toMetadata = (entry: CacheEntry): CacheMetadata => ({
   contentFile: entry.contentFile,
   contentSize: entry.contentSize,
-  ...(entry.contentHash ? { contentHash: entry.contentHash } : {}),
   numberOfElement: entry.numberOfElement,
   createdAt: new Date(entry.createdAt).toISOString(),
   contentType: entry.contentType,
@@ -134,15 +107,12 @@ interface ArrayBounds {
 
 type EntryCheck = { status: 'ok'; bounds: ArrayBounds | null } | { status: 'missing' } | { status: 'altered'; reason: string };
 
-const isWhitespace = (byte: number): boolean => byte === 0x20 || byte === 0x0a || byte === 0x0d || byte === 0x09;
+const sizeMismatch = (entry: CacheEntry, size: number): EntryCheck => ({
+  status: 'altered',
+  reason: `${size} bytes instead of ${entry.contentSize}`
+});
 
-const isJsonArray = (content: Buffer): boolean => {
-  try {
-    return Array.isArray(JSON.parse(content.toString('utf-8')));
-  } catch {
-    return false;
-  }
-};
+const isWhitespace = (byte: number): boolean => byte === 0x20 || byte === 0x0a || byte === 0x0d || byte === 0x09;
 
 /**
  * The elements of a JSON array content, from its first bytes (`head`) and its last (`tail`, from `tailOffset`): between its
@@ -181,29 +151,19 @@ const findArrayBounds = (head: Buffer, tailOffset: number, tail: Buffer): ArrayB
 };
 
 /**
- * Read a content file once: its size, its hash, and its first and last bytes (where the brackets of a JSON array are)
+ * The size of a content file, and its first and last bytes (where the brackets of a JSON array are): only these are read
  */
-const readContent = async (filePath: string): Promise<{ size: number; hash: string; head: Buffer; tail: Buffer }> => {
-  const hash = createHash(CONTENT_HASH_ALGORITHM);
-  const headChunks: Array<Buffer> = [];
-  let headLength = 0;
-  let tail: Buffer = Buffer.alloc(0);
-  let size = 0;
-  for await (const chunk of createReadStream(filePath)) {
-    const buffer = chunk as Buffer;
-    hash.update(buffer);
-    size += buffer.length;
-    if (headLength < ARRAY_BOUNDS_READ_SIZE) {
-      const part = buffer.subarray(0, ARRAY_BOUNDS_READ_SIZE - headLength);
-      headChunks.push(part);
-      headLength += part.length;
-    }
-    tail =
-      buffer.length >= ARRAY_BOUNDS_READ_SIZE
-        ? buffer.subarray(buffer.length - ARRAY_BOUNDS_READ_SIZE)
-        : Buffer.concat([tail, buffer]).subarray(-ARRAY_BOUNDS_READ_SIZE);
+const readContentEnds = async (filePath: string): Promise<{ size: number; head: Buffer; tail: Buffer }> => {
+  const file = await fs.open(filePath, 'r');
+  try {
+    const { size } = await file.stat();
+    const length = Math.min(ARRAY_BOUNDS_READ_SIZE, size);
+    const head = await file.read(Buffer.alloc(length), 0, length, 0);
+    const tail = await file.read(Buffer.alloc(length), 0, length, size - length);
+    return { size, head: head.buffer.subarray(0, head.bytesRead), tail: tail.buffer.subarray(0, tail.bytesRead) };
+  } finally {
+    await file.close();
   }
-  return { size, hash: formatContentHash(hash), head: Buffer.concat(headChunks), tail };
 };
 
 /**
@@ -218,12 +178,11 @@ const toContentToSend = (batch: ReadonlyArray<{ entry: CacheEntry; bounds: Array
   }
   const arrays = batch.map(({ bounds }) => bounds!);
   const parts = arrays.map(({ start, end }) => end - start + 1).filter(length => length > 0);
-  const { contentHash: _contentHash, ...metadata } = head;
   return {
     filenames,
     arrays,
     metadata: {
-      ...metadata,
+      ...head,
       contentSize: 2 + parts.reduce((size, length) => size + length, 0) + Math.max(0, parts.length - 1),
       numberOfElement: batch.reduce((elements, { entry }) => elements + entry.numberOfElement, 0)
     }
@@ -492,9 +451,9 @@ export default class CacheService {
    * OIAnalytics compact format...), is sent alone; an entry is never split across two sends. No file is rewritten: the content
    * of the entries is streamed as one JSON array by `createContentStream`.
    *
-   * Each entry is checked first, outside the cache lock (a large file takes time to hash): an entry whose content file is gone
-   * is removed, a content altered since it was cached (disk error, truncation after a power loss, manual edit) is moved to the
-   * error state, kept for inspection, and passed to `onAltered`.
+   * Each entry is checked first, outside the cache lock: an entry whose content file is gone is removed, a content whose size
+   * changed since it was cached (truncated by a power loss, edited...) is moved to the error state, kept for inspection, and
+   * passed to `onAltered`.
    */
   async getCacheContentToSend(
     maxGroupCount: number,
@@ -616,30 +575,23 @@ export default class CacheService {
   }
 
   /**
-   * Check an entry about to be sent, reading its content file once: whether it is there and matches its metadata (size, then
-   * hash), and, for an entry to group with others, where the elements of its JSON array are (null when it cannot be grouped).
-   * A content that cannot be read for now (locked...) is sent alone: the send reports and retries the error.
+   * Check an entry about to be sent, without reading its whole content: whether its content file is there and has the size of
+   * its metadata, and, for an entry to group with others, where the elements of its JSON array are (null when it cannot be
+   * grouped). A content that cannot be read for now (locked...) is sent alone: the send reports and retries the error.
    */
   private async checkEntry(entry: CacheEntry, grouped: boolean): Promise<EntryCheck> {
     const contentPath = path.join(this.contentFolder, entry.id);
     const groupable = grouped && !isRawFile(entry);
     try {
-      if (!entry.contentHash) {
-        if (!groupable) {
-          await fs.stat(contentPath);
-          return { status: 'ok', bounds: null };
-        }
-        // Without a hash (cached by a previous version), only a content that parses is grouped: a truncated one would make
-        // the whole group invalid. Its size is bounded by the size of a group
-        const content = await fs.readFile(contentPath);
-        return { status: 'ok', bounds: isJsonArray(content) ? findArrayBounds(content, 0, content) : null };
+      if (!groupable) {
+        const { size } = await fs.stat(contentPath);
+        return size === entry.contentSize ? { status: 'ok', bounds: null } : sizeMismatch(entry, size);
       }
-      const { size, hash, head, tail } = await readContent(contentPath);
-      const mismatch = await findContentMismatch(toMetadata(entry), size, () => hash);
-      if (mismatch) {
-        return { status: 'altered', reason: mismatch };
+      const { size, head, tail } = await readContentEnds(contentPath);
+      if (size !== entry.contentSize) {
+        return sizeMismatch(entry, size);
       }
-      return { status: 'ok', bounds: groupable ? findArrayBounds(head, size - tail.length, tail) : null };
+      return { status: 'ok', bounds: findArrayBounds(head, size - tail.length, tail) };
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return { status: 'missing' };
@@ -748,6 +700,10 @@ export default class CacheService {
     }
   }
 
+  /**
+   * Remove and move entries. An entry moved to the cache is sent as its content file is now: its size is recorded again, so
+   * that a content edited to fix it is not taken for a damaged one (see `checkEntry`).
+   */
   async updateCacheContent(updateCommand: CacheContentUpdateCommand): Promise<void> {
     const lock = await this.acquireCacheLock();
     try {
@@ -757,7 +713,8 @@ export default class CacheService {
       for (const folder of DATA_FOLDERS) {
         for (const to of DATA_FOLDERS) {
           const filenames = updateCommand[folder].move.filter(operation => operation.to === to).map(operation => operation.filename);
-          this.moveEntries(this.entriesIn(folder, filenames), to);
+          const entries = this.entriesIn(folder, filenames);
+          this.moveEntries(to === 'cache' ? await this.recordContentSizes(entries) : entries, to);
         }
       }
     } finally {
@@ -779,6 +736,40 @@ export default class CacheService {
       }
     }
     return entries;
+  }
+
+  /**
+   * Record the size of the content files of entries, and return the entries with it. An entry whose file cannot be read keeps
+   * its size: a missing content is removed before it is sent.
+   */
+  private async recordContentSizes(entries: Array<CacheEntry>): Promise<Array<CacheEntry>> {
+    const sizes = new Map<string, number>();
+    for (let i = 0; i < entries.length; i += FILE_REMOVAL_CONCURRENCY) {
+      await Promise.all(
+        entries.slice(i, i + FILE_REMOVAL_CONCURRENCY).map(async entry => {
+          const size = await fs
+            .stat(path.join(this.contentFolder, entry.id))
+            .then(stat => stat.size)
+            .catch(() => entry.contentSize);
+          if (size !== entry.contentSize) {
+            sizes.set(entry.id, size);
+          }
+        })
+      );
+    }
+    if (sizes.size === 0) {
+      return entries;
+    }
+    this.store.setContentSizes(Array.from(sizes, ([id, size]) => ({ id, size })));
+    return entries.map(entry => {
+      const size = sizes.get(entry.id);
+      if (size === undefined) {
+        return entry;
+      }
+      this.cacheSize[entry.state] += size - entry.contentSize;
+      this.logger.debug(`Content "${entry.id}" moved to the cache with its new size: ${size} bytes instead of ${entry.contentSize}`);
+      return { ...entry, contentSize: size };
+    });
   }
 
   private moveEntries(entries: Array<CacheEntry>, to: DataFolderType): void {
@@ -841,9 +832,8 @@ export default class CacheService {
     const id = generateCacheEntryId();
     const contentPath = path.join(this.contentFolder, id);
 
-    // Size and hash computed while writing: no second read of the content
+    // Size computed while writing: no second read of the content
     let contentSize: number;
-    const hash = createHash(CONTENT_HASH_ALGORITHM);
     let entry: CacheEntry;
     // A stream may pause for longer than the sweep waits before removing a file without a row
     this.writing.add(id);
@@ -851,13 +841,11 @@ export default class CacheService {
       if (Buffer.isBuffer(output)) {
         await fs.writeFile(contentPath, output, { flag: 'w' });
         contentSize = output.length;
-        hash.update(output);
       } else {
         let bytes = 0;
         const counter = new Transform({
           transform(chunk: Buffer, _enc, cb) {
             bytes += chunk.length;
-            hash.update(chunk);
             cb(null, chunk);
           }
         });
@@ -871,7 +859,6 @@ export default class CacheService {
         state: 'cache',
         contentFile: normalizeContentFilename(details.contentFilename ?? '') || `${id}.json`,
         contentSize,
-        contentHash: formatContentHash(hash),
         contentType: details.contentType,
         numberOfElement: details.numberOfElement || 0,
         createdAt: now,

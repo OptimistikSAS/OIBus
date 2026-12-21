@@ -109,11 +109,11 @@ limitation de débit) censées se résoudre une fois le problème sous-jacent �
 temporaire — corrigé, plutôt que de déplacer les données vers le dossier d'erreurs.
 :::
 
-:::note Contrôle d'intégrité
-OIBus enregistre l'empreinte SHA-256 de chaque contenu mis en cache, et la vérifie avant d'envoyer le contenu ou de le
-fusionner avec d'autres contenus en cache. Un contenu modifié depuis sa mise en cache (erreur disque, troncature après une
-coupure de courant, modification manuelle) est déplacé immédiatement vers le dossier d'erreurs, sans nouvelle tentative,
-et une erreur est journalisée. Le contenu mis en cache par une version sans ce contrôle n'est pas vérifié.
+:::note Contrôle de taille
+OIBus enregistre la taille de chaque contenu mis en cache, et la vérifie avant d'envoyer le contenu. Un contenu dont la
+taille a changé depuis sa mise en cache (tronqué par une coupure de courant, modifié) est déplacé immédiatement vers le
+dossier d'erreurs, sans nouvelle tentative, et une erreur est journalisée. Remettre un contenu dans le cache depuis
+l'explorateur de cache enregistre de nouveau sa taille : un contenu modifié pour le corriger est envoyé tel quel.
 :::
 
 ### Archive {#archive}
