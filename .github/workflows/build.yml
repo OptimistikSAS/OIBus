@@ -1,18 +1,16 @@
 name: Build OIBus binaries
 
+# Builds the release of a tag, then publishes it once a reviewer of the release environment approves: the upload of the
+# release files, the Docker image and the documentation site. Only the tag of a published release is built: the release
+# event runs it, and a rebuild runs it by hand from the tag (Use workflow from), or re-runs the failed jobs of its run.
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Git tag to build (e.g. v3.8.1). Leave empty to build from the current ref.'
-        required: false
-        default: ''
   release:
     types: [ published ]
 
+# Each job gets what it needs, nothing more: only the publish job can upload release files
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   prepare:
@@ -24,35 +22,30 @@ jobs:
       tag_name: ${{ steps.release_info.outputs.tag_name }}
       release_name: ${{ steps.release_info.outputs.release_name }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-
       - name: Get release info
         id: release_info
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
-            if (!context.payload.release) {
-              const input = context.payload.inputs?.tag || '';
-              const ref = input || context.ref || '';
-              const tagName = ref.startsWith('refs/tags/') ? ref.slice('refs/tags/'.length) : (ref || 'dev');
-              const version = tagName.startsWith('v') ? tagName.slice(1) : tagName;
-              core.setOutput("prerelease", "false");
-              core.setOutput("tag_name", version);
-              core.setOutput("release_name", tagName);
+            if (!context.ref.startsWith('refs/tags/v')) {
+              core.setFailed(`Run this workflow from the tag of a published release (Use workflow from), not from ${context.ref}`);
               return;
             }
-            const release = await github.rest.repos.getRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: context.payload.release.id
-            });
-            const tagName = release.data.tag_name.startsWith('v') ? release.data.tag_name.slice(1) : release.data.tag_name;
-            core.setOutput("prerelease", release.data.prerelease);
-            core.setOutput("tag_name", tagName);
-            core.setOutput("release_name", release.data.tag_name);
+            const tag = context.ref.slice('refs/tags/'.length);
+            let release;
+            try {
+              ({ data: release } = await github.rest.repos.getReleaseByTag({ owner: context.repo.owner, repo: context.repo.repo, tag }));
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              core.setFailed(`No published release has the tag ${tag}: publish its release first`);
+              return;
+            }
+            core.setOutput('prerelease', String(release.prerelease));
+            core.setOutput('tag_name', tag.slice(1));
+            core.setOutput('release_name', tag);
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Generate SBOM
         shell: bash
@@ -66,18 +59,13 @@ jobs:
           name: oibus-sbom
           path: oibus-sbom.json
 
-      - name: Upload SBOM to release
-        if: ${{ github.event_name == 'release' && steps.release_info.outputs.prerelease == 'false' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          gh release upload ${{ steps.release_info.outputs.release_name }} oibus-sbom.json --clobber
-
   build:
     name: Build for ${{ matrix.config['friendlyName'] }}
     needs: [ prepare ]
     runs-on: ${{ matrix.config['os'] }}
+    # Holds the secrets of the code signing key: its deployment rule lets only the release tags use them, without
+    # approval, so the reviewer of the release approves what was built. Builds and signs, but publishes nothing
+    environment: signing
     strategy:
       fail-fast: false
       matrix:
@@ -93,8 +81,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
 
       - name: Download SBOM
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -257,11 +243,15 @@ jobs:
           cd build/bin/${{ matrix.config['platform'] }}
           ${{ matrix.config['zip'] }} ../${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip .
 
-      - name: Upload Artifact ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run:
-          gh release upload ${{ needs.prepare.outputs.release_name }} ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
+      # Uploaded to the release by the publish job, once approved: change nothing in it afterwards
+      - name: Keep ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ matrix.config['platform'] }}
+          path: ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
       # --- WINDOWS SPECIFIC ---
       - name: Cache Inno Setup
@@ -313,30 +303,62 @@ jobs:
         shell: pwsh
         run: ./build/deps/win-x64/verify-signature.ps1 -FilePaths ./build/bin/win-setup-release/oibus-setup.exe
 
-      - name: Rename & Upload Windows installer
+      - name: Rename Windows installer
         if: ${{ matrix.config['platform'] == 'win-x64' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mv ./build/bin/win-setup-release/oibus-setup.exe ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
-          gh release upload ${{ needs.prepare.outputs.release_name }} ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
 
-    outputs:
-      release_name: ${{ needs.prepare.outputs.release_name }}
-      prerelease: ${{ needs.prepare.outputs.prerelease }}
-      tag_name: ${{ needs.prepare.outputs.tag_name }}
+      - name: Keep Windows installer for the publish job
+        if: ${{ matrix.config['platform'] == 'win-x64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ matrix.config['platform'] }}-setup
+          path: ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that publishes release files, and the gate of the jobs publishing anything else: it waits for a
+  # reviewer of the release environment to approve the run, once every platform is built
+  publish:
+    name: Publish the release files
+    needs: [ prepare, build ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.release_name }}
+    permissions:
+      contents: write
+    steps:
+      - name: Download the archives and the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+
+      - name: Download SBOM
+        if: ${{ github.event_name == 'release' && needs.prepare.outputs.prerelease == 'false' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: oibus-sbom
+          path: release
+
+      - name: Upload the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_name }}
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
 
   snyk:
     name: Monitor with Snyk
-    needs: [ build ]
-    if: ${{ needs.build.outputs.prerelease == 'false' }}
+    needs: [ prepare, publish ]
+    if: ${{ needs.prepare.outputs.prerelease == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
 
       - name: Install Snyk
         shell: bash
@@ -351,14 +373,18 @@ jobs:
             --all-projects \
             --detection-depth=2 \
             --exclude=dist,documentation \
-            --target-reference="OIBus-${{ needs.build.outputs.tag_name }}" \
+            --target-reference="OIBus-${{ needs.prepare.outputs.tag_name }}" \
             --remote-repo-url="https://github.com/${{ github.repository }}"
 
   docker:
     name: 'Publish Docker image'
-    needs: [ build ]
+    # Builds the image from the binaries of the release: after they are published
+    needs: [ prepare, publish ]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -377,22 +403,23 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            VERSION=${{ needs.build.outputs.release_name }}
+            VERSION=${{ needs.prepare.outputs.release_name }}
           tags: |
-            ghcr.io/optimistiksas/oibus:${{ needs.build.outputs.prerelease == 'true' && 'beta' || 'latest' }}
-            ghcr.io/optimistiksas/oibus:${{ needs.build.outputs.release_name }}
+            ghcr.io/optimistiksas/oibus:${{ needs.prepare.outputs.prerelease == 'true' && 'beta' || 'latest' }}
+            ghcr.io/optimistiksas/oibus:${{ needs.prepare.outputs.release_name }}
 
   deploy-documentation:
     name: 'Deploy documentation'
-    needs: [ build, docker ]
-    if: ${{ needs.build.outputs.prerelease == 'false' }}
+    needs: [ prepare, docker ]
+    if: ${{ needs.prepare.outputs.prerelease == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Pushes the site to the gh-pages branch
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
 
       - name: Use Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

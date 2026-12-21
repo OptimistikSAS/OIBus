@@ -129,8 +129,9 @@ Apply the principle of least privilege for every system OIBus connects to:
 
 - **Open source**: The full source code is publicly available on
   [GitHub](https://github.com/OptimistikSAS/OIBus). All commits go through team review before merging.
-- **Official builds**: Release binaries are built by GitHub Actions from the tagged source. The build
-  pipeline is auditable via the repository's Actions workflows.
+- **Official builds**: Release binaries are built by GitHub Actions from the tagged source, and published
+  only once a maintainer other than the one who started the release approves it. The build pipeline is
+  auditable via the repository's Actions workflows.
 - **Dependency monitoring**: [Dependabot](https://github.com/OptimistikSAS/OIBus/security/dependabot)
   continuously scans dependencies for known vulnerabilities and opens pull requests to update them.
 - **Custom compilation**: The open-source licence and public codebase allow you to compile OIBus from
