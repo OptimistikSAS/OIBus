@@ -12,8 +12,8 @@ importers:
   .:
     dependencies:
       '@aws-sdk/client-s3':
-        specifier: 3.1187.0
-        version: 3.1187.0
+        specifier: 3.1191.0
+        version: 3.1191.0
       '@azure/identity':
         specifier: 4.14.1
         version: 4.14.1(supports-color@7.2.0)
@@ -45,8 +45,8 @@ importers:
         specifier: 2.2.0
         version: 2.2.0(supports-color@7.2.0)
       argon2:
-        specifier: 0.45.2
-        version: 0.45.2
+        specifier: 0.45.3
+        version: 0.45.3
       azure-kusto-data:
         specifier: 8.0.0
         version: 8.0.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -69,8 +69,8 @@ importers:
         specifier: 4.4.2
         version: 4.4.2
       cronstrue:
-        specifier: 3.66.0
-        version: 3.66.0
+        specifier: 3.69.0
+        version: 3.69.0
       ethernet-ip:
         specifier: 2.0.0
         version: 2.0.0
@@ -78,8 +78,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0(supports-color@7.2.0)
       express-rate-limit:
-        specifier: 8.7.5
-        version: 8.7.5(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 8.7.6
+        version: 8.7.6(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)
       helmet:
         specifier: 9.0.0
         version: 9.0.0
@@ -93,8 +93,8 @@ importers:
         specifier: 5.13.0
         version: 5.13.0
       isolated-vm:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.0.3
+        version: 7.0.3
       joi:
         specifier: 18.3.2
         version: 18.3.2
@@ -109,34 +109,34 @@ importers:
         version: 9.0.3
       knex:
         specifier: 3.3.0
-        version: 3.3.0(better-sqlite3@13.2.0)(mysql2@3.26.4(@types/node@26.6.11))(pg@8.23.1)(supports-color@7.2.0)(tedious@20.3.8(supports-color@7.2.0))
+        version: 3.3.0(better-sqlite3@13.2.0)(mysql2@3.27.0(@types/node@26.6.12))(pg@8.23.1)(supports-color@7.2.0)(tedious@20.3.8(supports-color@7.2.0))
       luxon:
         specifier: 3.7.2
         version: 3.7.2
       mongodb:
-        specifier: 7.10.0
-        version: 7.10.0(socks@2.8.10)
+        specifier: 7.10.1
+        version: 7.10.1(socks@2.8.10)
       mqtt:
-        specifier: 5.17.0
-        version: 5.17.0(supports-color@7.2.0)
+        specifier: 5.18.0
+        version: 5.18.0(supports-color@7.2.0)
       mssql:
-        specifier: 12.8.4
-        version: 12.8.4(supports-color@7.2.0)
+        specifier: 12.8.5
+        version: 12.8.5(supports-color@7.2.0)
       multer:
         specifier: 2.5.0
         version: 2.5.0
       mysql2:
-        specifier: 3.26.4
-        version: 3.26.4(@types/node@26.6.11)
+        specifier: 3.27.0
+        version: 3.27.0(@types/node@26.6.12)
       node-opcua:
-        specifier: 2.192.0
-        version: 2.192.0
+        specifier: 2.196.0
+        version: 2.196.0
       oracledb:
         specifier: 26.1.0
         version: 26.1.0
       papaparse:
-        specifier: 5.7.1
-        version: 5.7.1
+        specifier: 5.7.2
+        version: 5.7.2
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -188,7 +188,7 @@ importers:
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
-        version: 10.0.1(eslint@10.16.0(supports-color@7.2.0))
+        version: 10.0.1(eslint@10.17.0(supports-color@7.2.0))
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
@@ -205,14 +205,14 @@ importers:
         specifier: 12.3.2
         version: 12.3.2(supports-color@7.2.0)
       '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
+        specifier: 26.6.12
+        version: 26.6.12
       '@types/oracledb':
-        specifier: 26.0.1
-        version: 26.0.1
+        specifier: 26.1.0
+        version: 26.1.0
       '@types/papaparse':
-        specifier: 5.5.2
-        version: 5.5.2
+        specifier: 5.5.3
+        version: 5.5.3
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -229,29 +229,29 @@ importers:
         specifier: 6.26.3
         version: 6.26.3(supports-color@7.2.0)
       eslint:
-        specifier: 10.16.0
-        version: 10.16.0(supports-color@7.2.0)
+        specifier: 10.17.0
+        version: 10.17.0(supports-color@7.2.0)
       eslint-config-prettier:
         specifier: 10.2.0
-        version: 10.2.0(eslint@10.16.0(supports-color@7.2.0))
+        version: 10.2.0(eslint@10.17.0(supports-color@7.2.0))
       eslint-plugin-simple-import-sort:
         specifier: 14.0.0
-        version: 14.0.0(eslint@10.16.0(supports-color@7.2.0))
+        version: 14.0.0(eslint@10.17.0(supports-color@7.2.0))
       prettier:
-        specifier: 3.10.2
-        version: 3.10.2
+        specifier: 3.10.3
+        version: 3.10.3
       rimraf:
-        specifier: 6.1.4
-        version: 6.1.4
+        specifier: 6.1.5
+        version: 6.1.5
       tsoa:
         specifier: 6.6.0
         version: 6.6.0(supports-color@7.2.0)
       tsx:
-        specifier: 4.23.15
-        version: 4.23.15
+        specifier: 4.23.16
+        version: 4.23.16
       typescript-eslint:
-        specifier: 8.75.0
-        version: 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: 8.76.0
+        version: 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
     optionalDependencies:
       '@oibus/oledb':
         specifier: 1.0.0
@@ -268,76 +268,68 @@ importers:
 
 packages:
 
-  '@aws-sdk/checksums@3.1002.9':
-    resolution: {integrity: sha512-p6uSD4qGEqcHhe9nt9Q7j3cLD7WogBXgIN5q8y5puREscQbC182X9ls0BpHlQD0ww1K7M7lOa1N2uXqCJXrQ6A==}
+  '@aws-sdk/checksums@3.1003.0':
+    resolution: {integrity: sha512-W8qHobioYECJiH7Z6VvkFhkvpFKvN0Uup4MMYvSdWypZvHyd2bmeRwjpI/UWPHOUbYgU6RzoW39pr5YTkloj5Q==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-s3@3.1187.0':
-    resolution: {integrity: sha512-KGqpN9qpleEd/M5VgPfBdevubhOaXyHn+50KpNOMcoNty/VaCt4QCbrtvGlq10fmmuU55rm5HVSvbj+0k03s+Q==}
+  '@aws-sdk/client-s3@3.1191.0':
+    resolution: {integrity: sha512-P8vbRsMynHwmgSWOb2KyeMafPQojhhmHoZw03LfOJCOT5yz/Zt2Zh3oei7aOsSAiS4mfoF2uP+2Uz1Y4oVYOLA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/core@3.981.3':
-    resolution: {integrity: sha512-lJO8Trx8KKaI6Q75Zl1tvi/HcCtVCJOse1OJ3pZJGu5U0Ud73ATw++5ZfExfBJTNlkhu0UspaF6jbkT9ueeTdQ==}
+  '@aws-sdk/core@3.982.2':
+    resolution: {integrity: sha512-HfR8wRRXRAXC1/baKX3oLhTd9oky9ZRaDLSRFx8wufNH0eiOgLBbiaaJ6cInbNePQ5Udl4dlP8KqX7f4wScFQg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/core@3.981.4':
-    resolution: {integrity: sha512-lnG/BdYHz6/+tlkBsAAt7+TUiw5AtMc5MpUJovh6jIaoDmv1WYtvTM3WD5kUSAVatlYYw/q1Mj2Lp7l7noEZIQ==}
+  '@aws-sdk/credential-provider-env@3.972.91':
+    resolution: {integrity: sha512-GgRdYPoGrkkcNMs7PNdLuHpDsavV2MCk8EsVItNBIfjokkHVt1fQxNlXky+DvqRCJRUFwn4czcIqyLlbyKHBVA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-env@3.972.87':
-    resolution: {integrity: sha512-pNJu3e53eT3qE52CXQdWioYOOvc0GH/CaRMYTPPg9cayIVeEBnYpwcb6zuWgl6f17S+mwOSTjZW+9WiNUOsTvg==}
+  '@aws-sdk/credential-provider-http@3.973.2':
+    resolution: {integrity: sha512-6JhXZoHPcwtdS8e6F9Khlh+TIR/ZsqYLNUmlzXSNOTSHO5azJrn122OynhsDHHAdKT4tItU8MCmBygqDXzMTpA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-http@3.972.90':
-    resolution: {integrity: sha512-/LPa/r97SuTV7rmNn1T9oJAOlqi/okigvNp5I5S0LTHlJD6JSbG6tCev8ICew8HyzardwuHSOygXxDWDLLoLLQ==}
+  '@aws-sdk/credential-provider-ini@3.974.2':
+    resolution: {integrity: sha512-3henlKD5rbOFFUR9S1ziuFHWMWm/S5uqm+cgfq6QBl2K0fOwdGRzjmQX/Kc1tExF/KZS+8Fw7jK/aWJfnuZmSw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-ini@3.973.34':
-    resolution: {integrity: sha512-iB8gL3WvUMv9YVWedFTYPeDJGfOJL21lQ8ZKUe4F/j/crD0XSq6lyRHt7mFQVfesQU+cA1f/Y1YleBq5q8rHeQ==}
+  '@aws-sdk/credential-provider-login@3.973.2':
+    resolution: {integrity: sha512-Ly90DZaPvokalBRksHvd14g+ZXzAOUV7q/aUEpKdtkhEWtr8v7N2wXy9RV1lGoiPirDui7H1BPp75sEN/O+VNA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-login@3.972.95':
-    resolution: {integrity: sha512-gD5ngHIHqFNjvNg/XHQoy1NHGgIELsGnMYvzs2QCmp4ngQ030hu6sGPRFrtXqophyde4TshHfzN+RF5WoUguYA==}
+  '@aws-sdk/credential-provider-node@3.973.2':
+    resolution: {integrity: sha512-iChm8x0NFwCXSfYzCuA1IS33fnW4N3EZCuwItMy1pOCMwVH5OLCIxjO82btS45oQvMgnDObUsSf9s80Yox8XMQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-node@3.972.101':
-    resolution: {integrity: sha512-dYlRb0q3I8o8MUkU1t5RW6zJh4IHXmOT/swLkHEKOQPgufAqVIKLSMNMkD4pIejnXmBbbnaezT4AC9RjRlP+nQ==}
+  '@aws-sdk/credential-provider-process@3.972.91':
+    resolution: {integrity: sha512-vfehOZfYOy2w5u/YMaYUQQ685As9UBHSU34h3eksK7WBxdKvDQaqLpvzFt48GUK7RkJ/5454eDetJZcQ5sMR/Q==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-process@3.972.87':
-    resolution: {integrity: sha512-TTZ7LLiX5Rytc7N/vulzIoPBEcDxWZQxbo2Ij+GKl0SBjedAFCEtz4rytIsWonW7rk5vmHA0bEYkBFDI2GXcRg==}
+  '@aws-sdk/credential-provider-sso@3.974.2':
+    resolution: {integrity: sha512-Fb10YytbqRnzhVVdpEMoojbcuoKpg479fxLrh97Tv84PdEyLtvkJZ5nhvI7VruKxra7sMknJIXMSabY/+YGF6g==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-sso@3.973.31':
-    resolution: {integrity: sha512-S81T7/nz97/umklJnIBmfIkidSeSaCnKPt9gu9/hlMk32irizjkdIXjkYlxE7kKDHKF5C3CZW6KoBLJqGnE4ag==}
+  '@aws-sdk/credential-provider-web-identity@3.973.2':
+    resolution: {integrity: sha512-bZLZZxkuDh0hmBQPKl+1PQTCMV+FhAo7zKt3VNQ1aJuKb6NN5kZUJMVK/LQgo9KEtBbRj7b4ISky3PGqPcd6bA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-web-identity@3.972.93':
-    resolution: {integrity: sha512-77+EJoxk3zV3osIHq3jpMDdwnqlx24xuT2GQ+QPYaudRekXcQ6tdJho4E93eLDig0DTyXtzGxK+3HrOYXN4Y5w==}
+  '@aws-sdk/middleware-sdk-s3@3.972.98':
+    resolution: {integrity: sha512-EQoNB4sJF5Wst/fPVLP3yct/p/DjpAi2VuqiNTT++XaXT+B1qRRnmx8xHvqaE7pWNnMe/mOnsVCxBhnBevJlZA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/middleware-sdk-s3@3.972.95':
-    resolution: {integrity: sha512-i4UnQrMlqcYDgor/Rl0g795ONG2IbPRjH2b1g0Rr7p5WBQJ9n2tbcCRGNRk9fNqVmjk8t0uA+qW5drOP+WpNJA==}
-    engines: {node: '>=20.0.0'}
-
-  '@aws-sdk/nested-clients@3.998.6':
-    resolution: {integrity: sha512-e9lyMp9sAlqvgrg6MAx01f0ydpVeXNAKFVLFnnX6yqj9PF2QhHv9kSFilJBKDUD++qJITCMl7MohN98FbOjPRQ==}
+  '@aws-sdk/nested-clients@3.998.10':
+    resolution: {integrity: sha512-WMKqcts+bR+F6tWUuQD7k/B1W5swrHzB2sB0zrq+CqweUd6yLYsAPVHXXAeDZ43/yir0pJiWmmSZAb384JZ55g==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.53':
     resolution: {integrity: sha512-Qsy2NibCVCoacZk3thQzWJ9OIsec64cCRhH+6vO/ugqty71Km/w+vnqX4dcJzj6ExaTmE4C1t6qei8Xg6I0W7w==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/token-providers@3.1185.0':
-    resolution: {integrity: sha512-9fVb5fMD/AFPbI/SKmC4hkt7JtjAvLPrx8GyUOz3x2Zth4rROGdABE4YID4RMEWBjL5yrxdTohXFwrSt6OvrAw==}
+  '@aws-sdk/token-providers@3.1194.0':
+    resolution: {integrity: sha512-Ic9ioN5UamzY7EfT8tK5RnVfKYFDcYcE0ttMZ6Y9CqYOKZGA+993d+8J34tVEEfqK2Ag7uFpkfTnlYp8UnsGmQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/types@3.975.2':
     resolution: {integrity: sha512-i5x3rnVFwM3ILVRDwCYDEFME/ij1peaqXyS0QiQprTMlUSkjIDp/YQ54KvUkKSjowovJstHVkqafog25RzfTTg==}
-    engines: {node: '>=20.0.0'}
-
-  '@aws-sdk/xml-builder@3.972.44':
-    resolution: {integrity: sha512-X3QR1tGXXyvaN3KXkFK+B6w9z26E7aiZsqleqCI6jY9g2Byajrindz8ogVvpfgsrBbmM5myvaWZmFSbtIImBIQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/xml-builder@3.972.45':
@@ -865,11 +857,11 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
-  '@isaacs/nonrecursive-glob-match@1.0.3':
-    resolution: {integrity: sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==}
-
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.9':
+    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1067,6 +1059,10 @@ packages:
     resolution: {integrity: sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA==}
     engines: {node: '>=18.0.0'}
 
+  '@smithy/core@3.43.3':
+    resolution: {integrity: sha512-rCI4izVySauHo8TDsINIL/iaNoobsAG3jDJC+7+vDv7z1m5RCDaVR7kD5LbACVAG6f2Q62O6D5YOPYQsIUputw==}
+    engines: {node: '>=18.0.0'}
+
   '@smithy/credential-provider-imds@4.6.0':
     resolution: {integrity: sha512-cqIzl6UkKl2O/KvGhO0Ebgq72POAsYp6n65n5Zh2CtCCcCaMsaG0D8f58j0uI/M7YlYn9Lplc6e/jtQzCc/bOA==}
     engines: {node: '>=18.0.0'}
@@ -1139,9 +1135,6 @@ packages:
   '@types/dns-packet@5.6.5':
     resolution: {integrity: sha512-qXOC7XLOEe43ehtWJCMnQXvgcIpv6rPmQ1jXT98Ad8A3TB1Ue50jsCbSSSyuazScEuZ/Q026vHbrOTVkmwA+7Q==}
 
-  '@types/esrecurse@4.3.1':
-    resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
-
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
 
@@ -1196,17 +1189,17 @@ packages:
   '@types/node@25.9.9':
     resolution: {integrity: sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
-  '@types/oracledb@26.0.1':
-    resolution: {integrity: sha512-+PN2zINSM1vNtRiIz5D2WDboSuMv1YIe66XI3y+X1m4VGz9Ley4yyP65EwnANsBeF1qH/EpKjr5oj6sVIlq8ag==}
+  '@types/oracledb@26.1.0':
+    resolution: {integrity: sha512-j6dlfNjv5gouJgDImf4T7CdiStjOsSilyN28cE0fB2LJYNOfZdP3Gsszt6KpkIEVIC9CLuHSshgmx/b0imMUuw==}
 
   '@types/pako@2.0.4':
     resolution: {integrity: sha512-VWDCbrLeVXJM9fihYodcLiIv0ku+AlOa/TQ1SvYOaBuyrSKgEcro95LJyIsJ4vSo6BXIxOKxiJAat04CmST9Fw==}
 
-  '@types/papaparse@5.5.2':
-    resolution: {integrity: sha512-gFnFp/JMzLHCwRf7tQHrNnfhN4eYBVYYI897CGX4MY1tzY9l2aLkVyx2IlKZ/SAqDbB3I1AOZW5gTMGGsqWliA==}
+  '@types/papaparse@5.5.3':
+    resolution: {integrity: sha512-sIPjMQNgLRk4ZaZHRDv89N9h3017DEVqSLqwjbkvh5Jdv+hgotdaT2U/wRSDbNCqWKOFm8pPWYPBJe3UaxV2mQ==}
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
@@ -1259,67 +1252,70 @@ packages:
   '@types/yazl@3.3.1':
     resolution: {integrity: sha512-DIWfCKpsTp6hE5BDBHV3+fIL/bLUF9Bv13iDrWnMlmhQpH67buNvI291ZauQ1xcccxK3FqQ9honnXpq4R8NMuQ==}
 
-  '@typescript-eslint/eslint-plugin@8.75.0':
-    resolution: {integrity: sha512-v5P+L8ewNJEfnuJ7wxiSeBGsMc+iExY2nqAk5Yc57VPWBtZTh6PpNvnUlZ+KqqeWGPKjOe6S+aHkZVePCzrA/Q==}
+  '@typescript-eslint/eslint-plugin@8.76.0':
+    resolution: {integrity: sha512-zZlTnZBaPtAuFcbFsFjUU5DcAj47rn4YH6I1gmIt9KqWYwsSjVDM6Sw/HlahpynfX/a2tTu3ybRCqUeuLMWS2g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
-      '@typescript-eslint/parser': ^8.75.0
+      '@typescript-eslint/parser': ^8.76.0
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/parser@8.75.0':
-    resolution: {integrity: sha512-mhMAw99nJSrdPR+UWSy7UDvBGpfMGE9hPujCEY1vmYKj4QHos5numYOkRn+5qRmHyKX5LVjBtHVNZZNU+rmHJQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/project-service@8.75.0':
-    resolution: {integrity: sha512-3D9zcinMobQCS9X/hdSJORXEgdzG57172peZak1I3bJiHQaZqBFyhDWdf+oUUcnOtytrL/vCZGUqGF40QsfEIQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/scope-manager@8.75.0':
-    resolution: {integrity: sha512-c3F79eSLeoPUA1fHaazW9yaGGWms685tI776J97YYaQhcf+k5FggeOeQdc8TAkXixsSOMSbwFkCzCG21Dc/xeg==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@typescript-eslint/tsconfig-utils@8.75.0':
-    resolution: {integrity: sha512-e5qNxB9FM2WS11K68FG6wG8IOqu7chP+UF8a9iRE3qqUCn3xyJfTYtwV9UGkkjeYnIfRRhEKgAKLUuEJw/Wb5A==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/type-utils@8.75.0':
-    resolution: {integrity: sha512-Btuk2h4MGSPwgwssHV7NNwhZMobMD6X37SMsIazKc83g4jDqocXsAlCaR0HZP/ro/pxsleEqpIUujWu7qZRnyQ==}
+  '@typescript-eslint/parser@8.76.0':
+    resolution: {integrity: sha512-3eGOjslPhz/9Z+UMVI7G/4zPc1PseTX6OufRtD9kdEOyTLNgisAAMFs/3AdMUHzigs+Cdnqz74CsOKJcSouk6g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/types@8.75.0':
-    resolution: {integrity: sha512-bDZr54iF5Mv8+sgb4bMmR/mnEDW2MC8Ge0ZtCTWyHNOtNgYWrV4QzJsw6/pTXmpduX6TSKKExuX/ylh4rFIePg==}
+  '@typescript-eslint/project-service@8.76.0':
+    resolution: {integrity: sha512-2gboj5OdZnSy8fa18oda9Tq1Ci12bkES1zKI1CGS3a2jHWaFQblglQdH6jbupOp7edEcEhrEG4Z03NaX4zEVpg==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/scope-manager@8.76.0':
+    resolution: {integrity: sha512-KVbsme1Zf4klZYq/1gzE3J2jtE/k34FrFv/Fx7il62SkIaL+d+nMOKDK8fe4wuaDpcAFMWsV5lZQeCdpV6AKfA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript-eslint/typescript-estree@8.75.0':
-    resolution: {integrity: sha512-/YV664D7yeU8cQDrEFZTBJQYJVHcCBS1KF5SvpxBdrLlSxC1Y/UYFZ63sg5EvsKa4ttmyVtWJ6esDn0oiShwiw==}
+  '@typescript-eslint/tsconfig-utils@8.76.0':
+    resolution: {integrity: sha512-YMfqFYyL+K7X+yE2n+NTgDbctdSfZUF4WkAb0KUFskdY59JSxLWfes7H891oRsDnUbG2RJR3IOy/krOlUsvr4A==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/type-utils@8.76.0':
+    resolution: {integrity: sha512-Jg1Ssxg6AwIv9oHJ3KjH2UPM00SwCg457s2cVxRcdsuE6Mh1ufdpRgnjOlpKNaitfUHIcPreu1UVD2ZhVZLiEg==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/types@8.76.0':
+    resolution: {integrity: sha512-24hyaXm6fNuSu0vsfyRuhVRqh0EVlKEu0cSswcC2+j/1TwZgEkiP7ubE+u9D4NRO0HyUpdC/I6K+BrFfG4VU+g==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@typescript-eslint/typescript-estree@8.76.0':
+    resolution: {integrity: sha512-EMNEt7arO9LBf2STCerEOuEmw8MPdIt3LDBAbvPM3w4vSrJomCto6p2kZ4QGUvPH8dEV86FyHLeZ5hEJ3Yoj7g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
+      tsrs: '>=7.1.0-beta.tsrs2'
       typescript: '>=4.8.4 <6.1.0'
     peerDependenciesMeta:
       '@typescript/native':
         optional: true
+      tsrs:
+        optional: true
 
-  '@typescript-eslint/utils@8.75.0':
-    resolution: {integrity: sha512-VEYPv7w9qaqhXWmrueSMdKvlMUyPKYzXuIaJNQsns/l/fcS/2mZ3RmL1RyW9fnO3Q+odgu7SF/Qv1idQigaAlQ==}
+  '@typescript-eslint/utils@8.76.0':
+    resolution: {integrity: sha512-jFiCteg98LbMXBmGG9/5LKd2o9YrM030MzvxST6mWAIZcVCAIqIqWq9R3OhUiglBWujn4DVwJid5dG3Afckq6g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/visitor-keys@8.75.0':
-    resolution: {integrity: sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==}
+  '@typescript-eslint/visitor-keys@8.76.0':
+    resolution: {integrity: sha512-6UpwGN+GRJHab+ultfBzfKzUMZL4yaRAWvcpZt/l8ZavFItPL25s+c+NmhkodlvngWmvVcrWMG6/g+aRClQmjg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@typespec/ts-http-runtime@0.3.9':
@@ -1412,8 +1408,8 @@ packages:
   append-field@1.0.0:
     resolution: {integrity: sha512-klpgFSWLW1ZEs8svjfb7g4qWY0YS5imI82dTg+QahUvJ8YqAY0P10Uk8tTyh9ZGuYEZEMaeJYCF5BFuX552hsw==}
 
-  argon2@0.45.2:
-    resolution: {integrity: sha512-41gOiSQBpQf+7H7HyLZbUqRZxrNk5ps39TsJKILjWuOyAOialUkztuIVL/Y/l+n5iSA2C4/jFg3FUYso/cX7TA==}
+  argon2@0.45.3:
+    resolution: {integrity: sha512-shNV0w6bACcEWcHIKYNXsqgP6d66qjG3U6gFwicYx9Em3L0mjEK3OTDpJeiMArBNuQrtg9E11f7PL6/3mLJvTg==}
     engines: {node: '>=16.17.0'}
 
   array-back@6.2.3:
@@ -1764,8 +1760,8 @@ packages:
     resolution: {integrity: sha512-sXlg/D5CdX7M4q3isDCbBD3XCHXExr3yBFwfZ1xaSe/IUVd3DmsnVzeSRjLlJeohbK+j4UtdKmY9k735RMl5XQ==}
     engines: {node: '>=18.x'}
 
-  cronstrue@3.66.0:
-    resolution: {integrity: sha512-p/Vtxv04dpdayMBRhsUy8cMI5dQrDvqlRDybH8UQYORQl5Oi4nKrH1WNmLDlREEdo1FOcHBooZRmdi560G8afA==}
+  cronstrue@3.69.0:
+    resolution: {integrity: sha512-zn3jLjOzRZFiFRJTZpHqAoipzFDHo5VzvU3bUnfuh5DeKGk6LHzjYwyAoIz42FC4X/vi7C/26UDRrg1k588Xcg==}
     hasBin: true
 
   cross-env@10.1.0:
@@ -1941,8 +1937,8 @@ packages:
     peerDependencies:
       eslint: '>=5.0.0'
 
-  eslint-scope@9.1.2:
-    resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
+  eslint-scope@9.1.3:
+    resolution: {integrity: sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
   eslint-visitor-keys@3.4.3:
@@ -1953,8 +1949,8 @@ packages:
     resolution: {integrity: sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  eslint@10.16.0:
-    resolution: {integrity: sha512-Xu3PRLG/wCaZWZ20gkExUcNqL2mWWsXTR+Lln3Sof4Y9WuA678fH9hrlQ8B6UNwbTnsKdDdBYOd2jxtycXVTGQ==}
+  eslint@10.17.0:
+    resolution: {integrity: sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     hasBin: true
     peerDependencies:
@@ -1974,10 +1970,6 @@ packages:
   esquery@1.7.0:
     resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
     engines: {node: '>=0.10'}
-
-  esrecurse@4.3.0:
-    resolution: {integrity: sha512-KmfKL3b6G+RXvP8N1vr3Tq1kL/oCFgn2NYXEtqP8/L3pKapUA4G8cFVaoF3SU323CD4XypR/ffioHmkti6/Tag==}
-    engines: {node: '>=4.0'}
 
   estraverse@5.3.0:
     resolution: {integrity: sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA==}
@@ -2010,8 +2002,8 @@ packages:
     resolution: {integrity: sha512-XYfuKMvj4O35f/pOXLObndIRvyQ+/+6AhODh+OKWj9S9498pHHn/IMszH+gt0fBCRWMNfk1ZSp5x3AifmnI2vg==}
     engines: {node: '>=6'}
 
-  express-rate-limit@8.7.5:
-    resolution: {integrity: sha512-wi+v38cx2EqD0JnhE/e74o5tFqKWUOAPFJIgyEiqJ8v2MNpoOAA3kI2hXYOI+YM+HE5yqbdAlVxm2GqOIeYOgA==}
+  express-rate-limit@8.7.6:
+    resolution: {integrity: sha512-dJhOEVq65pkGdDvM1sw/w8FbZTC+zvbfK53sW/7wXLnIaNw6p9lD9R5jz87T1XAyOKrxU8ICDlibW9VvlZ9p4Q==}
     engines: {node: '>= 16'}
     peerDependencies:
       express: '>= 4.11'
@@ -2187,9 +2179,9 @@ packages:
     deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
     hasBin: true
 
-  glob@14.0.3:
-    resolution: {integrity: sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow==}
-    engines: {node: 18 || 20 || >=22}
+  glob@15.0.9:
+    resolution: {integrity: sha512-EhPyXcDQZ2vj4bNPJp4+W69z70+i0WgA5CwgQhvGfJ7liP7r2hFHBC3n9W6eS/dxWqOgvWLHDw26W/PO7LVsAA==}
+    engines: {node: 20 || >=22}
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -2395,8 +2387,8 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  isolated-vm@7.0.2:
-    resolution: {integrity: sha512-Z1sYxpptGyGiKblG16EJEdP5x9/68C6AuqFFsewnrxlwSlrTLHKqtRMogOjcYZ0f8/cijMaRi+XwiHVQ1+uG+g==}
+  isolated-vm@7.0.3:
+    resolution: {integrity: sha512-rX7NyDsaIr7EHFUB0p3zU7r5x2qPb+o2OiMaShzu4i7gNhrics2VsgbFsk8SuwBlR3Fkb/s7aqcOhILG2YH0Eg==}
     engines: {node: '>=24.0.0'}
 
   jackspeak@3.4.3:
@@ -2544,10 +2536,6 @@ packages:
   lru-cache@10.4.3:
     resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
-    engines: {node: 20 || >=22}
-
   lru.min@1.1.5:
     resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
@@ -2615,8 +2603,8 @@ packages:
     resolution: {integrity: sha512-GGZfWn3zoRfFgA8C/jQuw2NYC9NRF8T9NpQARab2t1QDZg5zTnfOMtq/1RzIVv0/L5AAdtEZOguGVfQYCws6bQ==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.4:
-    resolution: {integrity: sha512-/UJ1dEoVQTjPNDh6SGlUo+ueLMmoHTas4q+8yaAR/5t6nLAIiBDJtoYUh20IYleix7ehiQkgczb84PE3uzHkxg==}
+  minimatch@11.0.19:
+    resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
     engines: {node: 20 || >=22}
 
   minimatch@9.0.9:
@@ -2641,8 +2629,8 @@ packages:
     resolution: {integrity: sha512-ZoS07RoFqpKYQwAk59qmrx8+jJHNHU30UjlU96QktiGn1ltvDr+vCznLX5DiUBLEpMAHatHNWV1nM/74ul66kA==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.10.0:
-    resolution: {integrity: sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==}
+  mongodb@7.10.1:
+    resolution: {integrity: sha512-U6YbQgk4cW3Rj0JfCK/aIqIYeJiQufvj4IsLPrNY4jNyBCbxkSkkiv+Jy5sEY6lx1iWSgKAbr2yS2EL1gTWOPg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -2671,8 +2659,8 @@ packages:
   mqtt-packet@9.0.2:
     resolution: {integrity: sha512-MvIY0B8/qjq7bKxdN1eD+nrljoeaai+qjLJgfRn3TiMuz0pamsIWY2bFODPZMSNmabsLANXsLl4EMoWvlaTZWA==}
 
-  mqtt@5.17.0:
-    resolution: {integrity: sha512-ZW1PXUkJ6EwnLHy68r6r9eHpmaSB1HEE1vA+w3PgKrto2xV/iB1eNAoaTxpgopovYlAnokkvO3b9S5NgCLGb+Q==}
+  mqtt@5.18.0:
+    resolution: {integrity: sha512-Q5Xmjmc2JxsWXGZj0xJH1n/YgR5HMO0gfysrMrUQfJIQaZ4oJG3jtoa37h1jG4SbT5HZrVakOHrHTk2i2Q6ctQ==}
     engines: {node: '>=16.0.0'}
     hasBin: true
 
@@ -2685,8 +2673,8 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
-  mssql@12.8.4:
-    resolution: {integrity: sha512-Y4U0X6RJ73pfuWqRRoYkuRfe6hSexVFvTtRWIQKrWgtC1JnHZEiAzYqEmg3/vB4zv4wsO+1IqOHJ22yCiISuCQ==}
+  mssql@12.8.5:
+    resolution: {integrity: sha512-okBrSNAJUZpkM3kZn8AsGVvjmehihCxXyJ2qT63ycHHUkXrwfCs4RoBMwroMD9actXvX9oix7R53t79dI+jO4Q==}
     engines: {node: '>=18.19.0'}
     hasBin: true
 
@@ -2701,8 +2689,8 @@ packages:
   multistream@4.1.0:
     resolution: {integrity: sha512-J1XDiAmmNpRCBfIWJv+n0ymC4ABcf/Pl+5YvC5B/D2f/2+8PtHvCNxMPKiQcZyi922Hq69J2YOpb1pTywfifyw==}
 
-  mysql2@3.26.4:
-    resolution: {integrity: sha512-BNb7IMf9YLc6sQ0atVCRmFPn0khChpsrsFq9OtmMGfOG8FDGHDP9yHrtniXcsrqGNHpI73Ar22VohguFXhC/0w==}
+  mysql2@3.27.0:
+    resolution: {integrity: sha512-KpQtTHxL5zxnAgkxeTGxqD7IJozLIXleWLXw814ic07jY/+1N6r2CFjdvzdwGmN8hmKRbkFzWSPigEhpubliLw==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
@@ -2757,37 +2745,37 @@ packages:
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
 
-  node-opcua-address-space-base@2.190.0:
-    resolution: {integrity: sha512-joSUBadVZOuD4KAHuEwt5+rJoJLqBbnq2ZJycwDY+t8Y9muQjzN4X+6zE99sF4VOX6PZ5UKsxPwmXye/vo4tyg==}
+  node-opcua-address-space-base@2.196.0:
+    resolution: {integrity: sha512-qHWn5AKko89oKDrg/qDmi53WrmHjWDdU8dzdcryxSQ8A1jumL9nq7TLopMLeV/8Qqi7RgrHpgsJD2kGZISI8JA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-address-space-for-conformance-testing@2.192.0:
-    resolution: {integrity: sha512-f16owuWn1C8hhDvHK3bJV55fDR4JlNI6dm3snG/TJeq7qG6pTcVXDM5nrX0O63MUv2laIanYnt+OdfSKCMmRnQ==}
+  node-opcua-address-space-for-conformance-testing@2.196.0:
+    resolution: {integrity: sha512-xjzOVBvgtxs1BCtzji7KmCUybojnjBJmTBUefsGWwiUNwLXWhCpvKsLgBWOFP6NJFedsqBsxdKAmNTr5m5lxfQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-address-space-store@2.190.0:
-    resolution: {integrity: sha512-Jy/dCtM/+94FNT/q3NHsN1HZRCjYCaA+M4u0kRFeCpATcj35KDZTCbq57z9IxYj1HzyU3PRecKjY2bpT4Zrc5w==}
+  node-opcua-address-space-store@2.196.0:
+    resolution: {integrity: sha512-6rUIr04nenEhHDxf5jor3dZmul/GK74DHUtMkguuXx/wMeNWlQq7QvuhohpwS6C0kumaPUag4IroqDMkKAgx5Q==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-address-space@2.192.0:
-    resolution: {integrity: sha512-UzQ1ac8GCe15gPRjm5JwQ3eCFQuXZk8Alet+UNRdFuBpH0JhAolgR9qExbktwCmTS+YNlSmKJJe8f11Mxu30Gg==}
+  node-opcua-address-space@2.196.0:
+    resolution: {integrity: sha512-fH0/LiGQmwDbKStH4wkCGYM6GYO3T7IgTF07x9CANg7fbhhguRr6ogF2MHHLYNOKISnMefl7HGSMJvMV0LLG7g==}
     engines: {node: '>=22.13.0'}
     hasBin: true
 
-  node-opcua-aggregates@2.192.0:
-    resolution: {integrity: sha512-XYtwgwjycY7kkyI0zI8ip8jcxa+L0VhuYl2cFgjSSmEA86fV2SiLL1dKL+deXWOXRLhLMzFTx57f2hXbjkrWbg==}
+  node-opcua-aggregates@2.196.0:
+    resolution: {integrity: sha512-/vdBmwaGNmUoU29Z4SGWgNnvaOc3suOejitztGaaikuzC2YnkC+pHAzQrN5QoUxH7vvOiEWsZq08Z0GhRgXQww==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-alarm-condition@2.192.0:
-    resolution: {integrity: sha512-kreHbb1euBd6x9k5DPR4dtqmZPGhdEn3I36E73RQ0JN6teQ4hVmbfJ68gnmB7/A8MAWEI85gq3FCFCUZNLDhzQ==}
+  node-opcua-alarm-condition@2.196.0:
+    resolution: {integrity: sha512-XrOpbl7qNF9NPJsLqNRY5thB+K4LM+SoorqH7yU4Nk5wTJDHCiK8YvHjSp8R1IMb1lfvVR8Wn7MbN3r0dEBsOg==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-assert@2.190.0:
     resolution: {integrity: sha512-+0Lz2O5uA1+UKRH1WaErSZF+sGknKXZJvA5PiHbD52pvIx10HgYzIJj36yA+n7Fj847twJeXBiQsyOo8+JSe8g==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-basic-types@2.190.0:
-    resolution: {integrity: sha512-BbRwb3rn6VYaZOGiPy/XRz7ifjedjF2w5bsBSiHA7niN3OWGYqTOO6YKphF1LPbe0AQaPT9dCKhgwZnWURA9mw==}
+  node-opcua-basic-types@2.193.0:
+    resolution: {integrity: sha512-g+/cd0vHWF66VgvB8Oi6+O6ISrAFZtDwJmcKp/CYzejOGfX+CVB5eJHBry/LO89E3/hYaKBpEVq7rtyW+MUSiA==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-binary-stream@2.190.0:
@@ -2798,28 +2786,28 @@ packages:
     resolution: {integrity: sha512-OXzyL+NYG3AVQedWYhjYFL0e/oMb9e/Ck3wL58Q3nlOya1tbGCRq+AobHirZ376jMf2M1VIILZYp+FAUUCI2fg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-certificate-manager@2.190.0:
-    resolution: {integrity: sha512-s9lCfRksaFXlDKsju0NwIW1vE/VSS7zS0rXtltbsiMUN3VodciLOW3xsBx4bUQMTsfhIL2mH+ix35AgDyqY0fQ==}
+  node-opcua-certificate-manager@2.195.0:
+    resolution: {integrity: sha512-OmX9cKim8vsydyMxtoCr/GVqrLydVpISMlQH/IgYShPbiDH0mMukmB4DbBEEYXpN2bxI/NrayErxcb2AuGJgNA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-chunkmanager@2.190.0:
-    resolution: {integrity: sha512-tvWi/iApoWel5XfnVDQ5e/lVIIA609uuynDGEm54PYuNeCAoy6o8Z8iMm0NfM0GyexxOJopP68k5AaKIBYSr2A==}
+  node-opcua-chunkmanager@2.195.0:
+    resolution: {integrity: sha512-wXlULF/QL8EW6bsGSwHuOdjGZSGiXTx9sr9UWcPvfEUKxSfGt8Igk5oiUpk3GQYYiLv87o0HWHwUNx/IKCrP0A==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-client-dynamic-extension-object@2.190.0:
-    resolution: {integrity: sha512-9b2cPJll0dJDMZnfHcOsNE7D9vERU3mWo6gwqiMDx4yUEvdhRIVKTaTTjLOQBZqGtHyfQClPuiirdfnu5zBXLg==}
+  node-opcua-client-dynamic-extension-object@2.196.0:
+    resolution: {integrity: sha512-Wm8dJZi62s1+AsaLyO7DEG39Q7UEUisSrCsyufPd7JBFntDibt0B/1xi1MKUhnRM+C934XwOWT+KmeYeISkQGQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-client-proxy@2.190.0:
-    resolution: {integrity: sha512-0jyqPw9/NN+Vf/YjvPdFwH+tUuZNAUqHS/AyI+OGCNhPCqort9eTqe9dzL5NZqLhfmx1jb2vci8DthskKIUe4w==}
+  node-opcua-client-proxy@2.196.0:
+    resolution: {integrity: sha512-hxqZz7lC0Hj9KOWYFOfKwkE4RwhVKZuic5YO0NmqLxbtrHLxS4G5+5VMs/QHBU0bKo+kdznHSURVMSwKjpPXjw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-client@2.192.0:
-    resolution: {integrity: sha512-TGmxAaYjhXMlzEA3dxRWPjM9rfm3NpOMJv83ZWrq8GlWnw3zSPXWUA4hZsQvor6HaUQku2ajqZoHJ46tb+alxA==}
+  node-opcua-client@2.196.0:
+    resolution: {integrity: sha512-QPBKNR2BmSwQFQxf/PPQ3dV/A1N9/r0VltkKbnIfbjuWr2CMZN4Y5VszYPbEKK0hETp2mUZ22dSsC7btvVjEUg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-common@2.190.0:
-    resolution: {integrity: sha512-Oeu5p6Cn/RHhEL1VpQtAII9LEbMBU0d/cvdZj0FGBQYv3tM0+N16LHT1p3a3HGWG5/psbVryOYpb5Ug+Z1d5ZA==}
+  node-opcua-common@2.195.0:
+    resolution: {integrity: sha512-o1XdvINgLsrvn+IzzVv9AcalXPE2g3j4OWOt20wiZ2lCxWAyrZqfBYk8FrVcbNPTyONB8d7oBlA+aWsNvk3L2Q==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-constants@2.185.0:
@@ -2834,20 +2822,20 @@ packages:
       node-opcua-crypto-web:
         optional: true
 
-  node-opcua-data-access@2.190.0:
-    resolution: {integrity: sha512-cCBEgCQPJrEgirk64EMJ9okLkRzF2I8LuQO2cRuT5HJHxtUyVhtdoXv/Ds4twO9FPPADhmCIFoLv5uf9kqiGuw==}
+  node-opcua-data-access@2.195.0:
+    resolution: {integrity: sha512-xqHYrOH6D3e0N6u4iBptztDyc+amuvnDN0Fp5sKVZavtjhwBcdKDljAI7LuTbF0U36c7/PzVA+5aWdZi0xxCZQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-data-model@2.190.0:
-    resolution: {integrity: sha512-unfMaz2G/4TZ8P+RzyRtb0geZLyGRYJm1mbtQVM1fOXOXSlMg1//MYfi2QdQj8Q1hhkFBPS2zeMvk6A3ITr1GA==}
+  node-opcua-data-model@2.195.0:
+    resolution: {integrity: sha512-KdS7EUeU2YxEf6lweQi8mVecA0oUUSJMHzf1D9xVFhiO3qxl4VXi2x1jcH6PinwWJuoas3jHPTbPTCbTGNcLPg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-data-value@2.190.0:
-    resolution: {integrity: sha512-1cAdSiJBmEP+1OD5Om23ZFHyFhFv9c5ssK+46wd6/w9sgGLP28UQQYuqbsdthjrcr5siqnlv1HgmbwzYerzCww==}
+  node-opcua-data-value@2.195.0:
+    resolution: {integrity: sha512-dth/2OL1OLJ3Ehc/LvNsoZ5L2fBxpvA1mvxzQrwNZJrrPINYKPHLLpsHFQT1OIQelLIcPZJwxqlpVXiWN5yhYA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-date-time@2.190.0:
-    resolution: {integrity: sha512-Y2e0XPYgNR60VXSLHXypCApbV1B9MupbzMaw/ssXIqYpj5Buzwa1FFmEdjnJ/TM9/DCXho5HsaH0+vyPe92EWQ==}
+  node-opcua-date-time@2.193.0:
+    resolution: {integrity: sha512-7Mj0EXUvDlCg+ag5B0xepsZwsDv8RwKPxFlR9IsKgL8EjeJv+/86nj9NK5pSTjBJXfGh/cBXckPCZ9S2kqrzLg==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-debug@2.190.0:
@@ -2858,172 +2846,172 @@ packages:
     resolution: {integrity: sha512-3Q1zlTceYln6BZXGtz5MEemA05MnSmzRrLUCz5V+ZGLiBfnAb54j1B58G/fp4Sr/baKn6HIq4Z+4ls8u1qriNA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-extension-object@2.190.0:
-    resolution: {integrity: sha512-8LcgLOPEhY6AGKCkvJNdh6AAtkGAbM6RJscVcphFkSr3irgkEyfLuU2fEUZ6LHF1ndNiKWHJlv/LQ8qVhW4Usw==}
+  node-opcua-extension-object@2.195.0:
+    resolution: {integrity: sha512-lutfnrzf1P4e2Kvb9r07jjZkdBHo3WaicH654r0JmbZVKoyqIilVh/xId6oNaLtvVVamFW+PjdI3g8JNLHuq1w==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-factory@2.190.0:
-    resolution: {integrity: sha512-3NV1c5mS3oo1KGr6zQRla/Lw2WdLJuyAsPlv0/v+qgvbejssYBv7aTQCl6F2qI+iUxDSPMsfdI6P+u/xJVNUgA==}
+  node-opcua-factory@2.195.0:
+    resolution: {integrity: sha512-truSkaqXwX2eFlfErV9JsIL9lmd1Hsn0uRQ///u3MKRZxaEiJssfsMt++pObcdG2lf8oUeIhvfV6FX+xZ1ym8Q==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-guid@2.190.0:
     resolution: {integrity: sha512-t8ohomijzOh4hbtbqnwwa+qVtlGqiNtRZPq3gvVdCzyXXxJ5bRDtZSht2phvU9iv+ZdczrQ/ECp3bbu7wjSfSw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-hostname@2.187.6:
-    resolution: {integrity: sha512-zTLtwnmFTduEeIjaTc9xRNWEPODvDm8CGajQMMyFmpCABIrd8i8cps9YcIU5ZJLite5aS7WsW1K8y1VeQDg0kg==}
+  node-opcua-hostname@2.196.0:
+    resolution: {integrity: sha512-qjnJpAlsr3AP9ET761wsLAlOLsJ40SlBOvtAdxIrxVxltChwiTHowNTBSnuOT5GXaroWyeQN2IIlAWefXqCpoQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-json@2.192.0:
-    resolution: {integrity: sha512-7Qc7FYafsMXE35zT/b5Wx4Tel8DvtHgvIOsYj+ReT+d7pJ1+hXcOy0XcH+xSupR5WsfiMtXr4fpjSCrbpzdCgQ==}
+  node-opcua-json@2.196.0:
+    resolution: {integrity: sha512-vUTyh1lWu5B+qJGpZ9nDVK6excaIAX853X97VbRrFN0EllGlg2EGcagF1nONj4A4g83ZjKdHdNxS09QLvzGZTg==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-nodeid@2.190.0:
     resolution: {integrity: sha512-x7Sm2mBAaz8u4I4wSzxTb3ZIFTfnWFlU2xMer9/hNj/5vsJvXMvgk+lP5xJgVwLFigiZSx9y6bca5P93E8M+ag==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-nodeset-ua@2.190.0:
-    resolution: {integrity: sha512-5mhlGch44AEONbUPYgGIQHcSRAMcnXA0Y7Z9RfGvpY3KNqRk3KnZhexn9QuU2v7zwFJpdghpuGveQ5vYS6XaiA==}
+  node-opcua-nodeset-ua@2.196.0:
+    resolution: {integrity: sha512-7u19DD2KP8lNgpCz+jAX2FnUOEeLdNSArJpMFkzdw7g1OiFFHbadiR/getgoTDb6mdvONXFbRwOORO1aWIUwSw==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-nodesets@2.189.0:
     resolution: {integrity: sha512-SU7o9cjsuFzMLeUo0Z3NHU9ilCbEx3psxQPxlge6CreZhIE0eceYovGdvY+Lj+zgCr14qUV4XkKmVlm5qyvX3A==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-numeric-range@2.190.0:
-    resolution: {integrity: sha512-ZZtMJK6+f/QaPyvuAhc7NPT+bI4sqmKroLX/H/uYPB4FDimGwHrS1zoRyno69CNuJwDfnnITtwDYzq3ranIdmg==}
+  node-opcua-numeric-range@2.195.0:
+    resolution: {integrity: sha512-PAh/MS481Bc24UGXE7UDzhbpc+PgFuHNjvwVJ/JGDEbnGPeS1quDzWPztSuZpg0bBXxEXQiQem/It+zdv72haQ==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-object-registry@2.190.0:
     resolution: {integrity: sha512-2/UbjQqF3CGJwjXI9ArwNVlOfKaP1j7GDlJla7Et3fc7oQkkPtiiUF0SamocHOzP+ThTUA3kZJVUjAab+WHKog==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-packet-analyzer@2.190.0:
-    resolution: {integrity: sha512-WuqSo2ZPhWYSOf4Z/14boYjbiKqjSzw8KV0EJBjVAg6Me9xH7qvRlxV7coPegeFnK/5Mhd2ciQSxHoXy2F7k8A==}
+  node-opcua-packet-analyzer@2.195.0:
+    resolution: {integrity: sha512-rLzznrTjhqXRBKqfULa20kqWE5n/AWyege8HLvCHhixgWw0SOuzIOV3epNRHenphbAizXLQHgaap0vxbwGOxeA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-packet-assembler@2.190.0:
-    resolution: {integrity: sha512-cGGlIvjSSREyYH+bvPMTmlSNe+aiu7NmJUt7Q02VUGnbhhkpkRuBGmLMfU+Nra6c03kgH0Kw4a6ZkG5d/u8x1A==}
+  node-opcua-packet-assembler@2.195.0:
+    resolution: {integrity: sha512-azpFXSdGR2RYi6trgApAR7AuFG0rwBAUFlXAq3pOERkagrqzVL0FYveZGc6zV/FTfOmfrKTSPYuwfWpXK5y90Q==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-pki@7.4.1:
     resolution: {integrity: sha512-zxfhg6YxawotC1AwLTVMQzz7qZcrkEw8sgJ9ZXe6xjY+Mplfl5qRLy/cPEV33KKB8R5VRRjDgMV4Ltgjv8aKZg==}
     hasBin: true
 
-  node-opcua-pseudo-session@2.190.0:
-    resolution: {integrity: sha512-yz0jTqlMoAGG71//t2CXN+UQjh+0/qq4SfY1bhC/3wjuOCaTAOStail2Pxi619xNAZsjf1OMDPy4EjXZmB5psg==}
+  node-opcua-pseudo-session@2.196.0:
+    resolution: {integrity: sha512-nRf8YkwROxeVQsJNidDaGGokXgNXlQa33R/SCtFP+6gtJ+U2O/Z/V9FX/7nM+yMQq6trPx5CGtsLRJZpDzZPJA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-schemas@2.190.0:
-    resolution: {integrity: sha512-COAgLbtw7+4YEkCYASr6tjRf4q8usP1rz0a08tts0rRPe9Ri/o1/zkzqmxDP5p7u6UReg4EVwUxvx9PH7Faaxg==}
+  node-opcua-schemas@2.195.0:
+    resolution: {integrity: sha512-/3WWmFD2JRnC6mvCKuy1xmYMoPP2b1JEZi3t5hSRwH4SkQi4sLN4aCZaYZhvPeQNO5MJbmBt3/0ROm5HtGD82Q==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-secure-channel@2.190.0:
-    resolution: {integrity: sha512-D0AGYlusqbo8i6MqmU7eJwMj5Jlg5jUoxACOkSuu0qgKr462JidcYt7A+Gl6UD9DBh+/azU/ovy3Nq0D1STHow==}
+  node-opcua-secure-channel@2.196.0:
+    resolution: {integrity: sha512-gLJfFeUYZXCkek9cr9Mc/LPagRnNtvGUvopn/7GCVBevbo8g+PfpNfYh+Gbi0pzZ8fisLc29KXtqaga+zo9toA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-server-discovery@2.192.0:
-    resolution: {integrity: sha512-51Vk/RPHFVAhF+MpaGOcWwV8SGeZ539rB/jc5tKre/9uYavqcx+eIwIZaA9B6nRyFTsJ0B3N9PiaZEZjhAtENA==}
+  node-opcua-server-discovery@2.196.0:
+    resolution: {integrity: sha512-ANb8BD8GLR0EyqPYQQczZhQtbNSgqgkwjuJgb9gU0iDYpjmsV9HlfKnQw2Hc2PTIJNpWt5frQLD37ZYMslUGhg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-server@2.192.0:
-    resolution: {integrity: sha512-szNbih1dLi8K0vClngYcGcTEIBwq+/c8IBz+7OTab2MeQ+3wK6sapalppt1G/Tl5Dlg4v3aW+c9NPDTf2Vv8iw==}
+  node-opcua-server@2.196.0:
+    resolution: {integrity: sha512-R2p/JWCCcSUsRwIcAE1RbaSsdtx+FVI6eKLwDn2Peo8YruGbhtypIN929rbNpzMY/qVExBaOjcNzXqAFuK2hdA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-browse@2.190.0:
-    resolution: {integrity: sha512-2WZnIB9+yHQWjrMQwm6O5BFJQeUWNqO9Ohgk8hf3UCuk4nLUEau6044WcuKRX6S5qBsjqlGhlpp6bem2r+p7Zw==}
+  node-opcua-service-browse@2.195.0:
+    resolution: {integrity: sha512-Q105JXsm7NIm/Ava/hI8A0ViG3qsUtWUonB24CRSVc3UG1MrnKiY0wUQHhif3KPHK3jnC8i/OiXH8xlJyg7scQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-call@2.190.0:
-    resolution: {integrity: sha512-WsV8azNG2+IUGXlx5QFbBsEyCad7/XziVGHZAbHUOaA8W+SlP8mmg8fxTGCotqkyzbsgxNVQIk22Z5/tK4inHA==}
+  node-opcua-service-call@2.195.0:
+    resolution: {integrity: sha512-znHgSusF88yaWeHsMW0EYrHEOb9+YkU8lm/v0cN/q1e9dFpTijpJ8tlK+Y3BoG/iWbm+OvcebFTuhLvrFGHdDQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-discovery@2.190.0:
-    resolution: {integrity: sha512-E6rTjMikE6UU5KEwGwXnwt7GGPVIR09kUEtB6JrdmNK0GRamBRK332YF7ZkZSKszxq1qqS9Ih+JMPa/SSbTsYg==}
+  node-opcua-service-discovery@2.195.0:
+    resolution: {integrity: sha512-5Q5ZHzh47Ng8vW39syBA27NK1LdRKM7ZQwq1tC41wm22xDu0nzx1do7fHm+VLEQMd03RP0N7mqSYPHt4No274w==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-endpoints@2.190.0:
-    resolution: {integrity: sha512-0vXWZywxIskPmhA8PldnSxysoAUWWIYUs4v6xWb+kDR5qLreIGUzVdh13qvUv7uld7zeBBI1xAymCCYaPWYJZg==}
+  node-opcua-service-endpoints@2.195.0:
+    resolution: {integrity: sha512-KjJzkhw8/uVkx92GldGP783IoEwPJCDfL0dQJTG3eTMFF7xs65IE6hRrfMO/0hNEt78pi3lf2xxwvcRs90AWRQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-filter@2.192.0:
-    resolution: {integrity: sha512-Y/JSr2SlUfDl8228tCdvaEpGsJ0UnLlcpAwUI8EIFMTD4GbpUeuyfE5YpsMTFF3IXl4r1n5Hj8DYwz+yF5gBFA==}
+  node-opcua-service-filter@2.196.0:
+    resolution: {integrity: sha512-gYuC3EhACUZk1vXzqxvAc2PaZoBsgIQ9s5gNyvYeKyPHjOEOgarcqpeYVe2aGVfu7GB6Fe4lZqkmlqSHHDZlKw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-history@2.190.0:
-    resolution: {integrity: sha512-4Lpi641JBoi3BKB/lPSmDyyR7tzHRGWcZscZ3om9/j/ivnjFUiWKbDX+5lo4z7ec/0mU+SfjG9sMMv843G5Zqg==}
+  node-opcua-service-history@2.195.0:
+    resolution: {integrity: sha512-kiuhO4DGziVh6rlQXh73mVWUzK/Ms51cps/EHmfw4O1ojJv0mDqkb0+dOULG8ORWVWLO6cwVnRnnGXXvQ9mXPw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-node-management@2.190.0:
-    resolution: {integrity: sha512-MxTNIrGcRuuuKICml+UlCHqD2xM9bZbhLXotkde2cqzSeScNDELxtx+J611f1lvwxPF5OY2lPFBw4ISlMfW4ig==}
+  node-opcua-service-node-management@2.195.0:
+    resolution: {integrity: sha512-4HRgiE9lGnwXhU7q+wYj+a4oPonKLfGw4sw7Cf6yIyklF1RagCGgsXSjinQszslmu4AYDYW7ABG9AQLvGM2FnQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-query@2.190.0:
-    resolution: {integrity: sha512-17JQVnDt8zztpGoU2mDCCKDIW3WYpfjVNdClFaMEX64zaOtZ9qXbj+2H6MCQHKUvsUBuGT85QgcH3SkL907xqw==}
+  node-opcua-service-query@2.195.0:
+    resolution: {integrity: sha512-QICLwb4sEj7iw33bP+cCcnC5Byp7H07KffOP3w4zWUBDJvAy5dzppdaJPb9MFiPhUO5liVG9ZO1MW1UITfkKSg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-read@2.190.0:
-    resolution: {integrity: sha512-Du2y0mrY3GGmHdKNh4vi46GogTGZ8ly+HWXztmWUVSad3VPHWgQXRKJlnxx/y7wc3FhUp0sGn/8anI19f7CM+Q==}
+  node-opcua-service-read@2.195.0:
+    resolution: {integrity: sha512-4DTgMZGkD0p0ptGjWPNogis0pqUxALRVgenWaVJVgUwB5rhVDG1rlj1+IwxYMEy4JvyltzkZBdbkiPgjN9ykXg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-register-node@2.190.0:
-    resolution: {integrity: sha512-a51PNzWNomqHDHFYAwNcizTbd5rIF7Np2+COeQ/dlNqT8xDT21cKSQ97A0+mMe6pPtuikl+69U8NbFvYuFO21A==}
+  node-opcua-service-register-node@2.195.0:
+    resolution: {integrity: sha512-9vhBEDjpWSosVJuVSBTM6o3+GHGLO9v5qekImLTqYhtrToxF/ksG8uMTBQTnhy/Pf7oYQhaNm9EFywFksAjqug==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-secure-channel@2.190.0:
-    resolution: {integrity: sha512-4JOzk/Ht8ngT0TbClLlpELEWjy52kFniF/QpGSAHVZyBhqPVh7JH4wsqej5CsMQaVEeW1BXM6UX86HLI50Pyew==}
+  node-opcua-service-secure-channel@2.195.0:
+    resolution: {integrity: sha512-VLoAfgMQbBtL8vqjc89hwHBiu13jxfdN/JK7USiq4IumDzlEWw7qqYD5OQcY/nlIc3i8xccJ9gPXaGlNsYthVQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-session@2.190.0:
-    resolution: {integrity: sha512-sQpn/5Dt8VRMwKebDf0AdR2yCcJSsyk55xPRF/vtIH65PzqUGH4OkeWRwuaInA17PE1CvROaaSP87kKZlKS9ig==}
+  node-opcua-service-session@2.195.0:
+    resolution: {integrity: sha512-7kddgeBXSNj2SSz/PxQ17umUDSdmRqdkgClP+X5Hq57rmL4mSKVUlg2WtQ0PWTeaZUzER1E9CHs3OmoevDauww==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-subscription@2.190.0:
-    resolution: {integrity: sha512-zJYpevHZCNpCwV20PKkuxvvEMAso6kjT7VnkIPLNMW0vwaMahKd9xmy42eWrX8OOyQC0SGdJjTD1vIysaSyUPg==}
+  node-opcua-service-subscription@2.196.0:
+    resolution: {integrity: sha512-z7ATXwlo4VTpJxqPXtoU31PqWu+qNCTvihBVr4mphL0Y2sswBgWxSn5ovu70QG/rRwYFn9TLyxpxLixhpsxcPA==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-translate-browse-path@2.190.0:
-    resolution: {integrity: sha512-8WquNECnDZR1s8rzPJbCAL0hntIxAgXu+7DID5VPsUKqb5iShK5Y+TKwS+fJM1hBynYfk/s6zAujmCOLkdkOBA==}
+  node-opcua-service-translate-browse-path@2.195.0:
+    resolution: {integrity: sha512-uTLx+QtUm6xm7tqSfOWlqMh0UpMezwwIBoh/BI2PyLIyPSbqIiZDkHNMsgG4OPJeillChm7HI8iw5IQexWjmAQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-service-write@2.190.0:
-    resolution: {integrity: sha512-D6bG9Q3orgjP/U7tN9a68LOGCJqciNrj/h9DVLw6qwk8UYr84aI+Y/q91AIFDouN5EgVPcmLn3Sfi/PA1MBm0g==}
+  node-opcua-service-write@2.195.0:
+    resolution: {integrity: sha512-t8ypj21USVIxDhw6KM0VdgL2N/DUcKbPr7ufGYmuLxxROxITtXi5sFe6e9mKxSR6ODXJ2oVTmBmlNxXxrWeVkw==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-status-code@2.190.0:
     resolution: {integrity: sha512-/JC+r/CRKkGbYG2wztskc/5EOybZFm++03aCKkv1DK1b1SoAR/eeQXjdlLVCgO3fV5Qtju+fHOKnv9wDPrudxQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-transport@2.190.0:
-    resolution: {integrity: sha512-wzcq3OqN5nKKW7FxCotmkook0q3VNg0FGRIopFtBYPVdIj11S3gE/osM+q+OsiJb4mqtJGJGAjdYUw13RtEpiQ==}
+  node-opcua-transport@2.196.0:
+    resolution: {integrity: sha512-lO1GR0oIq7PJmUnI5wkiSed64h3gXAD3hewKiE8bHRLVTI/2mnqrwg6WGe5fyzeT5akNFKW5KNXUp76wZDj+GQ==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-types@2.190.0:
-    resolution: {integrity: sha512-772OeC17Ui+Io8k704bD+LjehvazE6Fev1aggOKMRjp63+ZItlOGVRlgqviWA1IEBKSOaE3f+FViFyUvvGaYRA==}
+  node-opcua-types@2.195.0:
+    resolution: {integrity: sha512-XvRKlrs0Vh9AdIYy20MnVTIOZ93ovO1MsQvGATwld0xZk6k2kMGkeYRppN97diC8G8VavKxvfqRtsOlv10jkDg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-uanodeset-json@2.192.0:
-    resolution: {integrity: sha512-5woyqrMkGpmWNZVrOb6/cpB5D14K8F2bQy1OBF8d6nmXKYIdkMElpJkwieXvylQ+ZOmh9L5qCScWDOGw1/q+FQ==}
+  node-opcua-uanodeset-json@2.196.0:
+    resolution: {integrity: sha512-yWNbWPv+tlC+Mn0iuzeMa3uXeo95rHkMxVUaldJ9eVaeJPQdf9vWPAW0OD3TtVdG18h9igMjWo5/02emXW76Fw==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-utils@2.190.0:
     resolution: {integrity: sha512-mL6fHz2IpUbo63sc5E+Gfi6L4gWdG6xQaf+WaGU8RX9EUUIQ7RBWWf7glQ+JeiZn43hVG2MJSNvuhuqN7/XiTw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-variant@2.190.0:
-    resolution: {integrity: sha512-QG9rtrY0F10aOY2CAbATSNURzC3JR3hppy5GYTVNGZL5Ck2VS9DH3bswyY4RCjeRzcuXZAH0hOGG4UXc+Bp3Cg==}
+  node-opcua-variant@2.195.0:
+    resolution: {integrity: sha512-9kzs1j3foSrKDoZICjCzQHs9dRGZLqgDgyeWUja43HEHpf/0PcSa9kgpK5BXimAscdIxDcCwRdjbFTixyz9kUg==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua-vendor-diagnostic@2.192.0:
-    resolution: {integrity: sha512-5tDW4j1pplACKOkaOJbKlR2L37xhxbojRiZlMD9/fjyspqPk1yFHSHu/edds4Tg0uvhi+50uvmxtJfs9UUAUiA==}
+  node-opcua-vendor-diagnostic@2.196.0:
+    resolution: {integrity: sha512-mXgzDt/QeC6drCiTsPOzVnh6iTjaz/Zlj0DMYpk2thHgfPQ7VLTIbMBLukwI0A1zcNjzPGc4y5o2y8MiMN6GwA==}
     engines: {node: '>=22.13.0'}
 
   node-opcua-xml2json@2.190.0:
     resolution: {integrity: sha512-z2+Y5pTp9w/ZxfNZEQabSaO4465SuYfdrAn6gq/t9/G6wN7G4tMIgbx/E41dpdMr0l8cvMyt764199/uThA+Hw==}
     engines: {node: '>=22.13.0'}
 
-  node-opcua@2.192.0:
-    resolution: {integrity: sha512-xlVHzeWWQ+YfbQ7NQN9zZzEsb4RXCBx8dzv1CQpFaag88gWR84DKiISuDu+0ugXpsHyIQ/9VTv+8tMdbURl6Cg==}
+  node-opcua@2.196.0:
+    resolution: {integrity: sha512-w2pIlax/ES8vKNlPMpjGUyfgCrgcskK8oGX7szdSr5F3cw0njNAF+4xeIw8nX2/p0mVgoUxonFJjSUP3h75DAQ==}
     engines: {node: '>=22.13.0'}
 
   nopt@8.1.0:
@@ -3092,8 +3080,8 @@ packages:
   pako@2.2.0:
     resolution: {integrity: sha512-zJq6RP/5q+TO2OpFV3FHzlPnFjmkb7Nc99a5SNjJE+uu/PkpChs+NIZSSzbBoD+6kjiISXjfYdwj1ZRQ81dz/w==}
 
-  papaparse@5.7.1:
-    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
+  papaparse@5.7.2:
+    resolution: {integrity: sha512-yRPSoKeuvndaxIyK7YYBQ0ZA9OvF7DkDIH4PYB5Ro7lUi3nB8hQhqELHlJ1DwyrTa25jORyhyiG0OsN1RbBdhA==}
 
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
@@ -3118,9 +3106,9 @@ packages:
     resolution: {integrity: sha512-Xa4Nw17FS9ApQFJ9umLiJS4orGjm7ZzwUrwamcGQuHSzDyth9boKDaycYdDcZDuqYATXw4HFXgaqWTctW/v1HA==}
     engines: {node: '>=16 || 14 >=14.18'}
 
-  path-scurry@3.0.0:
-    resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
-    engines: {node: 18 || 20 || >=22}
+  path-scurry@4.1.4:
+    resolution: {integrity: sha512-BbWFe6YCp4XxBVXBsoZwkQWr+hvVJnfVQNIQ8uE1OqLklAdM2WMRtY4qrMQZHyLT7bQPrkoA4HZB7grXy9vCRw==}
+    engines: {node: 20 || >=22}
 
   path-to-regexp@0.1.13:
     resolution: {integrity: sha512-A/AGNMFN3c8bOlvV9RreMdrv7jsmF9XIfDeCd87+I8RNg6s78BhJxMu69NEMHBSJFxKidViTEdruRwEk/WIKqA==}
@@ -3244,8 +3232,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.2:
-    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -3384,8 +3372,8 @@ packages:
   rfdc@1.4.1:
     resolution: {integrity: sha512-q1b3N5QkRUWUl7iyylaaj3kOpIT0N2i9MqIEQXP73GVsN9cw3fdx8X63cEmWhJGi2PPCF23Ijp7ktmd39rawIA==}
 
-  rimraf@6.1.4:
-    resolution: {integrity: sha512-Fk3reQDVPZUMbEm7Zwxz03BWQMW3V5buSk9aU8OckTrO8A1nQtbqvYsAantGNermwsIsXcuOBqcoJ3HuMELctw==}
+  rimraf@6.1.5:
+    resolution: {integrity: sha512-gcNfGUwu0LdM82sEP6J43BqBEtmPXbUEFRqLx44N5QuWI/juZWh78V6op/0LAO0oEZF11+4niWgJqpzKdmpQVw==}
     engines: {node: 20 || >=22}
     hasBin: true
 
@@ -3690,8 +3678,8 @@ packages:
     engines: {node: '>=18.0.0', yarn: '>=1.9.4'}
     hasBin: true
 
-  tsx@4.23.15:
-    resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
+  tsx@4.23.16:
+    resolution: {integrity: sha512-AdAQF29QXfohymtFo7DAJVTfkiWrfPNVxlfs0vrS9Sly/FZfPBJRG308k51LNHY6lxPCdjIlxKwCGVY2kyqmKA==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -3720,8 +3708,8 @@ packages:
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
 
-  typescript-eslint@8.75.0:
-    resolution: {integrity: sha512-78XFXqlBBqxVTIeaGGx4bRah1MR7c+QOofHwMYbb7stqu81k1ZN05e9/jF6LocJO79iYbh8omJieVyybXbYmzQ==}
+  typescript-eslint@8.76.0:
+    resolution: {integrity: sha512-PWauS8t9tmFysH7JwtWPnRc7Pw2B+b8v6YvqCJJFu4q6Sl5j42yIU3eCopRdEuH+H6O19G9esYBn0A1Xlcbq0g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
@@ -3929,20 +3917,20 @@ packages:
 
 snapshots:
 
-  '@aws-sdk/checksums@3.1002.9':
+  '@aws-sdk/checksums@3.1003.0':
     dependencies:
-      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-s3@3.1187.0':
+  '@aws-sdk/client-s3@3.1191.0':
     dependencies:
-      '@aws-sdk/checksums': 3.1002.9
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/credential-provider-node': 3.972.101
-      '@aws-sdk/middleware-sdk-s3': 3.972.95
+      '@aws-sdk/checksums': 3.1003.0
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/middleware-sdk-s3': 3.972.98
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -3951,127 +3939,117 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/core@3.981.3':
-    dependencies:
-      '@aws-sdk/types': 3.975.2
-      '@aws-sdk/xml-builder': 3.972.44
-      '@aws/lambda-invoke-store': 0.3.0
-      '@smithy/core': 3.42.0
-      '@smithy/signature-v4': 5.7.6
-      '@smithy/types': 4.21.0
-      bowser: 2.15.0
-      tslib: 2.9.1
-
-  '@aws-sdk/core@3.981.4':
+  '@aws-sdk/core@3.982.2':
     dependencies:
       '@aws-sdk/types': 3.975.2
       '@aws-sdk/xml-builder': 3.972.45
       '@aws/lambda-invoke-store': 0.3.0
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/signature-v4': 5.7.6
       '@smithy/types': 4.21.0
       bowser: 2.15.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-env@3.972.87':
+  '@aws-sdk/credential-provider-env@3.972.91':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-http@3.972.90':
+  '@aws-sdk/credential-provider-http@3.973.2':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-ini@3.973.34':
+  '@aws-sdk/credential-provider-ini@3.974.2':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/credential-provider-env': 3.972.87
-      '@aws-sdk/credential-provider-http': 3.972.90
-      '@aws-sdk/credential-provider-login': 3.972.95
-      '@aws-sdk/credential-provider-process': 3.972.87
-      '@aws-sdk/credential-provider-sso': 3.973.31
-      '@aws-sdk/credential-provider-web-identity': 3.972.93
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-env': 3.972.91
+      '@aws-sdk/credential-provider-http': 3.973.2
+      '@aws-sdk/credential-provider-login': 3.973.2
+      '@aws-sdk/credential-provider-process': 3.972.91
+      '@aws-sdk/credential-provider-sso': 3.974.2
+      '@aws-sdk/credential-provider-web-identity': 3.973.2
+      '@aws-sdk/nested-clients': 3.998.10
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-login@3.972.95':
+  '@aws-sdk/credential-provider-login@3.973.2':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/nested-clients': 3.998.10
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-node@3.972.101':
+  '@aws-sdk/credential-provider-node@3.973.2':
     dependencies:
-      '@aws-sdk/credential-provider-env': 3.972.87
-      '@aws-sdk/credential-provider-http': 3.972.90
-      '@aws-sdk/credential-provider-ini': 3.973.34
-      '@aws-sdk/credential-provider-process': 3.972.87
-      '@aws-sdk/credential-provider-sso': 3.973.31
-      '@aws-sdk/credential-provider-web-identity': 3.972.93
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-env': 3.972.91
+      '@aws-sdk/credential-provider-http': 3.973.2
+      '@aws-sdk/credential-provider-ini': 3.974.2
+      '@aws-sdk/credential-provider-process': 3.972.91
+      '@aws-sdk/credential-provider-sso': 3.974.2
+      '@aws-sdk/credential-provider-web-identity': 3.973.2
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-process@3.972.87':
+  '@aws-sdk/credential-provider-process@3.972.91':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-sso@3.973.31':
+  '@aws-sdk/credential-provider-sso@3.974.2':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
-      '@aws-sdk/token-providers': 3.1185.0
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/nested-clients': 3.998.10
+      '@aws-sdk/token-providers': 3.1194.0
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-web-identity@3.972.93':
+  '@aws-sdk/credential-provider-web-identity@3.973.2':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/nested-clients': 3.998.10
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/middleware-sdk-s3@3.972.95':
+  '@aws-sdk/middleware-sdk-s3@3.972.98':
     dependencies:
-      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/nested-clients@3.998.6':
+  '@aws-sdk/nested-clients@3.998.10':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.2
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
@@ -4084,21 +4062,16 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/token-providers@3.1185.0':
+  '@aws-sdk/token-providers@3.1194.0':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/nested-clients': 3.998.10
       '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/types@3.975.2':
-    dependencies:
-      '@smithy/types': 4.21.0
-      tslib: 2.9.1
-
-  '@aws-sdk/xml-builder@3.972.44':
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
@@ -4542,9 +4515,9 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@eslint-community/eslint-utils@4.10.1(eslint@10.16.0(supports-color@7.2.0))':
+  '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0(supports-color@7.2.0))':
     dependencies:
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
   '@eslint-community/regexpp@4.12.2': {}
@@ -4565,9 +4538,9 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
 
-  '@eslint/js@10.0.1(eslint@10.16.0(supports-color@7.2.0))':
+  '@eslint/js@10.0.1(eslint@10.17.0(supports-color@7.2.0))':
     optionalDependencies:
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
 
   '@eslint/object-schema@3.0.5': {}
 
@@ -4801,9 +4774,9 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  '@isaacs/nonrecursive-glob-match@1.0.3': {}
-
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
+  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -5048,6 +5021,11 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@smithy/core@3.43.3':
+    dependencies:
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@smithy/credential-provider-imds@4.6.0':
     dependencies:
       '@smithy/core': 3.42.0
@@ -5117,20 +5095,20 @@ snapshots:
 
   '@types/accepts@1.3.7':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/better-sqlite3@9.6.0':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/body-parser@1.19.6':
     dependencies:
       '@types/connect': 3.4.38
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/content-disposition@0.5.9': {}
 
@@ -5139,23 +5117,21 @@ snapshots:
       '@types/connect': 3.4.38
       '@types/express': 5.0.6
       '@types/keygrip': 1.0.6
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/cors@2.8.19':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/dns-packet@5.6.5':
     dependencies:
-      '@types/node': 26.6.11
-
-  '@types/esrecurse@4.3.1': {}
+      '@types/node': 26.6.12
 
   '@types/estree@1.0.10': {}
 
   '@types/express-serve-static-core@5.1.3':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       '@types/qs': 6.15.1
       '@types/range-parser': 1.2.7
       '@types/send': 1.2.1
@@ -5177,7 +5153,7 @@ snapshots:
   '@types/jsonwebtoken@9.0.10':
     dependencies:
       '@types/ms': 2.1.0
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/keygrip@1.0.6': {}
 
@@ -5194,7 +5170,7 @@ snapshots:
       '@types/http-errors': 2.0.5
       '@types/keygrip': 1.0.6
       '@types/koa-compose': 3.2.9
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/luxon@3.7.6': {}
 
@@ -5202,7 +5178,7 @@ snapshots:
 
   '@types/mssql@12.3.2(supports-color@7.2.0)':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       tarn: 3.1.2
       tedious: 20.3.8(supports-color@7.2.0)
     transitivePeerDependencies:
@@ -5215,7 +5191,7 @@ snapshots:
   '@types/multicast-dns@7.2.4':
     dependencies:
       '@types/dns-packet': 5.6.5
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/node@18.19.130':
     dependencies:
@@ -5225,23 +5201,23 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
-  '@types/oracledb@26.0.1':
+  '@types/oracledb@26.1.0':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/pako@2.0.4': {}
 
-  '@types/papaparse@5.5.2':
+  '@types/papaparse@5.5.3':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       pg-protocol: 1.16.1
       pg-types: 2.2.0
 
@@ -5251,18 +5227,18 @@ snapshots:
 
   '@types/readable-stream@4.0.25':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/semver@7.8.0': {}
 
   '@types/send@1.2.1':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/serve-static@2.2.0':
     dependencies:
       '@types/http-errors': 2.0.5
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/ssh2@1.15.6':
     dependencies:
@@ -5270,11 +5246,11 @@ snapshots:
 
   '@types/stream-array@1.1.4':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/stream-to-array@2.3.3':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/tmp@0.2.6': {}
 
@@ -5288,25 +5264,25 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/yauzl@3.4.0':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/yazl@3.3.1':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.2
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/type-utils': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/visitor-keys': 8.75.0
-      eslint: 10.16.0(supports-color@7.2.0)
+      '@typescript-eslint/parser': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/scope-manager': 8.76.0
+      '@typescript-eslint/type-utils': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/visitor-keys': 8.76.0
+      eslint: 10.17.0(supports-color@7.2.0)
       ignore: 7.0.14
       natural-compare: 1.4.0
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -5314,59 +5290,62 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/parser@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/visitor-keys': 8.75.0
+      '@typescript-eslint/scope-manager': 8.76.0
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/typescript-estree': 8.76.0(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/visitor-keys': 8.76.0
       debug: 4.4.3(supports-color@7.2.0)
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/project-service@8.75.0(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/project-service@8.76.0(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@6.0.3)
-      '@typescript-eslint/types': 8.75.0
+      '@typescript-eslint/tsconfig-utils': 8.76.0(typescript@6.0.3)
+      '@typescript-eslint/types': 8.76.0
       debug: 4.4.3(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/scope-manager@8.75.0':
+  '@typescript-eslint/scope-manager@8.76.0':
     dependencies:
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/visitor-keys': 8.75.0
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/visitor-keys': 8.76.0
 
-  '@typescript-eslint/tsconfig-utils@8.75.0(typescript@6.0.3)':
+  '@typescript-eslint/tsconfig-utils@8.76.0(typescript@6.0.3)':
     dependencies:
       typescript: 6.0.3
 
-  '@typescript-eslint/type-utils@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/type-utils@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/typescript-estree': 8.76.0(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       debug: 4.4.3(supports-color@7.2.0)
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/types@8.75.0': {}
+  '@typescript-eslint/types@8.76.0': {}
 
-  '@typescript-eslint/typescript-estree@8.75.0(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/typescript-estree@8.76.0(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.75.0(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@6.0.3)
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/visitor-keys': 8.75.0
+      '@typescript-eslint/project-service': 8.76.0(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.76.0(typescript@6.0.3)
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/visitor-keys': 8.76.0
       debug: 4.4.3(supports-color@7.2.0)
       minimatch: 11.0.11
       semver: 7.8.6
@@ -5376,21 +5355,22 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+  '@typescript-eslint/utils@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(supports-color@7.2.0))
-      '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(supports-color@7.2.0)(typescript@6.0.3)
-      eslint: 10.16.0(supports-color@7.2.0)
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(supports-color@7.2.0))
+      '@typescript-eslint/scope-manager': 8.76.0
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/typescript-estree': 8.76.0(supports-color@7.2.0)(typescript@6.0.3)
+      eslint: 10.17.0(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/visitor-keys@8.75.0':
+  '@typescript-eslint/visitor-keys@8.76.0':
     dependencies:
-      '@typescript-eslint/types': 8.75.0
+      '@typescript-eslint/types': 8.76.0
       eslint-visitor-keys: 5.0.1
 
   '@typespec/ts-http-runtime@0.3.9(supports-color@7.2.0)':
@@ -5514,7 +5494,7 @@ snapshots:
 
   append-field@1.0.0: {}
 
-  argon2@0.45.2:
+  argon2@0.45.3:
     dependencies:
       '@phc/format': 1.0.0
       cross-env: 10.1.0
@@ -5893,7 +5873,7 @@ snapshots:
       '@types/luxon': 3.7.6
       luxon: 3.7.2
 
-  cronstrue@3.66.0: {}
+  cronstrue@3.69.0: {}
 
   cross-env@10.1.0:
     dependencies:
@@ -6052,28 +6032,26 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@10.2.0(eslint@10.16.0(supports-color@7.2.0)):
+  eslint-config-prettier@10.2.0(eslint@10.17.0(supports-color@7.2.0)):
     dependencies:
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
 
-  eslint-plugin-simple-import-sort@14.0.0(eslint@10.16.0(supports-color@7.2.0)):
+  eslint-plugin-simple-import-sort@14.0.0(eslint@10.17.0(supports-color@7.2.0)):
     dependencies:
-      eslint: 10.16.0(supports-color@7.2.0)
+      eslint: 10.17.0(supports-color@7.2.0)
 
-  eslint-scope@9.1.2:
+  eslint-scope@9.1.3:
     dependencies:
-      '@types/esrecurse': 4.3.1
       '@types/estree': 1.0.10
-      esrecurse: 4.3.0
       estraverse: 5.3.0
 
   eslint-visitor-keys@3.4.3: {}
 
   eslint-visitor-keys@5.0.1: {}
 
-  eslint@10.16.0(supports-color@7.2.0):
+  eslint@10.17.0(supports-color@7.2.0):
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(supports-color@7.2.0))
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(supports-color@7.2.0))
       '@eslint-community/regexpp': 4.12.2
       '@eslint/config-array': 0.23.7(supports-color@7.2.0)
       '@eslint/config-helpers': 0.7.0
@@ -6087,7 +6065,7 @@ snapshots:
       cross-spawn: 7.0.6
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
-      eslint-scope: 9.1.2
+      eslint-scope: 9.1.3
       eslint-visitor-keys: 5.0.1
       espree: 11.2.0
       esquery: 1.7.0
@@ -6118,10 +6096,6 @@ snapshots:
     dependencies:
       estraverse: 5.3.0
 
-  esrecurse@4.3.0:
-    dependencies:
-      estraverse: 5.3.0
-
   estraverse@5.3.0: {}
 
   esutils@2.0.3: {}
@@ -6142,7 +6116,7 @@ snapshots:
 
   expand-template@2.0.3: {}
 
-  express-rate-limit@8.7.5(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0):
+  express-rate-limit@8.7.6(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       express: 5.3.0(supports-color@7.2.0)
@@ -6391,11 +6365,10 @@ snapshots:
       package-json-from-dist: 1.0.1
       path-scurry: 1.11.1
 
-  glob@14.0.3:
+  glob@15.0.9:
     dependencies:
-      minimatch: 11.0.4
-      minipass: 7.1.3
-      path-scurry: 3.0.0
+      minimatch: 11.0.19
+      path-scurry: 4.1.4
 
   gopd@1.2.0: {}
 
@@ -6570,7 +6543,7 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isolated-vm@7.0.2:
+  isolated-vm@7.0.3:
     dependencies:
       node-gyp-build: 4.8.4
 
@@ -6657,7 +6630,7 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
-  knex@3.3.0(better-sqlite3@13.2.0)(mysql2@3.26.4(@types/node@26.6.11))(pg@8.23.1)(supports-color@7.2.0)(tedious@20.3.8(supports-color@7.2.0)):
+  knex@3.3.0(better-sqlite3@13.2.0)(mysql2@3.27.0(@types/node@26.6.12))(pg@8.23.1)(supports-color@7.2.0)(tedious@20.3.8(supports-color@7.2.0)):
     dependencies:
       colorette: 2.0.19
       commander: 10.0.1
@@ -6675,7 +6648,7 @@ snapshots:
       tildify: 2.0.0
     optionalDependencies:
       better-sqlite3: 13.2.0
-      mysql2: 3.26.4(@types/node@26.6.11)
+      mysql2: 3.27.0(@types/node@26.6.12)
       pg: 8.23.1
       tedious: 20.3.8(supports-color@7.2.0)
     transitivePeerDependencies:
@@ -6715,8 +6688,6 @@ snapshots:
   long@5.3.2: {}
 
   lru-cache@10.4.3: {}
-
-  lru-cache@11.5.3: {}
 
   lru.min@1.1.5: {}
 
@@ -6761,9 +6732,9 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
-  minimatch@11.0.4:
+  minimatch@11.0.19:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.0.3
+      '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.0.12
 
   minimatch@9.0.9:
@@ -6785,7 +6756,7 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 14.2.0
 
-  mongodb@7.10.0(socks@2.8.10):
+  mongodb@7.10.1(socks@2.8.10):
     dependencies:
       '@mongodb-js/saslprep': 1.6.1
       bson: 7.3.4
@@ -6801,7 +6772,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  mqtt@5.17.0(supports-color@7.2.0):
+  mqtt@5.18.0(supports-color@7.2.0):
     dependencies:
       '@types/readable-stream': 4.0.25
       '@types/ws': 8.18.2
@@ -6829,7 +6800,7 @@ snapshots:
 
   ms@2.1.3: {}
 
-  mssql@12.8.4(supports-color@7.2.0):
+  mssql@12.8.5(supports-color@7.2.0):
     dependencies:
       '@tediousjs/connection-string': 1.1.3
       commander: 11.1.0
@@ -6855,9 +6826,9 @@ snapshots:
       once: 1.4.0
       readable-stream: 3.6.2
 
-  mysql2@3.26.4(@types/node@26.6.11):
+  mysql2@3.27.0(@types/node@26.6.12):
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       aws-ssl-profiles: 1.1.2
       generate-function: 2.3.1
       iconv-lite: 0.7.3
@@ -6900,93 +6871,93 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  node-opcua-address-space-base@2.190.0:
+  node-opcua-address-space-base@2.196.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
+      node-opcua-extension-object: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
-      node-opcua-schemas: 2.190.0
+      node-opcua-numeric-range: 2.195.0
+      node-opcua-schemas: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-address-space-for-conformance-testing@2.192.0:
+  node-opcua-address-space-for-conformance-testing@2.196.0:
     dependencies:
-      node-opcua-address-space: 2.192.0
+      node-opcua-address-space: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
-      node-opcua-data-access: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-basic-types: 2.193.0
+      node-opcua-data-access: 2.195.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
       node-opcua-status-code: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-address-space-store@2.190.0:
+  node-opcua-address-space-store@2.196.0:
     dependencies:
-      node-opcua-address-space-base: 2.190.0
+      node-opcua-address-space-base: 2.196.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-address-space@2.192.0:
+  node-opcua-address-space@2.196.0:
     dependencies:
       '@types/semver': 7.8.0
       chalk: 6.0.1
       dequeue: 1.0.5
-      node-opcua-address-space-base: 2.190.0
-      node-opcua-address-space-store: 2.190.0
+      node-opcua-address-space-base: 2.196.0
+      node-opcua-address-space-store: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-client-dynamic-extension-object: 2.190.0
+      node-opcua-client-dynamic-extension-object: 2.196.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-access: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-access: 2.195.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
       node-opcua-enum: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-nodeset-ua: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-nodeset-ua: 2.196.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-object-registry: 2.190.0
-      node-opcua-pseudo-session: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-history: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-pseudo-session: 2.196.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-history: 2.195.0
+      node-opcua-service-translate-browse-path: 2.195.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
       node-opcua-xml2json: 2.190.0
       semver: 7.8.6
       thenify-ex: 4.4.0
@@ -6994,44 +6965,44 @@ snapshots:
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-aggregates@2.192.0:
+  node-opcua-aggregates@2.196.0:
     dependencies:
-      node-opcua-address-space: 2.192.0
+      node-opcua-address-space: 2.196.0
       node-opcua-assert: 2.190.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
-      node-opcua-server: 2.192.0
-      node-opcua-service-history: 2.190.0
+      node-opcua-numeric-range: 2.195.0
+      node-opcua-server: 2.196.0
+      node-opcua-service-history: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - '@75lb/nature'
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-alarm-condition@2.192.0:
+  node-opcua-alarm-condition@2.196.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
+      node-opcua-data-model: 2.195.0
       node-opcua-debug: 2.190.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-pseudo-session: 2.190.0
-      node-opcua-service-filter: 2.192.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
+      node-opcua-pseudo-session: 2.196.0
+      node-opcua-service-filter: 2.196.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-translate-browse-path: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
@@ -7039,12 +7010,12 @@ snapshots:
     dependencies:
       chalk: 6.0.1
 
-  node-opcua-basic-types@2.190.0:
+  node-opcua-basic-types@2.193.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-buffer-utils: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-date-time: 2.193.0
       node-opcua-guid: 2.190.0
       node-opcua-nodeid: 2.190.0
       node-opcua-status-code: 2.190.0
@@ -7056,11 +7027,11 @@ snapshots:
 
   node-opcua-buffer-utils@2.190.0: {}
 
-  node-opcua-certificate-manager@2.190.0:
+  node-opcua-certificate-manager@2.195.0:
     dependencies:
       env-paths: 4.0.0
       node-opcua-assert: 2.190.0
-      node-opcua-common: 2.190.0
+      node-opcua-common: 2.195.0
       node-opcua-crypto: 6.8.0
       node-opcua-debug: 2.190.0
       node-opcua-object-registry: 2.190.0
@@ -7072,115 +7043,115 @@ snapshots:
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-chunkmanager@2.190.0:
+  node-opcua-chunkmanager@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-buffer-utils: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-packet-assembler: 2.190.0
+      node-opcua-factory: 2.195.0
+      node-opcua-packet-assembler: 2.195.0
 
-  node-opcua-client-dynamic-extension-object@2.190.0:
+  node-opcua-client-dynamic-extension-object@2.196.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-pseudo-session: 2.190.0
-      node-opcua-schemas: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
+      node-opcua-pseudo-session: 2.196.0
+      node-opcua-schemas: 2.195.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-translate-browse-path: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-client-proxy@2.190.0:
+  node-opcua-client-proxy@2.196.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-pseudo-session: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-pseudo-session: 2.196.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-client@2.192.0:
+  node-opcua-client@2.196.0:
     dependencies:
       '@ster5/global-mutex': 3.3.0
       chalk: 6.0.1
-      node-opcua-alarm-condition: 2.192.0
+      node-opcua-alarm-condition: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-buffer-utils: 2.190.0
-      node-opcua-certificate-manager: 2.190.0
-      node-opcua-client-dynamic-extension-object: 2.190.0
-      node-opcua-common: 2.190.0
+      node-opcua-certificate-manager: 2.195.0
+      node-opcua-client-dynamic-extension-object: 2.196.0
+      node-opcua-common: 2.195.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-hostname: 2.187.6
+      node-opcua-extension-object: 2.195.0
+      node-opcua-hostname: 2.196.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-object-registry: 2.190.0
       node-opcua-pki: 7.4.1
-      node-opcua-pseudo-session: 2.190.0
-      node-opcua-schemas: 2.190.0
-      node-opcua-secure-channel: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-discovery: 2.190.0
-      node-opcua-service-endpoints: 2.190.0
-      node-opcua-service-filter: 2.192.0
-      node-opcua-service-history: 2.190.0
-      node-opcua-service-query: 2.190.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-register-node: 2.190.0
-      node-opcua-service-secure-channel: 2.190.0
-      node-opcua-service-session: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-pseudo-session: 2.196.0
+      node-opcua-schemas: 2.195.0
+      node-opcua-secure-channel: 2.196.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-discovery: 2.195.0
+      node-opcua-service-endpoints: 2.195.0
+      node-opcua-service-filter: 2.196.0
+      node-opcua-service-history: 2.195.0
+      node-opcua-service-query: 2.195.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-register-node: 2.195.0
+      node-opcua-service-secure-channel: 2.195.0
+      node-opcua-service-session: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-translate-browse-path: 2.195.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-transport: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-transport: 2.196.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
       thenify-ex: 4.4.0
     transitivePeerDependencies:
       - '@75lb/nature'
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-common@2.190.0:
+  node-opcua-common@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-crypto: 6.8.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
@@ -7201,36 +7172,36 @@ snapshots:
       reflect-metadata: 0.2.2
       sshpk: 1.18.0
 
-  node-opcua-data-access@2.190.0:
+  node-opcua-data-access@2.195.0:
     dependencies:
-      node-opcua-data-model: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-data-model@2.190.0:
+  node-opcua-data-model@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-enum: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
       node-opcua-status-code: 2.190.0
 
-  node-opcua-data-value@2.190.0:
+  node-opcua-data-value@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
       node-opcua-enum: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-factory: 2.195.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
 
-  node-opcua-date-time@2.190.0:
+  node-opcua-date-time@2.193.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-binary-stream: 2.190.0
@@ -7244,20 +7215,20 @@ snapshots:
 
   node-opcua-enum@2.190.0: {}
 
-  node-opcua-extension-object@2.190.0:
+  node-opcua-extension-object@2.195.0:
     dependencies:
       chalk: 6.0.1
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-debug: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
 
-  node-opcua-factory@2.190.0:
+  node-opcua-factory@2.195.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-constants: 2.185.0
       node-opcua-debug: 2.190.0
@@ -7269,22 +7240,22 @@ snapshots:
 
   node-opcua-guid@2.190.0: {}
 
-  node-opcua-hostname@2.187.6: {}
+  node-opcua-hostname@2.196.0: {}
 
-  node-opcua-json@2.192.0:
+  node-opcua-json@2.196.0:
     dependencies:
-      node-opcua-basic-types: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-basic-types: 2.193.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
 
   node-opcua-nodeid@2.190.0:
     dependencies:
@@ -7292,45 +7263,45 @@ snapshots:
       node-opcua-constants: 2.185.0
       node-opcua-guid: 2.190.0
 
-  node-opcua-nodeset-ua@2.190.0:
+  node-opcua-nodeset-ua@2.196.0:
     dependencies:
-      node-opcua-address-space-base: 2.190.0
-      node-opcua-basic-types: 2.190.0
-      node-opcua-data-access: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-extension-object: 2.190.0
+      node-opcua-address-space-base: 2.196.0
+      node-opcua-basic-types: 2.193.0
+      node-opcua-data-access: 2.195.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-extension-object: 2.195.0
       node-opcua-nodeid: 2.190.0
       node-opcua-status-code: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
   node-opcua-nodesets@2.189.0: {}
 
-  node-opcua-numeric-range@2.190.0:
+  node-opcua-numeric-range@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-status-code: 2.190.0
 
   node-opcua-object-registry@2.190.0:
     dependencies:
       node-opcua-debug: 2.190.0
 
-  node-opcua-packet-analyzer@2.190.0:
+  node-opcua-packet-analyzer@2.195.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-debug: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-utils: 2.190.0
 
-  node-opcua-packet-assembler@2.190.0:
+  node-opcua-packet-assembler@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-debug: 2.190.0
@@ -7350,81 +7321,81 @@ snapshots:
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-pseudo-session@2.190.0:
+  node-opcua-pseudo-session@2.196.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-translate-browse-path: 2.195.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-schemas@2.190.0:
+  node-opcua-schemas@2.195.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
       node-opcua-xml2json: 2.190.0
 
-  node-opcua-secure-channel@2.190.0:
+  node-opcua-secure-channel@2.196.0:
     dependencies:
       backoff: 2.5.0
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-chunkmanager: 2.190.0
-      node-opcua-common: 2.190.0
+      node-opcua-chunkmanager: 2.195.0
+      node-opcua-common: 2.195.0
       node-opcua-crypto: 6.8.0
       node-opcua-debug: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
       node-opcua-object-registry: 2.190.0
-      node-opcua-packet-analyzer: 2.190.0
-      node-opcua-packet-assembler: 2.190.0
-      node-opcua-service-endpoints: 2.190.0
-      node-opcua-service-secure-channel: 2.190.0
+      node-opcua-packet-analyzer: 2.195.0
+      node-opcua-packet-assembler: 2.195.0
+      node-opcua-service-endpoints: 2.195.0
+      node-opcua-service-secure-channel: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-transport: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-transport: 2.196.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-server-discovery@2.192.0:
+  node-opcua-server-discovery@2.196.0:
     dependencies:
       chalk: 6.0.1
       env-paths: 4.0.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
-      node-opcua-certificate-manager: 2.190.0
-      node-opcua-common: 2.190.0
+      node-opcua-basic-types: 2.193.0
+      node-opcua-certificate-manager: 2.195.0
+      node-opcua-common: 2.195.0
       node-opcua-crypto: 6.8.0
       node-opcua-debug: 2.190.0
       node-opcua-object-registry: 2.190.0
-      node-opcua-secure-channel: 2.190.0
-      node-opcua-server: 2.192.0
-      node-opcua-service-discovery: 2.190.0
-      node-opcua-service-endpoints: 2.190.0
+      node-opcua-secure-channel: 2.196.0
+      node-opcua-server: 2.196.0
+      node-opcua-service-discovery: 2.195.0
+      node-opcua-service-endpoints: 2.195.0
       node-opcua-status-code: 2.190.0
       sterfive-bonjour-service: 1.1.4
       thenify-ex: 4.4.0
@@ -7433,210 +7404,210 @@ snapshots:
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-server@2.192.0:
+  node-opcua-server@2.196.0:
     dependencies:
       '@ster5/global-mutex': 3.3.0
       chalk: 6.0.1
       dequeue: 1.0.5
       lodash.partition: 4.6.0
       lodash.sortby: 4.7.0
-      node-opcua-address-space: 2.192.0
-      node-opcua-address-space-base: 2.190.0
-      node-opcua-address-space-store: 2.190.0
+      node-opcua-address-space: 2.196.0
+      node-opcua-address-space-base: 2.196.0
+      node-opcua-address-space-store: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-certificate-manager: 2.190.0
-      node-opcua-client: 2.192.0
-      node-opcua-common: 2.190.0
+      node-opcua-certificate-manager: 2.195.0
+      node-opcua-client: 2.196.0
+      node-opcua-common: 2.195.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-date-time: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-date-time: 2.193.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-hostname: 2.187.6
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
+      node-opcua-hostname: 2.196.0
       node-opcua-nodeid: 2.190.0
       node-opcua-nodesets: 2.189.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-object-registry: 2.190.0
       node-opcua-pki: 7.4.1
-      node-opcua-secure-channel: 2.190.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-discovery: 2.190.0
-      node-opcua-service-endpoints: 2.190.0
-      node-opcua-service-filter: 2.192.0
-      node-opcua-service-history: 2.190.0
-      node-opcua-service-node-management: 2.190.0
-      node-opcua-service-query: 2.190.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-register-node: 2.190.0
-      node-opcua-service-secure-channel: 2.190.0
-      node-opcua-service-session: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-secure-channel: 2.196.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-discovery: 2.195.0
+      node-opcua-service-endpoints: 2.195.0
+      node-opcua-service-filter: 2.196.0
+      node-opcua-service-history: 2.195.0
+      node-opcua-service-node-management: 2.195.0
+      node-opcua-service-query: 2.195.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-register-node: 2.195.0
+      node-opcua-service-secure-channel: 2.195.0
+      node-opcua-service-session: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-translate-browse-path: 2.195.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-transport: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-uanodeset-json: 2.192.0
+      node-opcua-transport: 2.196.0
+      node-opcua-types: 2.195.0
+      node-opcua-uanodeset-json: 2.196.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
       thenify-ex: 4.4.0
     transitivePeerDependencies:
       - '@75lb/nature'
       - node-opcua-crypto-web
       - proper-lockfile
 
-  node-opcua-service-browse@2.190.0:
+  node-opcua-service-browse@2.195.0:
     dependencies:
-      node-opcua-data-model: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-call@2.190.0:
+  node-opcua-service-call@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
 
-  node-opcua-service-discovery@2.190.0:
+  node-opcua-service-discovery@2.195.0:
     dependencies:
       chalk: 6.0.1
       node-opcua-assert: 2.190.0
       node-opcua-debug: 2.190.0
       node-opcua-object-registry: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
       sterfive-bonjour-service: 1.1.4
 
-  node-opcua-service-endpoints@2.190.0:
+  node-opcua-service-endpoints@2.195.0:
     dependencies:
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-filter@2.192.0:
+  node-opcua-service-filter@2.196.0:
     dependencies:
-      node-opcua-address-space-base: 2.190.0
+      node-opcua-address-space-base: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
-      node-opcua-extension-object: 2.190.0
+      node-opcua-extension-object: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
+      node-opcua-service-translate-browse-path: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
-  node-opcua-service-history@2.190.0:
+  node-opcua-service-history@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-node-management@2.190.0:
+  node-opcua-service-node-management@2.195.0:
     dependencies:
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-query@2.190.0:
+  node-opcua-service-query@2.195.0:
     dependencies:
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-read@2.190.0:
-    dependencies:
-      node-opcua-assert: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
-      node-opcua-service-secure-channel: 2.190.0
-      node-opcua-types: 2.190.0
-
-  node-opcua-service-register-node@2.190.0:
-    dependencies:
-      node-opcua-types: 2.190.0
-
-  node-opcua-service-secure-channel@2.190.0:
+  node-opcua-service-read@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
+      node-opcua-service-secure-channel: 2.195.0
+      node-opcua-types: 2.195.0
+
+  node-opcua-service-register-node@2.195.0:
+    dependencies:
+      node-opcua-types: 2.195.0
+
+  node-opcua-service-secure-channel@2.195.0:
+    dependencies:
+      node-opcua-assert: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-factory: 2.195.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-session@2.190.0:
+  node-opcua-service-session@2.195.0:
     dependencies:
-      node-opcua-factory: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-factory: 2.195.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-subscription@2.190.0:
+  node-opcua-service-subscription@2.196.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-types: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-types: 2.195.0
+      node-opcua-variant: 2.195.0
 
-  node-opcua-service-translate-browse-path@2.190.0:
+  node-opcua-service-translate-browse-path@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-constants: 2.185.0
-      node-opcua-data-model: 2.190.0
+      node-opcua-data-model: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
 
-  node-opcua-service-write@2.190.0:
+  node-opcua-service-write@2.195.0:
     dependencies:
-      node-opcua-types: 2.190.0
+      node-opcua-types: 2.195.0
 
   node-opcua-status-code@2.190.0:
     dependencies:
       node-opcua-assert: 2.190.0
       node-opcua-binary-stream: 2.190.0
 
-  node-opcua-transport@2.190.0:
+  node-opcua-transport@2.196.0:
     dependencies:
       chalk: 6.0.1
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
       node-opcua-buffer-utils: 2.190.0
-      node-opcua-chunkmanager: 2.190.0
+      node-opcua-chunkmanager: 2.195.0
       node-opcua-debug: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-factory: 2.195.0
       node-opcua-object-registry: 2.190.0
-      node-opcua-packet-assembler: 2.190.0
+      node-opcua-packet-assembler: 2.195.0
       node-opcua-status-code: 2.190.0
       node-opcua-utils: 2.190.0
 
-  node-opcua-types@2.190.0:
+  node-opcua-types@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-enum: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
-      node-opcua-numeric-range: 2.190.0
+      node-opcua-numeric-range: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
 
-  node-opcua-uanodeset-json@2.192.0:
+  node-opcua-uanodeset-json@2.196.0:
     dependencies:
-      node-opcua-address-space: 2.192.0
-      node-opcua-basic-types: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-date-time: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-json: 2.192.0
+      node-opcua-address-space: 2.196.0
+      node-opcua-basic-types: 2.193.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-date-time: 2.193.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
+      node-opcua-json: 2.196.0
       node-opcua-nodeid: 2.190.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - node-opcua-crypto-web
 
@@ -7644,29 +7615,29 @@ snapshots:
     dependencies:
       node-opcua-assert: 2.190.0
 
-  node-opcua-variant@2.190.0:
+  node-opcua-variant@2.195.0:
     dependencies:
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-data-model: 2.190.0
+      node-opcua-data-model: 2.195.0
       node-opcua-debug: 2.190.0
       node-opcua-enum: 2.190.0
-      node-opcua-extension-object: 2.190.0
-      node-opcua-factory: 2.190.0
+      node-opcua-extension-object: 2.195.0
+      node-opcua-factory: 2.195.0
       node-opcua-nodeid: 2.190.0
       node-opcua-utils: 2.190.0
 
-  node-opcua-vendor-diagnostic@2.192.0:
+  node-opcua-vendor-diagnostic@2.196.0:
     dependencies:
       humanize: 0.0.9
-      node-opcua-address-space: 2.192.0
+      node-opcua-address-space: 2.196.0
       node-opcua-assert: 2.190.0
       node-opcua-constants: 2.185.0
       node-opcua-debug: 2.190.0
-      node-opcua-server: 2.192.0
+      node-opcua-server: 2.196.0
       node-opcua-status-code: 2.190.0
-      node-opcua-variant: 2.190.0
+      node-opcua-variant: 2.195.0
     transitivePeerDependencies:
       - '@75lb/nature'
       - node-opcua-crypto-web
@@ -7678,57 +7649,57 @@ snapshots:
       node-opcua-utils: 2.190.0
       xml-writer: 1.7.0
 
-  node-opcua@2.192.0:
+  node-opcua@2.196.0:
     dependencies:
       '@types/semver': 7.8.0
       chalk: 6.0.1
-      node-opcua-address-space: 2.192.0
-      node-opcua-address-space-for-conformance-testing: 2.192.0
-      node-opcua-aggregates: 2.192.0
+      node-opcua-address-space: 2.196.0
+      node-opcua-address-space-for-conformance-testing: 2.196.0
+      node-opcua-aggregates: 2.196.0
       node-opcua-assert: 2.190.0
-      node-opcua-basic-types: 2.190.0
+      node-opcua-basic-types: 2.193.0
       node-opcua-binary-stream: 2.190.0
-      node-opcua-certificate-manager: 2.190.0
-      node-opcua-client: 2.192.0
-      node-opcua-client-proxy: 2.190.0
-      node-opcua-common: 2.190.0
+      node-opcua-certificate-manager: 2.195.0
+      node-opcua-client: 2.196.0
+      node-opcua-client-proxy: 2.196.0
+      node-opcua-common: 2.195.0
       node-opcua-constants: 2.185.0
       node-opcua-crypto: 6.8.0
-      node-opcua-data-access: 2.190.0
-      node-opcua-data-model: 2.190.0
-      node-opcua-data-value: 2.190.0
+      node-opcua-data-access: 2.195.0
+      node-opcua-data-model: 2.195.0
+      node-opcua-data-value: 2.195.0
       node-opcua-debug: 2.190.0
       node-opcua-enum: 2.190.0
-      node-opcua-factory: 2.190.0
-      node-opcua-hostname: 2.187.6
+      node-opcua-factory: 2.195.0
+      node-opcua-hostname: 2.196.0
       node-opcua-nodeid: 2.190.0
       node-opcua-nodesets: 2.189.0
-      node-opcua-numeric-range: 2.190.0
-      node-opcua-packet-analyzer: 2.190.0
-      node-opcua-secure-channel: 2.190.0
-      node-opcua-server: 2.192.0
-      node-opcua-server-discovery: 2.192.0
-      node-opcua-service-browse: 2.190.0
-      node-opcua-service-call: 2.190.0
-      node-opcua-service-discovery: 2.190.0
-      node-opcua-service-endpoints: 2.190.0
-      node-opcua-service-filter: 2.192.0
-      node-opcua-service-history: 2.190.0
-      node-opcua-service-node-management: 2.190.0
-      node-opcua-service-query: 2.190.0
-      node-opcua-service-read: 2.190.0
-      node-opcua-service-register-node: 2.190.0
-      node-opcua-service-secure-channel: 2.190.0
-      node-opcua-service-session: 2.190.0
-      node-opcua-service-subscription: 2.190.0
-      node-opcua-service-translate-browse-path: 2.190.0
-      node-opcua-service-write: 2.190.0
+      node-opcua-numeric-range: 2.195.0
+      node-opcua-packet-analyzer: 2.195.0
+      node-opcua-secure-channel: 2.196.0
+      node-opcua-server: 2.196.0
+      node-opcua-server-discovery: 2.196.0
+      node-opcua-service-browse: 2.195.0
+      node-opcua-service-call: 2.195.0
+      node-opcua-service-discovery: 2.195.0
+      node-opcua-service-endpoints: 2.195.0
+      node-opcua-service-filter: 2.196.0
+      node-opcua-service-history: 2.195.0
+      node-opcua-service-node-management: 2.195.0
+      node-opcua-service-query: 2.195.0
+      node-opcua-service-read: 2.195.0
+      node-opcua-service-register-node: 2.195.0
+      node-opcua-service-secure-channel: 2.195.0
+      node-opcua-service-session: 2.195.0
+      node-opcua-service-subscription: 2.196.0
+      node-opcua-service-translate-browse-path: 2.195.0
+      node-opcua-service-write: 2.195.0
       node-opcua-status-code: 2.190.0
-      node-opcua-transport: 2.190.0
-      node-opcua-types: 2.190.0
+      node-opcua-transport: 2.196.0
+      node-opcua-types: 2.195.0
       node-opcua-utils: 2.190.0
-      node-opcua-variant: 2.190.0
-      node-opcua-vendor-diagnostic: 2.192.0
+      node-opcua-variant: 2.195.0
+      node-opcua-vendor-diagnostic: 2.196.0
       semver: 7.8.6
     transitivePeerDependencies:
       - '@75lb/nature'
@@ -7809,7 +7780,7 @@ snapshots:
 
   pako@2.2.0: {}
 
-  papaparse@5.7.1: {}
+  papaparse@5.7.2: {}
 
   parseurl@1.3.3: {}
 
@@ -7826,10 +7797,7 @@ snapshots:
       lru-cache: 10.4.3
       minipass: 7.1.3
 
-  path-scurry@3.0.0:
-    dependencies:
-      lru-cache: 11.5.3
-      minipass: 7.1.3
+  path-scurry@4.1.4: {}
 
   path-to-regexp@0.1.13: {}
 
@@ -7979,7 +7947,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.2: {}
+  prettier@3.10.3: {}
 
   process-nextick-args@1.0.7: {}
 
@@ -8002,7 +7970,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       long: 5.3.2
 
   proxy-addr@2.0.8:
@@ -8127,9 +8095,9 @@ snapshots:
 
   rfdc@1.4.1: {}
 
-  rimraf@6.1.4:
+  rimraf@6.1.5:
     dependencies:
-      glob: 14.0.3
+      glob: 15.0.9
       package-json-from-dist: 1.0.1
 
   router@2.2.0(supports-color@7.2.0):
@@ -8459,7 +8427,7 @@ snapshots:
       '@azure/identity': 4.14.1(supports-color@7.2.0)
       '@azure/keyvault-keys': 4.10.2(supports-color@7.2.0)
       '@js-joda/core': 6.3.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       bl: 6.1.6
       iconv-lite: 0.7.3
       js-md4: 0.3.2
@@ -8535,7 +8503,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  tsx@4.23.15:
+  tsx@4.23.16:
     dependencies:
       esbuild: 0.28.2
     optionalDependencies:
@@ -8568,17 +8536,18 @@ snapshots:
 
   typedarray@0.0.6: {}
 
-  typescript-eslint@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+  typescript-eslint@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/typescript-estree': 8.75.0(supports-color@7.2.0)(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      eslint: 10.16.0(supports-color@7.2.0)
+      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.76.0(supports-color@7.2.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      eslint: 10.17.0(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
   typescript@5.9.3: {}
 
