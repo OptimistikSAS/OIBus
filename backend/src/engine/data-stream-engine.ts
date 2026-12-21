@@ -19,6 +19,7 @@ import type {
 } from '../../shared/model/domain/engine.model';
 import type { HistoryQueryStatus } from '../../shared/model/domain/history-query.model';
 
+import type { CertificateChange } from '../model/certificate.model';
 import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import type { CacheMetadataSource } from '../model/engine.model';
 import type { HistoryQueryEntity, HistoryQueryEntityLight, HistoryQueryItemEntity } from '../model/histor-query.model';
@@ -102,6 +103,12 @@ const QUEUE_FLUSH_TIMEOUT_MS = 5_000;
  * manifest: Amazon S3 and Azure Data Explorer (their SDK keeps its own connections), and MongoDB (TLS set in its connection string)
  */
 const STANDARD_VALIDATION_TYPES: ReadonlyArray<string> = ['aws-s3', 'azure-data-explorer', 'mongodb'];
+/** Why what uses a certificate restarts, in the logs of a restart which fails (see `restartCertificateUsers`) */
+const CHANGE_DESCRIPTIONS: Record<CertificateChange, string> = {
+  revoked: 'the revocation of a certificate',
+  reinstated: 'the reinstatement of a certificate',
+  renewed: 'the renewal of a certificate'
+};
 
 export default class DataStreamEngine {
   private northConnectors = new Map<string, { north: NorthConnector<NorthSettings>; metrics: NorthConnectorMetricsService }>();
@@ -681,17 +688,18 @@ export default class DataStreamEngine {
 
   /**
    * Restarts the connectors and history queries using a certificate which was just revoked (or reinstated), so that they stop
-   * presenting or trusting it: they read it again as they start, and refuse it. The web server and the registration read
-   * their certificate at each use. After a revocation, the connectors and history queries checking the identity of their
+   * presenting or trusting it: they read it again as they start, and refuse it. Or renewed: they read and present its new
+   * content. The registration reads its certificate at each use, the web server, the proxy server and the log exports are
+   * restarted by `OIBusService.restartCertificateUsers`. After a revocation, the connectors and history queries checking the identity of their
    * server also reconnect, as they may be connected to a server presenting it (see `checkServerNotRevoked`), and the HTTP
    * connections kept open are closed.
    * @param authoritiesChanged a certification authority was revoked or reinstated, changing the ones the standard validation
    * trusts: the HTTP connections of the default agents are closed, and the clients using the standard validation reconnect too
    * (see `STANDARD_VALIDATION_TYPES`)
    */
-  async restartCertificateUsers(usages: Array<CertificateUsage>, revoked: boolean, authoritiesChanged = false): Promise<void> {
+  async restartCertificateUsers(usages: Array<CertificateUsage>, change: CertificateChange, authoritiesChanged = false): Promise<void> {
     const toRestart = usages.filter(usage => usage.id).map(usage => ({ type: usage.type, id: usage.id!, name: usage.name }));
-    if (revoked || authoritiesChanged) {
+    if (change === 'revoked' || authoritiesChanged) {
       clearProxyAgentCache();
       if (authoritiesChanged) {
         resetDefaultAgents();
@@ -703,7 +711,7 @@ export default class DataStreamEngine {
         }
       }
     }
-    await this.restartUsages(toRestart, 'the revocation of a certificate');
+    await this.restartUsages(toRestart, CHANGE_DESCRIPTIONS[change]);
   }
 
   private async restartUsages(usages: Array<{ type: string; id: string; name: string }>, reason: string): Promise<void> {

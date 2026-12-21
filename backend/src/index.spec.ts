@@ -310,7 +310,7 @@ describe('index.ts bootstrap()', () => {
       ...nodeRequire('./service/certificate.service'),
       __esModule: true,
       default: class FakeCertificateService {
-        setRevocationListener = mock.fn();
+        setChangeListener = mock.fn();
         setRegistrationReach = mock.fn();
       }
     });

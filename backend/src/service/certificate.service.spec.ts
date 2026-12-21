@@ -7,7 +7,7 @@ import type { CertificateCommandDTO } from '../../shared/model/api/certificate.m
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import type { CertificateUsage } from '../../shared/model/domain/certificate.model';
 
-import type { Certificate, CertificateImportCommand } from '../model/certificate.model';
+import type { Certificate, CertificateChangeListener, CertificateImportCommand } from '../model/certificate.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type CertificateRepository from '../repository/config/certificate.repository';
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
@@ -330,6 +330,32 @@ describe('Certificate Service', () => {
     ]);
   });
 
+  it('should restart what uses a certificate regenerated, not one renamed', async () => {
+    const renewed: Certificate = { ...testData.certificates.list[0], certificate: certPem };
+    // read before regenerating it, then once regenerated
+    certificateRepository.findById.mock.mockImplementationOnce(() => testData.certificates.list[0], 0);
+    certificateRepository.findById.mock.mockImplementationOnce(() => renewed, 1);
+    const usages: Array<CertificateUsage> = [
+      { type: 'north', id: 'northId', name: 'MQTT', purpose: 'client-authentication' },
+      { type: 'syslog', id: null, name: 'OIBus', purpose: 'client-authentication' }
+    ];
+    certificateRepository.findUsages.mock.mockImplementation(() => usages);
+    const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+    service.setChangeListener(listener);
+
+    await service.update(testData.certificates.list[0].id, { ...testData.certificates.command, regenerateCertificate: true }, 'userTest');
+    assert.deepStrictEqual(
+      listener.mock.calls.map(call => call.arguments),
+      [[usages, 'renewed', renewed]]
+    );
+    assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 1);
+
+    certificateRepository.findById.mock.mockImplementationOnce(() => testData.certificates.list[0]);
+    await service.update(testData.certificates.list[0].id, { ...testData.certificates.command, regenerateCertificate: false }, 'userTest');
+    assert.strictEqual(listener.mock.callCount(), 1);
+    assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 2);
+  });
+
   it('should just update name, description and purposes if regenerateCertificate is false', async () => {
     certificateRepository.findById.mock.mockImplementationOnce(() => testData.certificates.list[0]);
 
@@ -418,11 +444,11 @@ describe('Certificate Service', () => {
     // expired (the test data expires in 2020): the engine is told, a certification authority being trusted again
     const expired: Certificate = { ...revoked, expiry: testData.certificates.list[0].expiry };
     certificateRepository.findById.mock.mockImplementation(() => expired);
-    const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-    service.setRevocationListener(listener);
+    const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+    service.setChangeListener(listener);
     await service.delete(revoked.id, 'userTest');
     assert.strictEqual(certificateRepository.delete.mock.callCount(), 1);
-    assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], false, expired]);
+    assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], 'reinstated', expired]);
   });
 
   it('should delete a certificate', async () => {
@@ -912,8 +938,8 @@ describe('Certificate Service', () => {
       const usages: Array<CertificateUsage> = [{ type: 'south', id: 'southId', name: 'MQTT', purpose: 'trust' }];
       certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
       certificateRepository.findUsages.mock.mockImplementation(() => usages);
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.revoke(testData.certificates.list[0].id, '  leaked  ', 'userTest');
 
@@ -924,7 +950,7 @@ describe('Certificate Service', () => {
         'userTest'
       ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 1);
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages, true, testData.certificates.list[0]]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages, 'revoked', testData.certificates.list[0]]);
       assert.strictEqual(
         logger.warn.mock.calls[0].arguments[0],
         `Certificate "${testData.certificates.list[0].name}" (${testData.certificates.list[0].id}) revoked by userTest: the South connector "MQTT" can no longer use it`
@@ -933,13 +959,13 @@ describe('Certificate Service', () => {
 
     it('should revoke an unused certificate without reason, reconnecting what may be connected to a server presenting it', async () => {
       certificateRepository.findById.mock.mockImplementation(() => testData.certificates.list[0]);
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.revoke(testData.certificates.list[0].id, null, 'userTest');
 
       assert.deepStrictEqual(certificateRepository.revoke.mock.calls[0].arguments, [testData.certificates.list[0].id, null, 'userTest']);
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], true, testData.certificates.list[0]]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], 'revoked', testData.certificates.list[0]]);
     });
 
     it('should not revoke a certificate twice, nor the one of the web server, of the proxy server or of the registration', async () => {
@@ -1002,14 +1028,14 @@ describe('Certificate Service', () => {
       const usages: Array<CertificateUsage> = [{ type: 'north', id: 'northId', name: 'REST', purpose: 'trust' }];
       certificateRepository.findById.mock.mockImplementation(() => revoked);
       certificateRepository.findUsages.mock.mockImplementation(() => usages);
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.reinstate(revoked.id, 'userTest');
 
       assert.deepStrictEqual(certificateRepository.reinstate.mock.calls[0].arguments, [revoked.id, 'userTest']);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.callCount(), 1);
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages, false, revoked]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [usages, 'reinstated', revoked]);
       assert.strictEqual(
         logger.warn.mock.calls[0].arguments[0],
         `Certificate "${revoked.name}" (${revoked.id}), revoked on 2026-06-01T00:00:00Z by admin, reinstated by userTest`
@@ -1018,12 +1044,12 @@ describe('Certificate Service', () => {
 
     it('should reinstate an unused certificate, telling the engine (a certification authority changes the standard validation)', async () => {
       certificateRepository.findById.mock.mockImplementation(() => revoked);
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.reinstate(revoked.id, 'userTest');
 
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], false, revoked]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], 'reinstated', revoked]);
     });
 
     it('should not reinstate a certificate which is not revoked', async () => {
@@ -1038,15 +1064,15 @@ describe('Certificate Service', () => {
     it('should remove the entry revoking a certification authority of Node.js or of the operating system', async () => {
       const revokedAuthority: Certificate = { ...revoked, origin: 'system' };
       certificateRepository.findById.mock.mockImplementation(() => revokedAuthority);
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.reinstate(revokedAuthority.id, 'userTest');
 
       // recorded as reinstated in the audit trail, then removed
       assert.deepStrictEqual(certificateRepository.reinstate.mock.calls[0].arguments, [revokedAuthority.id, 'userTest']);
       assert.deepStrictEqual(certificateRepository.delete.mock.calls[0].arguments, [revokedAuthority.id, 'userTest']);
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], false, revokedAuthority]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], 'reinstated', revokedAuthority]);
     });
   });
 
@@ -1167,8 +1193,8 @@ describe('Certificate Service', () => {
     });
 
     it('should revoke one of them with an entry of the store, and restart what may be connected through it', async () => {
-      const listener = mock.fn(async (_usages: Array<CertificateUsage>, _revoked: boolean, _certificate: Certificate) => undefined);
-      service.setRevocationListener(listener);
+      const listener = mock.fn<CertificateChangeListener>(async () => undefined);
+      service.setChangeListener(listener);
 
       await service.revokeAuthority(x509(systemCa).fingerprint256, ' compromised ', 'userTest');
       await service.revokeAuthority(x509(bundledCa).fingerprint256, null, 'userTest');
@@ -1212,7 +1238,7 @@ describe('Certificate Service', () => {
           [bundled.id, null, 'userTest']
         ]
       );
-      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], true, system]);
+      assert.deepStrictEqual(listener.mock.calls[0].arguments, [[], 'revoked', system]);
       assert.strictEqual(
         logger.warn.mock.calls[0].arguments[0],
         `Certification authority "CN=System CA" (${x509(systemCa).fingerprint256}) of the operating system revoked by userTest: ` +

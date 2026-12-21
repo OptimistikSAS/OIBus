@@ -447,7 +447,7 @@ describe('OIBus Service', () => {
         certificate
       });
 
-      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(authority.certificate)), true);
+      assert.strictEqual(await service.restartCertificateUsers([], 'revoked', entry(authority.certificate)), true);
       const applied = setDefaultCACertificates.mock.calls[0].arguments[0] as Array<string>;
       assert.strictEqual(applied.length, tls.getCACertificates('bundled').length + tls.getCACertificates('extra').length - 1);
       assert.ok(!applied.includes(bundled));
@@ -463,10 +463,69 @@ describe('OIBus Service', () => {
       assert.strictEqual(loggerService.start.mock.calls.length, 1);
 
       // neither a certificate of a server nor a host key changes them
-      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry(server.certificate)), false);
-      assert.strictEqual(await service.refreshStandardCertificateAuthorities(entry('', 'ssh')), false);
+      assert.strictEqual(await service.restartCertificateUsers([], 'revoked', entry(server.certificate)), false);
+      assert.strictEqual(await service.restartCertificateUsers([], 'reinstated', entry('', 'ssh')), false);
       assert.strictEqual(setDefaultCACertificates.mock.calls.length, 1);
       assert.strictEqual(loggerService.start.mock.calls.length, 1);
+    });
+  });
+
+  describe('after a certificate of the store changes', () => {
+    const certificate: Certificate = { ...testData.certificates.list[0], format: 'x509', certificate: '' };
+    const withHttps = (enabled: boolean): EngineSettings => ({
+      ...testData.engine.settings,
+      webServer: { ...testData.engine.settings.webServer, https: { ...testData.engine.settings.webServer.https, enabled } }
+    });
+
+    beforeEach(() => {
+      engineRepository.get.mock.mockImplementation(() => withHttps(true));
+      mock.timers.reset();
+    });
+
+    it('should restart the log exports, the web server and the proxy server using a certificate renewed', async () => {
+      const webServerChangeEmitSpy = mock.method(service.webServerChangeEvent, 'emit', mock.fn());
+      MockProxyServer.lastInstance.start.mock.resetCalls();
+
+      const authority = await service.restartCertificateUsers(
+        [
+          { type: 'syslog', id: null, name: 'OIBus', purpose: 'client-authentication' },
+          { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' },
+          { type: 'proxy-server', id: null, name: 'OIBus', purpose: 'server-authentication' },
+          // restarted by the engine
+          { type: 'north', id: 'northId', name: 'MQTT', purpose: 'client-authentication' }
+        ],
+        'renewed',
+        certificate
+      );
+      await new Promise(resolve => setImmediate(resolve));
+
+      assert.strictEqual(authority, false);
+      assert.strictEqual(loggerService.stop.mock.calls.length, 1);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+      assert.deepStrictEqual(webServerChangeEmitSpy.mock.calls[0].arguments, ['updated', withHttps(true).webServer]);
+      assert.strictEqual(MockProxyServer.lastInstance.stop.mock.calls.length, 1);
+      assert.deepStrictEqual(MockProxyServer.lastInstance.start.mock.calls[0].arguments, [withHttps(true).proxyServer]);
+    });
+
+    it('should restart the log exports using a certificate revoked, and nothing for a certificate the engine does not use', async () => {
+      const webServerChangeEmitSpy = mock.method(service.webServerChangeEvent, 'emit', mock.fn());
+
+      await service.restartCertificateUsers([{ type: 'loki', id: null, name: 'OIBus', purpose: 'trust' }], 'revoked', certificate);
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+
+      // the web server serving HTTP does not serve the certificate it keeps selected
+      engineRepository.get.mock.mockImplementation(() => withHttps(false));
+      await service.restartCertificateUsers(
+        [
+          { type: 'south', id: 'southId', name: 'OPC UA', purpose: 'client-authentication' },
+          { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' }
+        ],
+        'renewed',
+        certificate
+      );
+      await new Promise(resolve => setImmediate(resolve));
+      assert.strictEqual(loggerService.start.mock.calls.length, 1);
+      assert.strictEqual(webServerChangeEmitSpy.mock.calls.length, 0);
     });
   });
 

@@ -4,7 +4,8 @@ import type {
   CertificateKind,
   CertificateOrigin,
   CertificatePurpose,
-  CertificateStatus
+  CertificateStatus,
+  CertificateUsage
 } from '../../shared/model/domain/certificate.model';
 
 import type { BaseEntity } from './types';
@@ -78,3 +79,16 @@ export const OPCUA_CERTIFICATE_KEY_TYPES = { accepted: ['rsa'], usage: 'OPC UA' 
 
 /** Microsoft Entra only accepts RSA certificates as the credentials of an application */
 export const AZURE_CERTIFICATE_KEY_TYPES = { accepted: ['rsa'], usage: 'the Azure authentication' } as const;
+
+/**
+ * How a certificate of the store changed for what uses it: revoked, no longer revoked (reinstated, or deleted once expired),
+ * or renewed (regenerated in place: its certificate and private key replaced)
+ */
+export type CertificateChange = 'revoked' | 'reinstated' | 'renewed';
+
+/** Told by the certificate store when one of its certificates changes, with what uses it (see `CertificateChange`) */
+export type CertificateChangeListener = (
+  usages: Array<CertificateUsage>,
+  change: CertificateChange,
+  certificate: Certificate
+) => Promise<void>;

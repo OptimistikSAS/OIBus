@@ -348,10 +348,10 @@ export async function bootstrap(): Promise<void> {
     ignoreIpFilters,
     ignoreRemoteUpdate
   );
-  // a certificate revoked or reinstated: what uses it restarts, and a certification authority changes the ones the standard
-  // validation trusts
-  certificateService.setRevocationListener(async (usages, revoked, certificate) =>
-    dataStreamEngine.restartCertificateUsers(usages, revoked, await oIBusService.refreshStandardCertificateAuthorities(certificate))
+  // a certificate revoked, reinstated or renewed: what uses it restarts, and a certification authority changes the ones the
+  // standard validation trusts
+  certificateService.setChangeListener(async (usages, change, certificate) =>
+    dataStreamEngine.restartCertificateUsers(usages, change, await oIBusService.restartCertificateUsers(usages, change, certificate))
   );
   // a certification authority OIAnalytics is reached through cannot be revoked: the ones of its last chain are kept across
   // restarts

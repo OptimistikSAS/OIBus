@@ -63,8 +63,8 @@ instead, ignore the warning from the home page.
 
 :::note
 If the certificate can no longer be loaded when the web server starts (it was deleted, or its private key is
-missing), OIBus serves HTTP and logs an error, so that the web interface remains reachable to fix the settings. A
-certificate of the store regenerated or re-imported while in use is only applied once the web server restarts.
+missing), OIBus serves HTTP and logs an error, so that the web interface remains reachable to fix the settings. When
+the certificate it serves is regenerated in the store, the web server restarts to serve the new one.
 :::
 
 ### Strict-Transport-Security {#strict-transport-security}
@@ -481,7 +481,8 @@ With TLS, OIBus validates the certificate of the syslog server with the **Server
 
 A certificate revoked in the store is refused whatever the validation, also on a connection already open: OIBus checks
 it again every minute. To authenticate to a syslog server requiring a client certificate (mutual TLS), select a
-**Client certificate** of the certificate store, with its private key and the _client authentication_ purpose.
+**Client certificate** of the certificate store, with its private key and the _client authentication_ purpose. When it
+is regenerated or revoked in the store, the export of the logs restarts to present the new one, or to stop presenting it.
 
 **Test syslog** sends a test message over TCP or TLS: it tells whether the syslog server is reached and accepts the
 connection, including a client certificate it requires (a syslog server answers nothing over UDP, which cannot be tested). When the certificate of the syslog server
