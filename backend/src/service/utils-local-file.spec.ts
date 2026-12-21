@@ -46,6 +46,9 @@ describe('Service utils local file', () => {
       assert.strictEqual(resolveName('NUL'), '_NUL');
       assert.strictEqual(resolveName('con.csv'), '_con.csv');
       assert.strictEqual(resolveName('COM1.csv'), '_COM1.csv');
+      assert.strictEqual(resolveName('NUL .csv'), '_NUL .csv');
+      assert.strictEqual(resolveName('com1  .tar.gz'), '_com1  .tar.gz');
+      assert.strictEqual(resolveName('con report.csv'), 'con report.csv');
     });
   });
 
