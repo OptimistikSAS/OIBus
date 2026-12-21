@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import bodyParser from 'body-parser';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import Joi from 'joi';
 import authMiddleware from './middlewares/auth.middleware';
 import EncryptionService from '../service/encryption.service';
