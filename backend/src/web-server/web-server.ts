@@ -38,6 +38,8 @@ const PUBLIC_PATHS = ['/api/engine/status', '/api/status'];
 // Express matches the routes regardless of the case of the path: the middlewares must recognize an API path the same way
 const isApiRoute = (path: string): boolean => path.toLowerCase().startsWith('/api/');
 
+const requiresAuthentication = (path: string): boolean => isApiRoute(path) && !PUBLIC_PATHS.includes(path);
+
 /**
  * OIBus web server - using express
  */
@@ -139,21 +141,6 @@ export default class WebServer {
     // CORS middleware
     this.app.use(this.setupCors());
 
-    // Body parser for Express
-    this.app.use(
-      bodyParser.json({
-        limit: '20mb',
-        strict: true
-      })
-    );
-    this.app.use(
-      bodyParser.text({
-        limit: '20mb'
-      })
-    );
-    this.app.use(express.json({ limit: '20mb' }));
-    this.app.use(express.urlencoded({ extended: true, limit: '20mb' }));
-
     // Create a function to check if a path is a static file
     const isStaticFile = (path: string) => {
       return path.startsWith('/assets/') || path === '/favicon.ico';
@@ -179,11 +166,21 @@ export default class WebServer {
     // Authentication middleware for API routes. Ignore public path routes
     const authenticate = authMiddleware(this.userService, this.encryptionService, this.oIBusService, new AuthenticationLimiter());
     this.app.use((req, res, next) => {
-      if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
+      if (requiresAuthentication(req.path)) {
         return authenticate(req, res, next);
       }
       return next();
     });
+
+    // Body parsers. Parsing a large body is costly: only the bodies of the authenticated requests are read, after the rate
+    // limit. The other routes do not take a body
+    for (const parser of [
+      bodyParser.json({ limit: '20mb', strict: true }),
+      bodyParser.text({ limit: '20mb' }),
+      bodyParser.urlencoded({ extended: true, limit: '20mb' })
+    ]) {
+      this.app.use((req, res, next) => (requiresAuthentication(req.path) ? parser(req, res, next) : next()));
+    }
 
     // Routes
     this.setupRoutes(this.app);
