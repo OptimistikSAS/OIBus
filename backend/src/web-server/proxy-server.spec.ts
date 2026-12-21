@@ -950,6 +950,93 @@ describe('ProxyServer', () => {
     assert.strictEqual(mockClientEnd.mock.calls.length, 1);
   });
 
+  describe('verification of the password', () => {
+    const settings: EngineSettings['proxyServer'] = { ...baseProxySettings, enabled: false, username: 'admin', password: 'secret' };
+    const authenticate = (credentials: string) =>
+      proxyServer['isClientAuthenticated']({
+        headers: { 'proxy-authorization': `Basic ${Buffer.from(credentials).toString('base64')}` }
+      } as unknown as http.IncomingMessage);
+    const verifications = () => argon2VerifyMock.mock.calls.length;
+
+    beforeEach(() => {
+      mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-01T00:00:00.000Z') });
+      proxyServer.start(settings);
+    });
+
+    afterEach(() => {
+      mock.timers.reset();
+    });
+
+    it('should not verify again a password verified less than a minute ago', async () => {
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      mock.timers.tick(59_999);
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 1);
+
+      // used or not in the meantime, it expires one minute after its verification
+      mock.timers.tick(1);
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 2);
+    });
+
+    it('should verify each wrong password, and refuse it even after the right one', async () => {
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(verifications(), 2);
+
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(verifications(), 4);
+
+      // a wrong password does not replace the verified one
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 4);
+    });
+
+    it('should refuse another username with a verified password', async () => {
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(await authenticate('other:secret'), false);
+    });
+
+    it('should not remember a password whose verification fails with an error', async () => {
+      argon2VerifyMock.mock.mockImplementation(async () => {
+        throw new Error('invalid hash');
+      });
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(verifications(), 2);
+    });
+
+    it('should not keep the password in clear', async () => {
+      await authenticate('admin:secret');
+      const { digest } = proxyServer['verifiedPassword']!;
+      assert.strictEqual(digest.length, 32);
+      assert.ok(!digest.includes('secret'));
+    });
+
+    it('should forget the verified password when the settings change or the server stops', async () => {
+      await authenticate('admin:secret');
+      proxyServer.start({ ...settings, password: 'changed' });
+      assert.strictEqual(proxyServer['verifiedPassword'], null);
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(await authenticate('admin:changed'), true);
+
+      proxyServer.stop();
+      assert.strictEqual(proxyServer['verifiedPassword'], null);
+    });
+
+    it('should not accept a password whose verification ends after the settings changed', async () => {
+      const verification = Promise.withResolvers<boolean>();
+      argon2VerifyMock.mock.mockImplementationOnce(() => verification.promise);
+      const pending = authenticate('admin:secret');
+      proxyServer.start({ ...settings, password: 'changed' });
+      verification.resolve(true);
+      await pending;
+
+      assert.strictEqual(await authenticate('admin:secret'), false);
+    });
+  });
+
   it('should handle upstream proxy socket error on HTTPS CONNECT', async () => {
     proxyServer['settings'] = {
       ...baseProxySettings,
