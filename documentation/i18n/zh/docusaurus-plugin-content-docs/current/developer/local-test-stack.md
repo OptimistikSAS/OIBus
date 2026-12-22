@@ -801,6 +801,32 @@ DOMAIN=oibus.example.com
 
 ---
 
+## 集成测试 {#integration-tests}
+
+集成测试针对真实的服务器检查完整的 OIBus：它们通过公共 API 创建连接器，改变服务器上的数据，并将 OIBus
+发送的内容与写入的内容进行比较。它们覆盖 OPC UA、Modbus、MQTT、PostgreSQL 和 SFTP 南向连接器，以及 MQTT 和
+File Writer 北向连接器。
+
+它们使用独立于上述测试环境的服务器：`backend/integration/docker-compose.yml`，版本固定且端口不同，因此两者可以
+同时运行。在 Docker 运行的情况下，于 `backend/` 目录中执行：
+
+```bash
+# Compile the backend and test it
+pnpm run test:integration
+
+# Only some of the test files
+pnpm run test:integration mqtt opcua
+
+# Test a packaged binary instead, as before a release
+pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus
+
+# Leave the servers running, to run the tests again faster
+pnpm run test:integration --keep
+```
+
+日志和 OIBus 写入的文件会保留在 `backend/integration/.run` 中，直到下一次运行。在 GitHub Actions 中，这些测试在
+[发布之前](./release.mdx#integration)运行，也可以在某个分支上手动运行。
+
 ## 常用命令 {#useful-commands}
 
 ```bash

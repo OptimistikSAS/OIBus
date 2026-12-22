@@ -51,6 +51,10 @@ pnpm test
 # Run a single spec file
 node --experimental-config-file=test.config.json --test src/path/to/file.spec.ts
 
+# Run the integration tests: a whole OIBus against real servers in Docker (backend/integration). In CI, only before a
+# release is published, or by hand on a branch. --binary <path> tests a packaged binary, --keep leaves the servers running
+pnpm run test:integration [mqtt opcua ...]
+
 # Lint
 pnpm run lint
 pnpm run lint:fix
