@@ -35,7 +35,8 @@ aux comptes qui ont encore le mot de passe par défaut lors de la mise à jour d
 
 ### Secrets des connecteurs {#connector-secrets}
 
-Les mots de passe, jetons et clés API configurés dans les connecteurs South et North — ainsi que les jetons et clés de
+Les mots de passe, jetons et clés API configurés dans les connecteurs South et North, et les options secrètes de leurs
+transformateurs personnalisés — ainsi que les jetons et clés de
 l'enregistrement OIAnalytics, les mots de passe du proxy de redirection et de Loki, et les clés privées des certificats —
 sont chiffrés au repos avec **AES-256-GCM** :
 
@@ -203,7 +204,7 @@ qu'avec le mot de passe d'un utilisateur. Chaque utilisateur crée et révoque s
   | Lecture       | **Données** (`read:data`)                             | Lire les dernières valeurs des items South, qui sont des données de procédé.                                                                                          |
   | Lecture       | **Logs** (`read:logs`)                                | Rechercher dans les logs.                                                                                                                                             |
   | Pilotage      | **Piloter OIBus** (`operate:oibus`)                   | Démarrer et arrêter les connecteurs et les requêtes d'historique, redémarrer OIBus.                                                                                   |
-  | Configuration | **Flux de données** (`write:data-flow`)               | Créer, modifier et supprimer les connecteurs, requêtes d'historique, items et modes de scan.                                                                          |
+  | Configuration | **Flux de données** (`write:data-flow`)               | Créer, modifier et supprimer les connecteurs, requêtes d'historique, items et modes de scan, faire confiance à l'identité de leurs serveurs.                          |
   | Configuration | **Code personnalisé** (`write:custom-code`)           | Créer, modifier et supprimer les transformateurs personnalisés, qui exécutent du code.                                                                                |
   | Configuration | **Paramètres du moteur** (`write:engine`)             | Modifier les paramètres généraux, de transformation, du proxy et du logger du moteur.                                                                                 |
   | Configuration | **Accès** (`write:access`)                            | Modifier les paramètres du serveur web, qui décident qui peut joindre OIBus.                                                                                          |

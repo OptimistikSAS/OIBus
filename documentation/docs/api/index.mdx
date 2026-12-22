@@ -46,7 +46,7 @@ and in the `x-required-scopes` field of the OpenAPI specification; an endpoint r
 | `read:data`          | Reading the last value of a South item                                                                                                       |
 | `read:logs`          | Searching the logs (`/api/logs`)                                                                                                             |
 | `operate:oibus`      | Starting and stopping the connectors and the history queries, restarting OIBus                                                               |
-| `write:data-flow`    | Creating, updating and deleting the connectors, history queries, items, groups and scan modes                                                |
+| `write:data-flow`    | Creating, updating and deleting the connectors, history queries, items, groups and scan modes, trusting the identity of their servers        |
 | `write:custom-code`  | Creating, updating and deleting the custom transformers (`/api/transformers`)                                                                |
 | `write:engine`       | Updating the general, transformation, proxy and logger settings of the engine                                                                |
 | `write:access`       | Updating the web server settings (`PUT /api/engine/web-server`). `PUT /api/engine` requires it with `write:engine`                           |

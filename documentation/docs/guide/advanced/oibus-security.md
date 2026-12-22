@@ -36,9 +36,9 @@ applies to the accounts that still have the default password when OIBus is upgra
 
 ### Connector Secrets {#connector-secrets}
 
-Passwords, tokens, and API keys configured in South and North connectors — as well as the OIAnalytics
-registration tokens and keys, the forward proxy and Loki passwords, and the private keys of the
-certificates — are encrypted at rest using **AES-256-GCM**:
+Passwords, tokens, and API keys configured in South and North connectors, and the secret options of
+their custom transformers — as well as the OIAnalytics registration tokens and keys, the forward proxy
+and Loki passwords, and the private keys of the certificates — are encrypted at rest using **AES-256-GCM**:
 
 - A 256-bit key is generated with a cryptographically secure random number generator during OIBus
   initialisation, and stored as a base64 string in **`crypto.db`** — a separate SQLite database from the
@@ -194,7 +194,7 @@ password of a user. Each user creates and revokes their own tokens from the **AP
   | Read      | **Data** (`read:data`)                              | Reading the last values of the South items, which are process data.                                                                                    |
   | Read      | **Logs** (`read:logs`)                              | Searching the logs.                                                                                                                                    |
   | Operate   | **Operate OIBus** (`operate:oibus`)                 | Starting and stopping the connectors and the history queries, restarting OIBus.                                                                        |
-  | Configure | **Data flow** (`write:data-flow`)                   | Creating, updating and deleting the connectors, history queries, items and scan modes.                                                                 |
+  | Configure | **Data flow** (`write:data-flow`)                   | Creating, updating and deleting the connectors, history queries, items and scan modes, trusting the identity of their servers.                         |
   | Configure | **Custom code** (`write:custom-code`)               | Creating, updating and deleting the custom transformers, which run code.                                                                               |
   | Configure | **Engine settings** (`write:engine`)                | Updating the general, transformation, proxy and logger settings of the engine.                                                                         |
   | Configure | **Access** (`write:access`)                         | Updating the web server settings, which decide who can reach OIBus.                                                                                    |
