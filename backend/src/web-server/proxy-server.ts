@@ -9,6 +9,7 @@ import { testIPOnFilter } from '../service/utils';
 import { loggerService } from '../service/logger/logger.service';
 import { EngineSettings } from '../model/engine.model';
 import { encryptionService } from '../service/encryption.service';
+import AuthenticationLimiter from './middlewares/authentication-limiter';
 
 /** How long a password is accepted without verifying its argon2 hash again, which takes tens of milliseconds, in ms */
 const VERIFIED_PASSWORD_LIFETIME = 60_000;
@@ -43,6 +44,8 @@ export default class ProxyServer {
   // process: only one password matches, so one entry is enough
   private readonly digestKey = randomBytes(32);
   private verifiedPassword: { digest: Buffer; expiresAt: number } | null = null;
+  // Not the one of the web server: the failures on one do not block the other
+  private authenticationLimiter = this.createAuthenticationLimiter();
 
   constructor(private readonly ignoreIpFilters: boolean) {
     this.refreshIpFilters([]);
@@ -55,6 +58,8 @@ export default class ProxyServer {
   start(settings: EngineSettings['proxyServer']): void {
     this.settings = settings;
     this.verifiedPassword = null;
+    // The failures with the previous credentials do not count against the new ones
+    this.authenticationLimiter = this.createAuthenticationLimiter();
     if (this.settings.enabled) {
       this.initHttpProxy();
       this.initWebServer(this.settings.port!);
@@ -67,6 +72,14 @@ export default class ProxyServer {
   stop(): void {
     this.webServer?.close();
     this.verifiedPassword = null;
+  }
+
+  private createAuthenticationLimiter(): AuthenticationLimiter {
+    return new AuthenticationLimiter(undefined, (ip, retryAfter) =>
+      this._logger.warn(
+        `Too many failed authentications on the proxy server from IP ${ip}. Next attempts refused for ${retryAfter} seconds`
+      )
+    );
   }
 
   /**
@@ -130,9 +143,14 @@ export default class ProxyServer {
       return;
     }
 
-    const authenticated = await this.isClientAuthenticated(req);
+    const { authenticated, retryAfter } = await this.authenticateClient(req);
     if (req.socket.destroyed) {
       // the client left during the credentials check
+      return;
+    }
+    if (retryAfter > 0) {
+      res.writeHead(429, { 'Retry-After': retryAfter.toString() });
+      res.end('Too Many Requests');
       return;
     }
     if (!authenticated) {
@@ -207,21 +225,24 @@ export default class ProxyServer {
 
     const ipAllowed = this.isIpAddressAllowed(req);
     if (!ipAllowed) {
-      clientSocket.write(`HTTP/${req.httpVersion} 403 Forbidden\r\n\r\n`);
-      clientSocket.end();
+      this.refuseTunnel(clientSocket, `HTTP/${req.httpVersion} 403 Forbidden\r\n\r\n`);
       return;
     }
 
-    const authenticated = await this.isClientAuthenticated(req);
+    const { authenticated, retryAfter } = await this.authenticateClient(req);
     if (clientSocket.destroyed) {
       // the client left during the credentials check
       return;
     }
+    if (retryAfter > 0) {
+      this.refuseTunnel(clientSocket, `HTTP/${req.httpVersion} 429 Too Many Requests\r\nRetry-After: ${retryAfter}\r\n\r\n`);
+      return;
+    }
     if (!authenticated) {
-      clientSocket.write(
+      this.refuseTunnel(
+        clientSocket,
         `HTTP/${req.httpVersion} 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="OIBus Proxy"\r\n\r\n`
       );
-      clientSocket.end();
       return;
     }
 
@@ -253,6 +274,13 @@ export default class ProxyServer {
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
     }
+  }
+
+  /** Answers a refusal, and discards what the client already sent: its end would not be read otherwise, and its socket never closed */
+  private refuseTunnel(clientSocket: stream.Duplex, answer: string): void {
+    clientSocket.write(answer);
+    clientSocket.end();
+    clientSocket.resume();
   }
 
   /** Returns the socket to the upstream proxy, that the caller ends when the client socket fails, or null when it can not be created */
@@ -304,29 +332,49 @@ export default class ProxyServer {
     }
   }
 
-  private async isClientAuthenticated(req: http.IncomingMessage): Promise<boolean> {
+  /**
+   * Checks the credentials of a request, unless its address had too many failures: retryAfter is then the number of seconds
+   * to wait before trying again. The requests without credentials do not count as failures, as clients often start with one.
+   */
+  private async authenticateClient(req: http.IncomingMessage): Promise<{ authenticated: boolean; retryAfter: number }> {
     if (!this.settings!.username) {
-      return true;
+      return { authenticated: true, retryAfter: 0 };
     }
     const authHeader = req.headers['proxy-authorization'];
     if (!authHeader || !authHeader.startsWith('Basic ')) {
-      return false;
+      return { authenticated: false, retryAfter: 0 };
     }
     const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
     const colonIndex = decoded.indexOf(':');
     if (colonIndex === -1) {
-      return false;
+      return { authenticated: false, retryAfter: 0 };
     }
     const username = decoded.slice(0, colonIndex);
     const password = decoded.slice(colonIndex + 1);
-    if (username !== this.settings!.username) {
-      return false;
-    }
     try {
-      return await this.verifyPassword(this.settings!.password!, password);
+      // The recently verified password goes through the limiter too: accepting it from a blocked address would let this address
+      // go on guessing. It does not count as a failure, and hardly takes any time
+      const { result, retryAfter } = await this.authenticationLimiter.attempt(req.socket.remoteAddress ?? '', username, async () => {
+        if (req.socket.destroyed) {
+          throw new Error('The client left before its credentials were checked');
+        }
+        return (await this.verifyCredentials(username, password)) || null;
+      });
+      return { authenticated: result !== null, retryAfter };
     } catch {
+      // A check that could not be done does not count as a failure
+      return { authenticated: false, retryAfter: 0 };
+    }
+  }
+
+  private async verifyCredentials(username: string, password: string): Promise<boolean> {
+    const { username: expectedUsername, password: hash } = this.settings!;
+    if (username !== expectedUsername) {
+      // A wrong username takes as long as a wrong password, not to reveal the right one
+      await argon2.verify(hash!, password);
       return false;
     }
+    return this.verifyPassword(hash!, password);
   }
 
   /** Verifies a password against its argon2 hash, unless it was successfully verified against the same hash recently */

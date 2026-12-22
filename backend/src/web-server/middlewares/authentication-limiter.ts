@@ -48,9 +48,13 @@ export default class AuthenticationLimiter {
   private nextPrune = 0;
 
   /**
-   * The time comes from a clock which never goes back: setting the clock of the machine must not extend a block
+   * The time comes from a clock which never goes back: setting the clock of the machine must not extend a block.
+   * onBlock is called once per block, when the last remaining failure is used, with the seconds until the block ends
    */
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  constructor(
+    private readonly now: () => number = () => performance.now(),
+    private readonly onBlock: (ip: string, retryAfter: number) => void = () => undefined
+  ) {}
 
   /**
    * Runs the check of the credentials, which returns null when they are not valid, unless there have been too many
@@ -80,7 +84,10 @@ export default class AuthenticationLimiter {
       }
       return { result, retryAfter: 0 };
     } finally {
-      taken.forEach(key => this.giveBack(key, failed));
+      const retryAfter = Math.max(0, ...taken.map(key => this.giveBack(key, failed)));
+      if (retryAfter > 0) {
+        this.onBlock(ip, retryAfter);
+      }
     }
   }
 
@@ -96,17 +103,29 @@ export default class AuthenticationLimiter {
     });
   }
 
-  private giveBack(key: string, failed: boolean): void {
+  /**
+   * Returns how many seconds the block lasts when this failure starts one, 0 otherwise
+   */
+  private giveBack(key: string, failed: boolean): number {
     // Kept as long as there are checks going on
     const attempts = this.attemptsByKey.get(key)!;
     attempts.pending--;
+    let retryAfter = 0;
     if (failed) {
       this.addFailure(attempts);
+      if (attempts.failures === attempts.maxFailures) {
+        retryAfter = this.getRetryAfter(attempts);
+      }
     }
     this.startWaiting(attempts);
     if (this.isUnused(attempts)) {
       this.attemptsByKey.delete(key);
     }
+    return retryAfter;
+  }
+
+  private getRetryAfter(attempts: Attempts): number {
+    return Math.ceil((attempts.windowEnd - this.now()) / 1000);
   }
 
   private addFailure(attempts: Attempts): void {
@@ -123,7 +142,7 @@ export default class AuthenticationLimiter {
     const now = this.now();
     const failures = attempts.windowEnd > now ? attempts.failures : 0;
     if (failures >= attempts.maxFailures) {
-      const retryAfter = Math.ceil((attempts.windowEnd - now) / 1000);
+      const retryAfter = this.getRetryAfter(attempts);
       attempts.waiting.splice(0).forEach(resolve => resolve(retryAfter));
       return;
     }
