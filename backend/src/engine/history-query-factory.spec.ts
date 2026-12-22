@@ -11,6 +11,7 @@ import type SouthCacheRepository from '../repository/cache/south-cache.repositor
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import type CacheService from '../service/cache/cache.service';
 import type CertificateService from '../service/certificate.service';
+import type * as Utils from '../service/utils';
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { assertContains, createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
@@ -39,8 +40,9 @@ describe('HistoryQueryFactory', () => {
   let orchestrator: CacheService;
 
   // The SUT keeps references to these exports objects: their functions are replaced in place in beforeEach
+  const realUtils: typeof Utils = nodeRequire('../service/utils');
   const createFactoryMocks = () => ({
-    utils: { createFolder: mock.fn(async (_path: string) => undefined) },
+    utils: { ...realUtils, createFolder: mock.fn(async (_path: string) => undefined) },
     migration: { migrateNorthCache: mock.fn(async (_dbPath: string) => undefined) },
     north: { buildNorth: mock.fn((..._args: Array<unknown>): unknown => null) },
     south: { buildSouth: mock.fn((..._args: Array<unknown>): unknown => null) }
@@ -293,6 +295,12 @@ describe('HistoryQueryFactory', () => {
           [path.join(baseFolder, 'archive', historyPath), { recursive: true, force: true }]
         ]
       );
+    });
+
+    it('should remove nothing out of the data folder of OIBus', async () => {
+      const rmMock = mock.method(fs, 'rm', async () => undefined);
+      await assert.rejects(factory.deleteHistoryQueryCache('a/../../other', baseFolder), /is not the name of a folder of/);
+      assert.strictEqual(rmMock.mock.calls.length, 0);
     });
   });
 });

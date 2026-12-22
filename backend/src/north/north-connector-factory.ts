@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { OIBusNorthType } from '../../shared/model/connector/north-manifest.model';
@@ -25,7 +24,7 @@ import CacheService from '../service/cache/cache.service';
 import { CACHE_DATABASE_FILE } from '../service/cache/cache-metadata-store';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';
-import { createFolder } from '../service/utils';
+import { createFolder, deleteEntityFolder } from '../service/utils';
 import NorthAmazonS3 from './north-amazon-s3/north-amazon-s3';
 import NorthAzureBlob from './north-azure-blob/north-azure-blob';
 import NorthAzureDataExplorer from './north-azure-data-explorer/north-azure-data-explorer';
@@ -91,9 +90,9 @@ export const initNorthCache = async (id: string, type: OIBusNorthType, baseFolde
 };
 
 export const deleteNorthCache = async (id: string, baseFolder: string) => {
-  await fs.rm(path.join(baseFolder, 'cache', `north-${id}`), { recursive: true, force: true });
-  await fs.rm(path.join(baseFolder, 'error', `north-${id}`), { recursive: true, force: true });
-  await fs.rm(path.join(baseFolder, 'archive', `north-${id}`), { recursive: true, force: true });
+  await deleteEntityFolder(path.join(baseFolder, 'cache'), `north-${id}`);
+  await deleteEntityFolder(path.join(baseFolder, 'error'), `north-${id}`);
+  await deleteEntityFolder(path.join(baseFolder, 'archive'), `north-${id}`);
 };
 
 export const createNorthOrchestrator = (baseFolder: string, id: string, name: string): CacheService => {

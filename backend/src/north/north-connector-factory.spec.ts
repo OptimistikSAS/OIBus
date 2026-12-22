@@ -174,6 +174,12 @@ describe('North Connector Factory', () => {
         { recursive: true, force: true }
       ]);
     });
+
+    it('should remove nothing out of the data folder of OIBus', async () => {
+      const rmMock = mock.method(fs, 'rm', async () => undefined);
+      await assert.rejects(factory.deleteNorthCache('a/../../other', baseFolder), /is not the name of a folder of/);
+      assert.strictEqual(rmMock.mock.calls.length, 0);
+    });
   });
 
   describe('createNorthOrchestrator', () => {

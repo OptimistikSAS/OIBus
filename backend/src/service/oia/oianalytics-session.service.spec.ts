@@ -631,6 +631,9 @@ describe('OIAnalytics Session Service', () => {
       assert.deepStrictEqual([sessionId, requestId, fileName], ['session1', 'request1', 'preview-workflow-result.json']);
       assert.strictEqual(uploadedContent, JSON.stringify(result));
       await assert.rejects(fs.access(filePath));
+      // the id of the request, which OIAnalytics gives, is not in the name of the file
+      assert.match(path.basename(filePath), /^session-request-[A-Za-z0-9]+\.json$/);
+      assert.ok(!filePath.includes('request1'));
       assert.deepStrictEqual(completions(), [
         [
           registration,

@@ -213,6 +213,18 @@ export const createFolder = async (folder: string): Promise<void> => {
 };
 
 /**
+ * Removes a folder named after a connector or a history query, with its content, if it exists. Its name must be the one of
+ * a folder right inside its parent: another one is refused, as it would remove something else.
+ */
+export const deleteEntityFolder = async (parentFolder: string, name: string): Promise<void> => {
+  const folder = path.join(parentFolder, name);
+  if (path.dirname(path.resolve(folder)) !== path.resolve(parentFolder)) {
+    throw new Error(`"${name}" is not the name of a folder of "${parentFolder}"`);
+  }
+  await fs.rm(folder, { recursive: true, force: true });
+};
+
+/**
  * Extracts every entry of a zip archive into the output folder. yauzl rejects the archive if an entry name is absolute or
  * contains `..`, so nothing can be written outside the output folder.
  */

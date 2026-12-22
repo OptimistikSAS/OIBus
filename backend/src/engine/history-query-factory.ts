@@ -20,7 +20,7 @@ import CacheService from '../service/cache/cache.service';
 import { CACHE_DATABASE_FILE } from '../service/cache/cache-metadata-store';
 import type CertificateService from '../service/certificate.service';
 import { loggerService } from '../service/logger/logger.service';
-import { createFolder } from '../service/utils';
+import { createFolder, deleteEntityFolder } from '../service/utils';
 import { buildSouth } from '../south/south-connector-factory';
 import HistoryQuery from './history-query';
 
@@ -155,7 +155,7 @@ export const createHistoryQueryOrchestrator = (baseFolder: string, historyId: st
 };
 
 export const deleteHistoryQueryCache = async (id: string, baseFolder: string) => {
-  await fs.rm(path.join(baseFolder, 'cache', `history-${id}`), { recursive: true, force: true });
-  await fs.rm(path.join(baseFolder, 'error', `history-${id}`), { recursive: true, force: true });
-  await fs.rm(path.join(baseFolder, 'archive', `history-${id}`), { recursive: true, force: true });
+  await deleteEntityFolder(path.join(baseFolder, 'cache'), `history-${id}`);
+  await deleteEntityFolder(path.join(baseFolder, 'error'), `history-${id}`);
+  await deleteEntityFolder(path.join(baseFolder, 'archive'), `history-${id}`);
 };

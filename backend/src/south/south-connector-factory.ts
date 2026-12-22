@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { OIBusContent } from '../../shared/model/common/content.model';
@@ -59,7 +58,7 @@ import type { Instant } from '../model/types';
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../service/certificate.service';
-import { createFolder } from '../service/utils';
+import { createFolder, deleteEntityFolder } from '../service/utils';
 import SouthADS from '../south/south-ads/south-ads';
 import SouthBACnet from '../south/south-bacnet/south-bacnet';
 import SouthEtherNetIP from '../south/south-ethernet-ip/south-ethernet-ip';
@@ -282,5 +281,5 @@ export const initSouthCache = async (id: string, type: OIBusSouthType, baseFolde
 };
 
 export const deleteSouthCache = async (id: string, baseFolder: string) => {
-  await fs.rm(path.join(baseFolder, 'cache', `south-${id}`), { recursive: true, force: true });
+  await deleteEntityFolder(path.join(baseFolder, 'cache'), `south-${id}`);
 };
