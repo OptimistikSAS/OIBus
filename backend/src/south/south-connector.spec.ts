@@ -174,11 +174,10 @@ describe('SouthConnector', () => {
       south['runTask'] = runTaskMock;
       south.trigger(testData.scanMode.list[0]);
       assert.strictEqual(runTaskMock.mock.calls.length, 1);
+      const items = testData.south.list[0].items.filter(element => element.scanMode?.id === testData.scanMode.list[0].id);
       assert.deepStrictEqual(runTaskMock.mock.calls[0].arguments, [
-        {
-          scanModeId: testData.scanMode.list[0].id,
-          items: testData.south.list[0].items.filter(element => element.scanMode?.id === testData.scanMode.list[0].id)
-        }
+        { scanModeId: testData.scanMode.list[0].id, items },
+        { items, cancelled: false, abandoned: false }
       ]);
 
       // Same scan mode again while the first task is still in flight (runTask hasn't resolved yet): backpressure
@@ -817,7 +816,7 @@ describe('SouthConnector', () => {
       let releaseQuery!: () => void;
       const historyQueryMock = mock.fn(async () => {
         await new Promise<void>(resolve => (releaseQuery = resolve));
-        return { trackedInstant: null, value: null };
+        return { trackedInstant: '2020-01-15T00:00:00.000Z', value: null };
       });
       south.historyQuery = historyQueryMock;
       const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
@@ -831,13 +830,39 @@ describe('SouthConnector', () => {
       await stop;
       assert.ok(
         (logger.warn as Mock<(...args: Array<unknown>) => unknown>).mock.calls.some(c =>
-          String(c.arguments[0]).startsWith('1 history query(ies) still waiting for the source after 10 s')
+          String(c.arguments[0]).startsWith(
+            `1 task(s) still running after 10 s: stopping without waiting for them. Items: "${items[0].name}"`
+          )
         )
       );
+      assert.strictEqual(south.historyIsRunning, false);
 
-      // Once stop() returned, the run still does not go on with the next interval
+      // Once stop() returned, the run still does not go on with the next interval, nor saves its last value
       releaseQuery();
       await run;
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+      assert.strictEqual((southCacheRepository.saveItemLastValue as Mock<(...args: Array<unknown>) => unknown>).mock.calls.length, 0);
+      assert.strictEqual(south.historyIsRunning, false);
+    });
+
+    it('should not query the next interval when stopped during the read delay', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [
+        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
+        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' }
+      ]);
+      utilsExports.getSqlQueryTimeVariablesUsage = mock.fn(() => ({ usesStartTime: true, usesEndTime: true, hasInlineOffset: false }));
+      let endDelay!: () => void;
+      utilsExports.delay = mock.fn(() => new Promise<undefined>(resolve => (endDelay = () => resolve(undefined))));
+      const historyQueryMock = mock.fn(async () => ({ trackedInstant: null, value: null }));
+      south.historyQuery = historyQueryMock;
+      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-03-01T00:00:00.000Z');
+      await flushPromises();
+      const stop = south.stop();
+      endDelay();
+      await run;
+      await stop;
+      utilsExports.delay = mock.fn(async () => undefined);
       assert.strictEqual(historyQueryMock.mock.calls.length, 1);
     });
   });
@@ -913,7 +938,8 @@ describe('SouthConnector', () => {
           .minus(3600 * 1000)
           .toUTC()
           .toISO()!,
-        testData.constants.dates.FAKE_NOW
+        testData.constants.dates.FAKE_NOW,
+        { items, cancelled: false, abandoned: false }
       ]);
       assert.strictEqual(directQueryMock.mock.calls.length, 1);
       assert.ok(
@@ -936,7 +962,8 @@ describe('SouthConnector', () => {
           .minus(3600 * 1000)
           .toUTC()
           .toISO()!,
-        testData.constants.dates.FAKE_NOW
+        testData.constants.dates.FAKE_NOW,
+        { items, cancelled: false, abandoned: false }
       ]);
       assert.strictEqual(historyQueryHandlerMock.mock.calls.length, 2);
       assert.strictEqual(directQueryMock.mock.calls.length, 2);
@@ -1128,6 +1155,164 @@ describe('SouthConnector', () => {
       // any-content is one opaque payload: counts as 1 value (not its byte length), no time value
       assert.strictEqual(addValuesListener.mock.calls.length, 1);
       assert.deepStrictEqual(addValuesListener.mock.calls[0].arguments[0], { numberOfValuesRetrieved: 1, lastValueRetrieved: null });
+    });
+
+    describe('with tasks which do not end', () => {
+      type AnyMock = Mock<(...args: Array<unknown>) => unknown>;
+      const nbSaved = () =>
+        (southCacheRepository.saveItemLastValue as AnyMock).mock.calls.length +
+        (southCacheRepository.saveGroupLastValue as AnyMock).mock.calls.length;
+      const stillRunningWarnings = () =>
+        (logger.warn as AnyMock).mock.calls
+          .map(c => String(c.arguments[0]))
+          .filter(message => message.includes('task(s) still running after'));
+      const content: OIBusContent = { type: 'time-values', content: [{ pointId: 'p', timestamp: '', data: { value: 1 } }] };
+      let endQueries: Array<(value: unknown) => void>;
+      let stopped: boolean;
+
+      beforeEach(() => {
+        (southCacheRepository.saveItemLastValue as AnyMock).mock.resetCalls();
+        (southCacheRepository.saveGroupLastValue as AnyMock).mock.resetCalls();
+        (logger.warn as AnyMock).mock.resetCalls();
+        (logger.error as AnyMock).mock.resetCalls();
+        endQueries = [];
+        stopped = false;
+        south.directQuery = mock.fn(() => new Promise<null>(resolve => endQueries.push(resolve as (value: unknown) => void)));
+        south.historyQuery = mock.fn(async () => ({ trackedInstant: null, value: null }));
+        south.disconnect = mock.fn(async () => undefined);
+        south.filterDirectItems = items => items;
+      });
+
+      const stop = () => south.stop().then(() => (stopped = true));
+      const wait = async (seconds: number) => {
+        mock.timers.tick(seconds * 1000);
+        await flushPromises();
+      };
+
+      it('should stop without them and ignore their end, even once started again', async () => {
+        const runEnd = mock.fn();
+        south.metricsEvent.on('run-end', runEnd);
+        south.trigger(testData.scanMode.list[0]);
+        await flushPromises();
+        const items = south.connectorConfiguration.items.filter(item => south['itemStatus'].get(item.id) === 'running');
+        const stopping = stop();
+        await wait(9.9);
+        assert.strictEqual(stopped, false);
+        await wait(0.1);
+        await stopping;
+        assert.strictEqual(stillRunningWarnings().length, 1);
+        assert.ok(items.length > 0 && items.every(item => stillRunningWarnings()[0].includes(`"${item.name}"`)));
+
+        // Started again: the same items are queried by a new task, which takes the free slot
+        south['itemStatus'].clear();
+        await south.start();
+        const nbDisconnections = (south.disconnect as unknown as AnyMock).mock.calls.length;
+        south.trigger(testData.scanMode.list[0]);
+        await flushPromises();
+        assert.strictEqual(endQueries.length, 2);
+
+        endQueries[0]({ value: 'late' });
+        await flushPromises();
+        assert.strictEqual(nbSaved(), 0);
+        assert.strictEqual(runEnd.mock.calls.length, 0);
+        assert.strictEqual(south['runningTasks'].size, 1);
+        assert.strictEqual(south['itemStatus'].get(items[0].id), 'running');
+        assert.strictEqual((south.disconnect as unknown as AnyMock).mock.calls.length, nbDisconnections);
+
+        endQueries[1]({ value: 'new' });
+        await flushPromises();
+        assert.strictEqual(nbSaved(), 1);
+        assert.strictEqual(runEnd.mock.calls.length, 1);
+        assert.strictEqual(south['runningTasks'].size, 0);
+      });
+
+      it('should not log the failure of an abandoned task as an error', async () => {
+        let fail!: (error: Error) => void;
+        south.directQuery = mock.fn(() => new Promise<null>((_resolve, reject) => (fail = reject)));
+        south.trigger(testData.scanMode.list[0]);
+        const stopping = stop();
+        await wait(10);
+        await stopping;
+        fail(new Error('connection closed'));
+        await flushPromises();
+        assert.strictEqual((logger.error as AnyMock).mock.calls.length, 0);
+      });
+
+      it('should close again a stopped connector, whose task may have connected again when failing', async () => {
+        south.trigger(testData.scanMode.list[0]);
+        const stopping = stop();
+        await wait(10);
+        await stopping;
+        const disconnectMock = mock.fn(async () => {
+          throw new Error('already closed');
+        });
+        south.disconnect = disconnectMock;
+        endQueries[0](null);
+        await flushPromises();
+        assert.strictEqual(disconnectMock.mock.calls.length, 1);
+        assert.strictEqual((logger.error as AnyMock).mock.calls.length, 0);
+      });
+
+      it('should warn once when stopped twice at the same time', async () => {
+        south.trigger(testData.scanMode.list[0]);
+        const stopping = Promise.all([stop(), stop()]);
+        await wait(10);
+        await stopping;
+        assert.strictEqual(stillRunningWarnings().length, 1);
+      });
+
+      it('should save the last value of a task ending in time, without starting its history query', async () => {
+        south.trigger(testData.scanMode.list[0]);
+        const stopping = stop();
+        await wait(5);
+        endQueries[0]({ value: 'in time' });
+        await stopping;
+        assert.strictEqual(nbSaved(), 1);
+        assert.strictEqual(stillRunningWarnings().length, 0);
+        assert.strictEqual((south.historyQuery as unknown as AnyMock).mock.calls.length, 0);
+      });
+
+      it('should give more time to a task which still adds contents, up to a limit', async () => {
+        south.trigger(testData.scanMode.list[0]);
+        const items = south.connectorConfiguration.items.filter(item => south['itemStatus'].get(item.id) === 'running');
+        const stopping = stop();
+        for (let i = 0; i < 5; i++) {
+          await south.addContent(content, testData.constants.dates.FAKE_NOW, items);
+          await wait(10);
+          assert.strictEqual(stopped, false);
+        }
+        await south.addContent(content, testData.constants.dates.FAKE_NOW, items);
+        await wait(10);
+        await stopping;
+        assert.ok(stillRunningWarnings()[0].includes('after 60 s'));
+
+        // Its source may have removed what it retrieved: the content is still added
+        addContentCallback.mock.resetCalls();
+        await south.addContent(content, testData.constants.dates.FAKE_NOW, items);
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      });
+
+      it('should not wait longer because of the contents of other items', async () => {
+        south.trigger(testData.scanMode.list[0]);
+        const stopping = stop();
+        const subscribed = { ...south.connectorConfiguration.items[0], id: 'subscribed' };
+        await south.addContent(content, testData.constants.dates.FAKE_NOW, [subscribed]);
+        await wait(10);
+        await stopping;
+        assert.strictEqual(stillRunningWarnings().length, 1);
+      });
+
+      it('should log a limited number of items', async () => {
+        const items = Array.from({ length: 12 }, (_, i) => ({ ...south.connectorConfiguration.items[0], id: `id${i}`, name: `item${i}` }));
+        utilsExports.generateIntervals = mock.fn(() => [{ start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' }]);
+        south.historyQuery = mock.fn(() => new Promise<{ trackedInstant: null; value: null }>(() => undefined));
+        south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-02-01T00:00:00.000Z');
+        const stopping = stop();
+        await wait(10);
+        await stopping;
+        assert.ok(stillRunningWarnings()[0].includes('"item9" and 2 more'));
+        assert.ok(!stillRunningWarnings()[0].includes('"item10"'));
+      });
     });
 
     it('should manage history query with several intervals when stopping', async () => {
