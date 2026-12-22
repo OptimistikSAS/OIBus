@@ -685,6 +685,24 @@ describe('SouthSFTP', () => {
       assert.strictEqual(addContentCallback.mock.calls.length, 4);
     });
 
+    it('should skip the symbolic links and the folders, which cannot be downloaded, and send the files listed after them', async () => {
+      const listed = [
+        { ...createFile('link.csv', 500), type: 'l' },
+        { ...createFile('folder.csv', 500), type: 'd' },
+        { ...createFile('a.csv', 1000), type: '-' }
+      ] as Array<FileInfo>;
+      mockSftpClient.list = mock.fn(async (_folder?: string, filter?: (fileInfo: FileInfo) => boolean) => listed.filter(filter!));
+      mockSftpClient.stat = mock.fn(async (_path: string) => listed[2]);
+      assert.deepStrictEqual(await south.directQuery([item]), []);
+      assert.deepStrictEqual(
+        mockSftpClient.delete.mock.calls.map(call => call.arguments as Array<unknown>),
+        [['input/a.csv']]
+      );
+      assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      assert.ok(logIncludes(logger.debug, 'Skipping "link.csv"'));
+      assert.ok(logIncludes(logger.debug, 'Skipping "folder.csv"'));
+    });
+
     it('should not count the files to remove in the limits of a scan', async () => {
       failRemoval();
       const limitedItem = { ...item, settings: { ...item.settings, maxFiles: 1 } };
