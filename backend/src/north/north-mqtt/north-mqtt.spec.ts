@@ -27,8 +27,21 @@ const nodeRequire = require;
 class MockMqttClient extends EventEmitter {
   connected = true;
   publishAsync = mock.fn(async (..._args: Array<unknown>) => undefined);
-  end = mock.fn((..._args: Array<unknown>) => undefined);
-  removeAllListeners = mock.fn(() => this);
+  end = mock.fn((..._args: Array<unknown>) => {
+    this.connected = false;
+  });
+
+  /** The broker accepts the connection */
+  accept(): void {
+    this.connected = true;
+    this.emit('connect', { sessionPresent: false });
+  }
+
+  /** The connection is lost */
+  close(): void {
+    this.connected = false;
+    this.emit('close');
+  }
 }
 
 // The stream is only handed to the (mocked) streamToString
@@ -53,7 +66,6 @@ describe('NorthMQTT', () => {
   let configuration: NorthConnectorEntity<NorthMQTTSettings>;
   let logger: PinoLogger;
   let mqttClient: MockMqttClient;
-  let connectAsync: Mock<(url: string, ...args: Array<unknown>) => Promise<MockMqttClient>>;
   let connect: Mock<(url: string, ...args: Array<unknown>) => MockMqttClient>;
   let createConnectionOptions: Mock<(id: string, ...args: Array<unknown>) => object>;
   let streamToString: Mock<typeof Utils.streamToString>;
@@ -80,11 +92,13 @@ describe('NorthMQTT', () => {
   beforeEach(() => {
     logger = new PinoLogger();
     mqttClient = new MockMqttClient();
-    connectAsync = mock.fn(async () => mqttClient);
-    connect = mock.fn(() => mqttClient);
+    connect = mock.fn(() => {
+      setImmediate(() => mqttClient.accept());
+      return mqttClient;
+    });
     createConnectionOptions = mock.fn(() => ({}));
     streamToString = mock.fn(async () => '[]');
-    Object.assign(mqttExports.default, { connectAsync, connect });
+    Object.assign(mqttExports.default, { connect });
     Object.assign(utilsMqttExports, { createConnectionOptions });
     // delay: super.connect() waits for runMinDelay before checking the cache, and setTimeout is mocked
     Object.assign(utilsExports, { streamToString, delay: async () => undefined });
@@ -119,8 +133,23 @@ describe('NorthMQTT', () => {
     north['client'] = mqttClient as unknown as MqttClient;
   };
 
+  /** Makes mqtt.connect() return a new client at each call, neither connected nor refused until the test tells so */
+  const connectManually = (): Array<MockMqttClient> => {
+    const clients: Array<MockMqttClient> = [];
+    connect.mock.mockImplementation(() => {
+      const client = new MockMqttClient();
+      client.connected = false;
+      clients.push(client);
+      return client;
+    });
+    return clients;
+  };
+
+  /** The clients that have not been ended */
+  const liveClients = (clients: Array<MockMqttClient>) => clients.filter(client => client.end.mock.calls.length === 0);
+
   /** Makes mqtt.connect() return the client, which then emits this event */
-  const emitOnTestConnection = (event: string, payload: unknown) => {
+  const emitOnConnection = (event: string, payload: unknown) => {
     connect.mock.mockImplementation(() => {
       setImmediate(() => mqttClient.emit(event, payload));
       return mqttClient;
@@ -132,16 +161,14 @@ describe('NorthMQTT', () => {
   });
 
   it('should properly connect', async () => {
-    mock.method(north, 'disconnect', async () => undefined);
-
     await north.start();
 
     assert.strictEqual(createConnectionOptions.mock.calls.length, 1);
     assert.deepStrictEqual(createConnectionOptions.mock.calls[0].arguments[0], configuration.id);
     // the certificate of the broker is validated with the standard validation, refusing the certificates revoked in the store
     assert.deepStrictEqual(Object.keys(createConnectionOptions.mock.calls[0].arguments[3] as object), ['checkServerIdentity']);
-    assert.strictEqual(connectAsync.mock.calls.length, 1);
-    assert.deepStrictEqual(connectAsync.mock.calls[0].arguments[0], configuration.settings.url);
+    assert.strictEqual(connect.mock.calls.length, 1);
+    assert.deepStrictEqual(connect.mock.calls[0].arguments[0], configuration.settings.url);
     assert.ok(logger.info.mock.calls.some(c => c.arguments[0] === `MQTT North connector "${configuration.name}" connected`));
   });
 
@@ -155,69 +182,222 @@ describe('NorthMQTT', () => {
   });
 
   it('should handle connection error and trigger reconnect', async () => {
-    connectAsync.mock.mockImplementationOnce(async () => {
-      throw new Error('Connection failed');
-    });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
+    emitOnConnection('error', new Error('Connection failed'));
 
     await north.connect();
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === `Error while connecting to the MQTT broker: Connection failed`));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
+  });
+
+  it('should reconnect when the broker closes the connection before accepting it, without an error', async () => {
+    emitOnConnection('close', undefined);
+
+    await north.connect();
+
+    assert.ok(
+      logger.error.mock.calls.some(c => c.arguments[0] === 'Error while connecting to the MQTT broker: Connection closed by the broker')
+    );
+    assert.notStrictEqual(north['reconnectTimeout'], null);
   });
 
   it('should retry to connect when the client certificate is refused by the store', async () => {
     createConnectionOptions.mock.mockImplementationOnce(() => {
       throw new Error('Certificate "MQTT client" is revoked');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.connect();
 
     // the certificate store is given to read the client certificate at each connection
     assert.strictEqual(createConnectionOptions.mock.calls[0].arguments[4], certificateService);
-    assert.strictEqual(connectAsync.mock.calls.length, 0);
+    assert.strictEqual(connect.mock.calls.length, 0);
     assert.ok(
       logger.error.mock.calls.some(
         c => c.arguments[0] === 'Error while connecting to the MQTT broker: Certificate "MQTT client" is revoked'
       )
     );
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
   });
 
   it('should not reconnect if disabled on error', async () => {
-    connectAsync.mock.mockImplementationOnce(async () => {
-      throw new Error('Connection failed');
-    });
+    emitOnConnection('error', new Error('Connection failed'));
     north.connectorConfiguration.enabled = false;
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.connect();
 
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
     // No reconnect timeout should be set
     assert.strictEqual(north['reconnectTimeout'], null);
   });
 
   it('should handle runtime MQTT error events', async () => {
     await north.connect();
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     mqttClient.emit('error', new Error('Runtime error'));
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'MQTT Client error: Runtime error'));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
   });
 
   it('should handle unintentional close event', async () => {
     await north.connect();
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-    north['disconnecting'] = false;
 
-    mqttClient.emit('close');
+    mqttClient.close();
 
     assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'MQTT Client closed unintentionally'));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
+  });
+
+  describe('single connection', () => {
+    beforeEach(() => {
+      streamToString.mock.mockImplementation(async () => JSON.stringify(values));
+    });
+
+    it('should retry a content received while connecting, without starting another connection', async () => {
+      const clients = connectManually();
+      const connection = north.connect();
+
+      await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, true);
+        assert.match(error.message, /MQTT client not connected yet/);
+        return true;
+      });
+      assert.strictEqual(north['reconnectTimeout'], null);
+      assert.strictEqual(liveClients(clients).length, 1);
+
+      clients[0].accept();
+      await connection;
+      await north.handleContent(readStream, metadata);
+
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+      assert.strictEqual(connect.mock.calls.length, 1);
+      assert.strictEqual(clients[0].publishAsync.mock.calls.length, 2);
+    });
+
+    it('should end the previous client before opening another connection, and ignore its late events', async () => {
+      const clients = connectManually();
+      const firstConnection = north.connect();
+      clients[0].accept();
+      await firstConnection;
+
+      const secondConnection = north.connect();
+      assert.deepStrictEqual(clients[0].end.mock.calls[0].arguments, [true]);
+      assert.deepStrictEqual(liveClients(clients), [clients[1]]);
+      clients[1].accept();
+      await secondConnection;
+
+      clients[0].close();
+      clients[0].emit('error', new Error('Late error'));
+
+      assert.strictEqual(north['reconnectTimeout'], null);
+      assert.deepStrictEqual(liveClients(clients), [clients[1]]);
+      assert.ok(!logger.error.mock.calls.some(c => String(c.arguments[0]).includes('Late error')));
+    });
+
+    it('should reconnect once when a client emits an error then closes', async () => {
+      const clients = connectManually();
+      const connection = north.connect();
+      clients[0].accept();
+      await connection;
+
+      clients[0].emit('error', new Error('read ECONNRESET'));
+      clients[0].close();
+      await flushPromises();
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+
+      assert.strictEqual(clients.length, 2);
+      assert.deepStrictEqual(liveClients(clients), [clients[1]]);
+    });
+
+    it('should end the client still connecting when disconnected, without reconnecting', async () => {
+      const clients = connectManually();
+      const connection = north.connect();
+
+      await north.disconnect();
+      await connection;
+      clients[0].accept();
+      await flushPromises();
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+
+      assert.strictEqual(liveClients(clients).length, 0);
+      assert.strictEqual(connect.mock.calls.length, 1);
+      assert.strictEqual(north['client'], null);
+      assert.ok(!logger.error.mock.calls.some(c => String(c.arguments[0]).startsWith('Error while connecting')));
+    });
+
+    it('should not reconnect when disconnected while the certificate refused is read', async () => {
+      emitOnConnection('error', new Error('Connection failed'));
+      let certificateRead!: () => void;
+      const refuseIfNotTrusted = mock.method(
+        north['tlsServerTrust'],
+        'refuseIfNotTrusted',
+        () => new Promise<boolean>(resolve => (certificateRead = () => resolve(false)))
+      );
+      const connection = north.connect();
+      await flushPromises();
+      await flushPromises();
+      assert.strictEqual(refuseIfNotTrusted.mock.calls.length, 1);
+
+      await north.disconnect();
+      certificateRead();
+      await connection;
+
+      assert.strictEqual(north['reconnectTimeout'], null);
+    });
+  });
+
+  describe('publication never acknowledged', () => {
+    beforeEach(async () => {
+      streamToString.mock.mockImplementation(async () => JSON.stringify(values));
+      // As the MQTT client does with a persistent session, even once ended
+      mqttClient.publishAsync.mock.mockImplementation(() => new Promise<undefined>(() => undefined));
+      await north.connect();
+    });
+
+    it('should fail the content when the connection is lost, and reconnect once', async () => {
+      const sending = assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, true);
+        assert.strictEqual(error.message, 'Connection closed');
+        return true;
+      });
+      await flushPromises();
+
+      mqttClient.close();
+      await sending;
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+
+      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
+      assert.strictEqual(connect.mock.calls.length, 2);
+    });
+
+    it('should stop, without reconnecting', async () => {
+      cacheService.getCacheContentToSend.mock.mockImplementation(async () => ({ metadata, filenames: ['file.json'] }));
+      cacheService.isStillCached.mock.mockImplementation(() => true);
+      const run = north.run({ id: 'scanModeId', name: 'scan' });
+      await flushPromises();
+      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
+
+      let stopped = false;
+      const stop = north.stop().then(() => (stopped = true));
+      mock.timers.tick(4_999);
+      await flushPromises();
+      // The broker may still acknowledge it
+      assert.strictEqual(stopped, false);
+      assert.strictEqual(mqttClient.end.mock.calls.length, 0);
+
+      mock.timers.tick(1);
+      await stop;
+      await run;
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+
+      assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+      assert.strictEqual(north['reconnectTimeout'], null);
+      assert.strictEqual(connect.mock.calls.length, 1);
+      assert.strictEqual(cacheService.stop.mock.calls.length, 1);
+    });
   });
 
   it('should keep the cache running when the connection is lost and reconnected', async () => {
@@ -227,12 +407,13 @@ describe('NorthMQTT', () => {
     north.metricsEvent.on('cache-content-size', cacheContentSizeListener);
     await north.start();
 
-    mqttClient.emit('close');
+    mqttClient.close();
     await flushPromises();
     mock.timers.tick(configuration.settings.reconnectPeriod);
     await flushPromises();
+    await flushPromises();
 
-    assert.strictEqual(connectAsync.mock.calls.length, 2);
+    assert.strictEqual(connect.mock.calls.length, 2);
     // Started once and never stopped (a stop clears its sweep and its listeners): its size events still reach the north metrics
     assert.strictEqual(cacheService.start.mock.calls.length, 1);
     assert.strictEqual(cacheService.stop.mock.calls.length, 0);
@@ -252,29 +433,19 @@ describe('NorthMQTT', () => {
     assert.strictEqual(cacheService.stop.mock.calls.length, 1);
   });
 
-  it('should handle intentional close event', async () => {
-    await north.connect();
-    north['disconnecting'] = true;
-
-    mqttClient.emit('close');
-
-    assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'MQTT Client intentionally disconnected'));
-  });
-
   it('should properly disconnect', async () => {
     setClient();
     north['reconnectTimeout'] = setTimeout(() => null);
 
     await north.disconnect();
 
-    assert.strictEqual(mqttClient.removeAllListeners.mock.calls.length, 1);
     assert.strictEqual(mqttClient.end.mock.calls.length, 1);
     assert.deepStrictEqual(mqttClient.end.mock.calls[0].arguments, [true]);
     assert.strictEqual(north['client'], null);
   });
 
   it('should properly test connection', async () => {
-    emitOnTestConnection('connect', { sessionPresent: false });
+    emitOnConnection('connect', { sessionPresent: false });
 
     const testResult = await north.testConnection();
 
@@ -285,7 +456,7 @@ describe('NorthMQTT', () => {
   });
 
   it('should populate all properties from connack in test connection', async () => {
-    emitOnTestConnection('connect', {
+    emitOnConnection('connect', {
       sessionPresent: true,
       properties: {
         maximumQoS: 1,
@@ -309,7 +480,7 @@ describe('NorthMQTT', () => {
 
   it('should reject test connection when the MQTT client emits an error', async () => {
     const error = new Error('Connection refused');
-    emitOnTestConnection('error', error);
+    emitOnConnection('error', error);
 
     await assert.rejects(north.testConnection(), error);
 
@@ -322,7 +493,7 @@ describe('NorthMQTT', () => {
     const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
 
     it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
-      emitOnTestConnection('error', certificateError());
+      emitOnConnection('error', certificateError());
       mock.method(north['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(north.testConnection(), /which is not trusted: test the connection to review its identity/);
@@ -331,11 +502,8 @@ describe('NorthMQTT', () => {
     });
 
     it('should keep the certificate refused at a connection as pending, and retry', async () => {
-      connectAsync.mock.mockImplementationOnce(async () => {
-        throw certificateError();
-      });
+      emitOnConnection('error', certificateError());
       mock.method(north['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
-      mock.method(north, 'disconnect', async () => undefined);
 
       await north.connect();
 
@@ -358,7 +526,7 @@ describe('NorthMQTT', () => {
     north['client'] = null;
     streamToString.mock.mockImplementation(async () => JSON.stringify(values));
 
-    await assert.rejects(north.handleContent(readStream, metadata), /MQTT client not set\. The connector cannot write values/);
+    await assert.rejects(north.handleContent(readStream, metadata), /MQTT client not connected yet\. The connector cannot write values/);
   });
 
   it('should handle content success', async () => {
@@ -378,7 +546,6 @@ describe('NorthMQTT', () => {
     const oversizedTopic = 'é'.repeat(32_768);
     streamToString.mock.mockImplementation(async () => JSON.stringify([values[0], { topic: oversizedTopic, payload: '1' }]));
     setClient();
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
       assert.strictEqual(error.forceRetry, false);
@@ -390,7 +557,8 @@ describe('NorthMQTT', () => {
     });
 
     assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 0);
-    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 0);
+    assert.strictEqual(north['reconnectTimeout'], null);
   });
 
   it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
@@ -408,11 +576,11 @@ describe('NorthMQTT', () => {
     mqttClient.publishAsync.mock.mockImplementationOnce(async () => {
       throw new Error('Publish failed');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await assert.rejects(north.handleContent(readStream, metadata), /Publish failed/);
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'MQTT Publish error: Publish failed'));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
   });
 });
