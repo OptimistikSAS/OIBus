@@ -72,12 +72,23 @@ describe('Repository with populated database', () => {
     it('should update the row of an item in place, with all its columns', () => {
       const getRows = () => database.prepare('SELECT rowid, * FROM south_item_cache ORDER BY item_id').all();
       repository.saveItemLastValue('southId', { itemId: 'item1', groupId: 'group1', value: 'v1', queryTime: 'q1', trackedInstant: 'ts1' });
+      repository.saveItemsLastValues('southId', [{ itemId: 'item1', value: 'cached', instant: 'i1' }]);
       repository.saveItemLastValue('southId', { itemId: 'item2', groupId: null, value: 'other', queryTime: 'q', trackedInstant: 'ts' });
       const [item1, item2] = getRows() as Array<Record<string, unknown>>;
 
       repository.saveItemLastValue('southId', { itemId: 'item1', groupId: null, value: null, queryTime: 'q2', trackedInstant: null });
       assert.deepStrictEqual(getRows(), [
-        { rowid: item1.rowid, south_id: 'southId', item_id: 'item1', group_id: null, query_time: 'q2', value: null, tracked_instant: null },
+        {
+          rowid: item1.rowid,
+          south_id: 'southId',
+          item_id: 'item1',
+          group_id: null,
+          query_time: 'q2',
+          value: null,
+          tracked_instant: null,
+          cached_value: '"cached"',
+          cached_instant: 'i1'
+        },
         item2
       ]);
     });

@@ -12,6 +12,7 @@ export const LOG_TABLE = 'logs';
 const PAGE_SIZE = 50;
 // Logs deleted by statement when removing those of a connector: its logs may be a large part of the database
 const DELETE_CHUNK_SIZE = 10_000;
+const MAX_SUGGESTIONS = 500;
 
 const LEVEL_FORMAT: Record<string, LogLevel> = {
   '10': 'trace',

@@ -5,6 +5,7 @@ import type { Database } from 'better-sqlite3';
 
 import { createPageFromArray } from '../../../shared/model/common/types';
 
+import type { PinoLog } from '../../model/logs.model';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import LogRepository from './log.repository';
@@ -445,8 +446,8 @@ describe('Repository with populated database', () => {
       const buildLog = (log: Partial<PinoLog>): PinoLog => ({
         msg: 'message',
         scopeType: 'south',
-        scopeId: undefined,
-        scopeName: undefined,
+        scopeId: null,
+        scopeName: null,
         time: testData.constants.dates.DATE_1,
         level: '30',
         ...log
