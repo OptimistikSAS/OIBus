@@ -282,11 +282,11 @@ fi
 
 # Installing service file. The account can still listen on ports below 1024 (web server, content endpoints, proxy), but
 # gains no other privilege. The folders the connectors read or write (Folder Scanner, File Writer...) are not limited:
-# no ProtectSystem nor PrivateTmp.
+# no ProtectSystem nor PrivateTmp. No core dump is written when OIBus crashes: it would hold the secrets of the connectors.
 echo "Installing $unit_name service..."
 {
   printf "[Unit]\nDescription=OIBus Client\nAfter=network-online.target\n\n"
-  printf "[Service]\nWorkingDirectory=%s\nEnvironmentFile=%s/oibus-env\n" "$install_path" "$install_path"
+  printf "[Service]\nWorkingDirectory=%s\nEnvironmentFile=%s/oibus-env\nLimitCORE=0\n" "$install_path" "$install_path"
   if [[ "$service_user" != "root" ]]; then
     printf "User=%s\nGroup=%s\nAmbientCapabilities=CAP_NET_BIND_SERVICE\nNoNewPrivileges=true\n" "$service_user" "$service_group"
   fi
