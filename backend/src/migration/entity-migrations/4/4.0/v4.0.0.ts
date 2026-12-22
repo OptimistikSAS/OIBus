@@ -15,6 +15,7 @@ import {
   passthroughFor,
   planRouting,
   planSourceRouting,
+  sendsFiles,
   SETPOINT_PASSTHROUGH,
   southContentType
 } from '../../../../service/config-transfer/config-upgrades/4.0/passthrough-transformers';
@@ -370,6 +371,8 @@ export async function addScanModeSchedulingAndCertificateChain(knex: Knex): Prom
  *     `DataStreamEngine.addContent` — and every affected item, preserves today's behavior by attaching a
  *     `record-list-to-csv` transformer, scoped to that one item, carrying the old per-item CSV settings as its options —
  *     but only where doing so doesn't override a deliberate user choice:
+ *       - The north does not send files (MQTT, OPC UA, Modbus) → leave it: it ignored the CSV files, and would now move them
+ *         to its error folder.
  *       - No transformer currently resolves for that (north, item) → attach one (today the north silently receives the
  *         pre-built CSV file untouched; after this migration, without a transformer it would receive a raw JSON dump
  *         instead of the SQL south's actual CSV text).
@@ -387,7 +390,8 @@ export async function addScanModeSchedulingAndCertificateChain(knex: Knex): Prom
 export async function moveSqlSerializationToTransformers(knex: Knex): Promise<void> {
   const recordListToCsvTransformerId = await ensureStandardTransformer(knex, RECORD_LIST_TO_CSV_FUNCTION_NAME, 'record-list', 'any');
 
-  const northIds = (await knex(NORTH_CONNECTORS_TABLE).select('id')).map(n => n.id as string);
+  const norths: Array<{ id: string; type: string }> = await knex(NORTH_CONNECTORS_TABLE).select('id', 'type');
+  const northIds = norths.filter(north => sendsFiles(north.type)).map(north => north.id);
 
   for (const southType of SQL_SOUTH_TYPES) {
     const souths: Array<{ id: string; settings: string }> = await knex(SOUTH_CONNECTORS_TABLE)
@@ -565,8 +569,10 @@ async function migrateSqlSouthItems(
  * fallback only - no group level.
  */
 async function migrateSqlHistoryQueries(knex: Knex, recordListToCsvTransformerId: string): Promise<void> {
-  const historyQueries: Array<{ id: string; south_type: string; south_settings: string }> = await knex(HISTORY_QUERIES_TABLE)
-    .select('id', 'south_type', 'south_settings')
+  const historyQueries: Array<{ id: string; south_type: string; north_type: string; south_settings: string }> = await knex(
+    HISTORY_QUERIES_TABLE
+  )
+    .select('id', 'south_type', 'north_type', 'south_settings')
     .whereIn('south_type', SQL_SOUTH_TYPES);
   if (historyQueries.length === 0) return;
 
@@ -617,6 +623,7 @@ async function migrateSqlHistoryQueries(knex: Knex, recordListToCsvTransformerId
       const oldSettings: OldSqlItemSettings = JSON.parse(item.settings);
       settingsUpdates.push({ id: item.id, settings: JSON.stringify(toNewSqlItemSettings(oldSettings)) });
 
+      if (!sendsFiles(historyQuery.north_type)) continue;
       const resolved = itemLevel.get(item.id) ?? historyLevel;
       if (keepsResolvedTransformer(resolved ? resolved.function_name : undefined)) continue;
 

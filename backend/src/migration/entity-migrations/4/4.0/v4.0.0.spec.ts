@@ -755,6 +755,48 @@ describe('Entity migration v4.0.0', () => {
       assert.ok(rows.every(r => r.transformer_id === recordListToCsv.id));
     });
 
+    it('should convert the items without sending their files to the norths which do not send files', async () => {
+      await db('north_connectors').where('id', 'north1').update({ type: 'mqtt' });
+      await db('north_connectors').where('id', 'north2').update({ type: 'opcua' });
+      await db('north_connectors').where('id', 'north5').update({ type: 'modbus' });
+      await db('history_queries').where('id', 'hq1').update({ north_type: 'mqtt' });
+
+      await moveSqlSerializationToTransformers(db);
+
+      const recordListToCsv = await db('transformers').where('function_name', 'record-list-to-csv').first();
+      const rows = await db('north_transformers').where('transformer_id', recordListToCsv.id).distinct('north_id').orderBy('north_id');
+      assert.deepStrictEqual(
+        rows.map(row => row.north_id),
+        ['north3', 'north4', 'north6']
+      );
+      const historyRows = await db('history_query_transformers').where('history_id', 'hq1').select('id');
+      assert.deepStrictEqual(historyRows, [{ id: 'hqt-history-level-iso' }]);
+
+      const item1 = await db('south_items').where('id', 'item1').first();
+      const historyItem = await db('history_items').where('id', 'hitem1').first();
+      assert.ok([item1, historyItem].every(({ settings }) => JSON.parse(settings).trackingInstant.trackInstant));
+    });
+
+    it('should keep the timezone of the reference field of a date without time zone', async () => {
+      const item1 = await db('south_items').where('id', 'item1').first();
+      const settings = JSON.parse(item1.settings);
+      settings.dateTimeFields = [
+        { fieldName: 'timestamp', useAsReference: true, type: 'date-time', timezone: 'Europe/Paris', format: null, locale: null }
+      ];
+      await db('south_items')
+        .where('id', 'item1')
+        .update({ settings: JSON.stringify(settings) });
+
+      await moveSqlSerializationToTransformers(db);
+
+      const upgraded = await db('south_items').where('id', 'item1').first();
+      assert.deepStrictEqual(JSON.parse(upgraded.settings).trackingInstant, {
+        trackInstant: true,
+        fieldName: 'timestamp',
+        dateTimeInput: { type: 'date-time', timezone: 'Europe/Paris' }
+      });
+    });
+
     it('should apply the same treatment to history queries', async () => {
       await moveSqlSerializationToTransformers(db);
 
@@ -783,7 +825,7 @@ describe('Entity migration v4.0.0', () => {
       assert.strictEqual(rows[0].transformer_id, recordListToCsv.id);
     });
 
-    it('should leave out the timezone/format/locale of a reference field that is not a string, and fall back to the documented defaults when serialization is entirely absent (item4)', async () => {
+    it('should leave out the timezone/format/locale of a reference field that does not use them, and fall back to the documented defaults when serialization is entirely absent (item4)', async () => {
       await moveSqlSerializationToTransformers(db);
 
       const item4 = await db('south_items').where('id', 'item4').first();
