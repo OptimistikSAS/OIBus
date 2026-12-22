@@ -206,7 +206,6 @@ export default class SouthOPCUA
   implements SouthHistoryQuery, SouthDirectQuery, SouthSubscription, SouthExplore, SouthConfigurationDiscovery
 {
   private disconnecting = false;
-  private connecting = false;
   private monitoredItems = new Map<string, ClientMonitoredItem>();
   private subscription: ClientSubscription | null = null;
   private flushTimeout: NodeJS.Timeout | null = null;
@@ -233,6 +232,12 @@ export default class SouthOPCUA
   // concurrent sessions per client at a low number, sometimes exactly 1. A single ClientSession
   // already supports safely overlapping concurrent requests, so nothing is lost by sharing it.
   private session: ClientSession | null = null;
+  // The opening of this session in progress, shared by the connection and the explorations (see openSession())
+  private sessionOpening: Promise<ClientSession> | null = null;
+  // Settled once the previous session is closed: the next one is opened afterwards
+  private sessionClosed: Promise<void> = Promise.resolve();
+  // Aborted, and replaced, at each disconnection: a connection or a reconnection started before it must not go on
+  private connection = new AbortController();
   // Read once per session (a reconnect may land on a differently configured server), lazily - only
   // multi-node explore/discovery requests need it. Keyed by the session object itself, so a new session
   // naturally re-reads it without any reset bookkeeping in connect()/disconnect().
@@ -267,7 +272,6 @@ export default class SouthOPCUA
   private readonly opcuaServerTrust: OPCUAServerTrust;
 
   override async connect(): Promise<void> {
-    this.connecting = true;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -276,33 +280,81 @@ export default class SouthOPCUA
       clearTimeout(this.flushTimeout);
       this.flushTimeout = null;
     }
+    const { signal } = this.connection;
     try {
-      this.session = await this.createSession();
+      await this.openSession();
+      if (signal.aborted) {
+        return;
+      }
       // the connection of the connector only, not the sessions of explore
       logOPCUASecurityWarnings(this.connector.settings, this.logger);
       await super.connect();
     } catch (error: unknown) {
+      // Disconnected while connecting: this connection did not fail, and must not start another one
+      if (signal.aborted) {
+        return;
+      }
       this.logger.error(`Error while connecting to the OPC UA server: ${getErrorMessage(error)}`);
-      // Wrap disconnect() so that errors from client.close() / subscription.terminate()
-      // on an already-dead session do not escape the catch block. If they did, connect()
+      // Wrap disconnect() so that its errors do not escape the catch block. If they did, connect()
       // would itself reject — and since connect() is invoked from setTimeout, that
       // rejection would be unhandled and kill the Node.js process silently.
+      const disconnected = this.disconnect();
+      const { signal: reconnectionSignal } = this.connection;
       try {
-        await this.disconnect();
+        await disconnected;
       } catch (disconnectError: unknown) {
         this.logger.error(`Error while disconnecting after failed connect: ${getErrorMessage(disconnectError)}`);
       }
-      // A server not trusted is not reconnected to: trusting its identity restarts the connector
-      if (!this.disconnecting && this.connector.enabled && !this.isServerNotTrusted()) {
-        this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
-      }
-    } finally {
-      this.connecting = false;
+      this.scheduleReconnect(reconnectionSignal);
+    }
+  }
+
+  /**
+   * The session of the connector: the current one, the one being opened, or a new one. There is never more than one, as the
+   * server may refuse a second one. Fails when the connector is disconnected in the meantime: the session is then closed.
+   */
+  private openSession(): Promise<ClientSession> {
+    if (this.session) {
+      return Promise.resolve(this.session);
+    }
+    if (!this.sessionOpening) {
+      const { signal } = this.connection;
+      const opening = this.createSharedSession(signal).finally(() => {
+        // Otherwise a disconnection has already reset it, and another opening may be in progress
+        if (!signal.aborted) {
+          this.sessionOpening = null;
+        }
+      });
+      this.sessionOpening = opening;
+    }
+    return this.sessionOpening;
+  }
+
+  private async createSharedSession(signal: AbortSignal): Promise<ClientSession> {
+    await this.sessionClosed;
+    signal.throwIfAborted();
+    const session = await this.createSession();
+    if (signal.aborted) {
+      await this.closeSession(null, session);
+      throw signal.reason;
+    }
+    this.session = session;
+    return session;
+  }
+
+  /** Schedule a reconnection, unless the connector was disconnected again since `signal` was read */
+  private scheduleReconnect(signal: AbortSignal): void {
+    // A server not trusted is not reconnected to: trusting its identity restarts the connector
+    if (!signal.aborted && this.connector.enabled && !this.isServerNotTrusted()) {
+      this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
     }
   }
 
   override async disconnect(): Promise<void> {
     this.disconnecting = true;
+    this.connection.abort(new Error('OPC UA South connector disconnected while connecting'));
+    this.connection = new AbortController();
+    this.sessionOpening = null;
     if (this.flushTimeout) {
       clearTimeout(this.flushTimeout);
       this.flushTimeout = null;
@@ -313,26 +365,39 @@ export default class SouthOPCUA
     }
 
     this.clearSubscriptionWatchdog();
-    if (this.subscription) {
-      await this.subscription.terminate();
-      this.subscription = null;
-    }
     this.monitoredItems.clear();
-    if (this.session) {
+    if (this.subscription || this.session) {
+      // Detached before being closed, for a stop during a reconnection not to close them twice
+      this.sessionClosed = this.closeSession(this.subscription, this.session);
+      this.subscription = null;
+      this.session = null;
+    }
+    await this.sessionClosed;
+
+    await super.disconnect();
+    this.disconnecting = false;
+  }
+
+  /** Close a session and its subscription. Never rejects: the connection may already be lost */
+  private async closeSession(subscription: ClientSubscription | null, session: ClientSession | null): Promise<void> {
+    if (subscription) {
+      try {
+        await subscription.terminate();
+      } catch (error: unknown) {
+        this.logger.error(`Error terminating OPC UA subscription: ${getErrorMessage(error)}`);
+      }
+    }
+    if (session) {
       const disconnectStart = DateTime.now().toMillis();
       try {
-        await this.session.close();
+        await session.close();
         this.logger.info(
           `Disconnected from OPCUA server ${this.connector.settings.url} in ${DateTime.now().toMillis() - disconnectStart} ms`
         );
       } catch (error: unknown) {
         this.logger.error(`Error closing OPC UA session: ${getErrorMessage(error)}`);
       }
-      this.session = null;
     }
-
-    await super.disconnect();
-    this.disconnecting = false;
   }
 
   /** Concurrency ceiling for this connector — see SouthConnector.getMaxParallelRun(). All
@@ -602,11 +667,9 @@ export default class SouthOPCUA
    * rethrown with `expiredMessage`.
    */
   private async withSession<T>(expiredMessage: string, request: (session: ClientSession) => Promise<T>): Promise<T> {
-    if (this.session === null) {
-      this.session = await this.createSession();
-    }
+    const session = await this.openSession();
     try {
-      return await request(this.session);
+      return await request(session);
     } catch (error) {
       if (isSessionError(error)) {
         await this.disconnect();
@@ -1657,13 +1720,11 @@ export default class SouthOPCUA
   }
 
   private triggerReconnect(): void {
-    if (this.disconnecting || this.isRunAbandoned()) return;
-    this.disconnect()
-      .then(() => {
-        if (!this.disconnecting && this.connector.enabled) {
-          this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
-        }
-      })
+    if (this.disconnecting) return;
+    const disconnected = this.disconnect();
+    const { signal } = this.connection;
+    disconnected
+      .then(() => this.scheduleReconnect(signal))
       .catch((err: unknown) => {
         this.logger.error(`Error during reconnect after subscription issue: ${getErrorMessage(err)}`);
       });
