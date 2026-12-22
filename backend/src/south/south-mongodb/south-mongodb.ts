@@ -20,6 +20,12 @@ import { convertDateTimeToInstant, getErrorMessage, workUnitLogCtx } from '../..
 import SouthConnector from '../south-connector';
 import type { SouthHistoryQuery } from '../south-interface';
 
+// There is no setting for the duration of the queries: the server stops them after this time
+const QUERY_TIMEOUT = 3_600_000;
+// A server that stopped answering cannot do it: the connection is closed a little later, or as the connection string says
+const SOCKET_TIMEOUT = QUERY_TIMEOUT + 60_000;
+const SOCKET_TIMEOUT_PARAMETER = /[?&]socketTimeoutMS=/i;
+
 /**
  * Class SouthMongoDB - Retrieve documents from a MongoDB collection and send them as record-list
  * content to the cache. Documents are flattened to their top-level fields only (nested
@@ -46,6 +52,8 @@ export default class SouthMongoDB extends SouthConnector<SouthMongoDBSettings, S
     return {
       connectTimeoutMS: this.connector.settings.connectionTimeout,
       serverSelectionTimeoutMS: this.connector.settings.connectionTimeout,
+      // The driver would prefer this option to the parameter of the connection string
+      ...(SOCKET_TIMEOUT_PARAMETER.test(this.connector.settings.connectionString) ? {} : { socketTimeoutMS: SOCKET_TIMEOUT }),
       auth: this.connector.settings.username
         ? {
             username: this.connector.settings.username,
@@ -211,10 +219,10 @@ export default class SouthMongoDB extends SouthConnector<SouthMongoDBSettings, S
       if (item.settings.queryType === 'aggregation') {
         // Pipeline authors control their own $sort; a bolted-on $sort could reference a field that no
         // longer exists after a $group stage, so `sort` is not applied to aggregation queries.
-        documents = await collection.aggregate(queryDocument as Array<Document>).toArray();
+        documents = await collection.aggregate(queryDocument as Array<Document>, { maxTimeMS: QUERY_TIMEOUT }).toArray();
       } else {
         documents = await collection
-          .find(queryDocument as Document)
+          .find(queryDocument as Document, { maxTimeMS: QUERY_TIMEOUT })
           .sort(sortSpec)
           .toArray();
       }

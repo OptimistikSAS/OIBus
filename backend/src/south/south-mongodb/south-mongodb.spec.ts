@@ -119,9 +119,9 @@ describe('SouthMongoDB', () => {
   let buildInfo: Mock<() => Promise<{ version: string }>>;
   let findToArray: Mock<() => Promise<Array<unknown>>>;
   let findSort: Mock<(spec: unknown) => unknown>;
-  let collectionFind: Mock<(query: unknown) => unknown>;
+  let collectionFind: Mock<(query: unknown, options: unknown) => unknown>;
   let aggregateToArray: Mock<() => Promise<Array<unknown>>>;
-  let collectionAggregate: Mock<(pipeline: unknown) => unknown>;
+  let collectionAggregate: Mock<(pipeline: unknown, options: unknown) => unknown>;
   let dbCollection: Mock<(name: string) => unknown>;
   let MongoClient: Mock<(connectionString: string, options: unknown) => unknown>;
 
@@ -275,6 +275,20 @@ describe('SouthMongoDB', () => {
       assert.strictEqual(result.trackedInstant, null);
     });
 
+    it('should keep the socket timeout of the connection string', async () => {
+      const { settings } = configuration;
+      const connectionString = settings.connectionString;
+      try {
+        for (const parameter of ['?socketTimeoutMS=5000', '?retryWrites=true&sockettimeoutms=5000']) {
+          settings.connectionString = `mongodb://localhost:27017/${parameter}`;
+          await south.queryData(configuration.items[0], '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z');
+          assert.ok(!('socketTimeoutMS' in (MongoClient.mock.calls.at(-1)!.arguments[1] as object)), parameter);
+        }
+      } finally {
+        settings.connectionString = connectionString;
+      }
+    });
+
     it('should query data from MongoDB with a find query and sort', async () => {
       const startTime = '2020-01-01T00:00:00.000Z';
       const endTime = '2022-01-01T00:00:00.000Z';
@@ -289,6 +303,7 @@ describe('SouthMongoDB', () => {
         {
           connectTimeoutMS: configuration.settings.connectionTimeout,
           serverSelectionTimeoutMS: configuration.settings.connectionTimeout,
+          socketTimeoutMS: 3_660_000,
           auth: { username: configuration.settings.username, password: configuration.settings.password }
         }
       ]);
@@ -301,6 +316,7 @@ describe('SouthMongoDB', () => {
       assert.deepStrictEqual(collectionFind.mock.calls[0].arguments[0], {
         timestamp: { $gt: new Date(startTime), $lte: new Date(endTime) }
       });
+      assert.deepStrictEqual(collectionFind.mock.calls[0].arguments[1], { maxTimeMS: 3_600_000 });
       assert.strictEqual(findSort.mock.calls.length, 1);
       assert.deepStrictEqual(findSort.mock.calls[0].arguments[0], { timestamp: 1 });
       assert.strictEqual(collectionAggregate.mock.calls.length, 0);
@@ -322,6 +338,7 @@ describe('SouthMongoDB', () => {
 
       assert.strictEqual(collectionAggregate.mock.calls.length, 1);
       assert.deepStrictEqual(collectionAggregate.mock.calls[0].arguments[0], [{ $match: { timestamp: { $gt: new Date(startTime) } } }]);
+      assert.deepStrictEqual(collectionAggregate.mock.calls[0].arguments[1], { maxTimeMS: 3_600_000 });
       assert.strictEqual(collectionFind.mock.calls.length, 0);
 
       assert.strictEqual(clientClose.mock.calls.length, 1);
@@ -436,6 +453,7 @@ describe('SouthMongoDB', () => {
         {
           connectTimeoutMS: configuration.settings.connectionTimeout,
           serverSelectionTimeoutMS: configuration.settings.connectionTimeout,
+          socketTimeoutMS: 3_660_000,
           auth: undefined
         }
       ]);

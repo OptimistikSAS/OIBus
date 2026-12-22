@@ -56,6 +56,8 @@ Each item queries a single MongoDB collection and is scheduled independently via
 | **Sort**          | JSON sort specification, applied to `find` queries only.                        | `{ "timestamp": 1 }`  |
 | **Track instant** | Enables incremental cursor tracking via a JSONPath expression (see below).      | on/off                |
 
+A query is stopped, and fails, when it runs for more than one hour.
+
 ### Query {#query}
 
 The **Query** field is JSON text, parsed differently depending on **Query type**:
