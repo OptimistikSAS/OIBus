@@ -3,14 +3,14 @@ import crypto from 'node:crypto';
 import type tls from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
-
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type { EncryptionKeys } from '../encryption.service';
 import type * as HttpRequestUtils from '../http-request.utils';
 import type { TlsTrust, TrustStore } from '../utils-tls';
 
@@ -24,7 +24,7 @@ interface OIAnalyticsOptions {
   configDatabasePath: string;
   interval: number;
   batchLimit?: number;
-  cryptoSettings: CryptoSettings;
+  encryptionKeys: EncryptionKeys;
 }
 type CreateTransport = (opts: OIAnalyticsOptions) => unknown;
 
@@ -45,13 +45,13 @@ let capturedSourceFn: ((source: AsyncIterable<PinoLog>) => Promise<void>) | null
 let capturedCloseFn: (() => Promise<void>) | null = null;
 
 const baseRegistration: OIAnalyticsRegistration = JSON.parse(JSON.stringify(testData.oIAnalytics.registration.completed));
-const baseCrypto: CryptoSettings = testData.engine.crypto;
+const encryptionKeys = new EncryptionServiceMock().keys;
 
 const defaultOpts: OIAnalyticsOptions = {
   registrationSettings: baseRegistration,
   configDatabasePath: '/data/oibus.db',
   interval: 30,
-  cryptoSettings: baseCrypto
+  encryptionKeys
 };
 
 // Drain microtasks without using setImmediate (which mock.timers also intercepts)
@@ -73,7 +73,7 @@ before(() => {
   nodeRequire.cache[pinoAbstractPath]!.exports = { __esModule: true, default: buildMock };
 
   // encryption.service: stable stub whose init delegates to the per-test mock
-  const encryptionStub = { init: (...args: Array<unknown>) => mockEncryptionInit(...args) };
+  const encryptionStub = { initWithKeys: (...args: Array<unknown>) => mockEncryptionInit(...args) };
   nodeRequire('../encryption.service');
   const encPath = nodeRequire.resolve('../encryption.service');
   nodeRequire.cache[encPath]!.exports = { __esModule: true, encryptionService: encryptionStub };
@@ -168,13 +168,12 @@ describe('OianalyticsTransport (createTransport)', () => {
     );
   });
 
-  it('should initialise the transport, call encryptionService.init, and capture build handlers', async () => {
+  it('should initialise the transport, give the keys to the encryption service, and capture build handlers', async () => {
     await createTransport(defaultOpts);
 
     assert.ok(capturedSourceFn !== null, 'source handler should be captured');
     assert.ok(capturedCloseFn !== null, 'close handler should be captured');
-    // the settings read in crypto.db, from which the service derives its keys
-    assert.deepStrictEqual(mockEncryptionInit.mock.calls[0].arguments, [baseCrypto]);
+    assert.deepStrictEqual(mockEncryptionInit.mock.calls[0].arguments, [encryptionKeys]);
   });
 
   it('should open oibus.db read-only', async () => {

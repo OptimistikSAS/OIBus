@@ -205,7 +205,7 @@ class LoggerService {
           interval: engineSettings.logger.oia.interval,
           registrationSettings: registration,
           configDatabasePath: this._configDatabasePath,
-          cryptoSettings: encryptionService.storedSettings
+          encryptionKeys: encryptionService.keys
         },
         level: engineSettings.logger.oia.level
       });
@@ -230,7 +230,7 @@ class LoggerService {
                 certificateValidation: syslog.certificateValidation,
                 trustedCertificateId: syslog.trustedCertificateId,
                 clientCertificateId: syslog.clientCertificateId,
-                ...(syslog.clientCertificateId ? { cryptoSettings: encryptionService.storedSettings } : {})
+                ...(syslog.clientCertificateId ? { encryptionKeys: encryptionService.keys } : {})
               }
             : {})
         },

@@ -1,10 +1,11 @@
+import { createSecretKey, type KeyObject } from 'node:crypto';
 import { mock } from 'node:test';
 
 /**
  * Create a mock object for Encryption Service
  */
 export default class EncryptionServiceMock {
-  storedSettings = {};
+  keys = { key: createSecretKey(Buffer.from('key')), tokenSecret: createSecretKey(Buffer.from('token-secret')) };
 
   generateSelfSignedCertificate = mock.fn(async (): Promise<{ private: string; public: string; cert: string }> => ({
     private: '',
@@ -19,5 +20,5 @@ export default class EncryptionServiceMock {
   decryptTextWithPrivateKey = mock.fn((pass: string): string => pass);
   decryptSecretWithPrivateKey = mock.fn((secret: { ciphertext: string }): string => secret.ciphertext);
   decryptSecretsWithPrivateKey = mock.fn(<T>(secrets: T): T => secrets);
-  getTokenSecret = mock.fn((): Buffer => Buffer.from('token-secret'));
+  getTokenSecret = mock.fn((): KeyObject => this.keys.tokenSecret);
 }

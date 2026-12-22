@@ -1,4 +1,4 @@
-import crypto, { type webcrypto } from 'node:crypto';
+import crypto, { type KeyObject, type webcrypto } from 'node:crypto';
 import os from 'node:os';
 
 import { DateTime } from 'luxon';
@@ -30,8 +30,8 @@ const PROXY_PASSWORD_CONDITION: OIBusEnablingCondition = {
 /**
  * Derive the AES-256-GCM key of the secrets from the key stored in crypto.db (base64)
  */
-const deriveSecretKey = (securityKey: string): Buffer =>
-  Buffer.from(crypto.hkdfSync('sha256', Buffer.from(securityKey, 'base64'), Buffer.alloc(0), SECRET_KEY_INFO, 32));
+const deriveSecretKey = (securityKey: string): KeyObject =>
+  crypto.createSecretKey(Buffer.from(crypto.hkdfSync('sha256', Buffer.from(securityKey, 'base64'), Buffer.alloc(0), SECRET_KEY_INFO, 32)));
 
 /**
  * @peculiar/x509, loaded only once a certificate is generated: with the global polyfill it needs first (reflect-metadata),
@@ -45,11 +45,15 @@ const loadX509 = (): typeof import('@peculiar/x509') => {
   return require('@peculiar/x509') as typeof import('@peculiar/x509');
 };
 
-interface CryptoSettingsInternal {
+/**
+ * The keys of the service. They are kept as `KeyObject`s, never as strings: they are not written by mistake in a log, a JSON or
+ * a memory dump, and they can be given to another thread
+ */
+export interface EncryptionKeys {
   /** AES-256-GCM key of the secrets */
-  key: Buffer;
+  key: KeyObject;
   /** HS256 secret signing the authentication tokens of the web server */
-  tokenSecret: Buffer;
+  tokenSecret: KeyObject;
 }
 
 /**
@@ -57,11 +61,13 @@ interface CryptoSettingsInternal {
  */
 export default class EncryptionService<TInitialized extends boolean = false> {
   private initialized = false;
-  private _cryptoSettings: CryptoSettingsInternal | null = null;
-  private _storedSettings: CryptoSettings | null = null;
+  private _keys: EncryptionKeys | null = null;
 
-  get cryptoSettings() {
-    return this._cryptoSettings as TInitialized extends true ? CryptoSettingsInternal : CryptoSettingsInternal | null;
+  /**
+   * The keys, to initialize the service of another thread (such as the OIAnalytics log transport, see `initWithKeys`)
+   */
+  get keys() {
+    return this._keys as TInitialized extends true ? EncryptionKeys : EncryptionKeys | null;
   }
 
   isInitialized(): this is EncryptionService<true> {
@@ -69,29 +75,31 @@ export default class EncryptionService<TInitialized extends boolean = false> {
   }
 
   /**
-   * The settings read in crypto.db, to initialize the service of another thread (such as the OIAnalytics log transport)
+   * @param cryptoSettings the settings read in crypto.db, not kept
    */
-  get storedSettings(): CryptoSettings | null {
-    return this._storedSettings;
+  init(cryptoSettings: CryptoSettings): void {
+    this.initWithKeys({
+      key: deriveSecretKey(cryptoSettings.securityKey),
+      tokenSecret: crypto.createSecretKey(Buffer.from(cryptoSettings.tokenSecret, 'base64'))
+    });
   }
 
-  init(cryptoSettings: CryptoSettings): void {
-    this._storedSettings = cryptoSettings;
-    this._cryptoSettings = {
-      key: deriveSecretKey(cryptoSettings.securityKey),
-      tokenSecret: Buffer.from(cryptoSettings.tokenSecret, 'base64')
-    };
+  /**
+   * @param keys the keys of the service of the main thread
+   */
+  initWithKeys(keys: EncryptionKeys): void {
+    this._keys = keys;
     this.initialized = true;
   }
 
   /**
    * The HS256 secret signing the authentication tokens of the web server
    */
-  getTokenSecret(): Buffer {
+  getTokenSecret(): KeyObject {
     if (!this.isInitialized()) {
       throw Error('EncryptionService not initialized');
     }
-    return this.cryptoSettings.tokenSecret;
+    return this.keys.tokenSecret;
   }
 
   async generateSelfSignedCertificate(options: CertificateOptions): Promise<{ private: string; public: string; cert: string }> {
@@ -286,7 +294,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     }
 
     const nonce = crypto.randomBytes(NONCE_LENGTH);
-    const cipher = crypto.createCipheriv(SECRET_ENCRYPTION_ALGORITHM, this.cryptoSettings.key, nonce, { authTagLength: AUTH_TAG_LENGTH });
+    const cipher = crypto.createCipheriv(SECRET_ENCRYPTION_ALGORITHM, this.keys.key, nonce, { authTagLength: AUTH_TAG_LENGTH });
     const encryptedData = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
     return Buffer.concat([nonce, encryptedData, cipher.getAuthTag()]).toString('base64');
   }
@@ -308,7 +316,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     if (data.length < NONCE_LENGTH + AUTH_TAG_LENGTH) {
       throw Error('Invalid encrypted text');
     }
-    const decipher = crypto.createDecipheriv(SECRET_ENCRYPTION_ALGORITHM, this.cryptoSettings.key, data.subarray(0, NONCE_LENGTH), {
+    const decipher = crypto.createDecipheriv(SECRET_ENCRYPTION_ALGORITHM, this.keys.key, data.subarray(0, NONCE_LENGTH), {
       authTagLength: AUTH_TAG_LENGTH
     });
     decipher.setAuthTag(data.subarray(data.length - AUTH_TAG_LENGTH));

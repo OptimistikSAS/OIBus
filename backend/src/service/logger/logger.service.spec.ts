@@ -120,7 +120,7 @@ describe('Logger', () => {
           interval: engineSettings.logger.oia.interval,
           registrationSettings: registration,
           configDatabasePath: 'oibus.db',
-          cryptoSettings: {}
+          encryptionKeys: encryptionService.keys
         },
         level: engineSettings.logger.oia.level
       },
@@ -216,7 +216,7 @@ describe('Logger', () => {
           interval: specificSettings.logger.oia.interval,
           registrationSettings: specificRegistration,
           configDatabasePath: 'oibus.db',
-          cryptoSettings: {}
+          encryptionKeys: encryptionService.keys
         },
         level: specificSettings.logger.oia.level
       },
@@ -497,7 +497,7 @@ describe('Logger', () => {
     await service.start(specificSettings, null);
     const options = (transportTargets().find(t => t.target === syslogTarget) as unknown as { options: Record<string, unknown> }).options;
     assert.strictEqual(options.clientCertificateId, 'client-id');
-    assert.deepStrictEqual(options.cryptoSettings, encryptionService.storedSettings);
+    assert.strictEqual(options.encryptionKeys, encryptionService.keys);
   });
 
   it('should not add syslog transport when host is empty', async () => {

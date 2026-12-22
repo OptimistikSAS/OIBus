@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
+import crypto, { type KeyObject } from 'node:crypto';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import jwt from 'jsonwebtoken';
@@ -35,11 +35,11 @@ describe('UserSessionService', () => {
   let service: UserSessionService;
   let userSessionRepository: Mocked<UserSessionRepository>;
   let userRepository: Mocked<UserRepository>;
-  let tokenSecret: Buffer;
+  let tokenSecret: KeyObject;
 
   beforeEach(() => {
     mock.timers.enable({ apis: ['Date'], now: NOW });
-    tokenSecret = crypto.randomBytes(32);
+    tokenSecret = crypto.createSecretKey(crypto.randomBytes(32));
     mock.method(encryptionService, 'getTokenSecret', () => tokenSecret);
     userSessionRepository = createMock<UserSessionRepository>({
       create: mock.fn((command: UserSessionCommand) => session({ id: 'new-session', expiresAt: command.expiresAt })),
@@ -121,7 +121,7 @@ describe('UserSessionService', () => {
   });
 
   describe('authenticate()', () => {
-    const token = (payload: object = { jti: 'session1' }, secret: Buffer | string = tokenSecret) =>
+    const token = (payload: object = { jti: 'session1' }, secret: KeyObject | string = tokenSecret) =>
       jwt.sign(payload, secret, { algorithm: 'HS256', issuer: 'oibus', expiresIn: '1h' });
 
     it('should authenticate the token of a session, recording its use once a minute', () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type { TlsTrust } from '../utils-tls';
@@ -98,7 +99,7 @@ before(async () => {
   });
   mockModule(nodeRequire, '../encryption.service', {
     __esModule: true,
-    encryptionService: { init: (...args: Array<unknown>) => mockEncryptionInit(...args) }
+    encryptionService: { initWithKeys: (...args: Array<unknown>) => mockEncryptionInit(...args) }
   });
   mockModule(nodeRequire, './syslog-connection', {
     ...nodeRequire('./syslog-connection'),
@@ -417,16 +418,16 @@ describe('SyslogTransport over TLS (createTransport)', () => {
   });
 
   it('should read the trusted certificate and the client certificate of the store at each connection', async () => {
-    const cryptoSettings = { securityKey: 'key', tokenSecret: 'secret' };
+    const encryptionKeys = new EncryptionServiceMock().keys;
     await createTransport({
       ...tlsOpts,
       certificateValidation: 'trusted',
       trustedCertificateId: 'trusted-id',
       clientCertificateId: 'client-id',
-      cryptoSettings
+      encryptionKeys
     });
 
-    assert.deepStrictEqual(mockEncryptionInit.mock.calls[0].arguments, [cryptoSettings]);
+    assert.deepStrictEqual(mockEncryptionInit.mock.calls[0].arguments, [encryptionKeys]);
     senders[0].options.getTlsOptions();
     const { trust, clientCertificate } = senders[0].options.getTlsOptions();
     assert.deepStrictEqual(trust.ca, [trustedPem]);
