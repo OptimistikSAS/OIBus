@@ -213,6 +213,12 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
           break;
         }
 
+        // Already sent by a previous scan, which could not remove it
+        if (!item.settings.preserveFiles && filesPreserved.isUnremoved(file.name, file.modifiedAt?.getTime(), file.size)) {
+          await this.removeFile(this.client, file, item, filesPreserved);
+          continue;
+        }
+
         // Check the file count limit (applies across all items in this scan)
         if (maxFiles > 0 && fileCount >= maxFiles) {
           this.logger.debug(logCtx, `Max files limit (${maxFiles}) reached for item ${item.name}, skipping remaining files`);
@@ -231,7 +237,10 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         try {
           await this.getFile(file, item, filesPreserved);
         } catch (error: unknown) {
-          if (!this.isRunAbandoned()) throw error;
+          if (!this.isRunAbandoned()) {
+            this.saveSentFiles(item, filesPreserved);
+            throw error;
+          }
           // The stop has closed the connection: the files already sent must be saved
           this.logger.debug(logCtx, `Connector stopped while retrieving "${file.name}": ${getErrorMessage(error)}`);
           break;
@@ -329,11 +338,11 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
     this.logger.debug(logCtx, `File "${fileToRetrieve}" downloaded in ${requestDuration} ms`);
 
-    // Once removed from the server, the file only exists here
+    // Once added to the cache, the file must be removed from the server or remembered, otherwise it would be sent again
     await this.finishBeforeStop(() => this.sendFile(client, file, item, filesPreserved, resultingFile, startRequest.toUTC().toISO()));
   }
 
-  /** Remove a downloaded file from the server, or remember it, and send it to the Engine */
+  /** Send a downloaded file to the Engine, then remove it from the server or remember it */
   private async sendFile(
     client: FTPClient,
     file: FileInfo,
@@ -343,19 +352,6 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     queryTime: Instant
   ): Promise<void> {
     const logCtx = workUnitLogCtx([item]);
-    const fileToRetrieve = `${item.settings.remoteFolder}/${file.name}`;
-    if (!item.settings.preserveFiles) {
-      try {
-        await client.remove(fileToRetrieve);
-      } catch (error: unknown) {
-        this.logger.error(logCtx, `Error while removing "${fileToRetrieve}": ${getErrorMessage(error)}`);
-      }
-    } else {
-      const modifyTime = file.modifiedAt?.getTime() || Date.now();
-      this.logger.debug(logCtx, `Upsert handled file "${file.name}" with modify time ${modifyTime}`);
-      filesPreserved.setModifiedTime(file.name, modifyTime);
-    }
-
     if (this.connector.settings.compression) {
       try {
         // Compress and send the compressed file
@@ -385,6 +381,51 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         this.logger.error(logCtx, `Error while removing file "${resultingFile}": ${getErrorMessage(unlinkError)}`);
       }
     }
+
+    if (item.settings.preserveFiles) {
+      const modifyTime = file.modifiedAt?.getTime() || Date.now();
+      this.logger.debug(logCtx, `Upsert handled file "${file.name}" with modify time ${modifyTime}`);
+      filesPreserved.setModifiedTime(file.name, modifyTime);
+    } else {
+      await this.removeFile(client, file, item, filesPreserved);
+    }
+  }
+
+  /**
+   * Remove from the server a file which has been sent. When it fails, the file is remembered: the next scans only try again to
+   * remove it, unless it has changed.
+   */
+  private async removeFile(
+    client: FTPClient | null,
+    file: FileInfo,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>,
+    filesPreserved: PreservedFiles
+  ): Promise<void> {
+    const fileToRemove = `${item.settings.remoteFolder}/${file.name}`;
+    try {
+      if (!client || client.closed) {
+        throw new Error('FTP client is not connected');
+      }
+      await client.remove(fileToRemove);
+      filesPreserved.forget(file.name);
+    } catch (error: unknown) {
+      this.logger.error(workUnitLogCtx([item]), `Error while removing "${fileToRemove}": ${getErrorMessage(error)}`);
+      // Some servers do not give the modification date. A change of the file could not be detected: it is sent again.
+      if (file.modifiedAt) {
+        filesPreserved.setUnremoved(file.name, file.modifiedAt.getTime(), file.size);
+      }
+    }
+  }
+
+  /** Save the files already sent by a scan which fails, otherwise the next one would send them again */
+  private saveSentFiles(item: SouthConnectorItemEntity<SouthFTPItemSettings>, filesPreserved: PreservedFiles): void {
+    this.southCacheRepository.saveItemLastValue(this.connector.id, {
+      groupId: null,
+      itemId: item.id,
+      queryTime: DateTime.now().toUTC().toISO()!,
+      value: filesPreserved.toStoredValue(),
+      trackedInstant: null
+    });
   }
 
   private async createConnectionOptions(): Promise<AccessOptions> {

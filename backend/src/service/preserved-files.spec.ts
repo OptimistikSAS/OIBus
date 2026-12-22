@@ -62,6 +62,40 @@ describe('PreservedFiles', () => {
     assert.deepStrictEqual(files.toStoredValue(), STORED_VALUE);
   });
 
+  it('should recognize the files sent but not removed, unless they have changed', () => {
+    const files = new PreservedFiles(STORED_VALUE);
+    files.setUnremoved('new.csv', 5000, 12);
+    const storedValue = files.toStoredValue();
+    assert.deepStrictEqual(storedValue, [...STORED_VALUE, { filename: 'new.csv', modifiedTime: 5000, unremovedSize: 12 }]);
+
+    const nextFiles = new PreservedFiles(JSON.parse(JSON.stringify(storedValue)));
+    assert.strictEqual(nextFiles.isUnremoved('new.csv', 5000, 12), true);
+    assert.strictEqual(nextFiles.isUnremoved('new.csv', 5001, 12), false);
+    assert.strictEqual(nextFiles.isUnremoved('new.csv', 4999, 12), false);
+    assert.strictEqual(nextFiles.isUnremoved('new.csv', 5000, 13), false);
+    assert.strictEqual(nextFiles.isUnremoved('new.csv', undefined, 12), false);
+    // Sent while the item preserved the files
+    assert.strictEqual(nextFiles.isUnremoved('a.csv', 1000, 12), false);
+    assert.strictEqual(nextFiles.isUnremoved('unknown.csv', undefined, 12), false);
+  });
+
+  it('should no longer recognize a file once it is removed, missing or preserved', () => {
+    const storedValue = [{ filename: 'a.csv', modifiedTime: 1000, unremovedSize: 12 }];
+
+    const removed = new PreservedFiles(storedValue);
+    removed.forget('a.csv');
+    assert.deepStrictEqual(removed.toStoredValue(), []);
+
+    const missing = new PreservedFiles(storedValue);
+    missing.markAsListed('b.csv');
+    missing.forgetMissingFiles(false);
+    assert.strictEqual(missing.isUnremoved('a.csv', 1000, 12), false);
+
+    const preserved = new PreservedFiles(storedValue);
+    preserved.setModifiedTime('a.csv', 1000);
+    assert.deepStrictEqual(preserved.toStoredValue(), [{ filename: 'a.csv', modifiedTime: 1000 }]);
+  });
+
   it('should be used to check whether a file was already sent', () => {
     const item = {
       ...testData.south.list[0].items[0],
