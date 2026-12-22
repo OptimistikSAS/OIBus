@@ -56,6 +56,8 @@ Chaque élément interroge une seule collection MongoDB et est planifié indépe
 | **Tri**              | Spécification de tri JSON, appliquée uniquement aux requêtes `find`.                   | `{ "timestamp": 1 }`  |
 | **Suivre l'instant** | Active le suivi incrémental de curseur via une expression JSONPath (voir ci-dessous).  | activé/désactivé      |
 
+Une requête est arrêtée, et échoue, lorsqu'elle dure plus d'une heure.
+
 ### Requête {#query}
 
 Le champ **Requête** est du texte JSON, analysé différemment selon le **Type de requête** :
