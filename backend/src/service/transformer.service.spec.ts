@@ -17,6 +17,7 @@ import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { SECRET_OPTION_TRANSFORMER } from '../tests/utils/transformer-utils';
 import FileToFileTransformer from '../transformers/file/file-to-file/file-to-file-transformer';
 import fileToFileManifest from '../transformers/file/file-to-file/manifest';
 import FileToModbusTransformer from '../transformers/file/file-to-modbus/file-to-modbus-transformer';
@@ -43,6 +44,7 @@ import RecordListToOIAnalyticsTransformer from '../transformers/record-list/reco
 import recordListToOpcuaManifest from '../transformers/record-list/record-list-to-opcua/manifest';
 import RecordListToOPCUATransformer from '../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
 import JoiValidator from '../web-server/controllers/validators/joi.validator';
+import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type SandboxService from './sandbox.service';
 import type TransformerServiceType from './transformer.service';
@@ -66,12 +68,18 @@ const sandboxExports = { __esModule: true, sandboxService: createMock<SandboxSer
 class MockOIBusCustomTransformer {
   // The transformer given to the last instance
   static lastTransformer: CustomTransformer | null = null;
-  constructor(_logger: unknown, transformer: CustomTransformer) {
+  static lastOptions: object | null = null;
+  constructor(_logger: unknown, transformer: CustomTransformer, options: object) {
     MockOIBusCustomTransformer.lastTransformer = transformer;
+    MockOIBusCustomTransformer.lastOptions = options;
   }
   transform = mock.fn(async () => ({
     metadata: { contentType: 'file', numberOfElement: 1 },
     output: JSON.stringify({ data: [{ pointId: 'test', timestamp: '2023-01-01T00:00:00Z', value: 42 }] })
+  }));
+  transformInMemory = mock.fn(async () => ({
+    metadata: { contentFile: 'file.json', contentType: 'file', numberOfElement: 1 },
+    output: Buffer.from('{}')
   }));
 }
 
@@ -871,6 +879,22 @@ describe('Transformer Service', () => {
 
       assert.strictEqual(result.type, 'file');
       assert.strictEqual(result.content, '{"a":1}');
+    });
+
+    it('gives its secret options to a custom transformer, as entered or decrypted once saved', async () => {
+      encryptionService.init({ securityKey: Buffer.alloc(32, 1).toString('base64'), tokenSecret: '' });
+      transformerRepository.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+
+      await service.runTransformer(SECRET_OPTION_TRANSFORMER.id, { token: 'my token' }, { type: 'file', content: 'x' });
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: 'my token' });
+
+      const options = { token: encryptionService.encryptText('my other token') };
+      createTransformer(
+        { id: 'link1', transformer: SECRET_OPTION_TRANSFORMER, options, source: { type: 'oianalytics-setpoint' } },
+        null,
+        engine.logger
+      );
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: 'my other token' });
     });
 
     it('throws a NotFoundError when the transformer to run does not exist', async () => {

@@ -9,7 +9,7 @@ import { withProxyAsObject } from '../../shared/model/connector/proxy.model';
 import type { CryptoSettings } from '../../shared/model/domain/engine.model';
 import type { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
 
-import { isSecretUsed, keepSavedSecret, sendsSecretsElsewhere } from './stored-secret.utils';
+import { isSecretUsed, keepSavedSecret, matchSavedRows, sendsSecretsElsewhere, toSecretText } from './stored-secret.utils';
 
 const SECRET_ENCRYPTION_ALGORITHM = 'aes-256-gcm';
 // An encrypted secret is the base64 of nonce | ciphertext | authentication tag
@@ -177,7 +177,7 @@ export default class EncryptionService<TInitialized extends boolean = false> {
 
   /**
    * Encrypt the secrets of settings. One left empty keeps the saved one (`oldSettings`), for the server it was saved for only
-   * (see `keepSavedSecret`).
+   * (see `keepSavedSecret`), and for the same row of an array (see `matchSavedRows`).
    * @param parentSentElsewhere whether the settings these ones are in name another server than the saved ones
    * @throws OIBusValidationError when a secret must be entered again
    */
@@ -196,8 +196,9 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     for (const attribute of formSettings.attributes) {
       const fieldSettings = withProxyAsObject(attribute);
       if (fieldSettings.type === 'secret') {
-        if (encryptedSettings[fieldSettings.key]) {
-          encryptedSettings[fieldSettings.key] = this.encryptText(encryptedSettings[fieldSettings.key] as string);
+        const secret = toSecretText(fieldSettings.key, encryptedSettings[fieldSettings.key]);
+        if (secret) {
+          encryptedSettings[fieldSettings.key] = this.encryptText(secret);
         } else {
           encryptedSettings[fieldSettings.key] =
             keepSavedSecret(
@@ -208,16 +209,17 @@ export default class EncryptionService<TInitialized extends boolean = false> {
             ) ?? '';
         }
       } else if (fieldSettings.type === 'array' && encryptedSettings[fieldSettings.key]) {
-        for (let i = 0; i < (encryptedSettings[fieldSettings.key] as Array<object>).length; i++) {
-          (encryptedSettings[fieldSettings.key] as Array<object>)[i] = this.encryptConnectorSecrets<object>(
-            (encryptedSettings[fieldSettings.key] as Array<object>)[i],
-            previousSettings && previousSettings[fieldSettings.key] && Array.isArray(previousSettings[fieldSettings.key])
-              ? (previousSettings[fieldSettings.key] as Array<object>)[i]
-              : null,
-            fieldSettings.rootAttribute,
-            sentElsewhere
-          );
-        }
+        const rows = encryptedSettings[fieldSettings.key] as Array<Record<string, unknown>>;
+        const previousRows = previousSettings?.[fieldSettings.key];
+        const savedRows = matchSavedRows(
+          rows,
+          Array.isArray(previousRows) ? (previousRows as Array<Record<string, unknown>>) : [],
+          fieldSettings.rootAttribute,
+          row => this.filterSecrets(row, fieldSettings.rootAttribute)
+        );
+        encryptedSettings[fieldSettings.key] = rows.map((row, index) =>
+          this.encryptConnectorSecrets<object>(row, savedRows[index], fieldSettings.rootAttribute, sentElsewhere)
+        );
       } else if (fieldSettings.type === 'object' && encryptedSettings[fieldSettings.key]) {
         encryptedSettings[fieldSettings.key] = this.encryptConnectorSecrets<object>(
           encryptedSettings[fieldSettings.key] as object,

@@ -28,7 +28,9 @@ import type AuditService from '../../service/audit.service';
 import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import { createAuditServiceMock, createMock } from '../../tests/utils/test-utils';
+import { SECRET_OPTION_MANIFEST } from '../../tests/utils/transformer-utils';
 import JoiValidator from '../../web-server/controllers/validators/joi.validator';
+import { encryptionService } from '../encryption.service';
 import { toEngineLoggerCommand } from '../engine-command.utils';
 import type OIAnalyticsRegistrationService from '../oia/oianalytics-registration.service';
 import ConfigImportService, { ConfigImportError } from './config-import.service';
@@ -237,6 +239,29 @@ describe('ConfigImportService (transactional wipe+recreate)', () => {
     const recreated = transformerRepository.findById(customEntry.oIBusInternalId);
     assert.ok(recreated, 'expected the custom transformer to be recreated under its original id');
     assert.strictEqual(recreated.type, 'custom');
+  });
+
+  it('encrypts the secret options of a custom transformer the configuration holds', async () => {
+    encryptionService.init({ securityKey: Buffer.alloc(32, 1).toString('base64'), tokenSecret: '' });
+    const envelope = cloneEnvelope();
+    const customEntry = envelope.config.transformers.find(transformer => transformer.type === 'custom')!;
+    customEntry.manifest = SECRET_OPTION_MANIFEST;
+    const north = envelope.config.northConnectors.find(candidate => candidate.settings.transformers.length > 0)!;
+    const history = envelope.config.historyQueries.find(candidate => candidate.settings.northTransformers.length > 0)!;
+    for (const link of [north.settings.transformers[0], history.settings.northTransformers[0]]) {
+      link.transformerId = customEntry.oIBusInternalId;
+      link.options = { token: 'my token' };
+    }
+
+    await service.importConfiguration(envelope, importerId());
+
+    for (const { options } of [
+      northConnectorRepository.findNorthById(north.oIBusInternalId)!.transformers[0],
+      historyQueryRepository.findHistoryById(history.oIBusInternalId)!.northTransformers[0]
+    ]) {
+      assert.notStrictEqual(options.token, 'my token');
+      assert.strictEqual(encryptionService.decryptText(options.token as string), 'my token');
+    }
   });
 
   it('skips a north connector transformer link that cannot be matched locally, and warns about it', async () => {

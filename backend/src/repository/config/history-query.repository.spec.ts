@@ -14,7 +14,9 @@ import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
+import { SECRET_OPTION_TRANSFORMER } from '../../tests/utils/transformer-utils';
 import HistoryQueryRepository from './history-query.repository';
+import TransformerRepository from './transformer.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-history-query.db';
 
@@ -252,6 +254,29 @@ describe('HistoryQueryRepository', () => {
     const transformerDeleteCalls = removeCalls.filter(isAudit('history_query_transformer', 'DELETE', transformerId));
     assert.strictEqual(transformerDeleteCalls.length, 1);
     assert.strictEqual(transformerDeleteCalls[0][5], 'removeUser');
+  });
+
+  it('should never record the secret options of a transformer in the audit trail', () => {
+    const customTransformer = { ...SECRET_OPTION_TRANSFORMER, id: 'secret-option', name: 'with a secret option' };
+    new TransformerRepository(database, createAuditServiceMock()).save(customTransformer, true);
+    const link = { ...newTransformerLink(), transformer: customTransformer, options: { token: 'encrypted 1' } };
+    const historyQuery = { ...newHistory('history with a secret option'), northTransformers: [link] };
+
+    const calls = auditsDuring(() => {
+      repository.saveHistory(historyQuery, true);
+      const [saved] = repository.findHistoryById(historyQuery.id)!.northTransformers;
+      repository.addOrEditTransformer(historyQuery.id, { ...saved, options: { token: 'encrypted 2' } }, 'transformerUser');
+      repository.removeTransformer(saved.id, 'transformerUser');
+      repository.saveHistory({ ...historyQuery, northTransformers: [{ ...link, id: '' }] }, false);
+      repository.saveHistory({ ...historyQuery, northTransformers: [] }, false);
+      repository.saveHistory({ ...historyQuery, northTransformers: [{ ...link, id: '' }] }, false);
+      repository.removeTransformersByTransformerId(customTransformer.id, 'transformerUser');
+      repository.saveHistory({ ...historyQuery, northTransformers: [{ ...link, id: '' }] }, false);
+      repository.deleteHistory(historyQuery.id, 'transformerUser');
+    });
+
+    assert.ok(calls.filter(call => call[0] === 'history_query_transformer').length >= 9);
+    assert.ok(!JSON.stringify(calls).includes('encrypted'));
   });
 
   it('should preserve caller-supplied ids for the history query, its items and its transformer link (config import)', () => {

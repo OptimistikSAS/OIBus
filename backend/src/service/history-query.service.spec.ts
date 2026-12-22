@@ -25,6 +25,7 @@ import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule, seq } from '../tests/utils/test-utils';
+import { SECRET_OPTION_MANIFEST, SECRET_OPTION_TRANSFORMER } from '../tests/utils/transformer-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type HistoryQueryServiceType from './history-query.service';
 import type {
@@ -83,6 +84,7 @@ let toHistoryQueryItemDTO: typeof toHistoryQueryItemDTOType;
 let toHistoryQueryLightDTO: typeof toHistoryQueryLightDTOType;
 
 describe('History Query service', () => {
+  const encryptionService = new EncryptionServiceMock();
   let validator: Mocked<JoiValidator>;
   let historyQueryRepository: Mocked<HistoryQueryRepository>;
   let historyQueryMetricsRepository: Mocked<HistoryQueryMetricsRepository>;
@@ -95,7 +97,7 @@ describe('History Query service', () => {
 
   before(() => {
     mockModule(nodeRequire, './utils', utilsExports);
-    mockModule(nodeRequire, './encryption.service', { encryptionService: new EncryptionServiceMock() });
+    mockModule(nodeRequire, './encryption.service', { encryptionService });
     mockModule(nodeRequire, './transformer.service', { default: class {}, toTransformerDTO });
 
     const mod = reloadModule<{
@@ -130,7 +132,10 @@ describe('History Query service', () => {
       getManifest: () => fileWriterManifest,
       findById: () => testData.north.list[0]
     });
-    transformerService = createMock<TransformerService>({ findAll: () => testData.transformers.list });
+    transformerService = createMock<TransformerService>({
+      findAll: () => testData.transformers.list,
+      findById: () => testData.transformers.list[0]
+    });
     oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
     engine = createMock<DataStreamEngine>({ logger: new PinoLogger() });
 
@@ -1346,6 +1351,69 @@ describe('History Query service', () => {
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });
 
+  describe('with the secret options of a transformer', () => {
+    const saved: HistoryTransformerWithOptions = {
+      id: 'link1',
+      transformer: SECRET_OPTION_TRANSFORMER,
+      options: { token: 'encrypted' },
+      items: []
+    };
+    const history = { ...testData.historyQueries.list[0], northTransformers: [saved] };
+    const command = (id: string) => ({
+      ...testData.historyQueries.command,
+      northTransformers: [{ id, transformerId: SECRET_OPTION_TRANSFORMER.id, options: { token: '' }, items: [] }]
+    });
+    const optionsEncryption = () =>
+      encryptionService.encryptConnectorSecrets.mock.calls
+        .map(call => call.arguments as Array<unknown>)
+        .filter(([, , manifest]) => manifest === SECRET_OPTION_MANIFEST);
+
+    beforeEach(() => {
+      encryptionService.encryptConnectorSecrets.mock.resetCalls();
+      historyQueryRepository.findHistoryById.mock.mockImplementation(() => history);
+      transformerService.findAll.mock.mockImplementation(() => [SECRET_OPTION_TRANSFORMER]);
+      transformerService.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+    });
+
+    it('should encrypt them, keeping the saved ones left empty', async () => {
+      await service.update(history.id, command('link1'), false, 'userTest');
+      await service.addOrEditTransformer(history.id, { ...saved, options: { token: 'new' } }, 'userTest');
+
+      assert.deepStrictEqual(optionsEncryption(), [
+        [{ token: '' }, saved.options, SECRET_OPTION_MANIFEST],
+        [{ token: 'new' }, saved.options, SECRET_OPTION_MANIFEST]
+      ]);
+    });
+
+    it('should keep the ones of the history query, or of the north connector, a new one is copied from', async () => {
+      const retrieveSecrets = mock.method(service, 'retrieveSecrets', () => ({ items: [], northTransformers: [saved] }));
+      // the web UI names the transformers of a copy temp_<id>
+      await service.create(command('temp_link1'), undefined, 'north1', undefined, 'userTest');
+      retrieveSecrets.mock.mockImplementation(() => null);
+      await service.create(command('temp_link1'), undefined, undefined, undefined, 'userTest');
+
+      assert.deepStrictEqual(optionsEncryption(), [
+        [{ token: '' }, saved.options, SECRET_OPTION_MANIFEST],
+        [{ token: '' }, null, SECRET_OPTION_MANIFEST]
+      ]);
+    });
+
+    it('should not return them', () => {
+      encryptionService.filterSecrets.mock.mockImplementation(<T>(secrets: T, manifest: unknown): T =>
+        manifest === SECRET_OPTION_MANIFEST ? ({ token: '' } as T) : secrets
+      );
+
+      const dto = toHistoryQueryDTO(
+        history,
+        id => ({ id, friendlyName: id }),
+        () => null
+      );
+
+      assert.deepStrictEqual(dto.northTransformers[0].options, { token: '' });
+      encryptionService.filterSecrets.mock.mockImplementation(<T>(secrets: T): T => secrets);
+    });
+  });
+
   it('should add or edit transformer', async () => {
     const transformerWithOptions = {
       id: 'historyTransformerId1',
@@ -1419,6 +1487,10 @@ describe('History Query service', () => {
     assert.deepStrictEqual(historyQueryRepository.findHistoryById.mock.calls[0].arguments, [testData.historyQueries.list[0].id]);
   });
 
+  /** The transformers of the north whose secret options are kept: a history query does not use their source */
+  const northTransformersToCopy = () =>
+    testData.north.list[0].transformers.map(({ id, transformer, options }) => ({ id, transformer, options, items: [] }));
+
   it('should retrieve secrets from south and north connectors', () => {
     southService.findById.mock.mockImplementationOnce(() => testData.south.list[1]); // retrieve the mssql connector
     const result = service.retrieveSecrets(
@@ -1434,7 +1506,8 @@ describe('History Query service', () => {
       southSettings: testData.south.list[1].settings,
       items: testData.south.list[1].items,
       northType: testData.north.list[0].type,
-      northSettings: testData.north.list[0].settings
+      northSettings: testData.north.list[0].settings,
+      northTransformers: northTransformersToCopy()
     });
   });
 
@@ -1456,7 +1529,8 @@ describe('History Query service', () => {
     assert.deepStrictEqual(result, {
       items: [],
       northType: testData.north.list[0].type,
-      northSettings: testData.north.list[0].settings
+      northSettings: testData.north.list[0].settings,
+      northTransformers: northTransformersToCopy()
     });
   });
 

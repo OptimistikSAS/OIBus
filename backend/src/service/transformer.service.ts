@@ -52,6 +52,7 @@ import { transformerSchema } from '../web-server/controllers/validators/oibus-va
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { sandboxService } from './sandbox.service';
 import Semaphore from './semaphore';
+import { decryptTransformerOptions, encryptTransformerOptions } from './transformer-options.utils';
 import { generateRandomId } from './utils';
 
 interface TransformerReloadEngine {
@@ -291,7 +292,8 @@ export default class TransformerService {
     const transformerToRun: NorthTransformerWithOptions = {
       id: 'test',
       transformer,
-      options,
+      // Entered in a form: encrypted as the saved ones, which running the transformer decrypts
+      options: encryptTransformerOptions(transformer, options, null),
       // `source` drives north-side routing only; it is unused when the transformer is run directly.
       source: { type: 'oianalytics-setpoint' }
     };
@@ -468,7 +470,11 @@ export const createTransformer = (
         );
     }
   } else {
-    return new OIBusCustomTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
+    return new OIBusCustomTransformer(
+      logger,
+      transformerWithOptions.transformer,
+      decryptTransformerOptions(transformerWithOptions.transformer, transformerWithOptions.options)
+    );
   }
 };
 

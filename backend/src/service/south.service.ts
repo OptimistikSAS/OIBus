@@ -96,6 +96,7 @@ import {
 import { toSouthConnectorItemDTO } from './south-connector-dto.utils';
 import SouthExploreSessionManager from './south-explore-session-manager';
 import type TransformerService from './transformer.service';
+import { encryptTransformerOptions } from './transformer-options.utils';
 import type { ITEM_HISTORY_CSV_COLUMNS } from './utils';
 import { checkGroups, checkScanMode, ITEM_CACHING_CSV_COLUMN, parseCsvImport, stringToBoolean, toItemCsvColumns } from './utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
@@ -998,12 +999,13 @@ export default class SouthService {
           if (northTransformer.scope === 'item') {
             this.takeOverItem(northTransformer.northId, southId, item.id, userId);
           }
+          const transformer = this.transformerService.findById(northTransformer.transformerId);
           this.northConnectorRepository.addOrEditTransformer(
             northTransformer.northId,
             {
               id: '',
-              transformer: this.transformerService.findById(northTransformer.transformerId),
-              options: northTransformer.options,
+              transformer,
+              options: encryptTransformerOptions(transformer, northTransformer.options, null),
               source: {
                 type: 'south',
                 south,

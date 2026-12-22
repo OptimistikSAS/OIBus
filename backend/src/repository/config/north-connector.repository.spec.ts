@@ -14,6 +14,7 @@ import { emptyDatabase, initDatabase } from '../../tests/utils/database-utils';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
+import { SECRET_OPTION_TRANSFORMER } from '../../tests/utils/transformer-utils';
 import NorthConnectorRepository from './north-connector.repository';
 import SouthItemGroupRepository from './south-item-group.repository';
 import TransformerRepository from './transformer.repository';
@@ -282,6 +283,34 @@ describe('NorthConnectorRepository', () => {
     const transformerDeleteCalls = removeCalls.filter(isAudit('north_transformer', 'DELETE', transformerId));
     assert.strictEqual(transformerDeleteCalls.length, 1);
     assert.strictEqual(transformerDeleteCalls[0][5], 'removeUser');
+  });
+
+  it('should never record the secret options of a transformer in the audit trail', () => {
+    const customTransformer = { ...SECRET_OPTION_TRANSFORMER, id: 'secret-option', name: 'with a secret option' };
+    new TransformerRepository(database, createAuditServiceMock()).save(customTransformer, true);
+    const northConnector = newNorth('north with a secret option', {
+      transformers: [transformerLink(undefined, { transformer: customTransformer, options: { token: 'encrypted 1' } })]
+    });
+
+    const calls = auditsDuring(() => {
+      repository.saveNorth(northConnector, true);
+      const [link] = northConnector.transformers;
+      repository.addOrEditTransformer(northConnector.id, { ...link, options: { token: 'encrypted 2' } }, 'transformerUser');
+      repository.removeTransformer(link.id, 'transformerUser');
+      repository.saveNorth({ ...northConnector, transformers: [{ ...link, id: '' }] }, false);
+      repository.saveNorth({ ...northConnector, transformers: [] }, false);
+      repository.saveNorth({ ...northConnector, transformers: [{ ...link, id: '' }] }, false);
+      repository.removeTransformersByTransformerId(customTransformer.id, 'transformerUser');
+      repository.saveNorth({ ...northConnector, transformers: [{ ...link, id: '' }] }, false);
+      repository.deleteNorth(northConnector.id, 'transformerUser');
+    });
+
+    assert.ok(calls.filter(call => call[0] === 'north_transformer').length >= 9);
+    assert.ok(!JSON.stringify(calls).includes('encrypted'));
+    // what changed is told
+    const update = calls.find(call => call[0] === 'north_transformer' && call[2] === 'UPDATE')!;
+    assert.deepStrictEqual((update[3] as { options: object }).options, { token: '' });
+    assert.deepStrictEqual((update[4] as { options: object }).options, { token: '<changed>' });
   });
 
   it('should preserve caller-supplied ids for the connector and its transformer link (config import)', () => {

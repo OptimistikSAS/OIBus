@@ -14,6 +14,7 @@ import { redactAuditSnapshots } from '../../service/audit.service';
 import { encryptionService } from '../../service/encryption.service';
 import { northManifestList } from '../../service/north-manifests';
 import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
+import { withoutSecretOptions } from '../../service/transformer-options.utils';
 import { generateRandomId } from '../../service/utils';
 import { scanModeAliasedColumns, scanModeColumns, toScanMode } from './scan-mode.repository';
 import { toSouthItemGroup } from './south-item-group.repository';
@@ -182,7 +183,7 @@ export default class NorthConnectorRepository {
           'north_transformer',
           removedId,
           'DELETE',
-          beforeConnector!.transformers.find(t => t.id === removedId) as unknown as Record<string, unknown>,
+          withoutSecretOptions(beforeConnector!.transformers.find(t => t.id === removedId)!) as unknown as Record<string, unknown>,
           null,
           north.updatedBy
         );
@@ -302,7 +303,7 @@ export default class NorthConnectorRepository {
             'north_transformer',
             transformer.id,
             'DELETE',
-            transformer as unknown as Record<string, unknown>,
+            withoutSecretOptions(transformer) as unknown as Record<string, unknown>,
             null,
             deletedBy
           );
@@ -322,8 +323,9 @@ export default class NorthConnectorRepository {
   private redactConnector(entity: NorthConnectorEntity<NorthSettings> | null): Record<string, unknown> | null {
     if (!entity) return null;
     const manifest = northManifestList.find(element => element.id === entity.type);
-    if (!manifest) return entity as unknown as Record<string, unknown>;
-    return { ...entity, settings: encryptionService.filterSecrets(entity.settings, manifest.settings) };
+    const transformers = entity.transformers.map(withoutSecretOptions);
+    if (!manifest) return { ...entity, transformers };
+    return { ...entity, settings: encryptionService.filterSecrets(entity.settings, manifest.settings), transformers };
   }
 
   /**
@@ -398,8 +400,7 @@ export default class NorthConnectorRepository {
       'north_transformer',
       transformerWithOptions.id,
       wasNew ? 'CREATE' : 'UPDATE',
-      before as unknown as Record<string, unknown> | null,
-      after as unknown as Record<string, unknown> | null,
+      ...redactAuditSnapshots(before, after, element => withoutSecretOptions(element) as unknown as Record<string, unknown>),
       updatedBy
     );
   }
@@ -412,7 +413,14 @@ export default class NorthConnectorRepository {
       this.database.prepare(`DELETE FROM ${NORTH_TRANSFORMERS_ITEMS_TABLE} WHERE id = ?;`).run(id);
       this.database.prepare(`DELETE FROM ${NORTH_TRANSFORMERS_TABLE} WHERE id = ?;`).run(id);
       if (before) {
-        this.auditService.record('north_transformer', id, 'DELETE', before as unknown as Record<string, unknown>, null, deletedBy);
+        this.auditService.record(
+          'north_transformer',
+          id,
+          'DELETE',
+          withoutSecretOptions(before) as unknown as Record<string, unknown>,
+          null,
+          deletedBy
+        );
       }
     });
     transaction();
@@ -435,7 +443,14 @@ export default class NorthConnectorRepository {
       for (const row of affected) {
         const before = beforeById.get(row.id);
         if (before) {
-          this.auditService.record('north_transformer', row.id, 'DELETE', before as unknown as Record<string, unknown>, null, deletedBy);
+          this.auditService.record(
+            'north_transformer',
+            row.id,
+            'DELETE',
+            withoutSecretOptions(before) as unknown as Record<string, unknown>,
+            null,
+            deletedBy
+          );
         }
       }
     });

@@ -17,6 +17,7 @@ import type UserRepository from '../../repository/config/user.repository';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createMock } from '../../tests/utils/test-utils';
+import { SECRET_OPTION_MANIFEST, SECRET_OPTION_TRANSFORMER } from '../../tests/utils/transformer-utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
 import { encryptionService } from '../encryption.service';
 import ConfigTransferBuilderService from './config-transfer-builder.service';
@@ -314,6 +315,25 @@ describe('Config Transfer Builder Service', () => {
     const configuration = service.buildFullConfiguration(testData.oIAnalytics.registration.completed);
     assert.strictEqual(configuration.southConnectors.length, testData.south.list.length);
     assert.strictEqual(filterSecrets.mock.calls.length > 0, true);
+  });
+
+  it('should filter the secret options of the custom transformers', () => {
+    const link = { id: 'link1', transformer: SECRET_OPTION_TRANSFORMER, options: { token: 'encrypted' } };
+    northRepository.findAllNorthFull.mock.mockImplementation(() => [
+      { ...testData.north.list[0], transformers: [{ ...link, source: { type: 'oianalytics-setpoint' } }] }
+    ]);
+    historyQueryRepository.findAllHistoriesFull.mock.mockImplementation(() => [
+      { ...testData.historyQueries.list[0], northTransformers: [{ ...link, items: [] }] }
+    ]);
+    filterSecrets.mock.mockImplementation(<T>(secrets: T, manifest: unknown): T =>
+      manifest === SECRET_OPTION_MANIFEST ? ({ token: '' } as T) : secrets
+    );
+
+    const [north] = service.buildFullConfiguration(testData.oIAnalytics.registration.completed).northConnectors;
+    const [history] = service.buildHistoryQueriesConfiguration().historyQueries;
+
+    assert.deepStrictEqual(north.settings.transformers[0].options, { token: '' });
+    assert.deepStrictEqual(history.settings.northTransformers[0].options, { token: '' });
   });
 
   it('should build south connector groups, item scanMode/group ids and north transformer south group id', () => {

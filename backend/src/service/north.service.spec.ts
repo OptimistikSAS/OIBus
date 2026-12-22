@@ -11,7 +11,7 @@ import type DataStreamEngine from '../engine/data-stream-engine';
 import type { Certificate } from '../model/certificate.model';
 import type { NorthConnectorEntity, NorthConnectorEntityLight } from '../model/north-connector.model';
 import type { SouthConnectorItemEntityLight, SouthItemGroupEntity } from '../model/south-connector.model';
-import type { NorthTransformerWithOptions } from '../model/transformer.model';
+import type { NorthTransformerWithOptions, Transformer } from '../model/transformer.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
 import type NorthConnectorRepository from '../repository/config/north-connector.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
@@ -25,6 +25,7 @@ import EncryptionServiceMock from '../tests/__mocks__/service/encryption-service
 import LoggerMock from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../tests/utils/test-utils';
+import { SECRET_OPTION_MANIFEST, SECRET_OPTION_TRANSFORMER } from '../tests/utils/transformer-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import type NorthConnectorMetricsService from './metrics/north-connector-metrics.service';
@@ -117,6 +118,7 @@ before(() => {
   mockModule(nodeRequire, '../north/north-connector-factory', northConnectorFactoryExports);
   mockModule(nodeRequire, '../south/south-connector-factory', { __esModule: true, buildSouth: mock.fn() });
   mockModule(nodeRequire, './encryption.service', { __esModule: true, encryptionService });
+  reloadModule(nodeRequire, './transformer-options.utils');
 
   const mod = reloadModule<{
     default: typeof NorthServiceType;
@@ -178,7 +180,10 @@ describe('North Service', () => {
     logRepository = createMock<LogRepository>();
     oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
     engine = createMock<DataStreamEngine>({ logger: new LoggerMock() });
-    transformerService = createMock<TransformerService>({ findAll: () => testData.transformers.list });
+    transformerService = createMock<TransformerService>({
+      findAll: () => testData.transformers.list,
+      findById: () => testData.transformers.list[0]
+    });
     southItemGroupRepository = createMock<SouthItemGroupRepository>();
 
     certificateService = createMock<CertificateService>({
@@ -747,6 +752,76 @@ describe('North Service', () => {
         identity: { ...trustedIdentity, trustedBy: getUserInfo('admin') }
       });
       assert.deepStrictEqual(toNorthConnectorDTO(testData.north.list[0], getUserInfo, findTrustedEntry).serverTrust, { identity: null });
+    });
+  });
+
+  describe('with the secret options of a transformer', () => {
+    const saved: NorthTransformerWithOptions = {
+      id: 'link1',
+      transformer: SECRET_OPTION_TRANSFORMER,
+      options: { token: 'encrypted' },
+      source: { type: 'oianalytics-setpoint' }
+    };
+    const north = { ...testData.north.list[0], transformers: [saved] };
+    const command = (id: string): NorthConnectorCommandDTO => ({
+      ...testData.north.command,
+      transformers: [{ id, transformerId: SECRET_OPTION_TRANSFORMER.id, options: { token: '' }, source: { type: 'oianalytics-setpoint' } }]
+    });
+    const optionsEncryption = () =>
+      encryptionService.encryptConnectorSecrets.mock.calls
+        .map(call => call.arguments as Array<unknown>)
+        .filter(([, , manifest]) => manifest === SECRET_OPTION_MANIFEST);
+
+    beforeEach(() => {
+      encryptionService.encryptConnectorSecrets.mock.resetCalls();
+      northConnectorRepository.findNorthById.mock.mockImplementation(() => north);
+      transformerService.findAll.mock.mockImplementation(() => [SECRET_OPTION_TRANSFORMER]);
+      transformerService.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+    });
+
+    it('should encrypt them, keeping the saved ones left empty', async () => {
+      await service.update(north.id, command('link1'), 'userTest');
+      await service.update(north.id, command('new-link'), 'userTest');
+
+      assert.deepStrictEqual(optionsEncryption(), [
+        [{ token: '' }, saved.options, SECRET_OPTION_MANIFEST],
+        [{ token: '' }, null, SECRET_OPTION_MANIFEST]
+      ]);
+    });
+
+    it('should keep the ones of the north connector a new one duplicates', async () => {
+      const duplicate = command('link1');
+      await service.create({ ...duplicate, type: north.type, settings: north.settings } as NorthConnectorCommandDTO, north.id, 'userTest');
+      await service.create({ ...duplicate, name: 'without source' }, null, 'userTest');
+
+      assert.deepStrictEqual(optionsEncryption(), [
+        [{ token: '' }, saved.options, SECRET_OPTION_MANIFEST],
+        [{ token: '' }, null, SECRET_OPTION_MANIFEST]
+      ]);
+    });
+
+    it('should encrypt them when a transformer is added or edited alone, with the manifest of the saved transformer', () => {
+      // as sent to the API: the manifest of the transformer is not the one to trust
+      const transformer = { id: SECRET_OPTION_TRANSFORMER.id } as Transformer;
+      service.addOrEditTransformer(north.id, { ...saved, transformer, options: { token: '' } }, 'userTest');
+
+      assert.deepStrictEqual(optionsEncryption(), [[{ token: '' }, saved.options, SECRET_OPTION_MANIFEST]]);
+      assert.strictEqual(northConnectorRepository.addOrEditTransformer.mock.calls[0].arguments[1].transformer, SECRET_OPTION_TRANSFORMER);
+    });
+
+    it('should not return them', () => {
+      encryptionService.filterSecrets.mock.mockImplementation(<T>(secrets: T, manifest: unknown): T =>
+        manifest === SECRET_OPTION_MANIFEST ? ({ token: '' } as T) : secrets
+      );
+
+      const dto = toNorthConnectorDTO(
+        north,
+        id => ({ id, friendlyName: id }),
+        () => null
+      );
+
+      assert.deepStrictEqual(dto.transformers[0].options, { token: '' });
+      encryptionService.filterSecrets.mock.mockImplementation(<T>(secrets: T): T => secrets);
     });
   });
 
