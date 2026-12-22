@@ -14,3 +14,4 @@ yarn-error.log
 /.eslintcache
 /coverage
 /.nyc_output
+/integration/.run

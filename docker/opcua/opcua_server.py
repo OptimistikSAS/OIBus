@@ -11,7 +11,8 @@ EngineeringUnits/EURange) with:
   - its Description attribute,
   - an EngineeringUnits property (EUInformation, OPC UA Part 8 - unitId from its UNECE code),
   - an EURange property (Range: the normal operating range),
-  - a simulated value (RandomWalk / SineWave / SquareWave), updated every `Interval` ms,
+  - a simulated value (RandomWalk / SineWave / SquareWave), updated every `Interval` ms - or, without
+    `Simulation`, a value that only changes when a client writes it (the integration tests do),
   - history (HistoryRead raw), kept in SQLite and capped per node - see OPCUA_HISTORY_* below.
 
 Node ids are kept as ns=3;i=<NodeId> - what opc-plc exposed - so existing OIBus configurations still resolve.
@@ -38,6 +39,7 @@ import logging
 import math
 import os
 import random
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -71,6 +73,16 @@ NAMESPACE_URI = "urn:oibus:opcua-simulator:nodes"
 
 VARIANT_TYPES = {"Double": ua.VariantType.Double, "Int32": ua.VariantType.Int32, "Boolean": ua.VariantType.Boolean}
 UNECE_NAMESPACE = "http://www.opcfoundation.org/UA/units/un/cefact"
+
+
+def read_timestamp(value: bytes) -> datetime:
+    """The UTC timestamp of a history row, without time zone as asyncua expects it."""
+    return datetime.fromisoformat(value.decode()).replace(tzinfo=None)
+
+
+# The default converter fails on a timestamp without fraction of a second (a value written at a whole second): the
+# history of the node could not be read anymore.
+sqlite3.register_converter("timestamp", read_timestamp)
 
 
 class SimulatorUserManager(UserManager):
@@ -169,6 +181,8 @@ async def add_node(server: Server, folder, namespace: int, definition: dict):  #
     # Historizing flag + HistoryRead access, so clients see the node as historized, not just the server.
     await variable.write_attribute(ua.AttributeIds.Historizing, ua.DataValue(ua.Variant(True, ua.VariantType.Boolean)))
     access = ua.AccessLevel.CurrentRead.mask | ua.AccessLevel.HistoryRead.mask
+    if "Simulation" not in definition:
+        access |= ua.AccessLevel.CurrentWrite.mask
     await variable.write_attribute(ua.AttributeIds.AccessLevel, ua.DataValue(ua.Variant(access, ua.VariantType.Byte)))
     await variable.write_attribute(ua.AttributeIds.UserAccessLevel, ua.DataValue(ua.Variant(access, ua.VariantType.Byte)))
     return variable
@@ -237,12 +251,13 @@ async def main() -> None:
             HISTORY_RETENTION_HOURS or "unlimited",
             HISTORY_DB,
         )
-        await asyncio.gather(
-            *(
-                simulate(variable, Simulation(definition["Simulation"], definition["Value"], definition["DataType"]), VARIANT_TYPES[definition["DataType"]])
-                for variable, definition in nodes
-            )
-        )
+        simulations = [
+            simulate(variable, Simulation(definition["Simulation"], definition["Value"], definition["DataType"]), VARIANT_TYPES[definition["DataType"]])
+            for variable, definition in nodes
+            if "Simulation" in definition
+        ]
+        # Without any simulated node, keep serving the values written by the clients
+        await (asyncio.gather(*simulations) if simulations else asyncio.Event().wait())
 
 
 if __name__ == "__main__":

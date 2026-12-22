@@ -838,6 +838,35 @@ DOMAIN=oibus.example.com
 
 ---
 
+## Tests d'intégration {#integration-tests}
+
+Les tests d'intégration vérifient un OIBus complet face à de vrais serveurs : ils créent des connecteurs avec
+l'API publique, font changer les données des serveurs, et comparent ce qu'OIBus envoie à ce qui a été écrit.
+Ils couvrent les connecteurs South OPC UA, Modbus, MQTT, PostgreSQL et SFTP, et les connecteurs North MQTT et
+File Writer.
+
+Ils ont leurs propres serveurs, séparés de la stack ci-dessus : `backend/integration/docker-compose.yml`, avec
+des versions figées et d'autres ports, de sorte que les deux peuvent tourner en même temps. Avec Docker
+démarré, depuis le répertoire `backend/` :
+
+```bash
+# Compile the backend and test it
+pnpm run test:integration
+
+# Only some of the test files
+pnpm run test:integration mqtt opcua
+
+# Test a packaged binary instead, as before a release
+pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus
+
+# Leave the servers running, to run the tests again faster
+pnpm run test:integration --keep
+```
+
+Les logs et les fichiers écrits par OIBus restent dans `backend/integration/.run` jusqu'à l'exécution
+suivante. Dans GitHub Actions, les tests s'exécutent
+[avant la publication d'une release](./release.mdx#integration), ou à la main sur une branche.
+
 ## Commandes utiles {#useful-commands}
 
 ```bash

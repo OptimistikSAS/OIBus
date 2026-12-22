@@ -1,0 +1,8 @@
+{
+  "Folder": "Integration",
+  "NodeList": [
+    { "NodeId": 1, "Name": "Temperature", "DataType": "Double", "Value": 0.0, "Description": "Written by the tests" },
+    { "NodeId": 2, "Name": "Counter", "DataType": "Int32", "Value": 0, "Description": "Written by the tests" },
+    { "NodeId": 3, "Name": "Running", "DataType": "Boolean", "Value": false, "Description": "Written by the tests" }
+  ]
+}

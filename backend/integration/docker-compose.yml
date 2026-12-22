@@ -1,0 +1,94 @@
+# The servers of the integration tests (pnpm run test:integration). A project of its own, on its own ports: it runs next
+# to the development servers of the docker-compose.yml of the root. The versions are pinned and every server has a health
+# check: a release waits for these tests, which must not depend on what was published that day.
+# Nothing is kept: each run starts from empty servers.
+name: oibus-integration
+
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    ports:
+      - '127.0.0.1:25432:5432'
+    environment:
+      POSTGRES_USER: oibus
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: oibus
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # Through TCP: the temporary server initializing the database only listens on its socket
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'oibus']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  mqtt:
+    image: eclipse-mosquitto:2.1.4-alpine
+    ports:
+      - '127.0.0.1:21883:1883'
+    volumes:
+      - ./servers/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    command: >
+      sh -c "mosquitto_passwd -b -c /tmp/passwords oibus pass
+      && chown mosquitto /tmp/passwords
+      && exec mosquitto -c /mosquitto/config/mosquitto.conf"
+    healthcheck:
+      test: ['CMD', 'mosquitto_sub', '-u', 'oibus', '-P', 'pass', '-t', '$$SYS/broker/version', '-C', '1', '-W', '3']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  modbus:
+    image: oitc/modbus-server:2.3.0
+    ports:
+      - '127.0.0.1:25020:5020'
+    volumes:
+      - ../../docker/modbus/server_config.json:/server_config.json:ro
+    command: -f /server_config.json
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import socket; socket.create_connection(('127.0.0.1', 5020), 3)"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  opcua:
+    # The OPC UA server of the development servers, with nodes that only change when a test writes them
+    build:
+      dockerfile_inline: |
+        FROM python:3.14.11-slim
+        RUN pip install --quiet --no-cache-dir --root-user-action=ignore asyncua==2.0.1
+    hostname: localhost
+    ports:
+      - '127.0.0.1:25000:25000'
+    volumes:
+      - ../../docker/opcua/opcua_server.py:/app/opcua_server.py:ro
+      - ./servers/opcua-nodes.json:/app/nodes_config.json:ro
+    command: python -u /app/opcua_server.py
+    environment:
+      # The port advertised in its endpoints: the same inside and outside the container
+      OPCUA_PORT: 25000
+      OPCUA_HOSTNAME: localhost
+      OPCUA_ADMIN_USER: admin
+      OPCUA_ADMIN_PASSWORD: pass
+      OPCUA_DEFAULT_USER: oibus
+      OPCUA_DEFAULT_PASSWORD: pass
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import socket; socket.create_connection(('127.0.0.1', 25000), 3)"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  sftp:
+    # Only published for amd64, under tags that move: pinned by its digest, and emulated on an arm64 machine
+    image: atmoz/sftp@sha256:c460b4d1e358a5eb7a7be41f9f66f8dea86bc39e66f3b0747d054df18d6a33ce
+    platform: linux/amd64
+    ports:
+      - '127.0.0.1:25022:22'
+    command: oibus:pass:::upload
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/22 && head -c 4 <&3 | grep -q SSH']
+      interval: 1s
+      timeout: 5s
+      retries: 60
