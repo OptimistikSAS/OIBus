@@ -46,11 +46,7 @@ import { OibHelpComponent } from '../../shared/oib-help/oib-help.component';
 import { ResetCacheHistoryQueryModalComponent } from '../reset-cache-history-query-modal/reset-cache-history-query-modal.component';
 import { OIBusNorthTypeEnumPipe } from '../../shared/oibus-north-type-enum.pipe';
 import { OIBusSouthTypeEnumPipe } from '../../shared/oibus-south-type-enum.pipe';
-import {
-  HistoryTransformerDTOWithOptions,
-  SourceOriginSouthDTO,
-  TransformerDTO
-} from '../../../../../backend/shared/model/transformer.model';
+import { HistoryTransformerDTOWithOptions, TransformerDTO } from '../../../../../backend/shared/model/transformer.model';
 import { TransformerService } from '../../services/transformer.service';
 import { CertificateService } from '../../services/certificate.service';
 import { CertificateDTO } from '../../../../../backend/shared/model/certificate.model';
@@ -63,6 +59,7 @@ import { CanComponentDeactivate } from '../../shared/unsaved-changes.guard';
 import { UnsavedChangesConfirmationService } from '../../shared/unsaved-changes-confirmation.service';
 import { DateRange, DateRangeSelectorComponent } from '../../shared/date-range-selector/date-range-selector.component';
 import { HistoryQueryTransformersComponent } from '../history-query-transformers/history-query-transformers.component';
+import { toHistoryTransformers, withoutRemovedItems } from '../history-query-transformers/north-to-history-transformers';
 import { OIBUS_FORM_MODE } from '../../shared/form/oibus-form-mode.token';
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
@@ -317,18 +314,10 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
             if (northConnector) {
               this.northType = northConnector.type;
               this.fromNorthId = northConnector.id;
-              this.inMemoryTransformersWithOptions = northConnector.transformers
-                // only keep transformers attached to the south used to create the history query. Otherwise, the transformers are not useful for this history
-                .filter(element => element.source.type === 'south' && element.source.south.id === this.fromSouthId)
-                .map(element => ({
-                  id: `temp_${element.id}`,
-                  transformer: element.transformer,
-                  options: element.options,
-                  items: (element.source as SourceOriginSouthDTO).items.map(item => ({
-                    ...item,
-                    id: `temp_${item.id}` // use temp id that should match item id with temp from previous map loop
-                  }))
-                }));
+              // only keep transformers attached to the south used to create the history query. Otherwise, the transformers are not useful for this history
+              this.inMemoryTransformersWithOptions = southConnector
+                ? toHistoryTransformers(northConnector.transformers, southConnector)
+                : [];
             }
           }
           return combineLatest([
@@ -682,6 +671,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
   deleteItem(item: HistoryQueryItemCommandDTO) {
     this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-deletion' }).subscribe(() => {
       this.inMemoryItems = [...this.inMemoryItems.filter(i => i.name !== item.name)];
+      this.removeItemsFromTransformers();
       this.filteredItems = this.filter();
       this.changePage(this.displayedItems.number);
     });
@@ -690,8 +680,14 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
   deleteAllItems() {
     this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-delete-all' }).subscribe(() => {
       this.inMemoryItems = [];
+      this.removeItemsFromTransformers();
       this.resetPage();
     });
+  }
+
+  /** The transformers cannot refer to items which are no longer in the history query: it could not be saved */
+  private removeItemsFromTransformers() {
+    this.inMemoryTransformersWithOptions = withoutRemovedItems(this.inMemoryTransformersWithOptions, this.inMemoryItems);
   }
 
   exportItems() {
@@ -730,6 +726,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
     modalRef.result.subscribe((response: { items: Array<HistoryQueryItemCommandDTO>; eraseExisting: boolean } | undefined) => {
       if (!response) return;
       this.inMemoryItems = response.eraseExisting ? [...response.items] : [...this.inMemoryItems, ...response.items];
+      this.removeItemsFromTransformers();
       this.resetPage();
     });
   }
@@ -853,6 +850,7 @@ export class EditHistoryQueryComponent implements CanComponentDeactivate {
       })
       .subscribe(() => {
         this.inMemoryItems = this.inMemoryItems.filter(item => !this.selectedItems.has(item.name));
+        this.removeItemsFromTransformers();
         this.selectedItems.clear();
         this.updateSelectionState();
         this.filteredItems = this.filter();
