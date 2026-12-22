@@ -49,7 +49,9 @@ other manual step is required — the rest happens via Actions.
             ▼
   .github/workflows/build.yml   (on: release published — or manual workflow_dispatch)
     ├── prepare              → resolve release info + generate the SBOM (once)
-    ├── build (5-platform matrix) → build · sign (Windows) · package · upload to the release
+    ├── build (5-platform matrix) → build · sign (Windows) · package
+    ├── integration          → integration tests on the Linux x64 archive
+    ├── publish              → attest · upload to the release
     ├── snyk                 → monitor the SBOM                         (stable only)
     ├── docker               → build & push the multi-arch image to ghcr.io
     ├── deploy-documentation → build & publish the documentation site   (stable only)
@@ -119,9 +121,9 @@ workflow of cooperating jobs:
 ### `prepare` {#prepare}
 
 Runs once. Resolves the release info (`tag_name`, `release_name`, whether it's a `prerelease`) and
-**generates the SBOM once** (`cdxgen` → `oibus-sbom.json`), uploading it as a workflow artifact and —
-for non-prereleases only — attaching it to the GitHub Release. The matrix builds download this single
-artifact rather than each regenerating it.
+**generates the SBOM once** (`cdxgen` → `oibus-sbom.json`), uploading it as a workflow artifact, which
+the `publish` job attaches to the GitHub Release for non-prereleases only. The matrix builds download this
+single artifact rather than each regenerating it.
 
 ### `build` (5-platform matrix, `needs: prepare`) {#build-5-platform-matrix-needs-prepare}
 
@@ -140,16 +142,34 @@ Each matrix row (`fail-fast: false`, so one platform failing doesn't cancel the 
    timestamping (runs only on the Windows row).
 3. **Sanity-checks** the runtime by invoking `oibus-launcher --version true`.
 4. **Bundles** the SBOM from `prepare` into the package, then **packages** a zip
-   (`oibus-<platform>-<tag>.zip`) and uploads it to the GitHub Release.
-5. **Windows only**: builds the Inno Setup installer (`oibus-win_x64-setup-<tag>.exe`) and uploads it.
+   (`oibus-<platform>-<tag>.zip`) and keeps it as a workflow artifact for the `publish` job.
+5. **Windows only**: builds the Inno Setup installer (`oibus-win_x64-setup-<tag>.exe`) and keeps it the
+   same way.
 
-### `snyk`, `docker`, `deploy-documentation`, `slack` (`needs: build`) {#snyk-docker-deploy-documentation-slack-needs-build}
+### `integration` (`needs: build`) {#integration}
+
+Runs the [integration tests](./local-test-stack.md#integration-tests) on the Linux x64 archive of the
+`build` job, the very file the `publish` job uploads: OIBus is started from it and exchanges data with real
+servers (OPC UA, Modbus, MQTT, PostgreSQL and SFTP). When a test fails, `publish` does not run: nothing is
+published, but the tag and the GitHub Release already exist, without files.
+
+To find a failure before the tag exists, run the tests by hand first, on `stable` before merging the
+release PR, or on the branch of the pre-release: **Actions → [Integration tests](https://github.com/OptimistikSAS/OIBus/actions/workflows/integration.yml) → Run workflow**, with
+the branch in **Use workflow from**. They run neither on pushes nor on pull requests.
+
+### `publish` (`needs: [build, integration]`) {#publish}
+
+Once every platform is built and the integration tests pass, attests the build provenance of the archives
+and uploads them to the GitHub Release, with the installer and, for a stable release, the SBOM. The jobs below
+need this one: when a build or a test fails, nothing is published.
+
+### `snyk`, `docker`, `deploy-documentation`, `slack` (`needs: publish`) {#snyk-docker-deploy-documentation-slack-needs-build}
 
 | Job                    | Runs when           | What it does                                                                                       |
 | ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
 | `snyk`                 | **stable only**     | Monitors the SBOM with Snyk (`snyk monitor`, target reference `OIBus-<tag>`).                      |
 | `docker`               | always              | Builds & pushes the multi-arch image (`linux/amd64,linux/arm64`) to `ghcr.io/optimistiksas/oibus`. |
-| `deploy-documentation` | **stable only**     | Builds the Docusaurus site and publishes it to GitHub Pages (`needs: [build, docker]`).            |
+| `deploy-documentation` | **stable only**     | Builds the Docusaurus site and publishes it to GitHub Pages (`needs: docker`).                     |
 | `slack`                | always (`always()`) | Notifies `#oibus-ci` with the `docker` job result (`needs: [snyk, docker, deploy-documentation]`). |
 
 The Docker image tags depend on the release kind:
@@ -196,15 +216,16 @@ up automatically.
 
 ## Troubleshooting {#troubleshooting}
 
-| Symptom                                         | What to check                                                                                                                                                                                         |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No release PR appears after pushing to `stable` | release-please only opens a PR when there are bumping commits since the last tag. `chore:` / `docs:` alone don't bump.                                                                                |
-| Release PR opened but with the wrong version    | Inspect the commit subjects — a `feat!:` anywhere drives a major bump. Edit `release-please-manifest.json` if you need to correct the next version manually.                                          |
-| `build.yml` doesn't fire                        | Confirm a GitHub **Release** object was actually created (not just a tag). `build.yml` listens on `release: types: [published]` (or run it manually via workflow_dispatch).                           |
-| Windows binaries unsigned                       | The KMS auth step needs the `GCP_SERVICE_ACCOUNT_JSON` and `CERT` secrets configured for the running repository / fork — these aren't available on contributor forks.                                 |
-| Docker image not tagged `latest`                | The release was marked as pre-release. Stable releases get `latest`; pre-releases get `beta`. See the `docker` job in `build.yml`.                                                                    |
-| Documentation site didn't update                | The `deploy-documentation` job (in `build.yml`) runs **only for non-prereleases** and `needs: [build, docker]` — confirm the release wasn't a pre-release and that the build + docker jobs succeeded. |
-| A single platform failed but others shipped     | Expected — the `build` matrix is `fail-fast: false`. Re-run just the failed job, or re-run `build.yml` for the tag via workflow_dispatch.                                                             |
+| Symptom                                         | What to check                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No release PR appears after pushing to `stable` | release-please only opens a PR when there are bumping commits since the last tag. `chore:` / `docs:` alone don't bump.                                                                                                                              |
+| Release PR opened but with the wrong version    | Inspect the commit subjects — a `feat!:` anywhere drives a major bump. Edit `release-please-manifest.json` if you need to correct the next version manually.                                                                                        |
+| `build.yml` doesn't fire                        | Confirm a GitHub **Release** object was actually created (not just a tag). `build.yml` listens on `release: types: [published]` (or run it manually via workflow_dispatch).                                                                         |
+| Windows binaries unsigned                       | The KMS auth step needs the `GCP_SERVICE_ACCOUNT_JSON` and `CERT` secrets configured for the running repository / fork — these aren't available on contributor forks.                                                                               |
+| Docker image not tagged `latest`                | The release was marked as pre-release. Stable releases get `latest`; pre-releases get `beta`. See the `docker` job in `build.yml`.                                                                                                                  |
+| Documentation site didn't update                | The `deploy-documentation` job (in `build.yml`) runs **only for non-prereleases** and `needs: docker` — confirm the release wasn't a pre-release and that the publish + docker jobs succeeded.                                                      |
+| A single platform failed                        | Nothing is published until every platform is built (the `build` matrix is `fail-fast: false`, so the others finish). Re-run the failed jobs of the run.                                                                                             |
+| `integration` failed                            | Nothing is published. The logs of OIBus and of the servers, and the files OIBus wrote, are in the `integration-tests-logs` artifact of the run. Re-run the failed jobs if a server did not start; otherwise fix the code and release a new version. |
 
 :::info Running on a fork
 The release workflow needs `REPO_ACCESS_TOKEN`, `GCP_SERVICE_ACCOUNT_JSON`, `CERT`, `SNYK_TOKEN`, and
