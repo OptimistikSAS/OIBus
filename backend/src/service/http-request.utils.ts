@@ -1,3 +1,4 @@
+import { stringify } from 'node:querystring';
 import { request, ProxyAgent, Agent } from 'undici';
 import { encryptionService } from './encryption.service';
 import { version } from '../../package.json';
@@ -86,6 +87,19 @@ export async function HTTPRequest(url: ReqURL, options: ReqOptions = {}): Promis
   // Remove potential user provided non-capitalized user-agent header to not have the header twice
   if ('user-agent' in options.headers!) {
     delete options.headers['user-agent'];
+  }
+
+  // undici refuses the query option when the URL already has a query string: both are sent, the one of the URL first
+  if (options.query) {
+    const urlWithQuery = new URL(url.toString());
+    if (urlWithQuery.search) {
+      const query = stringify(options.query);
+      if (query) {
+        urlWithQuery.search += `&${query}`;
+      }
+      url = urlWithQuery;
+      delete options.query;
+    }
   }
 
   if (options.auth) {
