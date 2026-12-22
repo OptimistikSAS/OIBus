@@ -7,7 +7,7 @@ import { OIBusConnectionTestResult, OIBusContent, OIBusTimeValue } from '../../.
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest, ReqOptions } from '../../service/http-request.utils';
+import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 
 /**
@@ -101,11 +101,13 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       // Drain the response body so undici can return the connection to its pool.
       await (await HTTPRequest(disconnectUrl, { method: 'DELETE' })).body.dump();
     } else if (connectResponse.statusCode === 400) {
-      const errorMessage = await connectResponse.body.text();
+      const errorMessage = await readErrorBody(connectResponse);
       throw new Error(
         `Error occurred when sending connect command to remote agent with status ${connectResponse.statusCode}. ${errorMessage}`
       );
     } else {
+      // Drain the response body so undici can return the connection to its pool.
+      await connectResponse.body.dump();
       throw new Error(`Error occurred when sending connect command to remote agent with status ${connectResponse.statusCode}`);
     }
     return { items: [] };
@@ -151,6 +153,8 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       };
       content.content = result.content;
     } else {
+      // Drain the response body so undici can return the connection to its pool.
+      await response.body.dump();
       throw new Error(`Error occurred when sending connect command to remote agent. ${response.statusCode}`);
     }
     return {
@@ -271,7 +275,7 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
           } else if (response.statusCode === 400) {
             // No log here: the base class's runTask() already logs this error with this item's/group's
             // context when it's thrown from the scheduled historyQuery() path.
-            const errorMessage = await response.body.text();
+            const errorMessage = await readErrorBody(response);
             throw new Error(`Error occurred when querying remote agent with status ${response.statusCode}: ${errorMessage}`);
           } else {
             // Drain the response body so undici can return the connection to its pool.

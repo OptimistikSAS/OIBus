@@ -11,6 +11,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type { SouthItemSettings, SouthPIItemSettings, SouthPISettings } from '../../../shared/model/south-settings.model';
 import type { OIBusContent } from '../../../shared/model/engine.model';
 import type SouthPiClass from './south-pi';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -49,6 +50,7 @@ describe('South PI', () => {
   };
 
   const httpRequestExports = {
+    readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200))
   };
 

@@ -6,6 +6,8 @@ import { reloadModule } from '../../tests/utils/test-utils';
 import testData from '../../tests/utils/test-data';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import type { CryptoSettings } from '../../../shared/model/engine.model';
+import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { readErrorBody } from '../http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -68,6 +70,7 @@ before(() => {
   const httpReqPath = nodeRequire.resolve('../http-request.utils');
   nodeRequire.cache[httpReqPath]!.exports = {
     __esModule: true,
+    readErrorBody,
     HTTPRequest: (...args: Array<unknown>) => mockHTTPRequest(...args)
   };
 
@@ -174,17 +177,14 @@ describe('OianalyticsTransport (createTransport)', () => {
   });
 
   it('sendOIALogs should log console.error on 401 response', async () => {
-    mockHTTPRequest = mock.fn(async () => ({
-      statusCode: 401,
-      body: { text: async () => 'Unauthorized' }
-    }));
+    mockHTTPRequest = mock.fn(async () => createMockResponse(401, 'Unauthorized'));
     const consoleSpy = mock.method(console, 'error', () => undefined);
 
     await createTransport(defaultOpts);
     await capturedSourceFn!(makeSource([makeLog('auth fail')]));
     await capturedCloseFn!();
 
-    assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).includes('authentication error')));
+    assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).endsWith('401 - Unauthorized')));
     mock.restoreAll();
   });
 

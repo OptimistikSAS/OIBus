@@ -15,6 +15,7 @@ import type { ReqOptions } from '../../service/http-request.utils';
 import type { SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import type { OIBusFileContent } from '../../../shared/model/engine.model';
 import type SouthRestClass from './south-rest';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -59,6 +60,7 @@ describe('SouthRestAPI connector', () => {
   };
 
   const httpRequestExports = {
+    readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(200))
   };
 
@@ -573,6 +575,16 @@ describe('SouthRestAPI connector', () => {
     await assert.rejects(
       south.queryData(item, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2),
       new Error('HTTP request failed with status code 404 and message: Not Found')
+    );
+  });
+
+  it('should keep only the beginning of a long error answer', async () => {
+    const item = createItem();
+    httpRequestExports.HTTPRequest = mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(500, 'a'.repeat(10_000)));
+
+    await assert.rejects(
+      south.queryData(item, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2),
+      new Error(`HTTP request failed with status code 500 and message: ${'a'.repeat(4096)}... (truncated)`)
     );
   });
 

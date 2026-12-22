@@ -18,6 +18,7 @@ import type {
 import type { OIBusContent } from '../../../shared/model/engine.model';
 import type SouthOLEDBClass from './south-oledb';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -33,6 +34,7 @@ describe('SouthOLEDB', () => {
   const southCacheRepository = new SouthCacheRepositoryMock() as unknown as SouthCacheRepository;
 
   const httpRequestExports = {
+    readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200))
   };
 

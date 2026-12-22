@@ -17,6 +17,7 @@ import type { SouthConnectorEntity } from '../../model/south-connector.model';
 import type { SouthOIAnalyticsItemSettings, SouthOIAnalyticsSettings } from '../../../shared/model/south-settings.model';
 import type { SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type { SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -26,6 +27,7 @@ const certificateRepository = new CertificateRepositoryMock() as unknown as Cert
 const oIAnalyticsRegistrationRepository = new OIAnalyticsRegistrationRepositoryMock() as unknown as OIAnalyticsRegistrationRepository;
 
 const httpRequestExports = {
+  readErrorBody,
   HTTPRequest: mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(200, {}))
 };
 

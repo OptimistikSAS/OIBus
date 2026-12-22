@@ -7,7 +7,7 @@ import { OIBusConnectionTestResult, OIBusContent, OIBusTimeValue } from '../../.
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest } from '../../service/http-request.utils';
+import { HTTPRequest, readErrorBody } from '../../service/http-request.utils';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 
 /**
@@ -85,9 +85,11 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       // Drain the response body so undici can return the connection to its pool.
       await (await HTTPRequest(disconnectUrl, { method: 'DELETE' })).body.dump();
     } else if (response.statusCode === 400) {
-      const errorMessage = await response.body.text();
+      const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}. ${errorMessage}`);
     } else {
+      // Drain the response body so undici can return the connection to its pool.
+      await response.body.dump();
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}`);
     }
     return { items: [] };
@@ -152,6 +154,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
         const queryDuration = DateTime.now().toMillis() - queryStart;
         return { result: content, connectionDuration, queryDuration };
       }
+      // Drain the response body so undici can return the connection to its pool.
+      await response.body.dump();
       throw new Error(`Error occurred when sending connect command to remote agent. ${response.statusCode}`);
     } finally {
       const disconnectUrl = new URL(`/api/pi/${testSessionId}/disconnect`, this.connector.settings.agentUrl);
@@ -224,7 +228,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
         this.logger.debug(logCtx, `No result found. Request done in ${requestDuration} ms`);
       }
     } else if (response.statusCode === 400) {
-      const errorMessage = await response.body.text();
+      const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when querying remote agent with status ${response.statusCode}: ${errorMessage}`);
     } else {
       // Drain the response body so undici can return the connection to its pool.

@@ -26,7 +26,7 @@ import { OIBusConnectionTestResult, OIBusContent } from '../../../shared/model/e
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
+import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse, readErrorBody } from '../../service/http-request.utils';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { encryptionService } from '../../service/encryption.service';
@@ -75,7 +75,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     if (response.statusCode !== successCode) {
       throw new Error(
-        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await response.body.text()}`
+        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await readErrorBody(response)}`
       );
     }
     // Drain the response body so undici can return the connection to its pool.
@@ -218,7 +218,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     const response = await HTTPRequest(requestUrl, fetchOptions);
     if (!response.ok) {
-      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`);
+      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`);
     }
     let filename = sanitizeFilename(`${this.connector.name}-${item.name}-${generateRandomId(10)}`);
     if (item.settings.returnType === 'file') {

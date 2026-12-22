@@ -6,7 +6,7 @@ import { OIBusInfo, RegistrationSettingsCommandDTO } from '../../../shared/model
 import { Instant } from '../../../shared/model/types';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { HTTPRequest, ReqOptions } from '../http-request.utils';
+import { HTTPRequest, ReqOptions, readErrorBody } from '../http-request.utils';
 import { buildHttpOptions, getHeaders, getProxyOptions, getUrl } from '../utils-oianalytics';
 
 const OIANALYTICS_TIMEOUT = 30_000;
@@ -31,7 +31,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     // Drain the response body so undici can return the connection to its pool.
     await response.body.dump();
@@ -50,7 +50,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     return (await response.body.json()) as Array<OIAnalyticsFetchCommandDTO>;
   }
@@ -64,7 +64,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     return (await response.body.json()) as Array<OIAnalyticsFetchCommandDTO>;
   }
@@ -102,7 +102,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
 
     return { ...((await response.body.json()) as object), activationCode } as {
@@ -135,7 +135,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
 
     return (await response.body.json()) as { status: string; expired: boolean; accessToken: string };
@@ -152,7 +152,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     // Drain the response body so undici can return the connection to its pool.
     await response.body.dump();
@@ -169,7 +169,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     // Drain the response body so undici can return the connection to its pool.
     await response.body.dump();
@@ -185,7 +185,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     // Drain the response body so undici can return the connection to its pool.
     await response.body.dump();
@@ -201,7 +201,7 @@ export default class OIAnalyticsClient {
 
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     await pipeline(response.body, createWriteStream(filename));
   }
