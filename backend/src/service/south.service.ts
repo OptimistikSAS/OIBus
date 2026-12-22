@@ -102,6 +102,19 @@ import { checkGroups, checkScanMode, ITEM_CACHING_CSV_COLUMN, parseCsvImport, st
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { sameFingerprint } from './utils-server-identity';
 
+/** What the items of a south refer to */
+export interface SouthItemReferences {
+  southType: OIBusSouthType;
+  scanModes: Array<ScanMode>;
+  groups: Array<SouthItemGroupEntity>;
+}
+
+/** An updated item as it was, with the group it is in now */
+export interface SouthItemGroupChange {
+  before: SouthConnectorItemEntity<SouthItemSettings>;
+  afterGroupId: string | null;
+}
+
 export default class SouthService {
   private readonly exploreSessionManager = new SouthExploreSessionManager();
 
@@ -895,13 +908,27 @@ export default class SouthService {
     return { itemLastValue, groupLastValue };
   }
 
-  async createItem(
-    southId: string,
+  /** Reads what the items of a south refer to, once for all the items to prepare */
+  getItemReferences(southId: string): SouthItemReferences {
+    const southType = this.southConnectorRepository.findSouthType(southId);
+    if (!southType) {
+      throw new NotFoundError(`South "${southId}" not found`);
+    }
+    return {
+      southType,
+      scanModes: this.scanModeRepository.findAll(),
+      groups: this.southItemGroupRepository.findBySouthId(southId)
+    };
+  }
+
+  /** Validates the command of an item to create (without existing item) or update, and builds the item to save */
+  async prepareItem(
+    references: SouthItemReferences,
     command: SouthConnectorItemCommandDTO,
-    createdBy: string
+    existingItem: SouthConnectorItemEntity<SouthItemSettings> | null,
+    userId: string
   ): Promise<SouthConnectorItemEntity<SouthItemSettings>> {
-    const southConnector = this.findById(southId);
-    const manifest = this.getManifest(southConnector.type);
+    const manifest = this.getManifest(references.southType);
     const itemSettingsManifest = manifest.items.rootAttribute.attributes.find(
       attribute => attribute.key === 'settings'
     )! as OIBusObjectAttribute;
@@ -912,14 +939,38 @@ export default class SouthService {
     copySouthItemCommandToSouthItemEntity(
       southItemEntity,
       command,
-      null,
-      southConnector.type,
-      this.scanModeRepository.findAll(),
-      this.southItemGroupRepository.findBySouthId(southId),
+      existingItem,
+      references.southType,
+      references.scanModes,
+      references.groups,
       false
     );
-    southItemEntity.createdBy = createdBy;
-    southItemEntity.updatedBy = createdBy;
+    southItemEntity.createdBy = existingItem?.createdBy ?? userId;
+    southItemEntity.updatedBy = userId;
+    return southItemEntity;
+  }
+
+  /**
+   * Applies the items a workflow run saved, all at once: the engine reads every item of the south again, whatever the number
+   * of items that changed.
+   *
+   * @param updatedItems the updated items as they were, with the group they are in now
+   */
+  async applyItemChanges(southId: string, updatedItems: Array<SouthItemGroupChange>): Promise<void> {
+    if (updatedItems.length > 0) {
+      this.carryOverTrackedInstant({ id: southId, type: this.southConnectorRepository.findSouthType(southId)! }, updatedItems);
+    }
+    this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
+    await this.engine.reloadSouthItems({ id: southId });
+  }
+
+  async createItem(
+    southId: string,
+    command: SouthConnectorItemCommandDTO,
+    createdBy: string
+  ): Promise<SouthConnectorItemEntity<SouthItemSettings>> {
+    const southConnector = this.findById(southId);
+    const southItemEntity = await this.prepareItem(this.getItemReferences(southId), command, null, createdBy);
     const northIds = this.saveWithNorthTransformers([command], createdBy, () => {
       this.southConnectorRepository.saveItem(southConnector.id, southItemEntity);
       return southConnector.id;
@@ -933,25 +984,7 @@ export default class SouthService {
   async updateItem(southId: string, itemId: string, command: SouthConnectorItemCommandDTO, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId)!;
     const existingItem = this.findItemById(southId, itemId);
-    const manifest = this.getManifest(southConnector.type);
-    const itemSettingsManifest = manifest.items.rootAttribute.attributes.find(
-      attribute => attribute.key === 'settings'
-    )! as OIBusObjectAttribute;
-    await this.validator.validateSettings(itemSettingsManifest, command.settings);
-    this.checkNorthTransformers([command]);
-
-    const southItemEntity = { id: existingItem.id } as SouthConnectorItemEntity<SouthItemSettings>;
-    copySouthItemCommandToSouthItemEntity(
-      southItemEntity,
-      command,
-      existingItem,
-      southConnector.type,
-      this.scanModeRepository.findAll(),
-      this.southItemGroupRepository.findBySouthId(southId),
-      false
-    );
-    southItemEntity.createdBy = existingItem.createdBy;
-    southItemEntity.updatedBy = updatedBy;
+    const southItemEntity = await this.prepareItem(this.getItemReferences(southId), command, existingItem, updatedBy);
     const northIds = this.saveWithNorthTransformers([command], updatedBy, () => {
       this.southConnectorRepository.saveItem(southId, southItemEntity);
       return southId;
@@ -1069,8 +1102,8 @@ export default class SouthService {
    * No-op for `SOUTH_SINGLE_ITEMS` connectors, whose items always have their own row.
    */
   private carryOverTrackedInstant(
-    southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings>,
-    items: Array<{ before: SouthConnectorItemEntity<SouthItemSettings>; afterGroupId: string | null }>
+    southConnector: Pick<SouthConnectorEntity<SouthSettings, SouthItemSettings>, 'id' | 'type'>,
+    items: Array<SouthItemGroupChange>
   ): void {
     if (SOUTH_SINGLE_ITEMS.includes(southConnector.type)) return;
 

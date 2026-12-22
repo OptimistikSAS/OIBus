@@ -764,7 +764,7 @@ export default class DataStreamEngine {
     ];
   }
 
-  async reloadSouthItems(southConnector: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {
+  async reloadSouthItems(southConnector: Pick<SouthConnectorEntity<SouthSettings, SouthItemSettings>, 'id'>): Promise<void> {
     const south = this.getSouth(southConnector.id).south;
     // Only reload the items list — the connector's other settings (type, name, etc.) haven't
     // changed. Reassigned through the setter (rather than mutating .items in place) so South's

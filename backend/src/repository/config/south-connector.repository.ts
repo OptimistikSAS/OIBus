@@ -596,7 +596,8 @@ export default class SouthConnectorRepository {
     this.database.prepare(query).run(...params);
   }
 
-  private findSouthType(southId: string): OIBusSouthType | undefined {
+  /** The type of a south alone: `findSouthById` reads all its items, too slow to do for each item of a batch */
+  findSouthType(southId: string): OIBusSouthType | undefined {
     const result = this.database
       .prepare<[string], { type: OIBusSouthType }>(`SELECT type FROM ${SOUTH_CONNECTORS_TABLE} WHERE id = ?;`)
       .get(southId);
@@ -737,7 +738,7 @@ export default class SouthConnectorRepository {
 
   deleteItem(southId: string, id: string, deletedBy: string): void {
     const before = this.findItemById(southId, id);
-    const southType = this.findSouthById(southId)?.type;
+    const southType = this.findSouthType(southId);
     const transaction = this.database.transaction(() => {
       this.database
         .prepare(
@@ -764,7 +765,7 @@ export default class SouthConnectorRepository {
 
   deleteAllItemsBySouth(southId: string, deletedBy: string): void {
     const beforeItems = this.findAllItemsForSouth(southId);
-    const southType = this.findSouthById(southId)?.type;
+    const southType = this.findSouthType(southId);
     const transaction = this.database.transaction(() => {
       this.database
         .prepare(
@@ -808,7 +809,7 @@ export default class SouthConnectorRepository {
    * create/update path).
    */
   claimItemForWorkflow(southConnectorId: string, itemId: string, workflowId: string, updatedBy: string): void {
-    const southType = this.findSouthById(southConnectorId)?.type;
+    const southType = this.findSouthType(southConnectorId);
     const before = this.findItemById(southConnectorId, itemId);
     this.database
       .prepare(
@@ -842,7 +843,7 @@ export default class SouthConnectorRepository {
    * so the two are never confused.
    */
   disableItemWithReason(southConnectorId: string, itemId: string, reason: string, updatedBy: string): void {
-    const southType = this.findSouthById(southConnectorId)?.type;
+    const southType = this.findSouthType(southConnectorId);
     const before = this.findItemById(southConnectorId, itemId);
     this.database
       .prepare(

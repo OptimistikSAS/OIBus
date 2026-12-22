@@ -288,6 +288,7 @@ describe('South Service', () => {
     southConnectorRepository = createMock<SouthConnectorRepository>({
       findAllSouth: () => [],
       findSouthById: () => testData.south.list[0],
+      findSouthType: southId => southConnectorRepository.findSouthById(southId)?.type,
       findItemById: () => testData.south.list[0].items[0],
       findAllItemsForSouth: () => []
     });
@@ -1865,6 +1866,40 @@ describe('South Service', () => {
     );
   });
 
+  it('should prepare the items of a south from what they refer to, read once', async () => {
+    const references = service.getItemReferences(testData.south.list[0].id);
+    const existingItem = testData.south.list[0].items[0];
+    const created = await service.prepareItem(references, { ...testData.south.itemCommand, id: null }, null, 'userTest');
+    const updated = await service.prepareItem(references, testData.south.itemCommand, existingItem, 'userTest');
+
+    assert.deepStrictEqual(references, { southType: testData.south.list[0].type, scanModes: testData.scanMode.list, groups: [] });
+    assert.strictEqual(southItemGroupRepository.findBySouthId.mock.calls.length, 1);
+    assert.strictEqual(validator.validateSettings.mock.calls.length, 2);
+    assert.deepStrictEqual([created.id, created.createdBy, created.updatedBy], ['', 'userTest', 'userTest']);
+    assert.deepStrictEqual(
+      [updated.id, updated.createdBy, updated.updatedBy],
+      [testData.south.itemCommand.id, existingItem.createdBy, 'userTest']
+    );
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
+  });
+
+  it('should not read what the items of a south which does not exist refer to', () => {
+    southConnectorRepository.findSouthType.mock.mockImplementation(() => undefined);
+
+    assert.throws(() => service.getItemReferences('unknownSouth'), new NotFoundError('South "unknownSouth" not found'));
+  });
+
+  it('should apply the items saved by a workflow with a single reload', async () => {
+    const southId = testData.south.list[0].id;
+    await service.applyItemChanges(southId, []);
+
+    assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      engine.reloadSouthItems.mock.calls.map(call => call.arguments),
+      [[{ id: southId }]]
+    );
+  });
+
   it('should update an item', async () => {
     await service.updateItem(testData.south.list[0].id, testData.south.list[0].items[0].id, testData.south.itemCommand, 'userTest');
 
@@ -2136,6 +2171,17 @@ describe('South Service', () => {
           trackedInstant: groupCache.trackedInstant // but its tracked instant is
         }
       ]);
+    });
+
+    it("should carry over the group's tracked instant when a workflow takes the item out of its group", async () => {
+      const groupCache = buildGroupCache(group.id);
+      southCacheRepository.getGroupLastValue.mock.mockImplementation(() => groupCache);
+
+      await service.applyItemChanges(southConnector.id, [{ before: existingItem, afterGroupId: null }]);
+
+      assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 1);
+      assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls[0].arguments[1].trackedInstant, groupCache.trackedInstant);
+      assert.strictEqual(engine.reloadSouthItems.mock.calls.length, 1);
     });
 
     it('should give a group which has not tracked any instant the one of the former group of an item moving to it', async () => {

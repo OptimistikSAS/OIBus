@@ -307,7 +307,8 @@ export async function bootstrap(): Promise<void> {
     southService,
     dataStreamEngine,
     oIAnalyticsMessageService,
-    oIAnalyticsRegistrationService
+    oIAnalyticsRegistrationService,
+    repositoryService.oibusConfigDatabase
   );
   // DataStreamEngine.onScanModeTriggered needs to reach ConfigurationWorkflowRunService.runScheduled
   // to fire a scheduled workflow run, but ConfigurationWorkflowRunService itself depends on
