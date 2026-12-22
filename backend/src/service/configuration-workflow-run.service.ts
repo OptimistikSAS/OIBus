@@ -1,3 +1,7 @@
+import { setImmediate } from 'node:timers/promises';
+
+import type { Database } from 'better-sqlite3';
+
 import type {
   ConfigurationWorkflowCommandDTO,
   WorkflowPreviewEntryDTO,
@@ -39,6 +43,7 @@ import {
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type SouthService from './south.service';
+import type { SouthItemGroupChange, SouthItemReferences } from './south.service';
 import { southManifestList } from './south-manifests';
 
 const ZERO_COUNTS: WorkflowRunCounts = {
@@ -49,6 +54,9 @@ const ZERO_COUNTS: WorkflowRunCounts = {
   disabledCount: 0,
   pushedCount: 0
 };
+
+/** How many items a run saves in one transaction, before leaving the event loop to the rest of OIBus */
+const ACT_BATCH_SIZE = 50;
 
 // Every itemFieldMapping value is written as a mapping expression (a literal constant, or a
 // {{field}} template) - i.e. a string - regardless of what type the target field actually needs.
@@ -69,6 +77,29 @@ const HISTORIAN_ITEM_FIELD_KINDS: Record<string, ItemFieldKind> = {
   startTimeOffset: 'number',
   endTimeOffset: 'number'
 };
+
+/** What the local Act of a run works on, and what it did so far */
+interface LocalAct {
+  southId: string;
+  workflow: ConfigurationWorkflowEntity;
+  actingUser: string;
+  connectorType: string;
+  itemFieldKinds: Record<string, ItemFieldKind>;
+  counts: WorkflowRunCounts;
+  updatedItems: Array<SouthItemGroupChange>;
+  /** Whether items were saved or disabled, so that the engine must reload the items of the south */
+  changed: boolean;
+}
+
+/** A new or changed record, with the item to save for it */
+interface PreparedRecord {
+  key: string;
+  record: OIBusRecord;
+  /** null for a new record */
+  previous: ItemPointMetadataEntity | null;
+  existingItem: SouthConnectorItemEntity<SouthItemSettings> | null;
+  item: SouthConnectorItemEntity<SouthItemSettings>;
+}
 
 /**
  * Runs a Configuration Workflow: Trigger (manual, or a scan mode tick) -> Retrieve (the connector's
@@ -96,6 +127,7 @@ export default class ConfigurationWorkflowRunService {
   private readonly engine: DataStreamEngine;
   private readonly oIAnalyticsMessageService: OIAnalyticsMessageService;
   private readonly oIAnalyticsRegistrationService: OIAnalyticsRegistrationService;
+  private readonly database: Database;
 
   constructor(
     configurationWorkflowService: ConfigurationWorkflowService,
@@ -105,7 +137,9 @@ export default class ConfigurationWorkflowRunService {
     southService: SouthService,
     engine: DataStreamEngine,
     oIAnalyticsMessageService: OIAnalyticsMessageService,
-    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService
+    oIAnalyticsRegistrationService: OIAnalyticsRegistrationService,
+    /** The configuration database, to save the items of a run in batches, each in one transaction */
+    database: Database
   ) {
     this.configurationWorkflowService = configurationWorkflowService;
     this.workflowRunRepository = workflowRunRepository;
@@ -115,6 +149,7 @@ export default class ConfigurationWorkflowRunService {
     this.engine = engine;
     this.oIAnalyticsMessageService = oIAnalyticsMessageService;
     this.oIAnalyticsRegistrationService = oIAnalyticsRegistrationService;
+    this.database = database;
   }
 
   /**
@@ -207,25 +242,14 @@ export default class ConfigurationWorkflowRunService {
         // numeric setting, ...) instead of the raw string every mapping expression is written as.
         const connectorType = this.engine.getSouth(southId).south.connectorConfiguration.type;
         const itemFieldKinds = buildItemFieldKinds(connectorType);
-        const previousPoints = this.itemPointMetadataRepository.findAllByWorkflow(workflow.id);
-        const previousByKey = new Map(previousPoints.map(point => [point.discoveredEntryKey, point]));
-
-        for (const [key, record] of eligibleByKey) {
-          const previous = previousByKey.get(key) ?? null;
-          const status = classifyEntry(previous, record);
-          entries.push({ key, status, record, previousMetadata: previous?.discoveredMetadata ?? null });
-          if (status === 'unchanged') {
-            continue; // Nothing to act on, not even a metadata-snapshot refresh.
+        const act: LocalAct = { southId, workflow, actingUser, connectorType, itemFieldKinds, counts, updatedItems: [], changed: false };
+        try {
+          await this.actLocal(act, eligibleByKey, entries);
+        } finally {
+          // What was saved before a failure is applied too
+          if (act.changed) {
+            await this.southService.applyItemChanges(southId, act.updatedItems);
           }
-          await this.actOnRecord(southId, workflow, key, record, previous, actingUser, counts, connectorType, itemFieldKinds);
-        }
-
-        for (const point of previousPoints) {
-          if (point.status === 'orphaned' || eligibleByKey.has(point.discoveredEntryKey)) {
-            continue;
-          }
-          entries.push({ key: point.discoveredEntryKey, status: 'missing', record: null, previousMetadata: point.discoveredMetadata });
-          this.orphanPoint(southId, point, actingUser, counts);
         }
       }
 
@@ -429,54 +453,128 @@ export default class ConfigurationWorkflowRunService {
     counts.pushedCount = records.length;
   }
 
-  private async actOnRecord(
-    southId: string,
-    workflow: ConfigurationWorkflowEntity,
-    key: string,
-    record: OIBusRecord,
-    previous: ItemPointMetadataEntity | null,
-    triggeredBy: string,
-    counts: WorkflowRunCounts,
-    connectorType: string,
-    itemFieldKinds: Record<string, ItemFieldKind>
-  ): Promise<void> {
-    const resolved = coerceResolvedItemFields(resolveFieldMapping(record, workflow.itemFieldMapping!), itemFieldKinds);
+  /**
+   * Local Act: creates or updates the item of every new or changed record, then disables the items whose record is gone.
+   * The items are saved in batches, each in one transaction, and the event loop runs between two of them: a workflow can
+   * discover thousands of records. A record which fails stops the run, the ones before it being saved.
+   */
+  private async actLocal(act: LocalAct, eligibleByKey: Map<string, OIBusRecord>, entries: Array<WorkflowPreviewEntryDTO>): Promise<void> {
+    const previousPoints = this.itemPointMetadataRepository.findAllByWorkflow(act.workflow.id);
+    const previousByKey = new Map(previousPoints.map(point => [point.discoveredEntryKey, point]));
 
-    if (previous !== null) {
-      // Re-discovered entry: update the item this workflow previously created for it.
-      const southItemId = previous.southItemId;
-      const existingItem = this.southConnectorRepository.findItemById(southId, southItemId)!;
-      await this.southService.updateItem(southId, southItemId, buildItemCommand(resolved, existingItem, connectorType), triggeredBy);
-      counts.updatedCount++;
-      this.itemPointMetadataRepository.update(previous.id, { discoveredEntryKey: key, discoveredMetadata: record });
-    } else {
-      // Brand new entry: create and claim ownership.
-      const created = await this.southService.createItem(southId, buildItemCommand(resolved, null, connectorType), triggeredBy);
-      this.southConnectorRepository.claimItemForWorkflow(southId, created.id, workflow.id, triggeredBy);
-      counts.createdCount++;
-      this.itemPointMetadataRepository.create({
-        workflowId: workflow.id,
-        southItemId: created.id,
-        discoveredEntryKey: key,
-        discoveredMetadata: record
-      });
+    let references: SouthItemReferences | null = null;
+    let batch: Array<PreparedRecord> = [];
+    const saveBatch = () => {
+      const preparedRecords = batch;
+      batch = [];
+      references = null; // Read again for the next batch: they may change in between
+      this.saveRecords(act, preparedRecords);
+    };
+    try {
+      for (const [key, record] of eligibleByKey) {
+        const previous = previousByKey.get(key) ?? null;
+        const status = classifyEntry(previous, record);
+        entries.push({ key, status, record, previousMetadata: previous?.discoveredMetadata ?? null });
+        if (status === 'unchanged') {
+          continue; // Nothing to act on, not even a metadata-snapshot refresh.
+        }
+        references ??= this.southService.getItemReferences(act.southId);
+        batch.push(await this.prepareRecord(act, references, key, record, previous));
+        if (batch.length === ACT_BATCH_SIZE) {
+          saveBatch();
+          await setImmediate();
+        }
+      }
+    } finally {
+      saveBatch();
+    }
+
+    const missingPoints = previousPoints.filter(point => point.status !== 'orphaned' && !eligibleByKey.has(point.discoveredEntryKey));
+    for (let i = 0; i < missingPoints.length; i += ACT_BATCH_SIZE) {
+      const points = missingPoints.slice(i, i + ACT_BATCH_SIZE);
+      entries.push(
+        ...points.map(point => ({
+          key: point.discoveredEntryKey,
+          status: 'missing' as const,
+          record: null,
+          previousMetadata: point.discoveredMetadata
+        }))
+      );
+      this.orphanPoints(act, points);
+      await setImmediate();
     }
   }
 
-  private orphanPoint(southId: string, point: ItemPointMetadataEntity, triggeredBy: string, counts: WorkflowRunCounts): void {
-    this.itemPointMetadataRepository.markOrphaned(point.id);
-    // An item only auto-disables once *all* of its entries have orphaned - re-querying after marking
-    // this one lets a single findBySouthItemId check cover the (now-only) 1:1 case cleanly too.
-    const siblings = this.itemPointMetadataRepository.findBySouthItemId(point.southItemId);
-    if (siblings.every(sibling => sibling.status === 'orphaned')) {
-      this.southConnectorRepository.disableItemWithReason(
-        southId,
-        point.southItemId,
-        'Configuration workflow no longer discovers this entry',
-        triggeredBy
-      );
-      counts.disabledCount++;
+  private async prepareRecord(
+    act: LocalAct,
+    references: SouthItemReferences,
+    key: string,
+    record: OIBusRecord,
+    previous: ItemPointMetadataEntity | null
+  ): Promise<PreparedRecord> {
+    const resolved = coerceResolvedItemFields(resolveFieldMapping(record, act.workflow.itemFieldMapping!), act.itemFieldKinds);
+    // Re-discovered entry: update the item this workflow previously created for it.
+    const existingItem = previous ? this.southConnectorRepository.findItemById(act.southId, previous.southItemId) : null;
+    if (previous && !existingItem) {
+      throw new NotFoundError(`Item "${previous.southItemId}" not found`);
     }
+    const command = buildItemCommand(resolved, existingItem, act.connectorType);
+    const item = await this.southService.prepareItem(references, command, existingItem, act.actingUser);
+    return { key, record, previous, existingItem, item };
+  }
+
+  private saveRecords(act: LocalAct, preparedRecords: Array<PreparedRecord>): void {
+    if (preparedRecords.length === 0) return;
+    this.database.transaction(() => {
+      for (const { key, record, previous, item } of preparedRecords) {
+        this.southConnectorRepository.saveItem(act.southId, item);
+        if (previous) {
+          this.itemPointMetadataRepository.update(previous.id, { discoveredEntryKey: key, discoveredMetadata: record });
+        } else {
+          // Brand new entry: claim ownership.
+          this.southConnectorRepository.claimItemForWorkflow(act.southId, item.id, act.workflow.id, act.actingUser);
+          this.itemPointMetadataRepository.create({
+            workflowId: act.workflow.id,
+            southItemId: item.id,
+            discoveredEntryKey: key,
+            discoveredMetadata: record
+          });
+        }
+      }
+    })();
+    // Counted once the transaction is committed: a failure saves none of them
+    act.changed = true;
+    for (const { existingItem, item } of preparedRecords) {
+      if (existingItem) {
+        act.counts.updatedCount++;
+        act.updatedItems.push({ before: existingItem, afterGroupId: item.group?.id ?? null });
+      } else {
+        act.counts.createdCount++;
+      }
+    }
+  }
+
+  private orphanPoints(act: LocalAct, points: Array<ItemPointMetadataEntity>): void {
+    let disabledCount = 0;
+    this.database.transaction(() => {
+      for (const point of points) {
+        this.itemPointMetadataRepository.markOrphaned(point.id);
+        // An item only auto-disables once *all* of its entries have orphaned - re-querying after marking
+        // this one lets a single findBySouthItemId check cover the (now-only) 1:1 case cleanly too.
+        const siblings = this.itemPointMetadataRepository.findBySouthItemId(point.southItemId);
+        if (siblings.every(sibling => sibling.status === 'orphaned')) {
+          this.southConnectorRepository.disableItemWithReason(
+            act.southId,
+            point.southItemId,
+            'Configuration workflow no longer discovers this entry',
+            act.actingUser
+          );
+          disabledCount++;
+        }
+      }
+    })();
+    act.counts.disabledCount += disabledCount;
+    act.changed ||= disabledCount > 0;
   }
 }
 
@@ -619,7 +717,7 @@ function coerceItemFieldValue(kind: ItemFieldKind, value: unknown): unknown {
 
 // The resulting object is cast to SouthConnectorItemCommandDTO - a union typed per connector's own
 // settings shape - because a workflow's mapping is inherently dynamic across connector types; the same
-// validation every hand-built command goes through (SouthService.createItem/updateItem's
+// validation every hand-built command goes through (SouthService.prepareItem's
 // validateSettings against the connector's manifest) still applies on the way in.
 function buildItemCommand(
   resolved: Record<string, unknown>,

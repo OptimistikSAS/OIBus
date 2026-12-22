@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import type { Database } from 'better-sqlite3';
+
 import type { ConfigurationWorkflowCommandDTO } from '../../shared/model/api/configuration-workflow.model';
 import type { OIBusRecord } from '../../shared/model/common/content.model';
 import type { SouthItemSettings } from '../../shared/model/connector/south-settings.model';
@@ -9,7 +11,7 @@ import type DataStreamEngine from '../engine/data-stream-engine';
 import type { ConfigurationWorkflowEntity } from '../model/configuration-workflow.model';
 import type { ItemPointMetadataEntity } from '../model/item-point-metadata.model';
 import type { SouthConnectorItemEntity } from '../model/south-connector.model';
-import { OIBusValidationError } from '../model/types';
+import { NotFoundError, OIBusValidationError } from '../model/types';
 import type { WorkflowRunEntity } from '../model/workflow-run.model';
 import type ItemPointMetadataRepository from '../repository/config/item-point-metadata.repository';
 import type SouthConnectorRepository from '../repository/config/south-connector.repository';
@@ -24,6 +26,7 @@ import ConfigurationWorkflowRunService from './configuration-workflow-run.servic
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type SouthService from './south.service';
+import type { SouthItemReferences } from './south.service';
 import { southManifestList } from './south-manifests';
 
 const SOUTH_ID = testData.south.list[0].id;
@@ -76,6 +79,8 @@ const runningItem: SouthConnectorItemEntity<never> = {
   updatedAt: '2024-01-01T00:00:00.000Z'
 };
 
+const references: SouthItemReferences = { southType: testData.south.list[0].type, scanModes: testData.scanMode.list, groups: [] };
+
 const startedRun: WorkflowRunEntity = {
   id: 'runId1',
   workflowId: WORKFLOW_ID,
@@ -104,6 +109,7 @@ let engine: Mocked<DataStreamEngine>;
 let south: SouthConnectorMock;
 let oIAnalyticsMessageService: Mocked<OIAnalyticsMessageService>;
 let oIAnalyticsRegistrationService: Mocked<OIAnalyticsRegistrationService>;
+let database: Mocked<Database>;
 let service: ConfigurationWorkflowRunService;
 
 describe('Configuration Workflow Run Service', () => {
@@ -120,9 +126,16 @@ describe('Configuration Workflow Run Service', () => {
     itemPointMetadataRepository = createMock<ItemPointMetadataRepository>({ findAllByWorkflow: () => [] });
     southConnectorRepository = createMock<SouthConnectorRepository>({
       findItemById: () => runningItem,
-      findSouthById: () => testData.south.list[0]
+      findSouthById: () => testData.south.list[0],
+      saveItem: (_southId, item) => {
+        item.id = item.id || 'createdItemId';
+      }
     });
-    southService = createMock<SouthService>({ createItem: async () => ({ ...runningItem, id: 'createdItemId' }) });
+    southService = createMock<SouthService>({
+      getItemReferences: () => references,
+      prepareItem: async (_references, _command, existingItem) => ({ ...runningItem, id: existingItem?.id ?? '' })
+    });
+    database = createMock<Database>({ transaction: fn => fn });
     engine = createMock<DataStreamEngine>({ logger: new LoggerMock(), hasSouth: () => true, getSouth: () => ({ south, metrics: {} }) });
     oIAnalyticsMessageService = createMock<OIAnalyticsMessageService>();
     oIAnalyticsRegistrationService = createMock<OIAnalyticsRegistrationService>({
@@ -137,7 +150,8 @@ describe('Configuration Workflow Run Service', () => {
       southService,
       engine,
       oIAnalyticsMessageService,
-      oIAnalyticsRegistrationService
+      oIAnalyticsRegistrationService,
+      database
     );
   });
 
@@ -250,16 +264,22 @@ describe('Configuration Workflow Run Service', () => {
     south.discover.mock.mockImplementation(async () => [{ nodeId: 'ns=1;s=Temperature', name: 'Temperature', type: 'Variable' }]);
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    assert.strictEqual(southService.createItem.mock.calls.length, 1);
-    const createCall = southService.createItem.mock.calls[0];
-    assert.strictEqual(createCall.arguments[0], SOUTH_ID);
-    assert.strictEqual(createCall.arguments[2], 'userTest');
+    assert.strictEqual(southService.prepareItem.mock.calls.length, 1);
+    const createCall = southService.prepareItem.mock.calls[0];
+    assert.deepStrictEqual(southService.getItemReferences.mock.calls[0].arguments, [SOUTH_ID]);
+    assert.strictEqual(createCall.arguments[0], references);
+    assert.strictEqual(createCall.arguments[2], null);
+    assert.strictEqual(createCall.arguments[3], 'userTest');
     const command = createCall.arguments[1] as { name: string; description: string | null; settings: { nodeId: string } };
     assert.strictEqual(command.name, 'Temperature');
     // the mapping leaves the description out
     assert.strictEqual(command.description, null);
     assert.strictEqual(command.settings.nodeId, 'ns=1;s=Temperature');
 
+    assert.deepStrictEqual(southConnectorRepository.saveItem.mock.calls[0].arguments, [
+      SOUTH_ID,
+      await southService.prepareItem.mock.calls[0].result
+    ]);
     assert.deepStrictEqual(southConnectorRepository.claimItemForWorkflow.mock.calls[0].arguments, [
       SOUTH_ID,
       'createdItemId',
@@ -269,6 +289,36 @@ describe('Configuration Workflow Run Service', () => {
 
     const counts = workflowRunRepository.complete.mock.calls[0].arguments[1] as { createdCount: number };
     assert.strictEqual(counts.createdCount, 1);
+    assert.deepStrictEqual(southService.applyItemChanges.mock.calls[0].arguments, [SOUTH_ID, []]);
+  });
+
+  it('should save the items in batches, and apply them once', async () => {
+    south.discover.mock.mockImplementation(async () =>
+      Array.from({ length: 120 }, (_, index) => ({ nodeId: `ns=1;i=${index}`, name: `Item ${index}`, type: 'Variable' }))
+    );
+    await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
+
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 120);
+    assert.strictEqual(itemPointMetadataRepository.create.mock.calls.length, 120);
+    assert.strictEqual(database.transaction.mock.calls.length, 3);
+    // read again for each batch: the scan modes and groups may change in between
+    assert.strictEqual(southService.getItemReferences.mock.calls.length, 3);
+    assert.strictEqual(southService.applyItemChanges.mock.calls.length, 1);
+    const counts = workflowRunRepository.complete.mock.calls[0].arguments[1] as { createdCount: number };
+    assert.strictEqual(counts.createdCount, 120);
+  });
+
+  it('should not count the items of a batch which could not be saved', async () => {
+    south.discover.mock.mockImplementation(async () => [{ nodeId: 'ns=1;s=Temperature', name: 'Temperature', type: 'Variable' }]);
+    southConnectorRepository.saveItem.mock.mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+
+    await assert.rejects(service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest'), new Error('database is locked'));
+
+    const counts = workflowRunRepository.fail.mock.calls[0].arguments[2] as { createdCount: number };
+    assert.strictEqual(counts.createdCount, 0);
+    assert.strictEqual(southService.applyItemChanges.mock.calls.length, 0);
   });
 
   it('should map the description of the items', async () => {
@@ -280,7 +330,7 @@ describe('Configuration Workflow Run Service', () => {
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
     assert.strictEqual(
-      (southService.createItem.mock.calls[0].arguments[1] as { description: string }).description,
+      (southService.prepareItem.mock.calls[0].arguments[1] as { description: string }).description,
       'Temperature of the reactor'
     );
   });
@@ -297,7 +347,7 @@ describe('Configuration Workflow Run Service', () => {
 
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    const command = southService.createItem.mock.calls[0].arguments[1] as { enabled: boolean; settings: { minAge: number } };
+    const command = southService.prepareItem.mock.calls[0].arguments[1] as { enabled: boolean; settings: { minAge: number } };
     assert.strictEqual(command.enabled, false);
     assert.strictEqual(command.settings.minAge, 120);
   });
@@ -311,7 +361,7 @@ describe('Configuration Workflow Run Service', () => {
 
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    const command = southService.createItem.mock.calls[0].arguments[1] as { enabled: unknown };
+    const command = southService.prepareItem.mock.calls[0].arguments[1] as { enabled: unknown };
     // Not coerced to a boolean - SouthService's own settings validation is left to catch the mistake,
     // rather than this silently guessing what "yes" was meant to mean.
     assert.strictEqual(command.enabled, 'yes');
@@ -341,15 +391,14 @@ describe('Configuration Workflow Run Service', () => {
 
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    assert.strictEqual(southService.updateItem.mock.calls.length, 1);
-    assert.strictEqual(southService.createItem.mock.calls.length, 0);
-    const updateCall = southService.updateItem.mock.calls[0];
-    assert.strictEqual(updateCall.arguments[0], SOUTH_ID);
-    assert.strictEqual(updateCall.arguments[1], 'existingItemId');
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 1);
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls[0].arguments[1].id, 'existingItemId');
+    const updateCall = southService.prepareItem.mock.calls[0];
+    assert.strictEqual(updateCall.arguments[2], runningItem);
     // an updated item keeps its own values for what the mapping leaves out, rather than the manifest defaults
     const existingItem = southConnectorRepository.findItemById.mock.calls[0].result as SouthConnectorItemEntity<SouthItemSettings>;
-    assert.deepStrictEqual((updateCall.arguments[2] as { settings: SouthItemSettings }).settings, existingItem.settings);
-    assert.strictEqual((updateCall.arguments[2] as { description: string | null }).description, existingItem.description);
+    assert.deepStrictEqual((updateCall.arguments[1] as { settings: SouthItemSettings }).settings, existingItem.settings);
+    assert.strictEqual((updateCall.arguments[1] as { description: string | null }).description, existingItem.description);
     assert.strictEqual(southConnectorRepository.claimItemForWorkflow.mock.calls.length, 0);
 
     const counts = workflowRunRepository.complete.mock.calls[0].arguments[1] as { updatedCount: number; createdCount: number };
@@ -358,6 +407,30 @@ describe('Configuration Workflow Run Service', () => {
 
     assert.strictEqual(itemPointMetadataRepository.update.mock.calls.length, 1);
     assert.strictEqual(itemPointMetadataRepository.update.mock.calls[0].arguments[0], 'pointId1');
+    assert.deepStrictEqual(southService.applyItemChanges.mock.calls[0].arguments, [
+      SOUTH_ID,
+      [{ before: runningItem, afterGroupId: null }]
+    ]);
+  });
+
+  it('should fail when the item of a re-discovered entry no longer exists', async () => {
+    itemPointMetadataRepository.findAllByWorkflow.mock.mockImplementation(() => [
+      {
+        id: 'pointId1',
+        workflowId: WORKFLOW_ID,
+        southItemId: 'deletedItemId',
+        discoveredEntryKey: 'nodeId=ns=1;s=Temperature',
+        discoveredMetadata: { nodeId: 'ns=1;s=Temperature', name: 'Old Name', type: 'Variable' },
+        status: 'active',
+        orphanedAt: null
+      }
+    ]);
+    southConnectorRepository.findItemById.mock.mockImplementation(() => null);
+    south.discover.mock.mockImplementation(async () => [{ nodeId: 'ns=1;s=Temperature', name: 'Temperature', type: 'Variable' }]);
+
+    await assert.rejects(service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest'), new NotFoundError('Item "deletedItemId" not found'));
+
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
   });
 
   it('should skip acting on an entry that is unchanged and already active', async () => {
@@ -375,8 +448,7 @@ describe('Configuration Workflow Run Service', () => {
 
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    assert.strictEqual(southService.updateItem.mock.calls.length, 0);
-    assert.strictEqual(southService.createItem.mock.calls.length, 0);
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
     assert.strictEqual(itemPointMetadataRepository.update.mock.calls.length, 0);
     assert.strictEqual(itemPointMetadataRepository.create.mock.calls.length, 0);
   });
@@ -396,7 +468,7 @@ describe('Configuration Workflow Run Service', () => {
 
     await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-    assert.strictEqual(southService.updateItem.mock.calls.length, 1);
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 1);
     assert.strictEqual(itemPointMetadataRepository.update.mock.calls.length, 1);
   });
 
@@ -426,6 +498,8 @@ describe('Configuration Workflow Run Service', () => {
     ]);
     const counts = workflowRunRepository.complete.mock.calls[0].arguments[1] as { disabledCount: number };
     assert.strictEqual(counts.disabledCount, 1);
+    // the engine must stop reading the item
+    assert.deepStrictEqual(southService.applyItemChanges.mock.calls[0].arguments, [SOUTH_ID, []]);
   });
 
   it('should orphan a missing point without disabling the item when a sibling point is still active (N:1)', async () => {
@@ -457,6 +531,7 @@ describe('Configuration Workflow Run Service', () => {
     assert.strictEqual(southConnectorRepository.disableItemWithReason.mock.calls.length, 0);
     const counts = workflowRunRepository.complete.mock.calls[0].arguments[1] as { disabledCount: number };
     assert.strictEqual(counts.disabledCount, 0);
+    assert.strictEqual(southService.applyItemChanges.mock.calls.length, 0);
   });
 
   it('should not act on an already-orphaned point again', async () => {
@@ -496,8 +571,7 @@ describe('Configuration Workflow Run Service', () => {
 
       await service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest');
 
-      assert.strictEqual(southService.createItem.mock.calls.length, 0);
-      assert.strictEqual(southService.updateItem.mock.calls.length, 0);
+      assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
       assert.strictEqual(itemPointMetadataRepository.create.mock.calls.length, 0);
       assert.strictEqual(itemPointMetadataRepository.findAllByWorkflow.mock.calls.length, 0);
 
@@ -533,6 +607,7 @@ describe('Configuration Workflow Run Service', () => {
       assert.strictEqual(counts.createdCount, 0);
       assert.strictEqual(counts.updatedCount, 0);
       assert.strictEqual(counts.disabledCount, 0);
+      assert.strictEqual(southService.applyItemChanges.mock.calls.length, 0);
 
       // The run's persisted payload carries the exact same records forwarded to OIAnalytics - no
       // separate diffing/entries, matching the workflow's own exclusive remote mode.
@@ -634,12 +709,12 @@ describe('Configuration Workflow Run Service', () => {
       { nodeId: 'ns=1;s=Pressure', name: 'Pressure', type: 'Variable' }
     ]);
     let callCount = 0;
-    southService.createItem.mock.mockImplementation(async () => {
+    southService.prepareItem.mock.mockImplementation(async () => {
       callCount++;
       if (callCount === 2) {
         throw new Error('validation failed');
       }
-      return { ...runningItem, id: 'createdItemId' };
+      return { ...runningItem, id: '' };
     });
 
     await assert.rejects(service.runNow(SOUTH_ID, WORKFLOW_ID, 'userTest'), new Error('validation failed'));
@@ -648,6 +723,9 @@ describe('Configuration Workflow Run Service', () => {
     const counts = failCall.arguments[2] as { createdCount: number; discoveredCount: number };
     assert.strictEqual(counts.discoveredCount, 2);
     assert.strictEqual(counts.createdCount, 1);
+    // The item saved before the failure is applied
+    assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 1);
+    assert.strictEqual(southService.applyItemChanges.mock.calls.length, 1);
     // The entry that succeeded before the second one threw is still captured in the payload passed to
     // fail() - a mid-run failure doesn't lose what was already classified/decided.
     const payload = failCall.arguments[3] as { entries: Array<{ key: string; status: string }> };
@@ -665,8 +743,7 @@ describe('Configuration Workflow Run Service', () => {
       await service.preview(SOUTH_ID, WORKFLOW_ID);
 
       assert.strictEqual(workflowRunRepository.start.mock.calls.length, 0);
-      assert.strictEqual(southService.createItem.mock.calls.length, 0);
-      assert.strictEqual(southService.updateItem.mock.calls.length, 0);
+      assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
       assert.strictEqual(itemPointMetadataRepository.create.mock.calls.length, 0);
       assert.strictEqual(itemPointMetadataRepository.update.mock.calls.length, 0);
       assert.strictEqual(itemPointMetadataRepository.markOrphaned.mock.calls.length, 0);
@@ -964,7 +1041,7 @@ describe('Configuration Workflow Run Service', () => {
       );
       assert.strictEqual(items[0].cachingStrategy, null);
       assert.strictEqual(items[0].maxCachingInterval, null);
-      assert.strictEqual(southService.createItem.mock.calls.length, 0);
+      assert.strictEqual(southConnectorRepository.saveItem.mock.calls.length, 0);
     });
 
     it('should give a left out setting its manifest default where it applies, a default enabling others', async () => {
@@ -1125,7 +1202,7 @@ describe('Configuration Workflow Run Service', () => {
 
       await service.runScheduled(SOUTH_ID, WORKFLOW_ID);
 
-      assert.strictEqual(southService.createItem.mock.calls[0].arguments[2], 'system');
+      assert.strictEqual(southService.prepareItem.mock.calls[0].arguments[3], 'system');
       assert.strictEqual(southConnectorRepository.claimItemForWorkflow.mock.calls[0].arguments[3], 'system');
     });
 
