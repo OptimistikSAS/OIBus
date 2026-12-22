@@ -5,7 +5,7 @@ import { CacheMetadata, CacheMetadataSource } from '../../../../shared/model/eng
 import { promisify } from 'node:util';
 import { convertDateTime, convertDelimiter, generateRandomId, stringToBoolean } from '../../../service/utils';
 import { OIBusMQTTValue } from '../../connector-types.model';
-import { JsonArrayBuilder, parseCsv } from '../../large-content';
+import { JsonArrayBuilder, parseCsv, toCsvDate } from '../../large-content';
 import {
   TransformerCsvToMqttSettings,
   TransformerCsvToMqttSettingsDatetimeSettings
@@ -142,7 +142,7 @@ export default class CSVToMQTTTransformer extends OIBusTransformer {
         return stringToBoolean(String(raw));
       case 'datetime':
         return convertDateTime(
-          raw as string | number,
+          toCsvDate(raw as string | number | Date, dtSettings!.inputType),
           {
             type: dtSettings!.inputType,
             timezone: dtSettings!.inputTimezone,

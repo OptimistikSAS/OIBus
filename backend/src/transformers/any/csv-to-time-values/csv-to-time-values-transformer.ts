@@ -5,7 +5,7 @@ import { CacheMetadata, CacheMetadataSource, OIBusTimeValue } from '../../../../
 import { promisify } from 'node:util';
 import { convertDateTimeToInstant, convertDelimiter, generateRandomId } from '../../../service/utils';
 import { TransformerCsvToTimeValuesSettings } from '../../../../shared/model/transformer-settings.model';
-import { JsonArrayBuilder, parseCsv } from '../../large-content';
+import { JsonArrayBuilder, parseCsv, toCsvDate } from '../../large-content';
 
 const pipelineAsync = promisify(pipeline);
 
@@ -75,7 +75,7 @@ export default class CSVToTimeValuesTransformer extends OIBusTransformer {
         timeValues.push({
           pointId: String(pointId),
           data: { value: rawValue },
-          timestamp: convertDateTimeToInstant(rawTimestamp, this.options.timestampSettings)
+          timestamp: convertDateTimeToInstant(toCsvDate(rawTimestamp, this.options.timestampSettings.type), this.options.timestampSettings)
         });
       }
     }
