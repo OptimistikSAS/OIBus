@@ -103,7 +103,8 @@ export default class JSONToCSVTransformer extends OIBusTransformer {
 
     // 4. Write the CSV batch by batch: a large content would otherwise block OIBus until its last row
     const quoteChar = convertQuoteChar(this.options.quoteChar);
-    const newline = convertNewline(this.options.newline);
+    // The default line ending of PapaParse, for a transformer saved without this option
+    const newline = convertNewline(this.options.newline) ?? '\r\n';
     const csvOptions = {
       delimiter: convertDelimiter(this.options.delimiter),
       quoteChar: quoteChar || '"',

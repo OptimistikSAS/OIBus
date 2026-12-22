@@ -477,5 +477,16 @@ describe('JSONToCSVTransformer', () => {
         assert.deepStrictEqual(result.output, Buffer.concat([Buffer.from(bom), Buffer.from(expected, nodeEncoding)]));
       });
     }
+
+    it('should use the default line ending between the batches without newline option', async () => {
+      mockUtils.convertNewline = mock.fn(() => undefined) as unknown as typeof mockUtils.convertNewline;
+      const transformer = new JSONToCSVTransformer(logger, testData.transformers.list[0], { ...options, encoding: 'UTF_8' });
+
+      const result = await transformer.transform(Readable.from([Buffer.from(JSON.stringify(rows))]), { source: 'test' }, 'data.json');
+
+      assert.ok(result.output.toString().includes('é499\r\né500'));
+      assert.ok(!result.output.toString().includes('undefined'));
+      assert.strictEqual((mockPapaparse.unparse.mock.calls[0].arguments[1] as { newline: string }).newline, '\r\n');
+    });
   });
 });
