@@ -300,7 +300,7 @@ export default class SouthModbus extends SouthConnector<SouthModbusSettings, Sou
       // disconnect() unconditionally on every subsequent scan-mode tick would clear that pending timer
       // and immediately re-arm a fresh one, so the retryInterval backoff would never elapse and
       // connect() would never actually be retried — the query would fail forever at scan-mode rate.
-      if (this.modbusClient || this.socket) {
+      if (!this.isRunAbandoned() && (this.modbusClient || this.socket)) {
         await this.disconnect();
         if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
           this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);

@@ -207,6 +207,12 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       }
 
       for (const file of files) {
+        // The files already sent are saved, and the others are retrieved at the next start
+        if (this.isRunCancelled()) {
+          this.logger.debug(logCtx, 'Connector is stopping. Skipping remaining files');
+          break;
+        }
+
         // Check the file count limit (applies across all items in this scan)
         if (maxFiles > 0 && fileCount >= maxFiles) {
           this.logger.debug(logCtx, `Max files limit (${maxFiles}) reached for item ${item.name}, skipping remaining files`);
@@ -222,7 +228,14 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
 
         sizeRetrieved += fileSize;
         fileCount++;
-        await this.getFile(file, item, filesPreserved);
+        try {
+          await this.getFile(file, item, filesPreserved);
+        } catch (error: unknown) {
+          if (!this.isRunAbandoned()) throw error;
+          // The stop has closed the connection: the files already sent must be saved
+          this.logger.debug(logCtx, `Connector stopped while retrieving "${file.name}": ${getErrorMessage(error)}`);
+          break;
+        }
       }
       return filesPreserved.toStoredValue();
     } catch (error: unknown) {
@@ -233,7 +246,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       // a reconnect, when the client is actually closed; otherwise this was just this file/listing
       // failing, the connection is still fine, and disconnecting would be needlessly destructive.
       // No log here: the base class's runTask() already logs this error with this item's context.
-      if (!this.client || this.client.closed) {
+      if (!this.isRunAbandoned() && (!this.client || this.client.closed)) {
         await this.disconnect();
         if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
           this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
@@ -316,6 +329,21 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
     this.logger.debug(logCtx, `File "${fileToRetrieve}" downloaded in ${requestDuration} ms`);
 
+    // Once removed from the server, the file only exists here
+    await this.finishBeforeStop(() => this.sendFile(client, file, item, filesPreserved, resultingFile, startRequest.toUTC().toISO()));
+  }
+
+  /** Remove a downloaded file from the server, or remember it, and send it to the Engine */
+  private async sendFile(
+    client: FTPClient,
+    file: FileInfo,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>,
+    filesPreserved: PreservedFiles,
+    resultingFile: string,
+    queryTime: Instant
+  ): Promise<void> {
+    const logCtx = workUnitLogCtx([item]);
+    const fileToRetrieve = `${item.settings.remoteFolder}/${file.name}`;
     if (!item.settings.preserveFiles) {
       try {
         await client.remove(fileToRetrieve);
@@ -333,7 +361,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         // Compress and send the compressed file
         const gzipPath = `${resultingFile}.gz`;
         await compress(resultingFile, gzipPath);
-        await this.addContent({ type: 'any', filePath: gzipPath }, startRequest.toUTC().toISO(), [item]);
+        await this.addContent({ type: 'any', filePath: gzipPath }, queryTime, [item]);
         try {
           await fs.unlink(resultingFile);
           await fs.unlink(gzipPath);
@@ -342,7 +370,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         }
       } catch (error: unknown) {
         this.logger.error(logCtx, `Error compressing file "${resultingFile}": ${getErrorMessage(error)}. Sending it raw instead.`);
-        await this.addContent({ type: 'any', filePath: resultingFile }, startRequest.toUTC().toISO(), [item]);
+        await this.addContent({ type: 'any', filePath: resultingFile }, queryTime, [item]);
         try {
           await fs.unlink(resultingFile);
         } catch (unlinkError: unknown) {
@@ -350,7 +378,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         }
       }
     } else {
-      await this.addContent({ type: 'any', filePath: resultingFile }, startRequest.toUTC().toISO(), [item]);
+      await this.addContent({ type: 'any', filePath: resultingFile }, queryTime, [item]);
       try {
         await fs.unlink(resultingFile);
       } catch (unlinkError: unknown) {

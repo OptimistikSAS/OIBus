@@ -373,6 +373,20 @@ describe('South OPC', () => {
     assert.strictEqual(connectMock.mock.calls.length, 0);
   });
 
+  it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+    httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(500));
+    const disconnectMock = mock.method(south, 'disconnect', async () => undefined);
+    const connectMock = mock.method(south, 'connect', async () => undefined);
+    await assert.rejects(
+      south['runContext'].run({ items: configuration.items, cancelled: true, abandoned: true }, () =>
+        south.historyQuery(configuration.items, '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z')
+      ),
+      new Error('Error occurred when querying remote agent with status 500')
+    );
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(connectMock.mock.calls.length, 0);
+  });
+
   it('should manage fetch error', async () => {
     const startTime = '2020-01-01T00:00:00.000Z';
     const endTime = '2022-01-01T00:00:00.000Z';

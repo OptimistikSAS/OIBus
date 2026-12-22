@@ -937,7 +937,7 @@ export default class SouthOPCUA
   }
 
   private triggerReconnect(): void {
-    if (this.disconnecting) return;
+    if (this.disconnecting || this.isRunAbandoned()) return;
     this.disconnect()
       .then(() => {
         if (!this.disconnecting && this.connector.enabled) {

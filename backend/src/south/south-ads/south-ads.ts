@@ -264,7 +264,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
 
       await this.addContent({ type: 'time-values', content: contentResult }, startRequest.toUTC().toISO(), items);
     } catch (error: unknown) {
-      if (getErrorMessage(error).includes('Client is not connected')) {
+      if (getErrorMessage(error).includes('Client is not connected') && !this.isRunAbandoned()) {
         // This branch handles the error itself (reconnect scheduled) rather than rethrowing, so —
         // unlike other errors here, which the base class logs generically via its own runTask()
         // catch — this is the only place this failure gets logged at all.

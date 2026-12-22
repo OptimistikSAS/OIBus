@@ -841,6 +841,28 @@ describe('South Modbus', () => {
     assert.strictEqual((south as unknown as Record<string, unknown>)['modbusClient'], modbusClient);
   });
 
+  it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+    (south as unknown as Record<string, unknown>)['socket'] = mockedEmitter;
+    (south as unknown as Record<string, unknown>)['modbusClient'] = {
+      readHoldingRegisters: mock.fn(async () => {
+        throw new Error('modbus function error');
+      })
+    };
+    (south as unknown as Record<string, unknown>)['connector'] = {
+      ...configuration,
+      settings: { ...configuration.settings, batchQuery: true }
+    };
+    const disconnectMock = mock.method(south, 'disconnect');
+    await assert.rejects(
+      south['runContext'].run({ items: [configuration.items[1]], cancelled: true, abandoned: true }, () =>
+        south.directQuery([configuration.items[1]])
+      ),
+      new Error('modbus function error')
+    );
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual((south as unknown as Record<string, unknown>)['reconnectTimeout'], null);
+  });
+
   it('should not keep resetting the reconnect timer when directQuery keeps failing while disconnected', async () => {
     // Regression test: previously, every failed directQuery call unconditionally called disconnect()
     // (which clears any pending reconnectTimeout) and then re-armed a brand new timer. If the scan

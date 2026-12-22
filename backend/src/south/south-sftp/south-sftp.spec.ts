@@ -446,6 +446,19 @@ describe('SouthSFTP', () => {
       assert.strictEqual(sftpClientDefaultFn.mock.calls.length, 0);
     });
 
+    it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+      mockSftpClient.list.mock.mockImplementation(never);
+      const query = assert.rejects(
+        south['runContext'].run({ items: [configuration.items[0]], cancelled: true, abandoned: true }, () =>
+          south.directQuery([configuration.items[0]])
+        )
+      );
+      mock.timers.tick(300_000);
+      await query;
+      assert.strictEqual(mockSftpClient.end.mock.calls.length, 0);
+      assert.strictEqual((south as unknown as Record<string, unknown>)['reconnectTimeout'], null);
+    });
+
     it('should not interrupt a download that progresses', async () => {
       mock.method(south, 'addContent', async () => undefined);
       let finish!: () => void;
@@ -521,6 +534,66 @@ describe('SouthSFTP', () => {
       assert.strictEqual(sftpClientDefaultFn.mock.calls.length, 1);
       assert.strictEqual(mockSftpClient.end.mock.calls.length, 1);
       assert.strictEqual(result.result.type, 'time-values');
+    });
+  });
+
+  describe('when the connector stops during a query', () => {
+    // An item which preserves the files
+    const item = { ...configuration.items[1], settings: { ...configuration.items[1].settings, regex: '.*' } };
+    let run: { items: typeof configuration.items; cancelled: boolean; abandoned: boolean };
+
+    beforeEach(async () => {
+      run = { items: [item], cancelled: false, abandoned: false };
+      await south.connect();
+      mock.method(south, 'listFiles', async () => [
+        { name: 'a.csv', size: 1, modifyTime: 1000 } as FileInfo,
+        { name: 'b.csv', size: 1, modifyTime: 2000 } as FileInfo
+      ]);
+      mock.method(south, 'addContent', async () => undefined);
+    });
+
+    it('should skip the remaining files and return the ones already sent', async () => {
+      const getFileMock = mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
+        filesPreserved.setModifiedTime(file.name, 1000);
+        run.cancelled = true;
+      });
+      assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
+        { filename: 'a.csv', modifiedTime: 1000 }
+      ]);
+      assert.strictEqual(getFileMock.mock.calls.length, 1);
+    });
+
+    it('should return the files already sent when the stop has closed the connection', async () => {
+      const disconnectMock = mock.method(south, 'disconnect', async () => undefined);
+      mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
+        if (file.name === 'b.csv') {
+          run.abandoned = true;
+          throw new Error('connection closed');
+        }
+        filesPreserved.setModifiedTime(file.name, 1000);
+      });
+      assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
+        { filename: 'a.csv', modifiedTime: 1000 }
+      ]);
+      assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    });
+
+    it('should not be interrupted between the removal of a file and its addition', async () => {
+      const uninterruptible: Array<[string, number | undefined]> = [];
+      const record = (step: string) => async () => {
+        uninterruptible.push([step, (run as { uninterruptible?: number }).uninterruptible]);
+      };
+      mockSftpClient.fastGet = mock.fn(record('download')) as unknown as typeof mockSftpClient.fastGet;
+      mockSftpClient.delete = mock.fn(record('remove')) as unknown as typeof mockSftpClient.delete;
+      mock.method(south, 'addContent', record('add'));
+      const file = { name: 'a.csv', size: 1 } as FileInfo;
+      await south['runContext'].run(run, () => south.getFile(file, configuration.items[0], new PreservedFiles()));
+      assert.deepStrictEqual(uninterruptible, [
+        ['download', undefined],
+        ['remove', 1],
+        ['add', 1]
+      ]);
+      assert.strictEqual((run as { uninterruptible?: number }).uninterruptible, 0);
     });
   });
 

@@ -633,9 +633,12 @@ describe('DataStreamEngine', () => {
 
     it('should delete south connector', async () => {
       const spyStop = mock.method(engine, 'stopSouth');
+      const south = engine.getSouth(testData.south.list[0].id).south;
+      const markAsDeleted = mock.method(south, 'markAsDeleted');
       await engine.deleteSouth(testData.south.list[0]);
 
       assert.strictEqual(spyStop.mock.calls.length, 1);
+      assert.strictEqual(markAsDeleted.mock.calls.length, 1);
       assert.strictEqual((southFactoryExports.deleteSouthCache as ReturnType<typeof mock.fn>).mock.calls.length, 1);
       assert.strictEqual(southConnectorMetricsService.destroy.mock.calls.length, 1);
       assert.throws(() => engine.getSouth(testData.south.list[0].id));

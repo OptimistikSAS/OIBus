@@ -370,6 +370,7 @@ export default class DataStreamEngine {
   async deleteSouth(southEntity: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {
     const southConnector = this.getSouth(southEntity.id);
     await this.stopSouth(southEntity.id);
+    southConnector.south.markAsDeleted();
     this.updateNorthTransformerBySouth(southEntity.id);
     await deleteSouthCache(southEntity.id, this.baseFolder);
     southConnector.metrics.destroy();
