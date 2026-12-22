@@ -278,6 +278,7 @@ export class HistoryQueryTransformersComponent {
       id: transformer.id,
       transformer: transformer.transformer,
       options: transformer.options,
+      retrieveSecretsFromTransformer: transformer.retrieveSecretsFromTransformer,
       source: { type: 'south', south: this.south(), items: transformer.items, excludedItems: [] }
     };
   }
@@ -287,6 +288,7 @@ export class HistoryQueryTransformersComponent {
       id: transformer.id,
       transformer: transformer.transformer,
       options: transformer.options,
+      retrieveSecretsFromTransformer: transformer.retrieveSecretsFromTransformer,
       items: transformer.source.type === 'south' ? transformer.source.items : []
     };
   }

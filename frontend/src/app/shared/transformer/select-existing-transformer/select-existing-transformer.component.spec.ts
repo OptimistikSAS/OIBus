@@ -127,7 +127,7 @@ describe('SelectExistingTransformerComponent', () => {
 
     await tester.transformer.selectOptions(`File (${testData.south.listLight[0].name})`);
 
-    expect(tester.picked).toEqual([{ transformer: compatibleTransformer, options: { key: 'value' } }]);
+    expect(tester.picked).toEqual([{ id: 'north-transformer-1', transformer: compatibleTransformer, options: { key: 'value' } }]);
   });
 
   test('should list the compatible transformers of the selected history query, and emit the picked one', async () => {
@@ -141,7 +141,7 @@ describe('SelectExistingTransformerComponent', () => {
 
     await tester.transformer.selectOptions('File');
 
-    expect(tester.picked).toEqual([{ transformer: compatibleTransformer, options: { key: 'history' } }]);
+    expect(tester.picked).toEqual([{ id: 'history-transformer-1', transformer: compatibleTransformer, options: { key: 'history' } }]);
   });
 
   test('should only list the transformers applicable to the data of the source', async () => {

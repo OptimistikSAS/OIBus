@@ -281,6 +281,13 @@ export interface TransformerDTOWithOptions {
    * @example { "precision": 2, "defaultValue": 0 }
    */
   options: Record<string, unknown>;
+
+  /**
+   * Only to save a transformer copied from another North connector or history query: the id of the copied one there (the
+   * `id` it has with its options). The secret options left empty keep its secrets, as they are never returned.
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }
 
 /**
@@ -309,6 +316,13 @@ export interface TransformerCommandDTOWithOptions {
    * @example { "precision": 2, "defaultValue": 0 }
    */
   options: Record<string, unknown>;
+
+  /**
+   * Only to save a transformer copied from another North connector or history query: the id of the copied one there (the
+   * `id` it has with its options). The secret options left empty keep its secrets, as they are never returned.
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }
 
 /**
@@ -337,6 +351,13 @@ export interface HistoryTransformerDTOWithOptions {
    * @example { "precision": 2, "defaultValue": 0 }
    */
   options: Record<string, unknown>;
+
+  /**
+   * Only to save a transformer copied from another North connector or history query: the id of the copied one there (the
+   * `id` it has with its options). The secret options left empty keep its secrets, as they are never returned.
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }
 
 export interface HistoryTransformerCommandDTOWithOptions {
@@ -380,6 +401,13 @@ export interface HistoryTransformerCommandDTOWithOptions {
    * @example { "precision": 2, "defaultValue": 0 }
    */
   options: Record<string, unknown>;
+
+  /**
+   * Only to save a transformer copied from another North connector or history query: the id of the copied one there (the
+   * `id` it has with its options). The secret options left empty keep its secrets, as they are never returned.
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }
 
 /**
@@ -463,4 +491,11 @@ export interface TransformerTestRequest {
    * @example { "precision": 2 }
    */
   options?: object;
+
+  /**
+   * To test a transformer configured in a North connector or a history query: its id there (the `id` it has with its
+   * options). The secret options left empty are the saved ones, as they are never returned.
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }

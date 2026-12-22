@@ -1,4 +1,5 @@
 import { SourceOriginSouthDTO, TransformerDTO, TransformerDTOWithOptions, TransformerSourceDTO } from '@oibus/shared/api/transformer.model';
+import { OIBusAttribute } from '@oibus/shared/connector/form.model';
 import { InputType } from '@oibus/shared/connector/transformer-manifest.model';
 
 import { isTransformerApplicable } from '../../shared/utils/utils';
@@ -152,6 +153,32 @@ export interface TransformerChanges {
 /** Whether a transformer is not saved yet */
 export const isNewTransformer = (transformer: TransformerDTOWithOptions) => transformer.id.startsWith('temp_');
 
+/** Whether an option of a transformer, at any level, is secret: the API never returns its value */
+export const hasSecret = (attribute: OIBusAttribute): boolean => {
+  switch (attribute.type) {
+    case 'secret':
+    case 'proxy':
+      return true;
+    case 'object':
+      return attribute.attributes.some(hasSecret);
+    case 'array':
+      return hasSecret(attribute.rootAttribute);
+    default:
+      return false;
+  }
+};
+
+/**
+ * The id of the saved transformer holding the secret options of a transformer, which are empty in its options: its own once
+ * saved, the one it was copied from before. Undefined when it has none, or when they were entered in the form.
+ */
+export const secretsSource = (
+  transformer: Pick<TransformerDTOWithOptions, 'id' | 'transformer' | 'retrieveSecretsFromTransformer'>
+): string | undefined => {
+  if (!hasSecret(transformer.transformer.manifest)) return undefined;
+  return transformer.retrieveSecretsFromTransformer ?? (transformer.id.startsWith('temp_') ? undefined : transformer.id || undefined);
+};
+
 /** The transformers once changed: an edited transformer keeps its place in the list, a new one comes last */
 export function applyTransformerChanges(
   transformers: Array<TransformerDTOWithOptions>,
@@ -180,14 +207,14 @@ export function transformerChanges(before: Array<TransformerDTOWithOptions>, aft
 /**
  * The transformers with one added or, when it applies to items already sent through the same transformer with the same
  * options, with its items added to the list of that transformer, so that handling items one by one does not multiply the
- * transformers
+ * transformers. Transformers with secret options are never merged: these secrets are not known, and may differ.
  */
 export function addOrMergeTransformer(
   transformers: Array<TransformerDTOWithOptions>,
   transformer: TransformerDTOWithOptions
 ): Array<TransformerDTOWithOptions> {
   const source = transformer.source;
-  if (source.type === 'south' && source.items.length > 0 && !source.group) {
+  if (source.type === 'south' && source.items.length > 0 && !source.group && !hasSecret(transformer.transformer.manifest)) {
     const sameTransformer = southTransformers(transformers, source.south.id).find(
       candidate =>
         candidate.source.items.length > 0 &&

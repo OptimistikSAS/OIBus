@@ -808,7 +808,8 @@ export default class SouthService {
               southId,
               southName: southConnector?.name ?? connectorName ?? '',
               items: [testItemToRun]
-            }
+            },
+            testingSettings.transformer.retrieveSecretsFromTransformer
           )
         : null,
       connectionDuration: queryResult.connectionDuration,
@@ -996,16 +997,22 @@ export default class SouthService {
       for (const itemCommand of items) {
         const item = south.items.find(element => element.name === itemCommand.name)!;
         for (const northTransformer of itemCommand.northTransformers ?? []) {
+          const transformer = this.transformerService.findById(northTransformer.transformerId);
+          // Before the item is taken over: the transformer its secrets come from may be the one removed then
+          const options = encryptTransformerOptions(
+            transformer,
+            northTransformer.options,
+            this.transformerService.findSecretsSource(transformer, northTransformer.retrieveSecretsFromTransformer)
+          );
           if (northTransformer.scope === 'item') {
             this.takeOverItem(northTransformer.northId, southId, item.id, userId);
           }
-          const transformer = this.transformerService.findById(northTransformer.transformerId);
           this.northConnectorRepository.addOrEditTransformer(
             northTransformer.northId,
             {
               id: '',
               transformer,
-              options: encryptTransformerOptions(transformer, northTransformer.options, null),
+              options,
               source: {
                 type: 'south',
                 south,

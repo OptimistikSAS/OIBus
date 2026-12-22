@@ -197,7 +197,8 @@ export default class HistoryQueryService {
         options: encryptTransformerOptions(
           foundTransformer,
           transformerWithOptions.options,
-          findSavedTransformer(source?.northTransformers, transformerWithOptions.id)
+          findSavedTransformer(source?.northTransformers, transformerWithOptions.id) ??
+            this.transformerService.findSecretsSource(foundTransformer, transformerWithOptions.retrieveSecretsFromTransformer)
         ),
         items: items
       };
@@ -297,7 +298,8 @@ export default class HistoryQueryService {
         options: encryptTransformerOptions(
           foundTransformer,
           transformerWithOptions.options,
-          findSavedTransformer(previousSettings.northTransformers, transformerWithOptions.id)
+          findSavedTransformer(previousSettings.northTransformers, transformerWithOptions.id) ??
+            this.transformerService.findSecretsSource(foundTransformer, transformerWithOptions.retrieveSecretsFromTransformer)
         ),
         items
       };
@@ -859,13 +861,21 @@ export default class HistoryQueryService {
     await this.engine.reloadHistoryQuery(historyQuery, false);
   }
 
-  async addOrEditTransformer(historyId: string, transformerWithOptions: HistoryTransformerWithOptions, userId: string): Promise<void> {
+  async addOrEditTransformer(
+    historyId: string,
+    {
+      retrieveSecretsFromTransformer,
+      ...transformerWithOptions
+    }: HistoryTransformerWithOptions & { retrieveSecretsFromTransformer?: string },
+    userId: string
+  ): Promise<void> {
     const historyQuery = this.findById(historyId);
     const transformer = this.transformerService.findById(transformerWithOptions.transformer.id);
     const options = encryptTransformerOptions(
       transformer,
       transformerWithOptions.options,
-      findSavedTransformer(historyQuery.northTransformers, transformerWithOptions.id)
+      findSavedTransformer(historyQuery.northTransformers, transformerWithOptions.id) ??
+        this.transformerService.findSecretsSource(transformer, retrieveSecretsFromTransformer)
     );
     this.historyQueryRepository.addOrEditTransformer(historyQuery.id, { ...transformerWithOptions, transformer, options }, userId);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();

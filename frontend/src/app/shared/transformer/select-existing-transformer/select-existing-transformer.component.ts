@@ -44,7 +44,7 @@ export class SelectExistingTransformerComponent {
   /** The type of the data of the source the transformer is attached to (`null` when none is selected yet). */
   readonly dataType = input<InputType | null>(null);
 
-  readonly transformerPicked = output<{ transformer: TransformerDTO; options: Record<string, unknown> }>();
+  readonly transformerPicked = output<{ id: string; transformer: TransformerDTO; options: Record<string, unknown> }>();
 
   readonly norths = toSignal(this.northConnectorService.list(), { initialValue: [] as Array<NorthConnectorLightDTO> });
   readonly historyQueries = toSignal(this.historyQueryService.list(), { initialValue: [] as Array<HistoryQueryLightDTO> });
@@ -112,7 +112,7 @@ export class SelectExistingTransformerComponent {
   onAttachmentChange() {
     const attachment = this.attachments().find(element => element.id === this.selectedAttachmentId());
     if (attachment) {
-      this.transformerPicked.emit({ transformer: attachment.transformer, options: attachment.options });
+      this.transformerPicked.emit({ id: attachment.id, transformer: attachment.transformer, options: attachment.options });
     }
   }
 

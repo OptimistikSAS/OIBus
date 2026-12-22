@@ -4,7 +4,7 @@ import type { Transformer } from '../model/transformer.model';
 import { encryptionService } from './encryption.service';
 
 /** A transformer of a North connector or of a history query, with its options */
-interface ConfiguredTransformer {
+export interface ConfiguredTransformer {
   id: string;
   transformer: Transformer;
   options: Record<string, unknown>;
@@ -34,6 +34,9 @@ const getSecretOptionsManifest = (transformer: Transformer): OIBusObjectAttribut
   transformer.type === 'custom' && transformer.customManifest && holdsSecret(transformer.customManifest)
     ? transformer.customManifest
     : null;
+
+/** Whether some options of a transformer are secret */
+export const hasSecretOptions = (transformer: Transformer): boolean => getSecretOptionsManifest(transformer) !== null;
 
 /**
  * The options of a transformer to save, with their secrets encrypted. One left empty keeps the one of `saved`, when it is the

@@ -817,7 +817,13 @@ describe('Transformer Service', () => {
 
       const result = await service.testTransformer('t1', { foo: 'bar' }, JSON.stringify(tv));
 
-      assert.deepStrictEqual(runSpy.mock.calls[0].arguments, ['t1', { foo: 'bar' }, { type: 'record-list', content: tv }]);
+      assert.deepStrictEqual(runSpy.mock.calls[0].arguments, [
+        't1',
+        { foo: 'bar' },
+        { type: 'record-list', content: tv },
+        { source: 'test' },
+        undefined
+      ]);
       assert.deepStrictEqual(result, {
         raw: { type: 'record-list', content: tv },
         transformed: { type: 'file', content: 'done' },
@@ -830,9 +836,15 @@ describe('Transformer Service', () => {
       transformerRepository.findById.mock.mockImplementation(() => ({ id: 't2', type: 'standard', inputType: 'file' }) as never);
       const runSpy = mock.method(service, 'runTransformer', async () => ({ type: 'file', content: '' }) as never);
 
-      await service.testTransformer('t2', {}, 'raw text');
+      await service.testTransformer('t2', {}, 'raw text', 'link1');
 
-      assert.deepStrictEqual(runSpy.mock.calls[0].arguments, ['t2', {}, { type: 'file', content: 'raw text' }]);
+      assert.deepStrictEqual(runSpy.mock.calls[0].arguments, [
+        't2',
+        {},
+        { type: 'file', content: 'raw text' },
+        { source: 'test' },
+        'link1'
+      ]);
     });
   });
 
@@ -895,6 +907,32 @@ describe('Transformer Service', () => {
         engine.logger
       );
       assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: 'my other token' });
+    });
+
+    it('gives the saved secrets of the transformer tested to the custom transformer, for the ones left empty', async () => {
+      encryptionService.init({ securityKey: Buffer.alloc(32, 1).toString('base64'), tokenSecret: '' });
+      transformerRepository.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+      const options = { token: encryptionService.encryptText('saved token') };
+      const run = (token: string, configuredId?: string) =>
+        service.runTransformer(SECRET_OPTION_TRANSFORMER.id, { token }, { type: 'file', content: 'x' }, { source: 'test' }, configuredId);
+
+      transformerRepository.findConfiguredById.mock.mockImplementation(id => ({ id, transformer: SECRET_OPTION_TRANSFORMER, options }));
+      await run('', 'link1');
+      assert.deepStrictEqual(transformerRepository.findConfiguredById.mock.calls[0].arguments, ['link1']);
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: 'saved token' });
+      await run('entered', 'link1');
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: 'entered' });
+      await run('');
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: '' });
+
+      // never the secrets of another transformer
+      const transformer = { ...SECRET_OPTION_TRANSFORMER, id: 'another' };
+      transformerRepository.findConfiguredById.mock.mockImplementation(id => ({ id, transformer, options }));
+      await run('', 'link1');
+      assert.deepStrictEqual(MockOIBusCustomTransformer.lastOptions, { token: '' });
+
+      transformerRepository.findConfiguredById.mock.mockImplementation(() => null);
+      await assert.rejects(run('', 'link1'), NotFoundError);
     });
 
     it('throws a NotFoundError when the transformer to run does not exist', async () => {

@@ -66,11 +66,13 @@ export interface SouthConnectorItemTestingSettings {
    * Optional transformer to run the raw test result through before returning it.
    * When omitted, the raw collected value is returned (default behavior).
    * `transformerId` references a transformer in the global catalog; `options` are the
-   * per-binding options to apply.
+   * per-binding options to apply. `retrieveSecretsFromTransformer` is the id of the transformer configured in a north
+   * connector or a history query whose secrets replace the secret options left empty, as they are never returned.
    */
   transformer?: {
     transformerId: string;
     options: Record<string, unknown>;
+    retrieveSecretsFromTransformer?: string;
   };
 }
 

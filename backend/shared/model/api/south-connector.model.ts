@@ -1002,6 +1002,14 @@ export interface SouthItemNorthTransformerCommandDTO {
    * @example { "precision": "ms" }
    */
   options: Record<string, unknown>;
+
+  /**
+   * For a transformer copied from the one of a North connector or a history query: the id of the copied one there. The
+   * secret options left empty keep its secrets, as they are never returned.
+   *
+   * @example "id"
+   */
+  retrieveSecretsFromTransformer?: string;
 }
 
 // ── Named command variants (tsoa uses these as schema names) ──────────────

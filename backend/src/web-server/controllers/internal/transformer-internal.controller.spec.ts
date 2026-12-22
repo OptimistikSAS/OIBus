@@ -139,7 +139,11 @@ describe('TransformerInternalController', () => {
   });
 
   it('should test a transformer with input data by id', async () => {
-    const testRequest: TransformerTestRequest = { inputData: '[]', options: { foo: 'bar' } };
+    const testRequest: TransformerTestRequest = {
+      inputData: '[]',
+      options: { foo: 'bar' },
+      retrieveSecretsFromTransformer: 'link1'
+    };
     const testResult = {
       raw: { type: 'file', content: '[]' },
       transformed: { type: 'file', content: 'out' },
@@ -151,7 +155,7 @@ describe('TransformerInternalController', () => {
     const result = await controller.testTransformer('transformer-id', testRequest, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(transformerService.testTransformer.mock.calls.length, 1);
-    assert.deepStrictEqual(transformerService.testTransformer.mock.calls[0].arguments, ['transformer-id', { foo: 'bar' }, '[]']);
+    assert.deepStrictEqual(transformerService.testTransformer.mock.calls[0].arguments, ['transformer-id', { foo: 'bar' }, '[]', 'link1']);
     assert.deepStrictEqual(result, testResult);
   });
 

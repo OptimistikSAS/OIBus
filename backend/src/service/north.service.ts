@@ -163,7 +163,8 @@ export default class NorthService {
         options: encryptTransformerOptions(
           foundTransformer,
           transformerWithOptions.options,
-          findSavedTransformer(sourceNorth?.transformers, transformerWithOptions.id)
+          findSavedTransformer(sourceNorth?.transformers, transformerWithOptions.id) ??
+            this.transformerService.findSecretsSource(foundTransformer, transformerWithOptions.retrieveSecretsFromTransformer)
         ),
         source: this.transformerSourceFromCommand(transformerWithOptions.source)
       };
@@ -212,7 +213,8 @@ export default class NorthService {
         options: encryptTransformerOptions(
           foundTransformer,
           transformerWithOptions.options,
-          findSavedTransformer(previousSettings.transformers, transformerWithOptions.id)
+          findSavedTransformer(previousSettings.transformers, transformerWithOptions.id) ??
+            this.transformerService.findSecretsSource(foundTransformer, transformerWithOptions.retrieveSecretsFromTransformer)
         ),
         source: this.transformerSourceFromCommand(transformerWithOptions.source)
       };
@@ -442,13 +444,21 @@ export default class NorthService {
     );
   }
 
-  addOrEditTransformer(northId: string, transformerWithOptions: NorthTransformerWithOptions, userId: string): void {
+  addOrEditTransformer(
+    northId: string,
+    {
+      retrieveSecretsFromTransformer,
+      ...transformerWithOptions
+    }: NorthTransformerWithOptions & { retrieveSecretsFromTransformer?: string },
+    userId: string
+  ): void {
     const northConnector = this.findById(northId);
     const transformer = this.transformerService.findById(transformerWithOptions.transformer.id);
     const options = encryptTransformerOptions(
       transformer,
       transformerWithOptions.options,
-      findSavedTransformer(northConnector.transformers, transformerWithOptions.id)
+      findSavedTransformer(northConnector.transformers, transformerWithOptions.id) ??
+        this.transformerService.findSecretsSource(transformer, retrieveSecretsFromTransformer)
     );
     this.northConnectorRepository.addOrEditTransformer(northConnector.id, { ...transformerWithOptions, transformer, options }, userId);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();

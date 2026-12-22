@@ -351,6 +351,7 @@
               <oi-north-transformer-test
                 [transformer]="form.controls.transformer.value"
                 [options]="form.controls.options.value"
+                [secretsSource]="secretsSource()"
                 [itemSource]="transformerTestSource()"
                 [scopeItemIds]="scopeItemIds()"
               />

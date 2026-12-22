@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -8,8 +9,10 @@ import { SouthConnectorItemCommandDTO } from '@oibus/shared/api/south-connector.
 import { SourceOriginSouthDTO, TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
+import { buildTransformerWithSecret } from '../../../../test/builders';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
+import { EngineService } from '../../../services/engine.service';
 import { RoutedSouthItem } from '../south-item-routes';
 import { SentToRoute } from '../south-item-sent-to/south-item-sent-to.component';
 import { SentToTransformerContext, SentToTransformerModalComponent } from './sent-to-transformer-modal.component';
@@ -99,8 +102,15 @@ describe('SentToTransformerModalComponent', () => {
 
   beforeEach(() => {
     activeModal = createMock(NgbActiveModal);
+    // used by the form of the options
+    const engineService = createMock(EngineService, { info$: of(testData.engine.oIBusInfo) });
+    engineService.getInfo.mockReturnValue(of(testData.engine.oIBusInfo));
     TestBed.configureTestingModule({
-      providers: [provideI18nTesting(), { provide: NgbActiveModal, useValue: activeModal }]
+      providers: [
+        provideI18nTesting(),
+        { provide: NgbActiveModal, useValue: activeModal },
+        { provide: EngineService, useValue: engineService }
+      ]
     });
   });
 
@@ -188,6 +198,33 @@ describe('SentToTransformerModalComponent', () => {
     await tester.updateButton.click();
 
     expect(activeModal.close).toHaveBeenCalledWith({ northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: {} });
+  });
+
+  test('should keep the secrets of the transformer attached to the item, unless another one is chosen', async () => {
+    const withSecret = buildTransformerWithSecret(fileTransformer);
+    const routing: SentToRoute['routing'] = {
+      transformer: {
+        ...southTransformer,
+        id: 'northTransformerId1',
+        transformer: withSecret,
+        options: { token: '' },
+        source: { ...southSource, items: [{ ...southSource.items[0], id: item1.id!, name: item1.name }] }
+      },
+      level: 'item'
+    };
+    const tester = new SentToTransformerModalComponentTester({
+      route: notSent({ routing, scopes: ['item'], transformers: [withSecret, fileToFile] })
+    });
+    await expect.element(tester.transformer).toHaveDisplayValue('my transformer 2');
+    await tester.updateButton.click();
+    await tester.selectTransformer(/^File/);
+    await tester.updateButton.click();
+
+    const attachment = { northId: 'northId2', scope: 'item', transformerId: 'transformerId2', options: { token: '' } };
+    expect(activeModal.close.mock.calls).toEqual([
+      [{ ...attachment, retrieveSecretsFromTransformer: 'northTransformerId1' }],
+      [{ ...attachment, transformerId: 'file-to-file', options: {} }]
+    ]);
   });
 
   test('should edit the transformer attached', async () => {

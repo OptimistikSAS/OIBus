@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import type { HistoryQueryCommandDTO } from '../../shared/model/api/history-query.model';
 import type { TransformerDTO } from '../../shared/model/api/transformer.model';
 import type { NorthSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../shared/model/connector/south-settings.model';
@@ -1359,7 +1360,7 @@ describe('History Query service', () => {
       items: []
     };
     const history = { ...testData.historyQueries.list[0], northTransformers: [saved] };
-    const command = (id: string) => ({
+    const command = (id: string): HistoryQueryCommandDTO => ({
       ...testData.historyQueries.command,
       northTransformers: [{ id, transformerId: SECRET_OPTION_TRANSFORMER.id, options: { token: '' }, items: [] }]
     });
@@ -1396,6 +1397,25 @@ describe('History Query service', () => {
         [{ token: '' }, saved.options, SECRET_OPTION_MANIFEST],
         [{ token: '' }, null, SECRET_OPTION_MANIFEST]
       ]);
+    });
+
+    it('should keep the ones of the transformer a new one is copied from', async () => {
+      const copied = { id: 'copied', transformer: SECRET_OPTION_TRANSFORMER, options: { token: 'copied secret' } };
+      transformerService.findSecretsSource.mock.mockImplementation((_transformer, id) => (id === 'copied' ? copied : null));
+      const copy = command('new-link');
+      copy.northTransformers[0].retrieveSecretsFromTransformer = 'copied';
+
+      await service.update(history.id, copy, false, 'userTest');
+      await service.create({ ...copy, name: 'copy' }, undefined, undefined, undefined, 'userTest');
+      await service.addOrEditTransformer(
+        history.id,
+        { ...saved, id: '', options: { token: '' }, retrieveSecretsFromTransformer: 'copied' },
+        'userTest'
+      );
+
+      assert.deepStrictEqual(optionsEncryption(), Array(3).fill([{ token: '' }, copied.options, SECRET_OPTION_MANIFEST]));
+      // only used to retrieve the secrets, not saved
+      assert.ok(!('retrieveSecretsFromTransformer' in historyQueryRepository.addOrEditTransformer.mock.calls[0].arguments[1]));
     });
 
     it('should not return them', () => {

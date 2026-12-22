@@ -31,6 +31,7 @@ import { HistoryTransformerDTOWithOptions, TransformerDTO, TransformerDTOWithOpt
 import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
 import { SouthConnectorItemTestingSettings } from '@oibus/shared/domain/south-connector.model';
 
+import { secretsSource } from '../../../north/north-transformers/transformer-routing';
 import { HistoryQueryService } from '../../../services/history-query.service';
 import { SouthConnectorService } from '../../../services/south-connector.service';
 import { DateRange, DateRangeSelectorComponent } from '../../../shared/date-range-selector/date-range-selector.component';
@@ -53,10 +54,12 @@ interface TransformerChoice {
   label?: string;
   transformer: TransformerDTO;
   options: Record<string, unknown>;
+  /** The saved transformer whose secrets replace the secret options left empty */
+  retrieveSecretsFromTransformer?: string;
 }
 
 /** The transformer a south item is tested through: the one a North sends its data with, with its options */
-export type ItemTestTransformer = Pick<TransformerDTOWithOptions, 'transformer' | 'options'>;
+export type ItemTestTransformer = Pick<TransformerDTOWithOptions, 'transformer' | 'options' | 'retrieveSecretsFromTransformer'>;
 
 /** A transformer to choose to test a south item through: the one of a North, named after it */
 export interface ItemTestTransformerChoice {
@@ -167,7 +170,8 @@ class SouthItemTestComponent {
           key: choice.key,
           label: choice.label,
           transformer: choice.transformer.transformer,
-          options: choice.transformer.options
+          options: choice.transformer.options,
+          retrieveSecretsFromTransformer: choice.transformer.retrieveSecretsFromTransformer
         }));
       }
       const transformer = this.transformer();
@@ -311,7 +315,13 @@ class SouthItemTestComponent {
     const form = this.form();
     const key = form?.controls.transformerId.value ?? null;
     const choice = key ? (this.transformerChoices().find(c => c.key === key) ?? null) : null;
-    const transformer = choice ? { transformerId: choice.transformer.id, options: this.currentOptions() } : undefined;
+    const transformer = choice
+      ? {
+          transformerId: choice.transformer.id,
+          options: this.currentOptions(),
+          retrieveSecretsFromTransformer: choice.retrieveSecretsFromTransformer
+        }
+      : undefined;
 
     if (this.supportsHistorySettings() && form?.controls.history) {
       // The date-range selector always pushes a computed value up on init, so the form control
@@ -388,7 +398,12 @@ class SouthItemTestComponent {
 }
 
 function toTransformerChoices(transformers: Array<ItemTestTransformer | HistoryTransformerDTOWithOptions>): Array<TransformerChoice> {
-  return transformers.map(t => ({ key: t.transformer.id, transformer: t.transformer, options: t.options }));
+  return transformers.map(t => ({
+    key: t.transformer.id,
+    transformer: t.transformer,
+    options: t.options,
+    retrieveSecretsFromTransformer: 'id' in t ? secretsSource(t) : t.retrieveSecretsFromTransformer
+  }));
 }
 
 export default SouthItemTestComponent;

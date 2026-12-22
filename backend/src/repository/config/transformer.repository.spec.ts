@@ -156,6 +156,17 @@ describe('TransformerRepository', () => {
     assert.strictEqual(repository.findById('bad id'), null);
   });
 
+  it('should find a transformer configured in a north connector or in a history query', () => {
+    for (const { id, transformer, options } of [
+      testData.north.list[0].transformers[0],
+      testData.historyQueries.list[0].northTransformers[0]
+    ]) {
+      const configured = repository.findConfiguredById(id)!;
+      assert.deepStrictEqual([configured.id, configured.transformer.id, configured.options], [id, transformer.id, options]);
+    }
+    assert.strictEqual(repository.findConfiguredById('bad id'), null);
+  });
+
   it('should create a transformer', () => {
     const createTransformer = customTransformer('', 'new name');
     repository.save(createTransformer, true);

@@ -127,6 +127,20 @@ describe('NorthTransformerTestComponent', () => {
     expect(southConnectorService.getSouthManifest).not.toHaveBeenCalled();
   });
 
+  test('should test with the secrets of the saved transformer', async () => {
+    const tester = new NorthTransformerTestComponentTester();
+    tester.fixture.componentRef.setInput('secretsSource', 'northTransformerId1');
+    await expect.element(tester.editor).toHaveTextContent('[]');
+
+    await tester.runButton.click();
+
+    expect(transformerService.testTransformer).toHaveBeenCalledWith('transformer-1', {
+      inputData: '[]',
+      options: { precision: 2 },
+      retrieveSecretsFromTransformer: 'northTransformerId1'
+    });
+  });
+
   test('should run the transformer with pasted input and its options, and collapse the settings on demand', async () => {
     const tester = new NorthTransformerTestComponentTester();
     await expect.element(tester.editor).toHaveTextContent('[]');

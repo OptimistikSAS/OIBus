@@ -809,6 +809,25 @@ describe('North Service', () => {
       assert.strictEqual(northConnectorRepository.addOrEditTransformer.mock.calls[0].arguments[1].transformer, SECRET_OPTION_TRANSFORMER);
     });
 
+    it('should keep the ones of the transformer a new one is copied from', async () => {
+      const copied = { id: 'copied', transformer: SECRET_OPTION_TRANSFORMER, options: { token: 'copied secret' } };
+      transformerService.findSecretsSource.mock.mockImplementation((_transformer, id) => (id === 'copied' ? copied : null));
+      const copy = command('new-link');
+      copy.transformers[0].retrieveSecretsFromTransformer = 'copied';
+
+      await service.update(north.id, copy, 'userTest');
+      await service.create({ ...copy, name: 'copy' }, null, 'userTest');
+      await service.addOrEditTransformer(
+        north.id,
+        { ...saved, id: '', options: { token: '' }, retrieveSecretsFromTransformer: 'copied' },
+        'userTest'
+      );
+
+      assert.deepStrictEqual(optionsEncryption(), Array(3).fill([{ token: '' }, copied.options, SECRET_OPTION_MANIFEST]));
+      // only used to retrieve the secrets, not saved
+      assert.ok(!('retrieveSecretsFromTransformer' in northConnectorRepository.addOrEditTransformer.mock.calls[0].arguments[1]));
+    });
+
     it('should not return them', () => {
       encryptionService.filterSecrets.mock.mockImplementation(<T>(secrets: T, manifest: unknown): T =>
         manifest === SECRET_OPTION_MANIFEST ? ({ token: '' } as T) : secrets

@@ -2,6 +2,7 @@ import { ConfigurationWorkflowCommandDTO } from '@oibus/shared/api/configuration
 import { EngineSettingsDTO } from '@oibus/shared/api/engine.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthItemGroupCommandDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
+import { TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { ConfigurationWorkflowDTO } from '@oibus/shared/internal/configuration-workflow.model';
 
 import testData from './test-data';
@@ -175,5 +176,24 @@ export function buildEngineSettings(overrides: Partial<EngineSettingsDTO> = {}):
     createdAt: '',
     updatedAt: '',
     ...overrides
+  };
+}
+
+/** A transformer with a secret option, "token", never returned by the API */
+export function buildTransformerWithSecret<T extends TransformerDTO>(transformer: T): T {
+  return {
+    ...transformer,
+    manifest: {
+      ...transformer.manifest,
+      attributes: [
+        {
+          type: 'secret',
+          key: 'token',
+          translationKey: 'configuration.oibus.manifest.north.azure-blob.sas-token',
+          validators: [],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: false }
+        }
+      ]
+    }
   };
 }

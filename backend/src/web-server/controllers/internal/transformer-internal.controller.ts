@@ -108,7 +108,8 @@ export class TransformerInternalController extends Controller {
       return await transformerService.testTransformer(
         transformerId,
         (testRequest.options as Record<string, unknown>) || {},
-        testRequest.inputData
+        testRequest.inputData,
+        testRequest.retrieveSecretsFromTransformer
       );
     } catch (error: unknown) {
       throw new OIBusTestingError((error as Error).message);
