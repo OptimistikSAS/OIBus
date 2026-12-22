@@ -154,10 +154,17 @@
     // actions/setup-node and pnpm/action-setup in CI). Renovate tracks all
     // of them and opens a single dedicated PR so the runtime bump is reviewed on
     // its own. Declared after the generic minor/patch rule so its group wins.
+    // pkg (@yao-pkg/pkg) is in the group too: it chooses the Node.js patch it
+    // embeds in the binaries (the latest of the major that its pkg-fetch knows),
+    // so a pkg update changes the Node.js of the binaries. Both must move in the
+    // same PR, or the binaries run a Node.js the tests never ran on.
+    // npm is in the group for stable, which still pins it in `engines.npm`
+    // (main pins pnpm instead): npm comes with Node.js, so it must move in the
+    // Node.js PR, or CI runs an npm older than the one `engines` asks for.
     // Note: the `node26` pkg targets in the build scripts only carry the major
     // version and are bumped by hand on a Node major upgrade.
     {
-      "matchPackageNames": ["node", "pnpm"],
+      "matchPackageNames": ["node", "npm", "pnpm", "@yao-pkg/pkg", "@yao-pkg/pkg-fetch"],
       "matchFileNames": [".nvmrc", "**/package.json"],
       "groupName": "Node.js runtime",
       "groupSlug": "node-runtime",
