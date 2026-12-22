@@ -16,6 +16,7 @@ import type { NorthOIAnalyticsSettings } from '../../../shared/model/north-setti
 import type NorthOIAnalyticsClass from './north-oianalytics';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -51,6 +52,7 @@ describe('NorthOIAnalytics', () => {
 
   const httpRequestExports = {
     __esModule: true,
+    readErrorBody,
     HTTPRequest: httpRequestMock,
     retryableHttpStatusCodes: [429, 500, 502, 503, 504]
   };

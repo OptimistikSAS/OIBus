@@ -11,6 +11,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type { SouthItemSettings, SouthOPCItemSettings, SouthOPCSettings } from '../../../shared/model/south-settings.model';
 import type { OIBusContent } from '../../../shared/model/engine.model';
 import type SouthOpcClass from './south-opc';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -49,6 +50,7 @@ describe('South OPC', () => {
   };
 
   const httpRequestExports = {
+    readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200))
   };
 

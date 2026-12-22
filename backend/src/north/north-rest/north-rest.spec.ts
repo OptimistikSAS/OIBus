@@ -11,6 +11,7 @@ import type { NorthRESTSettings } from '../../../shared/model/north-settings.mod
 import type { CacheMetadata } from '../../../shared/model/engine.model';
 import type { ReqOptions } from '../../service/http-request.utils';
 import type NorthRESTClass from './north-rest';
+import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -45,6 +46,7 @@ describe('NorthREST', () => {
 
   const httpRequestExports = {
     __esModule: true,
+    readErrorBody,
     HTTPRequest: httpRequestMock,
     retryableHttpStatusCodes: [429, 500, 502, 503, 504]
   };
@@ -380,6 +382,16 @@ describe('NorthREST', () => {
     await assert.rejects(
       async () => north.handleContent(mockStream, { contentType: 'any', contentFile: 'file.txt' } as CacheMetadata),
       /HTTP request failed with status code 500/
+    );
+  });
+
+  it('should keep only the beginning of a long error answer', async () => {
+    httpRequestMock.mock.mockImplementationOnce(async (_url: URL, _options: ReqOptions) => createMockResponse(500, 'a'.repeat(10_000)));
+    const mockStream = new MockReadStream('file.txt') as unknown as ReadStream;
+
+    await assert.rejects(
+      async () => north.handleContent(mockStream, { contentType: 'any', contentFile: 'file.txt' } as CacheMetadata),
+      /HTTP request failed with status code 500 and message: a{4096}\.\.\. \(truncated\)$/
     );
   });
 

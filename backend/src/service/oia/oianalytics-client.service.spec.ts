@@ -7,6 +7,7 @@ import testData from '../../tests/utils/test-data';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { mockModule, reloadModule, assertContains } from '../../tests/utils/test-utils';
 import type OIAnalyticsClientType from './oianalytics-client.service';
+import { readErrorBody } from '../http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -26,6 +27,7 @@ let OIAnalyticsClient: new () => InstanceType<typeof OIAnalyticsClientType>;
 
 before(() => {
   mockHttpRequest = {
+    readErrorBody,
     HTTPRequest: mock.fn(async () => createMockResponse(200))
   };
   mockUtils = {
@@ -89,6 +91,14 @@ describe('OIAnalytics Client', () => {
     it('should throw on error response', async () => {
       mockHttpRequest.HTTPRequest = mock.fn(async () => createMockResponse(400, 'Bad Request'));
       await assert.rejects(() => service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload'), /400 - Bad Request/);
+    });
+
+    it('should keep only the beginning of a long error answer', async () => {
+      mockHttpRequest.HTTPRequest = mock.fn(async () => createMockResponse(400, 'a'.repeat(10_000)));
+      await assert.rejects(
+        () => service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload'),
+        new Error(`400 - ${'a'.repeat(4096)}... (truncated)`)
+      );
     });
   });
 

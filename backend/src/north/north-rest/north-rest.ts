@@ -14,6 +14,7 @@ import {
   ReqOptions,
   ReqProxyOptions,
   ReqResponse,
+  readErrorBody,
   retryableHttpStatusCodes
 } from '../../service/http-request.utils';
 import type { ICacheService } from '../../model/cache.service.model';
@@ -61,7 +62,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
 
     if (response.statusCode !== successCode) {
       throw new Error(
-        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await response.body.text()}`
+        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await readErrorBody(response)}`
       );
     }
     // Drain the response body so undici can return the connection to its pool.
@@ -139,7 +140,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
 
     if (!response.ok) {
       throw new OIBusError(
-        `HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`,
+        `HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`,
         retryableHttpStatusCodes.includes(response.statusCode)
       );
     }

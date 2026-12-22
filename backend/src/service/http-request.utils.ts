@@ -2,6 +2,7 @@ import { request, ProxyAgent, Agent } from 'undici';
 import { encryptionService } from './encryption.service';
 import { version } from '../../package.json';
 import { BoundedCache } from './bounded-cache';
+import { getErrorMessage } from './utils';
 
 // Bounded well above any realistic number of distinct proxy configs in use at once, so eviction
 // only ever kicks in for genuinely stale entries left behind by connector reconfiguration.
@@ -125,6 +126,34 @@ export async function HTTPRequest(url: ReqURL, options: ReqOptions = {}): Promis
   response.ok = response.statusCode >= 200 && response.statusCode <= 299;
 
   return response;
+}
+
+// Enough for the message of an API, while an error page or an endless answer does not fill the memory and the logs
+const MAX_ERROR_BODY_SIZE = 4096;
+
+/**
+ * Read the beginning of the body of a failed request, to be written in an error message. The connection is closed when the body
+ * is longer. It never throws, so that the status of the response is always reported, even if its body cannot be read.
+ */
+export async function readErrorBody(response: ReqResponse): Promise<string> {
+  // With the stream option, a character cut by the limit is left out
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  try {
+    for await (const chunk of response.body) {
+      const bytes = (chunk as Buffer).subarray(0, MAX_ERROR_BODY_SIZE - size);
+      text += decoder.decode(bytes, { stream: true });
+      size += bytes.length;
+      if (bytes.length < (chunk as Buffer).length) {
+        // Leaving the loop destroys the body, which closes the connection
+        return `${text}... (truncated)`;
+      }
+    }
+    return text + decoder.decode();
+  } catch (error: unknown) {
+    return `${text}... (the rest of the response could not be read: ${getErrorMessage(error)})`;
+  }
 }
 
 /**

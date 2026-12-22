@@ -1,8 +1,10 @@
 import { beforeEach, afterEach, describe, it, mock, type Mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { encryptionService } from './encryption.service';
-import { clearProxyAgentCache, HTTPRequest, ReqOptions, retryableHttpStatusCodes } from './http-request.utils';
+import { clearProxyAgentCache, HTTPRequest, readErrorBody, ReqOptions, retryableHttpStatusCodes } from './http-request.utils';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { version } from '../../package.json';
 
@@ -549,5 +551,84 @@ describe('HTTPRequest Service', () => {
         { uri: expectedProxyAgentUri, token: undefined }
       ]);
     });
+  });
+});
+
+describe('HTTPRequest with a local server', () => {
+  let server: http.Server;
+  let url: string;
+  let handler: http.RequestListener;
+
+  beforeEach(async () => {
+    server = http.createServer((req, res) => handler(req, res));
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  });
+
+  it('should read the whole body of a short error', async () => {
+    handler = (_req, res) => {
+      res.statusCode = 400;
+      res.end('é'.repeat(2048));
+    };
+
+    const response = await HTTPRequest(url);
+
+    assert.strictEqual(await readErrorBody(response), 'é'.repeat(2048));
+  });
+
+  it('should read an empty error body', async () => {
+    handler = (_req, res) => {
+      res.statusCode = 500;
+      res.end();
+    };
+
+    assert.strictEqual(await readErrorBody(await HTTPRequest(url)), '');
+  });
+
+  it('should read only the beginning of an endless error body and close the connection', { timeout: 10_000 }, async () => {
+    let connectionClosed: Promise<void> | undefined;
+    handler = (_req, res) => {
+      res.statusCode = 500;
+      connectionClosed = new Promise(resolve => res.on('close', resolve));
+      const write = () => {
+        while (!res.destroyed && res.write(`a${'é'.repeat(5000)}`));
+      };
+      res.on('drain', write);
+      write();
+    };
+
+    const response = await HTTPRequest(url);
+
+    // The character cut by the limit is left out
+    assert.strictEqual(await readErrorBody(response), `a${'é'.repeat(2047)}... (truncated)`);
+    assert.strictEqual(response.statusCode, 500);
+    await connectionClosed;
+  });
+
+  it('should not throw when the connection is lost while reading the error body', async () => {
+    handler = (_req, res) => {
+      res.writeHead(503, { 'Content-Length': '100' });
+      res.write('unavailable', () => setTimeout(() => res.destroy(), 50));
+    };
+
+    const response = await HTTPRequest(url);
+
+    assert.match(await readErrorBody(response), /^unavailable\.\.\. \(the rest of the response could not be read: .+\)$/);
+  });
+
+  it('should not throw when the request times out while reading the error body', async () => {
+    handler = (_req, res) => {
+      res.writeHead(503, { 'Content-Length': '100' });
+      res.write('unavailable');
+    };
+
+    const response = await HTTPRequest(url, { timeout: 300 });
+
+    assert.match(await readErrorBody(response), /^unavailable\.\.\. \(the rest of the response could not be read: .+\)$/);
   });
 });

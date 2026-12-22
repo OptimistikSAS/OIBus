@@ -1,7 +1,7 @@
 import { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/south-settings.model';
 import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/north-settings.model';
-import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from './http-request.utils';
+import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse, readErrorBody } from './http-request.utils';
 import { ClientCertificateCredential, ClientSecretCredential, type TokenCredential } from '@azure/identity';
 import { BoundedCache } from './bounded-cache';
 
@@ -325,7 +325,7 @@ export const testOIAnalyticsConnection = async (
   }
 
   if (!response.ok) {
-    throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`);
+    throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`);
   }
   // Drain the response body so undici can return the connection to its pool.
   await response.body.dump();

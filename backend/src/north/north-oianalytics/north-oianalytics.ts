@@ -2,7 +2,7 @@ import NorthConnector from '../north-connector';
 import { ReadStream } from 'node:fs';
 import zlib from 'node:zlib';
 import { pipeline, Readable } from 'node:stream';
-import { HTTPRequest, ReqResponse, retryableHttpStatusCodes } from '../../service/http-request.utils';
+import { HTTPRequest, ReqResponse, readErrorBody, retryableHttpStatusCodes } from '../../service/http-request.utils';
 import { NorthOIAnalyticsSettings } from '../../../shared/model/north-settings.model';
 import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/engine.model';
 import { NorthConnectorEntity } from '../../model/north-connector.model';
@@ -110,7 +110,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
 
     if (!response.ok) {
       throw new OIBusError(
-        `Error ${response.statusCode}: ${await response.body.text()}`,
+        `Error ${response.statusCode}: ${await readErrorBody(response)}`,
         retryableHttpStatusCodes.includes(response.statusCode)
       );
     }
@@ -150,7 +150,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
 
     if (!response.ok) {
       throw new OIBusError(
-        `Error ${response.statusCode}: ${await response.body.text()}`,
+        `Error ${response.statusCode}: ${await readErrorBody(response)}`,
         retryableHttpStatusCodes.includes(response.statusCode)
       );
     }

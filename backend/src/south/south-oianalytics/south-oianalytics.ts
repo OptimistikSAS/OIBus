@@ -10,7 +10,7 @@ import SouthCacheRepository from '../../repository/cache/south-cache.repository'
 import OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import CertificateRepository from '../../repository/config/certificate.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest } from '../../service/http-request.utils';
+import { HTTPRequest, readErrorBody } from '../../service/http-request.utils';
 import { buildHttpOptions, getHost, getUrl, OIATimeValues, parseData, testOIAnalyticsConnection } from '../../service/utils-oianalytics';
 
 /**
@@ -125,7 +125,7 @@ export default class SouthOIAnalytics
     this.logger.info(workUnitLogCtx([item]), `Requesting data from URL "${url}" and query params "${JSON.stringify(httpOptions.query)}"`);
     const response = await HTTPRequest(url, httpOptions);
     if (!response.ok) {
-      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await response.body.text()}`);
+      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`);
     }
     return response.body.json() as unknown as Array<OIATimeValues>;
   }

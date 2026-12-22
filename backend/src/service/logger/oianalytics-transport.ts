@@ -2,7 +2,7 @@ import build from 'pino-abstract-transport';
 
 import { ScopeType } from '../../../shared/model/logs.model';
 import { CryptoSettings } from '../../../shared/model/engine.model';
-import { HTTPRequest } from '../http-request.utils';
+import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { encryptionService } from '../encryption.service';
 import { PinoLog } from '../../model/logs.model';
 import { Instant } from '../../model/types';
@@ -98,7 +98,7 @@ class OianalyticsTransport {
       const response = await HTTPRequest(url, httpOptions);
       if (response.statusCode !== 200 && response.statusCode !== 201 && response.statusCode !== 204) {
         if (response.statusCode === 401) {
-          console.error(`OIAnalytics authentication error on ${url}: ${response.statusCode} - ${await response.body.text()}`);
+          console.error(`OIAnalytics authentication error on ${url}: ${response.statusCode} - ${await readErrorBody(response)}`);
         } else {
           console.error(`OIAnalytics fetch error on ${url}: ${response.statusCode} - ${response.statusCode} with payload ${dataBuffer}`);
           // Drain the response body so undici can return the connection to its pool.

@@ -19,7 +19,7 @@ import { OIBusConnectionTestResult, OIBusContent } from '../../../shared/model/e
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest, ReqOptions } from '../../service/http-request.utils';
+import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
 import { encryptionService } from '../../service/encryption.service';
 
 /**
@@ -117,7 +117,7 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
       // Drain the response body so undici can return the connection to its pool.
       await (await HTTPRequest(requestUrl, { method: 'DELETE' })).body.dump();
     } else if (response.statusCode === 400) {
-      const errorMessage = await response.body.text();
+      const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}: ${errorMessage}`);
     } else {
       // Drain the response body so undici can return the connection to its pool.
@@ -244,7 +244,7 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
       // No log here: the base class's runTask() already logs this error with this item's context
       // when it's thrown from the scheduled historyQuery() path; testItem() has no separate logging
       // for its own errors either, consistent with every other connector.
-      const errorMessage = await response.body.text();
+      const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when querying remote agent with status ${response.statusCode}: ${errorMessage}`);
     } else {
       // Drain the response body so undici can return the connection to its pool.

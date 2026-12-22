@@ -16,6 +16,7 @@ import type {
 } from '../../../shared/model/south-settings.model';
 import type SouthODBCClass from './south-odbc';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { readErrorBody } from '../../service/http-request.utils';
 
 // Mock odbc modules returned by loadOdbc
 interface OdbcMockInstance {
@@ -73,6 +74,7 @@ describe('SouthODBC', () => {
 
   const httpRequestExports = {
     __esModule: true,
+    readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200, {}))
   };
 
@@ -1445,6 +1447,17 @@ describe('SouthODBC', () => {
       await assert.rejects(south.queryRemoteAgentData(configuration.items[0], startTime, endTime), {
         message: `Error occurred when querying remote agent with status 500`
       });
+    });
+
+    it('should keep only the beginning of a long error answer of the agent', async () => {
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) =>
+        createMockResponse(400, 'a'.repeat(10_000))
+      );
+
+      await assert.rejects(
+        south.queryRemoteAgentData(configuration.items[0], '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z'),
+        new Error(`Error occurred when querying remote agent with status 400: ${'a'.repeat(4096)}... (truncated)`)
+      );
     });
 
     it('should test item with queryRemoteAgentData', async () => {
