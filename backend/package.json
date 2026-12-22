@@ -6,7 +6,7 @@
   "homepage": "https://oibus.optimistik.com/",
   "license": "EUPL",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "packageManager": "pnpm@12.23.0",
   "scripts": {
@@ -124,7 +124,7 @@
     "@types/ssh2": "1.15.6",
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
-    "@yao-pkg/pkg": "6.26.3",
+    "@yao-pkg/pkg": "6.27.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-simple-import-sort": "14.0.0",

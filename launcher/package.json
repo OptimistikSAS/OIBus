@@ -6,7 +6,7 @@
   "author": "Optimistik SAS",
   "license": "EUPL",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "packageManager": "pnpm@12.23.0",
   "scripts": {
@@ -39,7 +39,7 @@
     "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.12",
-    "@yao-pkg/pkg": "6.26.3",
+    "@yao-pkg/pkg": "6.27.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-simple-import-sort": "14.0.0",
