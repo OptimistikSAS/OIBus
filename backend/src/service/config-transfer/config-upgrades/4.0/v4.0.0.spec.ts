@@ -3,8 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
+import type { DateTimeType } from '../../../../../shared/model/common/types';
+
 import { CONFIG_TRANSFER_FIXTURES_DIR } from '../../../../tests/config-transfer-fixtures/config-transfer-fixture';
 import { createTestCertificate } from '../../../../tests/utils/certificate-utils';
+import type { FileOutputSettings } from '../../../../transformers/file/file-output';
+import { writeFile } from '../../../../transformers/file/file-output';
+import { FIELD_OPERATIONS_SCHEMA } from '../../../field-process.utils';
+import { convertDateTimeToInstant } from '../../../utils';
 import type { JsonObject } from '../config-upgrade';
 import {
   addFolderMaxSizes,
@@ -673,6 +679,106 @@ describe('4.0.0 config upgrade', () => {
     assert.deepStrictEqual(toNewSqlItemSettings({ query: 'SELECT *' }), { query: 'SELECT *', trackingInstant: { trackInstant: false } });
   });
 
+  describe('SQL items whose fields are returned as dates by the driver', () => {
+    const date = new Date('2024-07-01T10:00:00.123Z');
+    const buildItem = (type: string, timezone: string | null) => ({
+      id: 'itemId',
+      name: 'item',
+      enabled: true,
+      settings: {
+        query: 'SELECT *',
+        dateTimeFields: [{ fieldName: 'date', useAsReference: true, type, timezone, format: 'yyyy', locale: 'en-En' }],
+        serialization: {
+          type: 'csv' as const,
+          filename: 'sql.csv',
+          delimiter: 'COMMA',
+          compression: false,
+          outputTimestampFormat: 'yyyy-MM-dd HH:mm:ss.SSS',
+          outputTimezone: 'UTC'
+        }
+      }
+    });
+    const upgradeItem = (southType: string, northType: string, item: JsonObject) => {
+      const config: JsonObject = {
+        transformers: [],
+        northConnectors: [{ oIBusInternalId: 'northId', type: northType, settings: { transformers: [] } }],
+        southConnectors: [
+          { oIBusInternalId: 'southId', type: southType, settings: { settings: {}, items: [structuredClone(item)], groups: [] } }
+        ],
+        historyQueries: [
+          {
+            settings: { southType, northType, southSettings: {}, northSettings: {}, items: [structuredClone(item)], northTransformers: [] }
+          }
+        ]
+      };
+      upgrade.apply(config);
+      const south = (config.southConnectors as Array<JsonObject>)[0].settings as JsonObject;
+      const north = (config.northConnectors as Array<JsonObject>)[0].settings as JsonObject;
+      const historyQuery = (config.historyQueries as Array<JsonObject>)[0].settings as JsonObject;
+      return {
+        trackingInstants: [south, historyQuery].map(
+          ({ items }) => ((items as Array<JsonObject>)[0].settings as JsonObject).trackingInstant as JsonObject
+        ),
+        links: [north.transformers, historyQuery.northTransformers].map(links =>
+          (links as Array<JsonObject>).filter(link => (link.source as JsonObject | undefined)?.type !== 'oibus-api')
+        )
+      };
+    };
+
+    for (const [southType, type, timezone, expected] of [
+      // A date without time zone, returned as if it were in UTC, is read in the time zone of the field
+      ['mssql', 'date', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['mssql', 'small-date-time', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['mssql', 'date-time', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['mssql', 'date-time-2', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['mysql', 'date-time', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['oracle', 'date-time', 'Europe/Paris', '2024-07-01 08:00:00.123'],
+      ['mssql', 'date-time-offset', null, '2024-07-01 10:00:00.123'],
+      ['postgresql', 'timestamp', null, '2024-07-01 10:00:00.123'],
+      ['postgresql', 'timestamptz', null, '2024-07-01 10:00:00.123']
+    ] as const) {
+      it(`keeps reading and tracking a ${type} of ${southType}`, () => {
+        const { trackingInstants, links } = upgradeItem(southType, 'file-writer', buildItem(type, timezone));
+
+        for (const [index, trackingInstant] of trackingInstants.entries()) {
+          // the timezone is only kept for the types using it, as the form does
+          assert.deepStrictEqual(trackingInstant, {
+            trackInstant: true,
+            fieldName: 'date',
+            dateTimeInput: { type, ...(timezone ? { timezone } : {}) }
+          });
+          const tracked = convertDateTimeToInstant(date, trackingInstant.dateTimeInput as { type: DateTimeType; timezone?: string });
+          assert.strictEqual(tracked, `${expected.replace(' ', 'T')}Z`);
+
+          assert.strictEqual(links[index].length, 1);
+          const options = links[index][0].options as JsonObject;
+          // what the API accepts, and the form shows
+          const [field] = options.fields as Array<JsonObject>;
+          assert.strictEqual(FIELD_OPERATIONS_SCHEMA.validate(field.fieldProcess).error, undefined);
+          // as returned by the driver, and as read back from the disk
+          for (const value of [date, date.toISOString()]) {
+            const { output } = writeFile([{ date: value }], options as FileOutputSettings, { source: 'test' }, null);
+            assert.strictEqual(output.toString(), `date\n${expected}`);
+          }
+        }
+      });
+    }
+
+    it('reads a date without time zone in UTC when its field has none', () => {
+      const { links } = upgradeItem('mssql', 'file-writer', buildItem('date-time', null));
+      const [field] = (links[0][0].options as JsonObject).fields as Array<JsonObject>;
+      assert.strictEqual((field.fieldProcess as Array<JsonObject>)[0].inputTimezone, 'UTC');
+    });
+
+    it('converts the items without sending their files to the norths which do not send files', () => {
+      for (const northType of ['mqtt', 'opcua', 'modbus']) {
+        const { trackingInstants, links } = upgradeItem('postgresql', northType, buildItem('timestamptz', null));
+        assert.deepStrictEqual(links, [[], []], northType);
+        assert.ok(trackingInstants.every(({ trackInstant }) => trackInstant === true));
+      }
+    });
+  });
+
   describe('ODBC and OLEDB items', () => {
     const oldSettings = {
       query: 'SELECT *',
@@ -756,7 +862,9 @@ describe('4.0.0 config upgrade', () => {
           { oIBusInternalId: 'agentId', type: 'odbc', settings: { settings: { remoteAgent: true }, items: [item()], groups: [] } },
           { oIBusInternalId: 'localId', type: 'odbc', settings: { settings: { remoteAgent: false }, items: [item()], groups: [] } }
         ],
-        historyQueries: [{ settings: { southType: 'oledb', southSettings: {}, items: [item()], northTransformers: [] } }]
+        historyQueries: [
+          { settings: { southType: 'oledb', northType: 'file-writer', southSettings: {}, items: [item()], northTransformers: [] } }
+        ]
       };
 
       upgrade.apply(config);

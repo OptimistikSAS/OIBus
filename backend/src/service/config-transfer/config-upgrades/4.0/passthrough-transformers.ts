@@ -60,6 +60,11 @@ const NORTH_CONTENT_TYPES: Record<string, Array<string>> = {
   sftp: ['any']
 };
 
+/** Whether a North of this type sends files: the MQTT, OPC UA and Modbus ones only send their own content */
+export function sendsFiles(northType: string): boolean {
+  return (NORTH_CONTENT_TYPES[northType] ?? []).includes('any');
+}
+
 /** The type of the content a south of this type sends: records, JSON payloads (MQTT) or files */
 export function southContentType(southType: string): ContentType {
   if (RECORD_LIST_SOUTH_TYPES.includes(southType)) return 'record-list';

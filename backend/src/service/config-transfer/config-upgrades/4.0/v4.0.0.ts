@@ -25,6 +25,7 @@ import {
   passthroughFor,
   planRouting,
   planSourceRouting,
+  sendsFiles,
   SETPOINT_PASSTHROUGH,
   southContentType
 } from './passthrough-transformers';
@@ -93,6 +94,11 @@ interface OldDateTimeField {
   locale?: string | null;
 }
 
+// The date types without time zone, which the drivers return as if they were in UTC: read in the time zone of the field
+const LOCAL_DATE_TIME_TYPES = ['date', 'small-date-time', 'date-time', 'date-time-2'];
+// The other date types the drivers return as a date, which are instants
+const INSTANT_DATE_TIME_TYPES = ['date-time-offset', 'timestamp', 'timestamptz'];
+
 interface OldSerialization {
   type: 'csv';
   filename: string;
@@ -123,7 +129,7 @@ export function toNewSqlItemSettings(oldSettings: OldSqlItemSettings): Record<st
           fieldName: referenceField.fieldName,
           dateTimeInput: {
             type: referenceField.type,
-            ...toStringDateTimeSettings(referenceField, ['timezone', 'format', 'locale'])
+            ...toDateTimeSettings(referenceField, ['timezone', 'format', 'locale'])
           }
         }
       : { trackInstant: false }
@@ -131,17 +137,34 @@ export function toNewSqlItemSettings(oldSettings: OldSqlItemSettings): Record<st
 }
 
 /**
- * The timezone, format and locale of an old date time field under the given keys: kept only for the string type, the
- * only one using them, and only when set. The forms leave them out otherwise, and the API rejects them as null.
+ * The timezone, format and locale of an old date time field under the given keys: kept only for the types using them (the
+ * string type, and the dates without time zone for the timezone), and only when set. The forms leave them out otherwise,
+ * and the API rejects them as null.
  */
-function toStringDateTimeSettings(field: OldDateTimeField, keys: [string, string, string]): Record<string, string> {
+function toDateTimeSettings(field: OldDateTimeField, keys: [string, string, string]): Record<string, string> {
   const settings: Record<string, string> = {};
-  if (field.type !== 'string') return settings;
-  const values = [field.timezone, field.format, field.locale];
-  keys.forEach((key, index) => {
-    if (values[index] != null) settings[key] = values[index];
+  const usesTimezone = field.type === 'string' || LOCAL_DATE_TIME_TYPES.includes(field.type);
+  const values = [usesTimezone ? field.timezone : null, ...(field.type === 'string' ? [field.format, field.locale] : [])];
+  values.forEach((value, index) => {
+    if (value != null) settings[keys[index]] = value;
   });
   return settings;
+}
+
+/** The date time format of the dates of the drivers, given to the operations of a field as ISO strings */
+const DRIVER_DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
+
+/**
+ * How the transformer reads a field the driver returns as a date, given to its operations as an ISO string in UTC. They
+ * have no type for the dates:
+ * - a date without time zone is read as a string, its `Z` left out, in the timezone of the field;
+ * - an instant is read as an ISO string.
+ */
+function toDriverDateField(field: OldDateTimeField): OldDateTimeField {
+  if (LOCAL_DATE_TIME_TYPES.includes(field.type)) {
+    return { ...field, type: 'string', format: DRIVER_DATE_FORMAT, timezone: field.timezone ?? 'UTC' };
+  }
+  return INSTANT_DATE_TIME_TYPES.includes(field.type) ? { ...field, type: 'iso-string' } : field;
 }
 
 /**
@@ -174,7 +197,8 @@ function toRemoteAgentReferenceField(southType: string, field: OldDateTimeField)
  * reference one — the original code rendered all of them) becomes a `fields` entry with
  * `dataType: 'datetime'`, sharing the item's old `outputTimestampFormat`/`outputTimezone`. Columns
  * with no entry in `fields` pass through unchanged, same as before.
- * Through a remote agent (`remoteAgentSouthType`, see `usesRemoteAgent`), only the reference field was formatted (see
+ * The fields the driver returns as dates are read as strings (see `toDriverDateField`). Through a remote agent
+ * (`remoteAgentSouthType`, see `usesRemoteAgent`), only the reference field was formatted (see
  * `toRemoteAgentReferenceField`).
  */
 export function buildRecordListToCsvOptions(
@@ -184,7 +208,7 @@ export function buildRecordListToCsvOptions(
   const serialization = oldSettings.serialization;
   const dateTimeFields = (oldSettings.dateTimeFields ?? [])
     .filter(field => !remoteAgentSouthType || field.useAsReference)
-    .map(field => (remoteAgentSouthType ? toRemoteAgentReferenceField(remoteAgentSouthType, field) : field));
+    .map(field => (remoteAgentSouthType ? toRemoteAgentReferenceField(remoteAgentSouthType, field) : toDriverDateField(field)));
   return {
     filename: serialization?.filename ?? '@CurrentDate.csv',
     encoding: 'UTF_8',
@@ -203,7 +227,7 @@ export function buildRecordListToCsvOptions(
       fieldProcess: null,
       datetimeSettings: {
         inputType: field.type,
-        ...toStringDateTimeSettings(field, ['inputTimezone', 'inputFormat', 'inputLocale']),
+        ...toDateTimeSettings(field, ['inputTimezone', 'inputFormat', 'inputLocale']),
         outputType: 'string',
         // No output locale, as the old CSV export: the default one of the formatting
         outputTimezone: serialization?.outputTimezone ?? 'UTC',
@@ -1267,12 +1291,12 @@ function transformerCatalog(config: JsonObject): {
 }
 
 /**
- * SQL south items: converts their settings, and attaches a `record-list-to-csv` transformer to every
- * north where the transformer they currently resolve to (item, then group, then south level; the first
- * matching link wins, as in `NorthConnector`) does not keep them as is.
+ * SQL south items: converts their settings, and attaches a `record-list-to-csv` transformer to every north sending files
+ * (the others ignored the CSV files) where the transformer they currently resolve to (item, then group, then south
+ * level; the first matching link wins, as in `NorthConnector`) does not keep them as is.
  */
 function migrateSqlSouthItems(config: JsonObject, catalog: ReturnType<typeof transformerCatalog>): void {
-  const norths = asObjects(config.northConnectors);
+  const norths = asObjects(config.northConnectors).filter(north => sendsFiles(north.type as string));
   for (const south of asObjects(config.southConnectors)) {
     if (!SQL_SOUTH_TYPES.includes(south.type as string)) continue;
     const items = asObjects((south.settings as JsonObject).items).filter(isOldSqlItem);
@@ -1353,10 +1377,11 @@ function migrateSqlHistoryQueryItems(config: JsonObject, catalog: ReturnType<typ
     const remoteAgentSouthType = usesRemoteAgent(settings.southType as string, settings.southSettings as JsonObject)
       ? (settings.southType as string)
       : null;
+    const northSendsFiles = sendsFiles(settings.northType as string);
     for (const item of items) {
       const oldSettings = item.settings as OldSqlItemSettings;
       const resolved = itemLevel.get(item.id) ?? historyLevel;
-      if (!keepsResolvedTransformer(resolved ? catalog.functionName(resolved.transformerId) : undefined)) {
+      if (northSendsFiles && !keepsResolvedTransformer(resolved ? catalog.functionName(resolved.transformerId) : undefined)) {
         settings.northTransformers = [
           ...asObjects(settings.northTransformers),
           {
