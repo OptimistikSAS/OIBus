@@ -316,6 +316,18 @@ describe('SouthFolderScanner', () => {
       assert.strictEqual(sendFileMock.mock.calls.length, 2);
     });
 
+    it('should skip the remaining files when the connector stops', async () => {
+      const run = { items: configuration.items, cancelled: false, abandoned: false };
+      sendFileMock.mock.mockImplementation(async () => {
+        run.cancelled = true;
+      });
+      await south['runContext'].run(run, () => south.directQuery(configuration.items));
+
+      assert.strictEqual(sendFileMock.mock.calls.length, 1);
+      // The file which is sent is removed, so that it is not sent again at the next start
+      assert.strictEqual((fs.unlink as unknown as { mock: { calls: Array<unknown> } }).mock.calls.length, 1);
+    });
+
     it('should preserve files and return their updated modify times if preserveFiles is true', async () => {
       configuration.items[0].settings.preserveFiles = true;
       southCacheRepository.getItemLastValue = mock.fn(() => ({

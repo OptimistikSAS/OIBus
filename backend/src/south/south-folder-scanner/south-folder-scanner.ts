@@ -296,6 +296,12 @@ export default class SouthFolderScanner
 
     const refusedFiles: Array<string> = [];
     for (const file of matchedFiles) {
+      // The files already sent are saved, and the others are retrieved at the next start
+      if (this.isRunCancelled()) {
+        this.logger.debug(logCtx, 'Connector is stopping. Skipping remaining files');
+        break;
+      }
+
       // Check the file count limit (applies across all items in this scan)
       if (maxFiles > 0 && fileCount >= maxFiles) {
         this.logger.debug(logCtx, `Max files limit (${maxFiles}) reached for item ${item.name}, skipping remaining files`);

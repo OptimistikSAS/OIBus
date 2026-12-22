@@ -764,6 +764,23 @@ describe('SouthOPCUA', () => {
     assert.strictEqual(disconnectMock.mock.calls.length, 0);
   });
 
+  it('should leave the session opened since when a query stop() did not wait for fails', async () => {
+    south['session'] = {} as unknown as ClientSession;
+    south.getHAValues = mock.fn(() => {
+      throw new Error('history error');
+    });
+    const disconnectMock = mock.fn(async () => undefined);
+    south.disconnect = disconnectMock;
+    const items = [configuration.items[0], configuration.items[1], configuration.items[2]];
+    await assert.rejects(
+      south['runContext'].run({ items, cancelled: true, abandoned: true }, () =>
+        south.historyQuery(items, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2)
+      ),
+      /history error/
+    );
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+  });
+
   it('should end the HA read without reconnecting when the history query is stopping', async () => {
     const mockedSession = {} as unknown as ClientSession;
     south['session'] = mockedSession;

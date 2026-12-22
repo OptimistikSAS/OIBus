@@ -557,6 +557,22 @@ describe('South ADS', () => {
     assert.ok(connectCallsBefore >= 0); // just confirm we got here
   });
 
+  it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+    mock.method(south as unknown as Record<string, () => Promise<void>>, 'buildSymbolCache', async () => undefined);
+    mock.method(south, 'readAdsSymbol', async () => {
+      throw new Error('Client is not connected');
+    });
+    const disconnectMock = mock.method(south, 'disconnect');
+    await assert.rejects(
+      south['runContext'].run({ items: configuration.items, cancelled: true, abandoned: true }, () =>
+        south.directQuery(configuration.items)
+      ),
+      new Error('Client is not connected')
+    );
+    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual((south as unknown as Record<string, unknown>)['reconnectTimeout'], null);
+  });
+
   it('should manage query last point errors', async () => {
     mock.method(
       south,

@@ -285,6 +285,7 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
         }
       }
     } catch (error) {
+      if (this.isRunAbandoned()) throw error;
       await this.disconnect();
       if (!this.disconnecting && this.connector.enabled) {
         await this.connect();
