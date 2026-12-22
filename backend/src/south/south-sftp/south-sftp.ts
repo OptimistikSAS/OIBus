@@ -444,8 +444,8 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   }
 
   /**
-   * Remove from the server a file which has been sent. When it fails, the file is remembered: the next scans only try again to
-   * remove it, unless it has changed.
+   * Remove from the server a file which has been sent, unless it has changed since the folder was listed: the next scan sends it
+   * again. When the removal fails, the file is remembered: the next scans only try again to remove it, unless it has changed.
    */
   private async removeFile(
     client: sftpClient | null,
@@ -457,6 +457,11 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     try {
       if (!client) {
         throw new Error('SFTP client is not connected');
+      }
+      const { modifyTime, size } = await this.waitFor(client, `check of "${fileToRemove}"`, client.stat(fileToRemove));
+      if (modifyTime !== file.modifyTime || size !== file.size) {
+        this.logger.debug(workUnitLogCtx([item]), `File "${fileToRemove}" has changed since it was listed. It is not removed`);
+        return;
       }
       await this.waitFor(client, `removal of "${fileToRemove}"`, client.delete(fileToRemove));
       filesPreserved.forget(file.name);

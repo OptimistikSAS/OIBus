@@ -31,6 +31,8 @@ describe('SouthFTP', () => {
     access: mock.fn(async (_options?: AccessOptions) => undefined),
     list: mock.fn(async (_path?: string) => [] as Array<FileInfo>),
     downloadTo: mock.fn(async (_dest: string, _remote: string) => undefined),
+    size: mock.fn(async (_path: string) => 100),
+    lastMod: mock.fn(async (_path: string) => new Date(1000)),
     remove: mock.fn(async (_path: string) => undefined),
     close: mock.fn(() => undefined),
     closed: false
@@ -220,6 +222,8 @@ describe('SouthFTP', () => {
     mockFtpClient.access = mock.fn(async (_options?: AccessOptions) => undefined);
     mockFtpClient.list = mock.fn(async (_path?: string) => [] as Array<FileInfo>);
     mockFtpClient.downloadTo = mock.fn(async (_dest: string, _remote: string) => undefined);
+    mockFtpClient.size = mock.fn(async (_path: string) => 100);
+    mockFtpClient.lastMod = mock.fn(async (_path: string) => new Date(1000));
     mockFtpClient.remove = mock.fn(async (_path: string) => undefined);
     mockFtpClient.close = mock.fn(() => undefined);
     mockFtpClient.closed = false;
@@ -666,6 +670,44 @@ describe('SouthFTP', () => {
       await scan([createFile('a.csv', 2000)]);
       await scan([createFile('a.csv', 2000)]);
       assert.strictEqual(addContentCallback.mock.calls.length, 2);
+    });
+
+    it('should not remove a file which has changed since its download', async () => {
+      const changes = [() => mockFtpClient.size, () => mockFtpClient.lastMod];
+      for (const [index, command] of changes.entries()) {
+        mockFtpClient.size = mock.fn(async (_path: string) => 100);
+        mockFtpClient.lastMod = mock.fn(async (_path: string) => new Date(1000));
+        addContentCallback.mock.mockImplementationOnce(async () => {
+          (command() as { mock: { mockImplementation: (value: unknown) => void } }).mock.mockImplementation(async () =>
+            index === 0 ? 101 : new Date(2000)
+          );
+          return undefined;
+        });
+        assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
+        assert.strictEqual(mockFtpClient.remove.mock.calls.length, index);
+        await scan([createFile('a.csv', 2000)]);
+        assert.strictEqual(mockFtpClient.remove.mock.calls.length, index + 1);
+      }
+      assert.strictEqual(addContentCallback.mock.calls.length, 4);
+    });
+
+    it('should remove a file when the server does not give its size and date', async () => {
+      const notSupported = async (_path: string) => {
+        throw new Error('502 Command not implemented');
+      };
+      mockFtpClient.size = mock.fn(notSupported);
+      mockFtpClient.lastMod = mock.fn(notSupported);
+      await scan([createFile('a.csv', 1000)]);
+      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 1);
+    });
+
+    it('should remove the files already sent before downloading the others', async () => {
+      storedValue = [{ filename: 'b.csv', modifiedTime: 1000, unremovedSize: 100 }];
+      const steps: Array<string> = [];
+      mockFtpClient.downloadTo = mock.fn(async (_dest: string, remote: string) => void steps.push(`download ${remote}`));
+      mockFtpClient.remove = mock.fn(async (remote: string) => void steps.push(`remove ${remote}`));
+      await scan([createFile('a.csv', 1000), createFile('b.csv', 1000)]);
+      assert.deepStrictEqual(steps, ['remove input/b.csv', 'download input/a.csv', 'remove input/a.csv']);
     });
 
     it('should not count the files to remove in the limits of a scan', async () => {
