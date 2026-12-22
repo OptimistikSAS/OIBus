@@ -1,3 +1,4 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -5,6 +6,7 @@ import type * as stream from 'node:stream';
 import tls from 'node:tls';
 
 import argon2 from 'argon2';
+import { DateTime } from 'luxon';
 
 import { isHttpsProxyUrl, isValidProxyUrl } from '../../shared/model/connector/proxy.model';
 import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
@@ -17,6 +19,7 @@ import { AddressAllowList } from '../service/utils';
 import { isSelfSignedCertificate } from '../service/utils-certificate';
 import type { TlsProbeTarget, TlsTrust, TrustStore } from '../service/utils-tls';
 import { isCertificateError, TlsServerTrust } from '../service/utils-tls';
+import AuthenticationLimiter from './middlewares/authentication-limiter';
 import type { ProxyTarget } from './proxy-destinations';
 import { DestinationAllowList, LoopbackDestinationError, parseConnectTarget, parseHttpTarget, toGuardedLookup } from './proxy-destinations';
 import { SERVER_TLS_OPTIONS } from './server-tls';
@@ -26,6 +29,9 @@ const MAX_LOGGED_USER_LENGTH = 64;
 
 /** How long connecting to the upstream proxy may take, when testing it */
 const UPSTREAM_PROXY_TEST_TIMEOUT = 10_000;
+
+/** How long a password is accepted without verifying its argon2 hash again, which takes tens of milliseconds, in ms */
+const VERIFIED_PASSWORD_LIFETIME = 60_000;
 
 type ForwardSettings = EngineSettings['proxyServer']['forward'];
 
@@ -45,19 +51,38 @@ const HOP_BY_HOP_HEADERS = [
   'upgrade'
 ];
 
+/** The headers passed on even when the Connection header names them: without them, the message would be read differently */
+const REQUIRED_HEADERS = ['host', 'content-length'];
+
 /** The headers of a request or a response without those that describe one connection, and those its Connection header names */
 export const withoutHopByHopHeaders = (headers: http.IncomingHttpHeaders): http.OutgoingHttpHeaders => {
-  const connectionHeaders = (headers.connection ?? '').split(',').map(name => name.trim().toLowerCase());
+  const connectionHeaders = (headers.connection ?? '')
+    .split(',')
+    .map(name => name.trim().toLowerCase())
+    .filter(name => !REQUIRED_HEADERS.includes(name));
   return Object.fromEntries(
     Object.entries(headers).filter(([name]) => !HOP_BY_HOP_HEADERS.includes(name) && !connectionHeaders.includes(name))
   );
 };
 
+/**
+ * The headers of a request to send to its target. Transfer-Encoding, which delimits its body, is kept: Node.js does not add
+ * it to the methods that usually have none (GET, DELETE…)
+ */
+const toForwardedRequestHeaders = (headers: http.IncomingHttpHeaders): http.OutgoingHttpHeaders => ({
+  ...withoutHopByHopHeaders(headers),
+  ...(headers['transfer-encoding'] ? { 'transfer-encoding': headers['transfer-encoding'] } : {})
+});
+
 /** Why the proxy server refuses a request, and the status it answers */
 interface Refusal {
-  status: 400 | 403 | 407;
+  status: 400 | 403 | 407 | 429;
   reason: string;
+  /** The headers of the answer, besides its type */
+  headers?: Record<string, string>;
 }
+
+const AUTHENTICATION_CHALLENGE = { 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' };
 
 /** The username and password of the `Proxy-Authorization: Basic` header of a request, null without one */
 export const readProxyCredentials = (req: http.IncomingMessage): { username: string; password: string } | null => {
@@ -170,6 +195,12 @@ export default class ProxyServer {
   private _served: ServedProtocol | null = null;
   // Bumped at each start and stop: the listen callback of a server stopped meanwhile records nothing
   private serverGeneration = 0;
+  // The last password that matched the one of the settings, as a digest that can not be computed without the key of this
+  // process: only one password matches, so one entry is enough
+  private readonly digestKey = randomBytes(32);
+  private verifiedPassword: { digest: Buffer; expiresAt: number } | null = null;
+  // Not the one of the web server: the failures on one do not block the other
+  private authenticationLimiter = this.createAuthenticationLimiter();
 
   private readonly ignoreIpFilters: boolean;
   private readonly getCredentials: (https: WebServerHttpsSettings) => { cert: string; key: string };
@@ -193,6 +224,9 @@ export default class ProxyServer {
     this.settings = settings;
     this.allowList = new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address));
     this.destinations = new DestinationAllowList(settings.allowedDestinations);
+    this.verifiedPassword = null;
+    // The failures with the previous credentials do not count against the new ones
+    this.authenticationLimiter = this.createAuthenticationLimiter();
     if (this.settings.enabled) {
       if (!settings.username) {
         // enabled before authentication was required: it keeps working until its settings are saved again
@@ -209,6 +243,17 @@ export default class ProxyServer {
     this.webServer?.close();
     this.serverGeneration++;
     this._served = null;
+    this.verifiedPassword = null;
+  }
+
+  private createAuthenticationLimiter(): AuthenticationLimiter {
+    return new AuthenticationLimiter({
+      perAddressOnly: true,
+      onBlock: (ip, retryAfter) =>
+        this._logger.warn(
+          `Too many failed authentications on the proxy server from IP ${ip}. Next attempts refused for ${retryAfter} seconds`
+        )
+    });
   }
 
   /** What the proxy server serves since it started listening, null while it does not listen */
@@ -275,13 +320,13 @@ export default class ProxyServer {
   private async handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const target = parseHttpTarget(req.url);
     const { user, refusal } = await this.authorize(req, target);
+    if (req.socket.destroyed) {
+      // the client left during the credentials check
+      return;
+    }
     if (refusal) {
       this.logRefusal(req, target, user, refusal.reason);
-      const headers: http.OutgoingHttpHeaders = { 'Content-Type': 'text/plain' };
-      if (refusal.status === 407) {
-        headers['Proxy-Authenticate'] = 'Basic realm="OIBus Proxy"';
-      }
-      res.writeHead(refusal.status, headers);
+      res.writeHead(refusal.status, { 'Content-Type': 'text/plain', ...refusal.headers });
       res.end(http.STATUS_CODES[refusal.status]);
       return;
     }
@@ -300,7 +345,7 @@ export default class ProxyServer {
   private forwardHttpRequest(req: http.IncomingMessage, res: http.ServerResponse, target: ProxyTarget & { url: URL }, user: string | null) {
     const options: http.RequestOptions = {
       method: req.method,
-      headers: { ...withoutHopByHopHeaders(req.headers), host: target.url.host },
+      headers: { ...toForwardedRequestHeaders(req.headers), host: target.url.host },
       lookup: toGuardedLookup(this.destinations, target.port)
     };
     const targetReq = target.url.protocol === 'https:' ? https.request(target.url, options) : http.request(target.url, options);
@@ -315,38 +360,46 @@ export default class ProxyServer {
 
   /**
    * Sends the request of a client with `targetReq`, and its response back, without the headers that describe one
-   * connection. Answers 502 when the request fails, and stops it when the client leaves before the end.
+   * connection. Answers 502 when the request fails or the status of its response is not valid, and stops it when the client
+   * leaves before the end.
    */
   private relay(req: http.IncomingMessage, res: http.ServerResponse, targetReq: http.ClientRequest, logError: (error: Error) => void) {
-    let clientLeft = false;
-    targetReq.on('response', (targetRes: http.IncomingMessage) => {
-      if (targetRes.statusMessage) {
-        res.statusMessage = targetRes.statusMessage;
-      }
-      res.writeHead(targetRes.statusCode!, withoutHopByHopHeaders(targetRes.headers));
-      // the target closing in the middle of the body: the client must not wait for the rest
-      targetRes.on('error', error => {
-        if (!clientLeft) {
-          logError(error);
-          res.destroy();
-        }
-      });
-      targetRes.pipe(res);
-    });
-    targetReq.on('error', error => {
-      if (clientLeft) {
-        // the request was stopped below
+    let stopped = false;
+    const fail = (error: Error) => {
+      if (stopped) {
+        // the client left, or this failure was already handled: the target can raise an error for its request and its response
         return;
       }
+      stopped = true;
       logError(error);
-      if (!res.headersSent) {
-        res.writeHead(error instanceof LoopbackDestinationError ? 403 : 502);
+      if (res.headersSent) {
+        // the response is already partly sent: closing the connection tells the client that it is incomplete
+        res.destroy();
+        return;
       }
+      res.writeHead(error instanceof LoopbackDestinationError ? 403 : 502);
       res.end();
+    };
+    targetReq.on('response', (targetRes: http.IncomingMessage) => {
+      targetRes.on('error', fail);
+      // Node.js reads statuses and reasons that it throws on when writing them
+      if (targetRes.statusCode! < 100) {
+        fail(new Error(`invalid status ${targetRes.statusCode} in the response`));
+        targetReq.destroy();
+        return;
+      }
+      // eslint-disable-next-line no-control-regex
+      const statusMessage = targetRes.statusMessage?.replace(/[\x00-\x1f\x7f]/g, '');
+      if (statusMessage) {
+        res.statusMessage = statusMessage;
+      }
+      res.writeHead(targetRes.statusCode!, withoutHopByHopHeaders(targetRes.headers));
+      targetRes.pipe(res);
     });
+    targetReq.on('error', fail);
     res.on('close', () => {
       if (!res.writableFinished) {
-        clientLeft = true;
+        stopped = true;
         targetReq.destroy();
       }
     });
@@ -356,7 +409,7 @@ export default class ProxyServer {
   private handleHttpRequestViaUpstreamProxy(req: http.IncomingMessage, res: http.ServerResponse) {
     try {
       const proxyUrl = toUpstreamProxyUrl(this.settings!.forward.url);
-      const headers = withoutHopByHopHeaders(req.headers);
+      const headers = toForwardedRequestHeaders(req.headers);
       if (this.settings!.forward!.username) {
         const cred = Buffer.from(
           `${this.settings!.forward!.username}:${encryptionService.decryptText(this.settings!.forward.password)}`
@@ -382,19 +435,33 @@ export default class ProxyServer {
   }
 
   private async handleHttpsRequest(req: http.IncomingMessage, clientSocket: stream.Duplex, head: Buffer): Promise<void> {
+    // The HTTP server no longer handles the errors of a socket given to a CONNECT listener: without this listener, registered
+    // before any write or await, a client dropping its connection would raise an unhandled error and stop OIBus
+    let remoteSocket: net.Socket | null = null;
+    clientSocket.on('error', error => {
+      this._logger.error(`Proxy server error on client socket: ${error.message}`);
+      remoteSocket?.end();
+    });
+
     const target = parseConnectTarget(req.url);
     const { user, refusal } = await this.authorize(req, target);
+    if (clientSocket.destroyed) {
+      // the client left during the credentials check
+      return;
+    }
     if (refusal) {
       this.logRefusal(req, target, user, refusal.reason);
-      const challenge = refusal.status === 407 ? 'Proxy-Authenticate: Basic realm="OIBus Proxy"\r\n' : '';
-      clientSocket.write(`HTTP/${req.httpVersion} ${refusal.status} ${http.STATUS_CODES[refusal.status]}\r\n${challenge}\r\n`);
+      const headers = Object.entries(refusal.headers ?? {}).map(([name, value]) => `${name}: ${value}\r\n`);
+      clientSocket.write(`HTTP/${req.httpVersion} ${refusal.status} ${http.STATUS_CODES[refusal.status]}\r\n${headers.join('')}\r\n`);
       clientSocket.end();
+      // Discards what the client already sent: its end would not be read otherwise, and its socket never closed
+      clientSocket.resume();
       return;
     }
 
     if (this.settings?.forward?.enabled) {
       this.logAllowed(req, target, user, true);
-      this.handleHttpsRequestViaUpstreamProxy(req, clientSocket, head);
+      remoteSocket = this.handleHttpsRequestViaUpstreamProxy(req, clientSocket, head);
       return;
     }
 
@@ -412,6 +479,7 @@ export default class ProxyServer {
           clientSocket.pipe(targetSocket).pipe(clientSocket);
         }
       );
+      remoteSocket = targetSocket;
 
       targetSocket.on('error', error => {
         if (error instanceof LoopbackDestinationError) {
@@ -427,13 +495,6 @@ export default class ProxyServer {
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
     }
-  }
-
-  /** Answers a refusal, and discards what the client already sent: its end would not be read otherwise, and its socket never closed */
-  private refuseTunnel(clientSocket: stream.Duplex, answer: string): void {
-    clientSocket.write(answer);
-    clientSocket.end();
-    clientSocket.resume();
   }
 
   /** Returns the socket to the upstream proxy, that the caller ends when the client socket fails, or null when it can not be created */
@@ -487,6 +548,7 @@ export default class ProxyServer {
       this.logUpstreamError(error as Error);
       clientSocket.write(`HTTP/${req.httpVersion} 502 Bad Gateway\r\n\r\n`);
       clientSocket.end();
+      return null;
     }
   }
 
@@ -524,10 +586,17 @@ export default class ProxyServer {
     }
     if (this.settings!.username) {
       if (!credentials) {
-        return { user, refusal: { status: 407, reason: 'authentication required' } };
+        return { user, refusal: { status: 407, reason: 'authentication required', headers: AUTHENTICATION_CHALLENGE } };
       }
-      if (!(await this.verifyCredentials(credentials))) {
-        return { user, refusal: { status: 407, reason: 'wrong credentials' } };
+      const { authenticated, retryAfter } = await this.authenticate(req, credentials);
+      if (retryAfter > 0) {
+        return {
+          user,
+          refusal: { status: 429, reason: 'too many failed authentications', headers: { 'Retry-After': retryAfter.toString() } }
+        };
+      }
+      if (!authenticated) {
+        return { user, refusal: { status: 407, reason: 'wrong credentials', headers: AUTHENTICATION_CHALLENGE } };
       }
     }
     if (!target) {
@@ -539,10 +608,14 @@ export default class ProxyServer {
     return { user, refusal: null };
   }
 
-  private async verifyCredentials({ username, password }: { username: string; password: string }): Promise<boolean> {
-    if (username !== this.settings!.username) {
-      return false;
-    }
+  /**
+   * Checks the credentials of a request, unless its address had too many failures: retryAfter is then the number of seconds
+   * to wait before trying again
+   */
+  private async authenticate(
+    req: http.IncomingMessage,
+    { username, password }: { username: string; password: string }
+  ): Promise<{ authenticated: boolean; retryAfter: number }> {
     try {
       // The recently verified password goes through the limiter too: accepting it from a blocked address would let this address
       // go on guessing. It does not count as a failure, and hardly takes any time

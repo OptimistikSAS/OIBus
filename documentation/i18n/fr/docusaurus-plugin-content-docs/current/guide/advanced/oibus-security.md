@@ -233,7 +233,7 @@ lui-même (`localhost`), afin que le jeton ne soit pas transmis sur le réseau s
 
 Vérifier un mot de passe prend volontairement du temps et de la mémoire : OIBus limite donc les connexions échouées :
 
-- une adresse IP peut échouer **10 fois en 15 minutes** ;
+- une adresse IP peut échouer **10 fois en 15 minutes** avec le même identifiant, et **50 fois** au total ;
 - un identifiant peut échouer **100 fois en 15 minutes**, depuis n'importe quelle adresse.
 
 Au-delà, les authentifications de l'adresse ou de l'identifiant sont refusées avec une réponse HTTP 429 (avec un en-tête
@@ -243,6 +243,11 @@ ralenti, sauf si son adresse ou son identifiant est bloqué. La limite plus éle
 nombreuses adresses, sans permettre à quelques-unes d'entre elles de bloquer un compte.
 Les adresses de l'hôte lui-même (loopback) ne sont limitées que par identifiant, puisque tous les clients d'un proxy inverse
 exécuté sur l'hôte en proviennent.
+Les deux totaux (50 par adresse, 100 par identifiant) ne s'appliquent pas à un identifiant depuis une adresse où il s'est
+déjà connecté : les échecs des autres ne l'y bloquent pas.
+
+Le [serveur proxy](#proxy-server) compte séparément les échecs de ses clients, avec les deux limites par adresse, qui
+s'appliquent aussi aux adresses de l'hôte. Enregistrer ses paramètres les réinitialise.
 
 Une authentification échouée prend autant de temps, et reçoit la même réponse, que l'identifiant existe ou non : elle ne révèle
 pas quels identifiants existent.

@@ -40,11 +40,12 @@ import type UserService from '../service/user.service';
 import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
 import { isSelfSignedCertificate } from '../service/utils-certificate';
-import { MissingScopeError, NotAuthenticatedError, PUBLIC_PATHS } from './authentication';
+import { MissingScopeError, NotAuthenticatedError } from './authentication';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware, { AUTHENTICATION_REALM } from './middlewares/auth.middleware';
 import AuthenticationLimiter from './middlewares/authentication-limiter';
 import { createInjectServicesMiddleware } from './middlewares/services.middleware';
+import { isApiPath, isContentEndpoint, isDocumentationPath, requiresAuthentication } from './paths';
 import { RegisterRoutes } from './routes';
 import { SERVER_TLS_OPTIONS } from './server-tls';
 import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
@@ -76,7 +77,18 @@ const WEB_UI_CSP_DIRECTIVES = {
 };
 // The API reference of the embedded documentation (Redoc) runs its search in a worker created from a blob: URL
 const DOCUMENTATION_CSP_DIRECTIVES = { ...WEB_UI_CSP_DIRECTIVES, workerSrc: ["'self'", 'blob:'] };
-const isDocumentationPath = (requestPath: string) => requestPath === '/documentation' || requestPath.startsWith('/documentation/');
+
+/** The HTTP status carried by the errors of Express and its middlewares */
+const statusOf = (err: unknown): number | undefined =>
+  err instanceof Error && 'status' in err && typeof err.status === 'number' ? err.status : undefined;
+
+/** Answers to the request bodies which cannot be read, by HTTP status */
+const BODY_ERRORS: Record<number, { error: string; message: string }> = {
+  400: { error: 'Bad Request', message: 'Invalid request body' },
+  413: { error: 'Payload Too Large', message: 'The request body is too large' },
+  415: { error: 'Unsupported Media Type', message: 'Unsupported request body encoding' },
+  422: { error: 'Unprocessable Entity', message: 'Invalid JSON payload' }
+};
 
 /**
  * OIBus web server - using express
@@ -206,9 +218,8 @@ export default class WebServer {
     });
 
     this.app = express();
-    // The middlewares below check the path of the request as it is written (authentication, content endpoints, allowed
-    // addresses...): the routes must match it the same way, or /API/engine would reach the route of /api/engine without
-    // being authenticated
+    // The routes only match the exact case of their path. The middlewares below recognize a path whatever its case (see
+    // `paths.ts`): a request in another case is authenticated like the others, then does not reach any route
     this.app.set('case sensitive routing', true);
 
     // Helmet for Express, with the Content Security Policy of the web UI, or of the embedded documentation
@@ -278,16 +289,6 @@ export default class WebServer {
     // CORS middleware
     this.app.use(this.setupCors());
 
-    // Body parser for Express. The content endpoints read their body once authenticated, with their own limits (see below)
-    for (const parser of [
-      bodyParser.json({ limit: '20mb', strict: true }),
-      bodyParser.text({ limit: '20mb' }),
-      express.json({ limit: '20mb' }),
-      express.urlencoded({ extended: true, limit: '20mb' })
-    ]) {
-      this.app.use((req, res, next) => (isContentEndpoint(req.path) ? next() : parser(req, res, next)));
-    }
-
     // Create a function to check if a path is a static file
     const isStaticFile = (path: string) => {
       return path.startsWith('/assets/') || path === '/favicon.ico' || isDocumentationPath(path);
@@ -304,7 +305,7 @@ export default class WebServer {
         // Skip rate limiting for:
         // - Content endpoints (unpredictable call frequency)
         // - Non-API routes
-        return req.path.startsWith('/api/content') || !isApiRoute(req.path);
+        return isContentEndpoint(req.path) || !isApiPath(req.path);
       }
     });
 
@@ -321,7 +322,7 @@ export default class WebServer {
 
     // Authentication middleware for the API routes, public and internal. Ignore public path routes
     this.app.use((req, res, next) => {
-      if (isApiRoute(req.path) && !PUBLIC_PATHS.includes(req.path)) {
+      if (requiresAuthentication(req.path)) {
         return authMiddleware(
           this.userService,
           this.apiTokenService,
@@ -333,9 +334,21 @@ export default class WebServer {
       return next();
     });
 
-    // The JSON body sent to the content endpoint is read once the request is authenticated, with the size limit of the
-    // settings. Another type of body is not read: the endpoint rejects it
+    // Body parsers. Parsing a large body is costly: only the bodies of the authenticated requests are read, after the rate
+    // limit. The other routes do not take a body
+    for (const parser of [
+      bodyParser.json({ limit: '20mb', strict: true }),
+      bodyParser.text({ limit: '20mb' }),
+      bodyParser.urlencoded({ extended: true, limit: '20mb' })
+    ]) {
+      this.app.use((req, res, next) =>
+        requiresAuthentication(req.path) && !isContentEndpoint(req.path) ? parser(req, res, next) : next()
+      );
+    }
+    // The JSON body sent to the content endpoint has the size limit of the settings. Another type of body is not read: the
+    // endpoint rejects it
     this.app.use('/api/content/content', (req, res, next) => this.contentBodyParser(req, res, next));
+    this.app.use(this.handleBodyParserErrors.bind(this));
 
     // Routes
     // The file sent to the content endpoint has the size limit of the settings, the other uploads a fixed one
@@ -352,10 +365,6 @@ export default class WebServer {
           return res.status(413).json({ message: fileTooLargeMessage(uploadLimitOf(res)) });
         }
         return res.status(400).json({ message: err.message });
-      }
-      if (err instanceof Error && 'type' in err && err.type === 'entity.too.large' && 'limit' in err) {
-        // A JSON or text body larger than the limit of the body parsers
-        return res.status(413).json({ message: `The request body is larger than the limit of ${err.limit} bytes` });
       }
       if (err instanceof NotAuthenticatedError) {
         return res.set('WWW-Authenticate', `Bearer realm="${AUTHENTICATION_REALM}"`).status(401).json({ error: err.message, status: 401 });
@@ -414,7 +423,7 @@ export default class WebServer {
 
     // Final middleware to serve Angular routes
     this.app.use((req, res, next) => {
-      if (!isApiRoute(req.path) && !isStaticFile(req.path)) {
+      if (!isApiPath(req.path) && !isStaticFile(req.path)) {
         // Pass an explicit callback: without one, a missing index.html can surface as a raw,
         // unhandled error event outside this request's next(err) chain instead of going
         // through our own error-handling middleware below.
@@ -493,7 +502,10 @@ export default class WebServer {
       next(err);
       return;
     }
-    const response = BODY_ERRORS[status] ?? BODY_ERRORS[400];
+    const response =
+      err instanceof Error && 'type' in err && err.type === 'entity.too.large' && 'limit' in err
+        ? { message: `The request body is larger than the limit of ${err.limit} bytes` }
+        : (BODY_ERRORS[status] ?? BODY_ERRORS[400]);
     // The message of the error is not logged: the one of a JSON error quotes the body, which can contain secrets
     this.logger.warn(`Request body of ${req.method} ${req.path} rejected with status ${status}: ${response.message}`);
     res.status(status).json(response);
@@ -610,15 +622,6 @@ const toAllowLists = (settings: EngineSettings['webServer']): { webServer: Addre
   webServer: new AddressAllowList(settings.allowedAddresses.map(allowed => allowed.address)),
   contentEndpoint: new AddressAllowList(settings.contentEndpoint.allowedAddresses.map(allowed => allowed.address))
 });
-
-/**
- * The routes of the API: the public API (`/api`), documented and kept compatible, and the internal API of the web UI
- * (`/internal/api`), which changes with it
- */
-const isApiRoute = (path: string): boolean => path.startsWith('/api/') || path.startsWith('/internal/api/');
-
-/** The content endpoints, as `app.use('/api/content', …)` matches them */
-const isContentEndpoint = (path: string): boolean => path === '/api/content' || path.startsWith('/api/content/');
 
 const toContentBodyParser = (settings: EngineSettings['webServer']): express.RequestHandler =>
   bodyParser.json({ limit: settings.contentEndpoint.maxContentSize * MEBIBYTE, strict: true });

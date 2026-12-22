@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import { setImmediate } from 'node:timers/promises';
 import tls from 'node:tls';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
-import type { WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
+import type { AllowedDestination, WebServerHttpsSettings } from '../../shared/model/domain/engine.model';
 import { EVERY_DESTINATION } from '../../shared/model/domain/engine.model';
 
 import type { EngineSettings } from '../model/engine.model';
@@ -39,7 +41,8 @@ const {
   default: ProxyServer,
   testUpstreamProxyConnection,
   toUpstreamProxyProbeTarget,
-  withoutHopByHopHeaders
+  withoutHopByHopHeaders,
+  readProxyCredentials
 } = reloadModule<typeof import('./proxy-server')>(nodeRequire, './proxy-server');
 
 const baseProxySettings: EngineSettings['proxyServer'] = {
@@ -70,10 +73,17 @@ const buildRequest = (
     url,
     headers,
     httpVersion: '1.1',
-    socket: createMock<net.Socket>({ remoteAddress: remoteAddress ?? undefined })
+    socket: createMock<net.Socket>({ remoteAddress: remoteAddress ?? undefined, destroyed: false })
   });
 
-const buildSocket = () => createMock<net.Socket>({ pipe: destination => destination });
+const buildSocket = () => createMock<net.Socket>({ pipe: destination => destination, destroyed: false });
+
+/** A promise, and the function that resolves it */
+const withResolvers = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(resolvePromise => (resolve = resolvePromise));
+  return { promise, resolve };
+};
 
 /** The listener registered with `on(event, …)` on a mocked emitter. */
 const listener = (emitter: { on: Mock<(...args: Array<never>) => unknown> }, event: string) =>
@@ -302,7 +312,7 @@ describe('ProxyServer', () => {
     const mockRes = createMock<http.ServerResponse>({ writableFinished: false });
 
     await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
-    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: {} });
+    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, statusMessage: 'OK', headers: {} });
     listener(targetRequest, 'response')(targetResponse);
     listener(mockRes, 'close')();
 
@@ -332,7 +342,7 @@ describe('ProxyServer', () => {
     const mockRes = createMock<http.ServerResponse>();
 
     await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/'), mockRes);
-    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: {} });
+    const targetResponse = createMock<http.IncomingMessage>({ statusCode: 200, statusMessage: 'OK', headers: {} });
     listener(targetRequest, 'response')(targetResponse);
     listener(targetResponse, 'error')(new Error('aborted'));
 
@@ -358,6 +368,9 @@ describe('ProxyServer', () => {
       { accept: 'text/html' }
     );
     assert.deepStrictEqual(withoutHopByHopHeaders({ accept: 'text/html' }), { accept: 'text/html' });
+    // The headers a message cannot be read without are kept, whatever Connection names
+    const required = { host: 'example.com', 'content-length': '3' };
+    assert.deepStrictEqual(withoutHopByHopHeaders({ ...required, connection: 'Host, Content-Length' }), required);
   });
 
   it('should not forward the headers meant for the proxy', async () => {
@@ -462,7 +475,7 @@ describe('ProxyServer', () => {
     assert.strictEqual(mockRes.end.mock.calls.length, 1);
   });
 
-  it('should end the response when the target fails after answering', async () => {
+  it('should cut the response when the request to the target fails after answering', async () => {
     const targetRequest = createMock<http.ClientRequest>();
     mock.method(http, 'request', () => targetRequest);
     const mockRes = createMock<http.ServerResponse>({ headersSent: true });
@@ -471,7 +484,8 @@ describe('ProxyServer', () => {
     listener(targetRequest, 'error')(new Error('socket hang up'));
 
     assert.strictEqual(mockRes.writeHead.mock.calls.length, 0);
-    assert.strictEqual(mockRes.end.mock.calls.length, 1);
+    assert.strictEqual(mockRes.end.mock.calls.length, 0);
+    assert.strictEqual(mockRes.destroy.mock.calls.length, 1);
   });
 
   it('should handle https socket errors', async () => {
@@ -570,7 +584,11 @@ describe('ProxyServer', () => {
       assert.deepStrictEqual(opts.headers, { host: 'example.com' });
       assert.strictEqual(mockReq.pipe.mock.calls[0].arguments[0], upstreamRequest);
 
-      const upstreamResponse = createMock<http.IncomingMessage>({ statusCode: 200, headers: { 'content-type': 'text/html' } });
+      const upstreamResponse = createMock<http.IncomingMessage>({
+        statusCode: 200,
+        statusMessage: 'OK',
+        headers: { 'content-type': 'text/html' }
+      });
       listener(upstreamRequest, 'response')(upstreamResponse);
       assert.deepStrictEqual(mockRes.writeHead.mock.calls[0].arguments, [200, { 'content-type': 'text/html' }]);
       assert.strictEqual(upstreamResponse.pipe.mock.calls[0].arguments[0], mockRes);
@@ -1203,7 +1221,8 @@ describe('ProxyServer', () => {
         407,
         { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
       ]);
-      assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 0);
+      // A password is verified too, not to tell which username is the right one
+      assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 1);
     });
 
     it('should treat proxy authorization as invalid when argon2 verification throws', async () => {
@@ -1219,6 +1238,143 @@ describe('ProxyServer', () => {
         407,
         { 'Content-Type': 'text/plain', 'Proxy-Authenticate': 'Basic realm="OIBus Proxy"' }
       ]);
+    });
+  });
+
+  describe('verification of the password', () => {
+    const settings: EngineSettings['proxyServer'] = { ...withAuth, enabled: false };
+    const attempt = (credentials: string, remoteAddress = '10.0.0.1') => {
+      const req = buildRequest('GET', 'http://example.com/', { remoteAddress, headers: basicAuth(credentials) });
+      return proxyServer['authenticate'](req, readProxyCredentials(req)!);
+    };
+    const authenticate = async (credentials: string) => (await attempt(credentials)).authenticated;
+    const verifications = () => argon2Exports.default.verify.mock.calls.length;
+
+    beforeEach(() => {
+      mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-01T00:00:00.000Z') });
+      proxyServer.start(settings);
+    });
+
+    afterEach(() => {
+      mock.timers.reset();
+    });
+
+    it('should not verify again a password verified less than a minute ago', async () => {
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      mock.timers.tick(59_999);
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 1);
+
+      // used or not in the meantime, it expires one minute after its verification
+      mock.timers.tick(1);
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 2);
+    });
+
+    it('should verify each wrong password, and refuse it even after the right one', async () => {
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(verifications(), 2);
+
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(await authenticate('admin:wrong'), false);
+      assert.strictEqual(verifications(), 4);
+
+      // a wrong password does not replace the verified one
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(verifications(), 4);
+    });
+
+    it('should refuse another username with a verified password', async () => {
+      assert.strictEqual(await authenticate('admin:secret'), true);
+      assert.strictEqual(await authenticate('other:secret'), false);
+    });
+
+    it('should verify a password for a wrong username too, even one verified recently', async () => {
+      await authenticate('admin:secret');
+      await authenticate('other:secret');
+      await authenticate('other:wrong');
+      assert.deepStrictEqual(
+        argon2Exports.default.verify.mock.calls.map(call => call.arguments),
+        [
+          ['secret', 'secret'],
+          ['secret', 'secret'],
+          ['secret', 'wrong']
+        ]
+      );
+    });
+
+    it('should block only the address with too many failures, until the settings change', async () => {
+      await attempt('admin:secret');
+      for (let i = 0; i < 10; i++) {
+        assert.deepStrictEqual(await attempt('admin:wrong'), { authenticated: false, retryAfter: 0 });
+      }
+      // Accepting the verified password from the blocked address would let this address go on guessing
+      const { authenticated, retryAfter } = await attempt('admin:secret');
+      assert.strictEqual(authenticated, false);
+      assert.ok(retryAfter > 890 && retryAfter <= 900);
+      assert.deepStrictEqual(await attempt('admin:secret', '10.0.0.2'), { authenticated: true, retryAfter: 0 });
+
+      proxyServer.start(settings);
+      assert.deepStrictEqual(await attempt('admin:secret'), { authenticated: true, retryAfter: 0 });
+    });
+
+    it('should not count as failures the requests without credentials and the checks which fail with an error', async () => {
+      proxyServer = new ProxyServer(true, getCredentials, trustStore);
+      proxyServer.start(settings);
+      argon2Exports.default.verify.mock.mockImplementation(async () => {
+        throw new Error('invalid hash');
+      });
+      for (let i = 0; i < 20; i++) {
+        await attempt('admin:secret');
+        for (const headers of [basicAuth('no colon'), {}]) {
+          const res = createMock<http.ServerResponse>();
+          await proxyServer['handleHttpRequest'](buildRequest('GET', 'http://example.com/', { remoteAddress: '10.0.0.1', headers }), res);
+          assert.strictEqual(res.writeHead.mock.calls[0].arguments[0], 407);
+        }
+      }
+      argon2Exports.default.verify.mock.mockImplementation(async () => true);
+      assert.deepStrictEqual(await attempt('admin:secret'), { authenticated: true, retryAfter: 0 });
+    });
+
+    it('should not remember a password whose verification fails with an error', async () => {
+      argon2Exports.default.verify.mock.mockImplementation(async () => {
+        throw new Error('invalid hash');
+      });
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(verifications(), 2);
+    });
+
+    it('should not keep the password in clear', async () => {
+      await authenticate('admin:secret');
+      const { digest } = proxyServer['verifiedPassword']!;
+      assert.strictEqual(digest.length, 32);
+      assert.ok(!digest.includes('secret'));
+    });
+
+    it('should forget the verified password when the settings change or the server stops', async () => {
+      await authenticate('admin:secret');
+      proxyServer.start({ ...settings, password: 'changed' });
+      assert.strictEqual(proxyServer['verifiedPassword'], null);
+      assert.strictEqual(await authenticate('admin:secret'), false);
+      assert.strictEqual(await authenticate('admin:changed'), true);
+
+      proxyServer.stop();
+      assert.strictEqual(proxyServer['verifiedPassword'], null);
+    });
+
+    it('should not accept a password whose verification ends after the settings changed', async () => {
+      const verification = withResolvers<boolean>();
+      argon2Exports.default.verify.mock.mockImplementationOnce(() => verification.promise);
+      const pending = authenticate('admin:secret');
+      await setImmediate();
+      assert.strictEqual(verifications(), 1);
+      proxyServer.start({ ...settings, password: 'changed' });
+      verification.resolve(true);
+      await pending;
+
+      assert.strictEqual(await authenticate('admin:secret'), false);
     });
   });
 
@@ -1246,9 +1402,11 @@ describe('ProxyServer', () => {
 // Real sockets: a client or an upstream proxy dropping its connection must never raise an unhandled error, which stops OIBus
 // (the test runner reports it as a failure of the test)
 describe('ProxyServer with real sockets', () => {
-  const realNet = nodeRequire('node:net') as typeof net;
+  const LOCAL_DESTINATION: AllowedDestination = { host: '127.0.0.1', port: null, description: 'Servers of the tests' };
   const credentials = Buffer.from('admin:wrong').toString('base64');
   const CONNECT_REQUEST = 'CONNECT 127.0.0.1:9 HTTP/1.1\r\nHost: 127.0.0.1:9\r\n';
+
+  const buildProxyServer = () => new ProxyServer(false, () => ({ cert: 'cert', key: 'key' }), createMock<TrustStore>());
 
   let proxyServer: ProxyServerClass;
   let client: net.Socket;
@@ -1256,11 +1414,11 @@ describe('ProxyServer with real sockets', () => {
 
   /** Starts the proxy server and connects a client to it. Resolves with the socket of the client on the server side. */
   const connectClient = async (settings: Partial<EngineSettings['proxyServer']>): Promise<net.Socket> => {
-    proxyServer.start({ ...baseProxySettings, port: 0, ...settings });
+    proxyServer.start({ ...baseProxySettings, port: 0, allowedDestinations: [LOCAL_DESTINATION], ...settings });
     const webServer = proxyServer['webServer']!;
     await once(webServer, 'listening');
     const connection = once(webServer, 'connection');
-    client = realNet.connect((webServer.address() as net.AddressInfo).port, '127.0.0.1');
+    client = net.connect((webServer.address() as net.AddressInfo).port, '127.0.0.1');
     client.on('error', () => undefined);
     const [serverSocket] = (await connection) as [net.Socket];
     return serverSocket;
@@ -1268,13 +1426,13 @@ describe('ProxyServer with real sockets', () => {
 
   /** Starts an upstream proxy that calls `onData` when it receives a request */
   const startUpstream = async (onData: (socket: net.Socket) => void): Promise<EngineSettings['proxyServer']['forward']> => {
-    upstream = realNet.createServer(socket => {
+    upstream = net.createServer(socket => {
       socket.on('error', () => undefined);
       socket.once('data', () => onData(socket));
     });
     upstream.listen(0, '127.0.0.1');
     await once(upstream, 'listening');
-    return { enabled: true, url: `http://127.0.0.1:${(upstream.address() as net.AddressInfo).port}`, username: null, password: null };
+    return withForward(`http://127.0.0.1:${(upstream.address() as net.AddressInfo).port}`).forward;
   };
 
   const closed = async (socket: net.Socket): Promise<void> => {
@@ -1285,17 +1443,13 @@ describe('ProxyServer with real sockets', () => {
     await setImmediate();
   };
 
-  const errorLogs = () => loggerMock.error.mock.calls.map(call => call.arguments[0] as string);
+  const errorLogs = () => logger.error.mock.calls.map(call => call.arguments[0] as string);
 
   beforeEach(() => {
-    testIPOnFilterMock.mock.mockImplementation(() => true);
-    argon2VerifyMock.mock.resetCalls();
-    argon2VerifyMock.mock.mockImplementation(async (hash: string, plain: string) => hash === plain);
-    loggerMock.error.mock.resetCalls();
+    logger = new PinoLogger();
+    argon2Exports.default.verify = mock.fn(async (hash: string, plain: string) => hash === plain);
     upstream = null;
-    mock.method(nodeRequire('node:http'), 'createServer', realCreateServer);
-    createProxyServerMock.mock.mockImplementation((() => realHttpProxy.createProxyServer()) as never);
-    proxyServer = new ProxyServer(false);
+    proxyServer = buildProxyServer();
   });
 
   afterEach(() => {
@@ -1307,13 +1461,13 @@ describe('ProxyServer with real sockets', () => {
 
   for (const authenticated of [false, true]) {
     it(`should survive a client resetting a CONNECT during a credentials check that ${authenticated ? 'succeeds' : 'fails'}`, async () => {
-      const verification = Promise.withResolvers<boolean>();
-      const verifying = Promise.withResolvers<void>();
-      argon2VerifyMock.mock.mockImplementation(() => {
+      const verification = withResolvers<boolean>();
+      const verifying = withResolvers<void>();
+      argon2Exports.default.verify.mock.mockImplementation(() => {
         verifying.resolve();
         return verification.promise;
       });
-      const createConnection = mock.method(nodeRequire('node:net'), 'createConnection');
+      const createConnection = mock.method(net, 'createConnection');
 
       const serverSocket = await connectClient({ username: 'admin', password: 'secret' });
       client.write(`${CONNECT_REQUEST}Proxy-Authorization: Basic ${credentials}\r\n\r\n`);
@@ -1341,7 +1495,7 @@ describe('ProxyServer with real sockets', () => {
   });
 
   it('should survive a client resetting a CONNECT refused for its address', async () => {
-    testIPOnFilterMock.mock.mockImplementation(() => false);
+    proxyServer['isIpAddressAllowed'] = () => false;
     const serverSocket = await connectClient({});
     client.write(`${CONNECT_REQUEST}\r\n`);
     const [answer] = (await once(client, 'data')) as [Buffer];
@@ -1353,7 +1507,7 @@ describe('ProxyServer with real sockets', () => {
   });
 
   it('should log once a client resetting a CONNECT sent to the upstream proxy, and end the upstream connection', async () => {
-    const received = Promise.withResolvers<net.Socket>();
+    const received = withResolvers<net.Socket>();
     const forward = await startUpstream(received.resolve);
     const serverSocket = await connectClient({ forward });
     client.write(`${CONNECT_REQUEST}\r\n`);
@@ -1367,9 +1521,9 @@ describe('ProxyServer with real sockets', () => {
   });
 
   it('should survive a client resetting an HTTP request during the credentials check', async () => {
-    const verification = Promise.withResolvers<boolean>();
-    const verifying = Promise.withResolvers<void>();
-    argon2VerifyMock.mock.mockImplementation(() => {
+    const verification = withResolvers<boolean>();
+    const verifying = withResolvers<void>();
+    argon2Exports.default.verify.mock.mockImplementation(() => {
       verifying.resolve();
       return verification.promise;
     });
@@ -1390,8 +1544,8 @@ describe('ProxyServer with real sockets', () => {
     const path = viaUpstreamProxy ? 'the upstream proxy' : 'the target';
 
     /** Sends a request through the proxy server to a server calling `onRequest`, and resolves with the beginning of the answer */
-    const request = async (headers: string, onRequest: (socket: net.Socket, request: string) => void): Promise<string> => {
-      upstream = realNet.createServer(socket => {
+    const request = async (headers: string, onRequest: (socket: net.Socket, request: string) => void, method = 'POST'): Promise<string> => {
+      upstream = net.createServer(socket => {
         socket.on('error', () => undefined);
         socket.once('data', data => onRequest(socket, data.toString()));
       });
@@ -1401,10 +1555,10 @@ describe('ProxyServer with real sockets', () => {
       await connectClient({
         username: 'admin',
         password: 'secret',
-        forward: viaUpstreamProxy ? { enabled: true, url, username: null, password: null } : disabledForward
+        forward: viaUpstreamProxy ? withForward(url).forward : baseProxySettings.forward
       });
       const authorization = `Proxy-Authorization: Basic ${Buffer.from('admin:secret').toString('base64')}`;
-      client.write(`POST ${url}/ HTTP/1.1\r\nHost: example.com\r\n${authorization}\r\n${headers}\r\n`);
+      client.write(`${method} ${url}/ HTTP/1.1\r\nHost: example.com\r\n${authorization}\r\n${headers}\r\n`);
       const [answer] = (await once(client, 'data')) as [Buffer];
       return answer.toString();
     };
@@ -1412,7 +1566,8 @@ describe('ProxyServer with real sockets', () => {
     it(`should answer 502 to an invalid status of ${path}`, async () => {
       const answer = await request('Content-Length: 0\r\n', socket => socket.write('HTTP/1.1 099 Low\r\nContent-Length: 10\r\n\r\nabc'));
       assert.ok(answer.startsWith('HTTP/1.1 502 '), answer);
-      assert.deepStrictEqual(errorLogs(), ['Proxy server error: invalid status 99 in the response']);
+      const source = viaUpstreamProxy ? 'Upstream proxy' : 'Proxy server';
+      assert.deepStrictEqual(errorLogs(), [`${source} error: invalid status 99 in the response`]);
     });
 
     it(`should relay a response of ${path} without the control characters of its reason`, async () => {
@@ -1422,7 +1577,7 @@ describe('ProxyServer with real sockets', () => {
     });
 
     it(`should not send the headers meant for the proxy server to ${path}`, async () => {
-      const received = Promise.withResolvers<string>();
+      const received = withResolvers<string>();
       const answer = await request(
         'Proxy-Connection: keep-alive\r\nKeep-Alive: timeout=5\r\nTE: trailers\r\nX-Hop: 1\r\nX-Kept: 1\r\n' +
           'Connection: close, X-Hop, Content-Length\r\nContent-Length: 0\r\n',
@@ -1441,29 +1596,35 @@ describe('ProxyServer with real sockets', () => {
       assert.deepStrictEqual(names.sort(), ['connection', 'content-length', 'host', 'x-kept']);
     });
 
-    it(`should keep the body of a chunked request sent to ${path}`, async () => {
-      const received = Promise.withResolvers<string>();
-      await request('Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n', (socket, data) => {
-        let all = data;
-        const answerWhenComplete = () => {
-          if (all.endsWith('0\r\n\r\n')) {
-            received.resolve(all);
-            socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
-          }
-        };
-        socket.on('data', chunk => {
-          all += chunk.toString();
-          answerWhenComplete();
-        });
-        answerWhenComplete();
+    for (const method of ['POST', 'DELETE']) {
+      it(`should keep the body of a chunked ${method} request sent to ${path}`, async () => {
+        const received = withResolvers<string>();
+        await request(
+          'Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n',
+          (socket, data) => {
+            let all = data;
+            const answerWhenComplete = () => {
+              if (all.endsWith('0\r\n\r\n')) {
+                received.resolve(all);
+                socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
+              }
+            };
+            socket.on('data', chunk => {
+              all += chunk.toString();
+              answerWhenComplete();
+            });
+            answerWhenComplete();
+          },
+          method
+        );
+        assert.match(await received.promise, /transfer-encoding: chunked[^]*\r\n\r\n3\r\nabc\r\n0\r\n\r\n$/i);
       });
-      assert.match(await received.promise, /transfer-encoding: chunked[^]*\r\n\r\n3\r\nabc\r\n0\r\n\r\n$/i);
-    });
+    }
   }
 
   it('should close the socket of a client which sent data and left before its CONNECT is refused', async () => {
-    const verification = Promise.withResolvers<boolean>();
-    argon2VerifyMock.mock.mockImplementation(() => verification.promise);
+    const verification = withResolvers<boolean>();
+    argon2Exports.default.verify.mock.mockImplementation(() => verification.promise);
     const serverSocket = await connectClient({ username: 'admin', password: 'secret' });
     client.write(`${CONNECT_REQUEST}Proxy-Authorization: Basic ${credentials}\r\n\r\n`);
     await once(proxyServer['webServer']!, 'connect');
@@ -1484,11 +1645,11 @@ describe('ProxyServer with real sockets', () => {
 
     beforeEach(async () => {
       clients = [];
-      loggerMock.warn.mock.resetCalls();
       // Answers the HTTP requests, and what is sent in a tunnel
       const { url } = await startUpstream(socket => socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'));
       targetUrl = url!;
       await connectClient(settings);
+      logger.warn.mock.resetCalls();
     });
 
     afterEach(() => {
@@ -1496,7 +1657,7 @@ describe('ProxyServer with real sockets', () => {
     });
 
     const openRequest = (method: 'CONNECT' | 'GET', userAndPassword: string): net.Socket => {
-      const socket = realNet.connect((proxyServer['webServer']!.address() as net.AddressInfo).port, '127.0.0.1');
+      const socket = net.connect((proxyServer['webServer']!.address() as net.AddressInfo).port, '127.0.0.1');
       socket.on('error', () => undefined);
       const host = targetUrl.replace('http://', '');
       const authorization = `Proxy-Authorization: Basic ${Buffer.from(userAndPassword).toString('base64')}`;
@@ -1524,7 +1685,7 @@ describe('ProxyServer with real sockets', () => {
       it(`should refuse the ${method} requests after 10 failures sent in parallel, and log it once`, async () => {
         const answers = await sendAll(method, 60, i => `admin:wrong${i}`);
         const refused = withStatus(answers, 429);
-        assert.strictEqual(argon2VerifyMock.mock.calls.length, 10);
+        assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 10);
         assert.strictEqual(withStatus(answers, 407).length, 10);
         assert.strictEqual(refused.length, 50);
         for (const answer of refused) {
@@ -1532,14 +1693,14 @@ describe('ProxyServer with real sockets', () => {
           assert.ok(retryAfter > 800 && retryAfter <= 900, answer);
         }
         assert.ok((await send(method, 'admin:secret')).startsWith('HTTP/1.1 429 '));
-        assert.strictEqual(loggerMock.warn.mock.calls.length, 1);
-        assert.match(loggerMock.warn.mock.calls[0].arguments[0] as string, /IP \S*127\.0\.0\.1\. Next attempts refused for \d+ seconds$/);
+        assert.strictEqual(logger.warn.mock.calls.length, 1);
+        assert.match(logger.warn.mock.calls[0].arguments[0] as string, /IP \S*127\.0\.0\.1\. Next attempts refused for \d+ seconds$/);
         assert.deepStrictEqual(errorLogs(), []);
       });
 
       it(`should limit the ${method} requests with wrong usernames`, async () => {
         const answers = await sendAll(method, 100, i => `user${i}:secret`);
-        assert.strictEqual(argon2VerifyMock.mock.calls.length, 50);
+        assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 50);
         assert.strictEqual(withStatus(answers, 407).length, 50);
         assert.strictEqual(withStatus(answers, 429).length, 50);
       });
@@ -1548,15 +1709,15 @@ describe('ProxyServer with real sockets', () => {
         await sendAll(method, 9, () => 'admin:wrong');
         assert.strictEqual(withStatus(await sendAll(method, 100, () => 'admin:secret'), 200).length, 100);
         // The next ones waited for the first check, and used the password it verified
-        assert.strictEqual(argon2VerifyMock.mock.calls.length, 10);
-        assert.strictEqual(loggerMock.warn.mock.calls.length, 0);
+        assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 10);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
       });
 
       it(`should not check the credentials of a client leaving while its ${method} request waits`, async () => {
-        const verification = Promise.withResolvers<boolean>();
-        const verifying = Promise.withResolvers<void>();
-        argon2VerifyMock.mock.mockImplementation(() => {
-          if (argon2VerifyMock.mock.calls.length === 9) {
+        const verification = withResolvers<boolean>();
+        const verifying = withResolvers<void>();
+        argon2Exports.default.verify.mock.mockImplementation(() => {
+          if (argon2Exports.default.verify.mock.calls.length === 9) {
             verifying.resolve();
           }
           return verification.promise;
@@ -1575,7 +1736,7 @@ describe('ProxyServer with real sockets', () => {
 
         assert.strictEqual(withStatus(await pending, 200).length, 10);
         await setImmediate();
-        assert.strictEqual(argon2VerifyMock.mock.calls.length, 10);
+        assert.strictEqual(argon2Exports.default.verify.mock.calls.length, 10);
         assert.strictEqual(serverSocket.bytesWritten, 0);
         assert.deepStrictEqual(errorLogs(), method === 'GET' ? [] : ['Proxy server error on client socket: read ECONNRESET']);
         assert.ok((await send(method, 'admin:secret')).startsWith('HTTP/1.1 200 '));
@@ -1584,7 +1745,7 @@ describe('ProxyServer with real sockets', () => {
   });
 
   it('should survive an upstream proxy resetting in the middle of an HTTP response', async () => {
-    const received = Promise.withResolvers<net.Socket>();
+    const received = withResolvers<net.Socket>();
     const forward = await startUpstream(received.resolve);
     const serverSocket = await connectClient({ forward });
     client.write('GET http://127.0.0.1:9/ HTTP/1.1\r\nHost: 127.0.0.1:9\r\n\r\n');

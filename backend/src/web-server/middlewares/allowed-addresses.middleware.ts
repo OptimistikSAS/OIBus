@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import type { ILogger } from '../../model/logger.model';
 import type { AddressAllowList } from '../../service/utils';
+import { isContentEndpoint } from '../paths';
 
 /**
  * Rejects the requests coming from a remote address that is not allowed: the content endpoints (`/api/content`) have
@@ -28,19 +29,16 @@ export default class AllowedAddressesMiddleware {
         return next();
       }
 
-      // Express routes are not case-sensitive: neither is this check, so that /API/Content reaches the content endpoints only
-      // when allowed on them
-      const path = req.path.toLowerCase();
-      const isContentEndpoint = path === '/api/content' || path.startsWith('/api/content/');
+      const toContentEndpoint = isContentEndpoint(req.path);
       const allowLists = this.getAllowLists();
-      const allowList = isContentEndpoint ? allowLists.contentEndpoint : allowLists.webServer;
+      const allowList = toContentEndpoint ? allowLists.contentEndpoint : allowLists.webServer;
       if (req.ip && allowList.allows(req.ip)) {
         return next();
       }
 
       this.getLogger().warn(
         `Request ${req.method} ${req.path} from ${req.ip} rejected: the address is not allowed to reach the ` +
-          `${isContentEndpoint ? 'content endpoints' : 'web server'}`
+          `${toContentEndpoint ? 'content endpoints' : 'web server'}`
       );
       return res.status(403).send(`Access denied. IP address ${req.ip} is not allowed`);
     };

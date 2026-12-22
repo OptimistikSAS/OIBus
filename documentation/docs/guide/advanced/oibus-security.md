@@ -224,7 +224,7 @@ Give a script a token with the fewest scopes it needs, and call OIBus over HTTPS
 
 Verifying a password takes time and memory on purpose, so OIBus limits the failed sign-ins:
 
-- an IP address may fail **10 times in 15 minutes**;
+- an IP address may fail **10 times in 15 minutes** with the same login, and **50 times** in total;
 - a login may fail **100 times in 15 minutes**, from any address.
 
 Beyond that, the authentications of the address or of the login are refused with an HTTP 429 response (with a
@@ -234,6 +234,11 @@ their address or their login is blocked. The higher limit on a login stops a gue
 without letting a few of them lock an account out.
 The host's own addresses (loopback) are only limited per login, since all the clients of a reverse proxy running on
 the host come from them.
+The two totals (50 per address, 100 per login) do not apply to a login from an address it has already signed in from:
+the failures of others do not block it there.
+
+The [proxy server](#proxy-server) counts the failures of its clients separately, with the two limits per address, which also
+apply to the host's own addresses. Saving its settings resets them.
 
 A failed authentication takes as long, and gets the same response, whether the login exists or not: it does not
 tell which logins exist.

@@ -79,6 +79,32 @@ const documentationMarker = '<!doctype html><html><body>documentation placeholde
 let createdDocumentationMarker = false;
 const realSetTimeout = setTimeout;
 
+const SESSION: UserSession = {
+  id: 'session1',
+  userId: testData.users.list[0].id,
+  passwordFingerprint: 'fingerprint',
+  userAgent: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  expiresAt: '2026-12-08T00:00:00.000Z',
+  lastUsedAt: null,
+  lastUsedAddress: null
+};
+
+const API_TOKEN: ApiToken = {
+  id: 'token1',
+  name: 'script',
+  userId: testData.users.list[0].id,
+  prefix: 'oibus_secret',
+  scopes: ['read:config'],
+  expiresAt: null,
+  lastUsedAt: null,
+  lastUsedAddress: null,
+  createdBy: testData.users.list[0].id,
+  updatedBy: testData.users.list[0].id,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z'
+};
+
 const HTTPS_SETTINGS: WebServerHttpsSettings = { enabled: true, certificateId: 'certificateId' };
 
 async function buildSelfSignedCredentials(): Promise<{ cert: string; key: string }> {
@@ -124,7 +150,7 @@ function getStrictTransportSecurity(url: string): Promise<string | undefined> {
 
 // A response whose status() can be chained (res.status(…).json(…))
 function buildResponse(): Mocked<express.Response> {
-  const res = createMock<express.Response>();
+  const res = createMock<express.Response>({ headersSent: false });
   res.status.mock.mockImplementation(() => res);
   return res;
 }
@@ -186,6 +212,11 @@ describe('WebServer', () => {
         // Tells the API token the changes of the request are audited with, once its upload is stored
         app.post('/api/test-token-context', requireScopes('write:data-flow'), opts.multer.single('file'), (req, res) => {
           res.json({ apiTokenName: currentApiTokenName((req as CustomExpressRequest).user.id) });
+        });
+        // Tells the body it received, and the API token the changes of the request are audited with
+        app.post(['/api/test-body', '/internal/api/test-body', '/api/status', '/test-body'], (req, res) => {
+          const user = (req as Partial<CustomExpressRequest>).user;
+          res.json({ parsed: req.body !== undefined, body: req.body, apiTokenName: user ? currentApiTokenName(user.id) : null });
         });
         app.get('/test-multer-file-size', (_req, _res, next) => next(new multer.MulterError('LIMIT_FILE_SIZE', 'file')));
         app.get('/test-multer-unexpected-file', (_req, _res, next) => next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other')));
@@ -305,20 +336,7 @@ describe('WebServer', () => {
 
   describe('API tokens', () => {
     const user = testData.users.list[0];
-    const token: ApiToken = {
-      id: 'token1',
-      name: 'script',
-      userId: user.id,
-      prefix: 'oibus_secret',
-      scopes: ['read:config'],
-      expiresAt: null,
-      lastUsedAt: null,
-      lastUsedAddress: null,
-      createdBy: user.id,
-      updatedBy: user.id,
-      createdAt: '2026-12-01T00:00:00.000Z',
-      updatedAt: '2026-12-01T00:00:00.000Z'
-    };
+    const token = API_TOKEN;
     const headers = { authorization: 'Bearer oibus_secret' };
 
     beforeEach(async () => {
@@ -404,17 +422,7 @@ describe('WebServer', () => {
 
     it('should accept Basic credentials to sign in to the web UI', async () => {
       oIBusService.getEngineSettings.mock.mockImplementation(() => testData.engine.settings);
-      const session: UserSession = {
-        id: 'session1',
-        userId: testData.users.list[0].id,
-        passwordFingerprint: 'fingerprint',
-        userAgent: null,
-        createdAt: '2026-12-01T00:00:00.000Z',
-        expiresAt: '2026-12-08T00:00:00.000Z',
-        lastUsedAt: null,
-        lastUsedAddress: null
-      };
-      userSessionService.start.mock.mockImplementation(() => ({ session, token: 'session-token' }));
+      userSessionService.start.mock.mockImplementation(() => ({ session: SESSION, token: 'session-token' }));
       await startServer(TEST_PORT + 46);
 
       const res = await fetch(`http://localhost:${localPort}/internal/api/users/authentication`, {
@@ -558,8 +566,8 @@ describe('WebServer', () => {
         status: 413,
         body: { message: 'The request body is larger than the limit of 1048576 bytes' }
       });
-      // The rest of the API keeps its own limit (the route only takes a file)
-      assert.notEqual((await postContent('/test-upload', 1.5 * MEBIBYTE)).status, 413);
+      // The rest of the API keeps its own limit
+      assert.equal((await postContent('/api/test-body', 1.5 * MEBIBYTE)).status, 200);
 
       oIBusService.webServerChangeEvent.emit('access-updated', withLimits(1024, 2));
 
@@ -610,14 +618,137 @@ describe('WebServer', () => {
     });
   });
 
-  it('should match the routes with the case of their path, so that a path in another case is not authenticated apart', async () => {
-    await webServer.init();
+  describe('case of the paths', () => {
+    const request = (path: string, init: RequestInit = {}) =>
+      fetch(`http://localhost:${TEST_PORT}${path}`, { ...init, headers: { connection: 'close', ...init.headers } });
 
-    const authenticated = await fetch(`http://localhost:${TEST_PORT}/api/test-secret`);
-    const otherCase = await fetch(`http://localhost:${TEST_PORT}/API/test-secret`);
+    beforeEach(async () => {
+      await webServer.init();
+    });
 
-    assert.equal(authenticated.status, 401);
-    assert.doesNotMatch(await otherCase.text(), /secret/);
+    it('should return 401 for unauthenticated API calls whatever the case of the path', async () => {
+      const paths = ['/API/engine', '/Api/engine', '/api/ENGINE', '/API/content/file', '/API/test-secret', '/INTERNAL/API/users'];
+      for (const path of paths) {
+        const res = await request(path);
+        assert.equal(res.status, 401, path);
+        assert.doesNotMatch(await res.text(), /secret/, path);
+      }
+    });
+
+    it('should not require authentication for the status paths, whatever their case', async () => {
+      for (const path of ['/api/status', '/API/status', '/API/Engine/Status']) {
+        // Their controllers are not registered in this test
+        assert.equal((await request(path)).status, 404, path);
+      }
+    });
+
+    it('should match the routes with the case of their path, once the request is authenticated', async () => {
+      userSessionService.authenticate.mock.mockImplementation(() => ({ session: SESSION, user: testData.users.list[0] }));
+      const init = { headers: { authorization: 'Bearer session-token' } };
+
+      assert.deepEqual(await (await request('/api/test-secret', init)).json(), { secret: true });
+      for (const path of ['/API/test-secret', '/api/Test-Secret']) {
+        const res = await request(path, init);
+        assert.equal(res.status, 404, path);
+        assert.doesNotMatch(await res.text(), /secret":/, path);
+      }
+    });
+  });
+
+  describe('request bodies', () => {
+    const authorization = 'Bearer session-token';
+
+    // Without connection: close, fetch would reuse the connections of the server stopped by the previous test
+    const post = (path: string, body: string, headers: Record<string, string> = {}) =>
+      fetch(`http://localhost:${TEST_PORT}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', connection: 'close', ...headers },
+        body
+      });
+
+    beforeEach(async () => {
+      userSessionService.authenticate.mock.mockImplementation(token =>
+        token === 'session-token' ? { session: SESSION, user: testData.users.list[0] } : null
+      );
+      await webServer.init();
+    });
+
+    it('should parse the JSON, text and urlencoded bodies of the authenticated requests, on both APIs', async () => {
+      const parsed = (body: unknown) => ({ parsed: true, body, apiTokenName: null });
+      for (const path of ['/api/test-body', '/internal/api/test-body']) {
+        const json = await post(path, '{"a":1}', { authorization });
+        assert.deepEqual(await json.json(), parsed({ a: 1 }), path);
+
+        const text = await post(path, 'some text', { authorization, 'content-type': 'text/plain' });
+        assert.deepEqual(await text.json(), parsed('some text'), path);
+
+        const urlencoded = await post(path, 'a[b]=1', { authorization, 'content-type': 'application/x-www-form-urlencoded' });
+        assert.deepEqual(await urlencoded.json(), parsed({ a: { b: '1' } }), path);
+      }
+    });
+
+    it('should accept a large body once authenticated, and audit its request with the name of the API token', async () => {
+      apiTokenService.authenticate.mock.mockImplementation(() => ({ token: API_TOKEN, user: testData.users.list[0] }));
+      const content = 'x'.repeat(15 * MEBIBYTE);
+      const res = await post('/api/test-body', JSON.stringify({ content }), { authorization: 'Bearer oibus_secret' });
+      assert.equal(res.status, 200);
+      const answer = (await res.json()) as { body: { content: string }; apiTokenName: string };
+      assert.equal(answer.body.content.length, content.length);
+      assert.equal(answer.apiTokenName, 'script');
+    });
+
+    it('should not parse the body of a request which is not authenticated', async () => {
+      // A malformed body would be answered as such if it was parsed
+      assert.equal((await post('/api/test-body', '{bad')).status, 401);
+      assert.equal((await post('/internal/api/test-body', '{bad')).status, 401);
+      assert.equal((await post('/api/test-body', '{bad', { authorization: 'Bearer ended-session-token' })).status, 401);
+    });
+
+    it('should answer a body which cannot be read with a 4xx, without internal details', async () => {
+      const malformed = await post('/api/test-body', '{bad', { authorization });
+      assert.equal(malformed.status, 422);
+      assert.deepEqual(await malformed.json(), { error: 'Unprocessable Entity', message: 'Invalid JSON payload' });
+
+      const tooLarge = await post('/api/test-body', JSON.stringify('x'.repeat(21 * MEBIBYTE)), { authorization });
+      assert.equal(tooLarge.status, 413);
+      assert.deepEqual(await tooLarge.json(), { message: 'The request body is larger than the limit of 20971520 bytes' });
+
+      const tooManyParameters = await post('/api/test-body', 'a=1&'.repeat(1_001), {
+        authorization,
+        'content-type': 'application/x-www-form-urlencoded'
+      });
+      assert.equal(tooManyParameters.status, 413);
+      assert.deepEqual(await tooManyParameters.json(), { error: 'Payload Too Large', message: 'The request body is too large' });
+
+      const unknownCharset = await post('/api/test-body', '{}', { authorization, 'content-type': 'application/json; charset=unknown' });
+      assert.equal(unknownCharset.status, 415);
+
+      const corruptGzip = await post('/api/test-body', 'not gzip', { authorization, 'content-encoding': 'gzip' });
+      assert.equal(corruptGzip.status, 400);
+      assert.deepEqual(await corruptGzip.json(), { error: 'Bad Request', message: 'Invalid request body' });
+
+      const malformedContent = await post('/api/content/content', '{bad', { authorization });
+      assert.equal(malformedContent.status, 422);
+    });
+
+    it('should not log the content of a body which cannot be read', async () => {
+      loggerMock.warn.mock.resetCalls();
+      const res = await post('/api/test-body', '{"newPassword":S3cretPwd!}', { authorization });
+      assert.equal(res.status, 422);
+      assert.deepEqual(
+        loggerMock.warn.mock.calls.map(call => call.arguments[0]).filter(message => /body/.test(String(message))),
+        ['Request body of POST /api/test-body rejected with status 422: Invalid JSON payload']
+      );
+      assert.ok(loggerMock.warn.mock.calls.every(call => !String(call.arguments[0]).includes('S3cretPwd')));
+    });
+
+    it('should not parse the body sent to a route without authentication', async () => {
+      for (const path of ['/api/status', '/test-body']) {
+        const res = await post(path, '{bad');
+        assert.equal(res.status, 200, path);
+        assert.deepEqual(await res.json(), { parsed: false, apiTokenName: null }, path);
+      }
+    });
   });
 
   it('should stop and restart when webServerChangeEvent fires', async () => {
@@ -920,25 +1051,39 @@ describe('WebServer', () => {
     assert.strictEqual(stop.mock.calls.length, 0);
   });
 
-  it('should apply the changes of the IP filters to the next requests', async () => {
+  it('should apply the changes of its allowed addresses to the next requests', async () => {
     await webServer.init();
     // The requests of the test come from localhost, which is always allowed: take the address from a header instead
-    (webServer as unknown as { app: Express }).app.set('trust proxy', 'loopback');
-    const deniedBy = async () => {
+    webServer['app']!.set('trust proxy', 'loopback');
+    const deniedBy = async (path: string) => {
       const headers = { 'x-forwarded-for': '10.0.0.5', connection: 'close' };
-      const res = await fetch(`http://localhost:${TEST_PORT}/api/engine`, { headers });
-      return (await res.text()).startsWith('Access denied') ? 'ip filter' : 'authentication';
+      const res = await fetch(`http://localhost:${TEST_PORT}${path}`, { headers });
+      return (await res.text()).startsWith('Access denied') ? 'allowed addresses' : 'authentication';
     };
-    assert.equal(await deniedBy(), 'ip filter');
+    const allow = (webServerAddresses: Array<string>, contentAddresses: Array<string>) => {
+      const toAllowed = (addresses: Array<string>) => addresses.map(address => ({ address, description: '' }));
+      const { webServer: settings } = testData.engine.settings;
+      oIBusService.webServerChangeEvent.emit('access-updated', {
+        ...settings,
+        allowedAddresses: toAllowed(webServerAddresses),
+        contentEndpoint: { ...settings.contentEndpoint, allowedAddresses: toAllowed(contentAddresses) }
+      });
+    };
+    assert.equal(await deniedBy('/api/engine'), 'allowed addresses');
 
-    ipFilterService.whiteListEvent.emit('update-white-list', ['10.0.0.5']);
-    assert.equal(await deniedBy(), 'authentication');
+    allow(['10.0.0.5'], []);
+    assert.equal(await deniedBy('/api/engine'), 'authentication');
+    assert.equal(await deniedBy('/API/Content/file'), 'allowed addresses');
+
+    allow([], ['10.0.0.5']);
+    assert.equal(await deniedBy('/api/engine'), 'allowed addresses');
+    assert.equal(await deniedBy('/API/Content/file'), 'authentication');
 
     const newLogger = new PinoLogger();
     oIBusService.loggerEvent.emit('updated', newLogger);
-    ipFilterService.whiteListEvent.emit('update-white-list', []);
-    assert.equal(await deniedBy(), 'ip filter');
-    assert.equal(newLogger.error.mock.calls.length, 1);
+    allow([], []);
+    assert.equal(await deniedBy('/api/content/file'), 'allowed addresses');
+    assert.equal(newLogger.warn.mock.calls.length, 1);
   });
 
   it('should enable CORS in development mode', async () => {
@@ -1110,16 +1255,19 @@ describe('WebServer', () => {
       assert.equal(statusOf(new Error('dev-msg')), 500);
       process.env.NODE_ENV = origEnv;
 
-      // Response already started → left to Express
-      mockRes.status.mock.resetCalls();
-      const next = mock.fn();
-      const lateErr = new Error('late');
-      errMiddleware(lateErr, {}, { ...mockRes, headersSent: true } as never, next);
-      assert.equal(mockRes.status.mock.calls.length, 0);
-      assert.deepEqual(next.mock.calls[0].arguments, [lateErr]);
-
       // Non-Error truthy → 500
       assert.equal(statusOf('string-error'), 500);
+
+      // A file not found → 404
+      assert.equal(statusOf(Object.assign(new Error('ENOENT: no such file'), { status: 404 })), 404);
+
+      // Response already started → left to Express
+      const startedRes = createMock<express.Response>({ headersSent: true });
+      const next = mock.fn();
+      const lateErr = new Error('late');
+      errMiddleware(lateErr, createMock<express.Request>(), startedRes, next);
+      assert.equal(startedRes.status.mock.calls.length, 0);
+      assert.deepEqual(next.mock.calls[0].arguments, [lateErr]);
     });
 
     it('inline error handler via HTTP: routes throw OIBus error types → correct status codes', async () => {
@@ -1150,15 +1298,6 @@ describe('WebServer', () => {
       assert.equal(r4a.status, 413);
       assert.deepEqual(await r4a.json(), { message: 'The file is larger than the limit of 1073741824 bytes' });
 
-      // A JSON body larger than the limit of the body parsers (20 MiB)
-      const r4c = await fetch(`${base}/test-upload`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: 'x'.repeat(20 * 1024 * 1024) })
-      });
-      assert.equal(r4c.status, 413);
-      assert.deepEqual(await r4c.json(), { message: 'The request body is larger than the limit of 20971520 bytes' });
-
       const r4b = await fetch(`${base}/test-multer-unexpected-file`);
       assert.equal(r4b.status, 400);
       assert.deepEqual(await r4b.json(), { message: 'Unexpected file field' });
@@ -1182,7 +1321,7 @@ describe('WebServer', () => {
       const nonErrorBody = (await r5c.json()) as { error: string };
       assert.equal(nonErrorBody.error, 'Internal Server Error');
 
-      // null error → next() is called → Angular fallback serves index.html (file not found = 500 from sendFile)
+      // null error → next() is called → web page, or the 404 of our own handler when the frontend is not built
       const r6 = await fetch(`${base}/test-null-err`);
       assert.ok([200, 404].includes(r6.status));
       assert.ok(!(await r6.text()).includes('node_modules'));

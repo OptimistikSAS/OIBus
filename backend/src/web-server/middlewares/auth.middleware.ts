@@ -9,6 +9,7 @@ import { runInRequestContext } from '../../service/request-context';
 import type UserService from '../../service/user.service';
 import type UserSessionService from '../../service/user-session.service';
 import type { CustomExpressRequest } from '../express';
+import { isPublicApiPath, isSamePath } from '../paths';
 import type AuthenticationLimiter from './authentication-limiter';
 
 interface AuthConfig {
@@ -22,14 +23,17 @@ interface AuthConfig {
 /** The sign-out of the web UI, which ends the session of the request */
 export const LOGOUT_PATH = '/internal/api/sessions/logout';
 
+/** The change of the password of a user, whose ID is case-sensitive */
+const PASSWORD_PATH = /^\/internal\/api\/users\/([^/]+)\/password$/i;
+
 /**
  * The requests a user who must change their password can still make: changing it, reading the OIBus information
  * shown around the form (the current user is answered before), and signing out
  */
 const isAllowedBeforePasswordChange = (req: Request, userId: string): boolean =>
-  (req.method === 'GET' && req.path === '/api/engine/info') ||
-  (req.method === 'POST' && req.path === `/internal/api/users/${userId}/password`) ||
-  (req.method === 'POST' && req.path === LOGOUT_PATH);
+  (req.method === 'GET' && isSamePath(req.path, '/api/engine/info')) ||
+  (req.method === 'POST' && PASSWORD_PATH.exec(req.path)?.[1] === userId) ||
+  (req.method === 'POST' && isSamePath(req.path, LOGOUT_PATH));
 
 /** The sign-in of the web UI, which exchanges the credentials for a token, and its current user: internal API */
 const AUTHENTICATION_PATH = '/internal/api/users/authentication';
@@ -59,7 +63,7 @@ const createAuthError = (res: Response, message: string, status: number, invalid
 const createAuthMiddleware = (config: AuthConfig) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     // The sign-in refuses with 403, which the web UI shows as invalid credentials: it takes a 401 for an ended session
-    const signIn = req.path === AUTHENTICATION_PATH;
+    const signIn = isSamePath(req.path, AUTHENTICATION_PATH);
     const unauthorizedStatus = signIn ? 403 : 401;
     const unauthorizedMessage = signIn ? 'Invalid credentials' : 'Unauthorized';
     try {
@@ -76,16 +80,18 @@ const createAuthMiddleware = (config: AuthConfig) => {
           return createAuthError(res, unauthorizedMessage, unauthorizedStatus);
         }
 
-        // Checked before verifying the password: a blocked address or login does not cost a password verification
-        const ip = req.ip ?? '';
-        const retryAfter = config.authenticationLimiter.retryAfter(ip, basicUser.name);
+        // A blocked address or login does not cost a password verification
+        const { result: verified, retryAfter } = await config.authenticationLimiter.attempt(
+          req.ip ?? '',
+          basicUser.name,
+          async () => (await config.userService.verifyPassword(basicUser.name, basicUser.pass)) || null
+        );
         if (retryAfter > 0) {
           res.set('Retry-After', retryAfter.toString());
           return createAuthError(res, 'Too many failed authentications, try again later', 429);
         }
 
-        if (!(await config.userService.verifyPassword(basicUser.name, basicUser.pass))) {
-          config.authenticationLimiter.recordFailure(ip, basicUser.name);
+        if (!verified) {
           return createAuthError(res, unauthorizedMessage, unauthorizedStatus);
         }
 
@@ -99,7 +105,7 @@ const createAuthMiddleware = (config: AuthConfig) => {
         if (!authentication) {
           return createAuthError(res, 'Invalid or expired API token', 401, true);
         }
-        if (!req.path.startsWith('/api/')) {
+        if (!isPublicApiPath(req.path)) {
           return createAuthError(res, 'API tokens are only accepted on the public API (/api)', 403);
         }
         if (authentication.user.mustChangePassword) {
@@ -130,7 +136,7 @@ const createAuthMiddleware = (config: AuthConfig) => {
       }
 
       // Handle current user endpoint
-      if (req.path === CURRENT_USER_PATH) {
+      if (isSamePath(req.path, CURRENT_USER_PATH)) {
         const currentUser = config.userService.findByLogin(login);
         if (!currentUser) {
           return createAuthError(res, 'User not found', 404);

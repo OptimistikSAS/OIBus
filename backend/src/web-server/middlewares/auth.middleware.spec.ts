@@ -14,10 +14,10 @@ import type UserService from '../../service/user.service';
 import type UserSessionService from '../../service/user-session.service';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
-import { createMock } from '../../tests/utils/test-utils';
+import { createMock, flushPromises } from '../../tests/utils/test-utils';
 import type { CustomExpressRequest } from '../express';
 import { authMiddleware } from './auth.middleware';
-import type AuthenticationLimiter from './authentication-limiter';
+import AuthenticationLimiter from './authentication-limiter';
 
 const basicAuthHeader = (user: string, pass: string) => 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
 const bearerHeader = (token: string) => `Bearer ${token}`;
@@ -39,7 +39,7 @@ describe('authMiddleware', () => {
   let apiTokenService: Mocked<ApiTokenService>;
   let userSessionService: Mocked<UserSessionService>;
   let oIBusService: Mocked<OIBusService>;
-  let authenticationLimiter: Mocked<AuthenticationLimiter>;
+  let authenticationLimiter: AuthenticationLimiter;
   let mockNext: Mock<NextFunction>;
 
   beforeEach(() => {
@@ -47,7 +47,7 @@ describe('authMiddleware', () => {
     apiTokenService = createMock<ApiTokenService>();
     userSessionService = createMock<UserSessionService>();
     oIBusService = createMock<OIBusService>({ getEngineSettings: () => ({ webServer: { authTokenDuration: '7d' } }) as EngineSettings });
-    authenticationLimiter = createMock<AuthenticationLimiter>({ retryAfter: () => 0 });
+    authenticationLimiter = new AuthenticationLimiter();
     mockNext = mock.fn();
   });
 
@@ -61,7 +61,8 @@ describe('authMiddleware', () => {
     headers: Record<string, string> = {},
     url = path,
     query: Record<string, string> = {},
-    method = 'GET'
+    method = 'GET',
+    ip = '1.2.3.4'
   ) => {
     const req = createMock<CustomExpressRequest>({
       path,
@@ -69,7 +70,7 @@ describe('authMiddleware', () => {
       headers,
       query,
       method,
-      ip: '1.2.3.4',
+      ip,
       get: ((name: string) => (name === 'user-agent' ? 'Firefox' : undefined)) as CustomExpressRequest['get']
     });
     const res = createMock<Response>();
@@ -83,6 +84,7 @@ describe('authMiddleware', () => {
 
     for (const path of ['/api/scan-modes', '/api/content/file', '/internal/api/users/current-user', '/internal/api/sessions']) {
       it(`should refuse Basic credentials on ${path} without verifying them`, async () => {
+        const attempt = mock.method(authenticationLimiter, 'attempt');
         const { res } = await run(path, { authorization: basicAuthHeader('alice', 'secret') });
 
         assert.strictEqual(mockNext.mock.calls.length, 0);
@@ -93,9 +95,8 @@ describe('authMiddleware', () => {
         });
         // A Bearer challenge, for which a browser does not ask for credentials itself
         assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['WWW-Authenticate', 'Bearer realm="OIBus"']);
-        assert.strictEqual(authenticationLimiter.retryAfter.mock.calls.length, 0);
+        assert.strictEqual(attempt.mock.calls.length, 0);
         assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
-        assert.strictEqual(authenticationLimiter.recordFailure.mock.calls.length, 0);
       });
     }
 
@@ -111,7 +112,6 @@ describe('authMiddleware', () => {
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 200);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { access_token: 'session-token' });
       assert.deepStrictEqual(userSessionService.start.mock.calls[0].arguments, [FAKE_USER, '1.2.3.4', 'Firefox', '1h']);
-      assert.strictEqual(authenticationLimiter.recordFailure.mock.calls.length, 0);
       assert.strictEqual(mockNext.mock.calls.length, 0);
     });
 
@@ -123,7 +123,7 @@ describe('authMiddleware', () => {
       assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
     });
 
-    it('should return 403 without challenge and record the failure when the user is unknown or the password wrong', async () => {
+    it('should return 403 without challenge when the user is unknown or the password wrong', async () => {
       userService.verifyPassword.mock.mockImplementation(async () => false);
 
       const { res } = await run(SIGN_IN, { authorization: basicAuthHeader('alice', 'wrong') }, undefined, {}, 'POST');
@@ -133,21 +133,69 @@ describe('authMiddleware', () => {
       assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
       assert.deepStrictEqual(res.json.mock.calls[0].arguments[0], { error: 'Invalid credentials', status: 403 });
       assert.strictEqual(res.set.mock.calls.length, 0);
-      assert.deepStrictEqual(authenticationLimiter.recordFailure.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
       assert.strictEqual(userSessionService.start.mock.calls.length, 0);
     });
 
-    it('should return 429 without verifying the password when the address or the login is blocked', async () => {
-      authenticationLimiter.retryAfter.mock.mockImplementation(() => 600);
+    describe('Limit on the failed authentications', () => {
+      const signIn = (login: string, password: string, ip = '10.0.0.1', path = SIGN_IN) =>
+        run(path, { authorization: basicAuthHeader(login, password) }, undefined, {}, 'POST', ip);
+      const statusOf = ({ res }: Awaited<ReturnType<typeof run>>) => res.status.mock.calls[0]?.arguments[0];
 
-      const { res } = await run(SIGN_IN, { authorization: basicAuthHeader('alice', 'secret') }, undefined, {}, 'POST');
+      beforeEach(() => {
+        userService.findByLogin.mock.mockImplementation(() => FAKE_USER);
+        userSessionService.start.mock.mockImplementation(() => ({ session: SESSION, token: 'session-token' }));
+        userService.verifyPassword.mock.mockImplementation(async (_login, password) => {
+          await flushPromises();
+          return password === 'secret';
+        });
+      });
 
-      assert.deepStrictEqual(authenticationLimiter.retryAfter.mock.calls[0].arguments, ['1.2.3.4', 'alice']);
-      assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
-      assert.strictEqual(res.status.mock.calls[0].arguments[0], 429);
-      assert.strictEqual(res.set.mock.calls.length, 1);
-      assert.deepStrictEqual(res.set.mock.calls[0].arguments, ['Retry-After', '600']);
-      assert.strictEqual(mockNext.mock.calls.length, 0);
+      it('should check only 10 of many parallel wrong passwords, whatever the case of the path', async () => {
+        const responses = await Promise.all([
+          ...Array.from({ length: 20 }, (_, i) => signIn('alice', `wrong${i}`)),
+          ...Array.from({ length: 20 }, (_, i) => signIn('alice', `wrong${i}`, '10.0.0.1', SIGN_IN.toUpperCase()))
+        ]);
+
+        assert.strictEqual(userService.verifyPassword.mock.calls.length, 10);
+        assert.strictEqual(responses.filter(response => statusOf(response) === 403).length, 10);
+        assert.strictEqual(responses.filter(response => statusOf(response) === 429).length, 30);
+      });
+
+      it('should answer 429 with Retry-After once blocked, without verifying the password', async () => {
+        for (let i = 0; i < 10; i++) {
+          assert.strictEqual(statusOf(await signIn('alice', 'wrong')), 403);
+        }
+        userService.verifyPassword.mock.resetCalls();
+
+        const response = await signIn('alice', 'secret');
+
+        assert.strictEqual(statusOf(response), 429);
+        assert.strictEqual(response.res.set.mock.calls.length, 1);
+        const [header, value] = response.res.set.mock.calls[0].arguments as unknown as [string, string];
+        assert.strictEqual(header, 'Retry-After');
+        assert.ok(Number(value) > 0 && Number(value) <= 900);
+        assert.deepStrictEqual(response.res.json.mock.calls[0].arguments[0], {
+          error: 'Too many failed authentications, try again later',
+          status: 429
+        });
+        assert.strictEqual(userService.verifyPassword.mock.calls.length, 0);
+        // Another address is not blocked
+        assert.strictEqual(statusOf(await signIn('alice', 'secret', '10.0.0.2')), 200);
+      });
+
+      it('should accept any number of parallel valid sign-ins', async () => {
+        const responses = await Promise.all(Array.from({ length: 200 }, () => signIn('alice', 'secret')));
+        assert.ok(responses.every(response => statusOf(response) === 200));
+      });
+
+      it('should not limit the sessions of a blocked address', async () => {
+        await Promise.all(Array.from({ length: 10 }, () => signIn('alice', 'wrong')));
+        userSessionService.authenticate.mock.mockImplementation(() => ({ session: SESSION, user: FAKE_USER }));
+
+        await run('/api/data', { authorization: bearerHeader('session-token') }, undefined, {}, 'GET', '10.0.0.1');
+
+        assert.strictEqual(mockNext.mock.calls.length, 1);
+      });
     });
   });
 
@@ -190,6 +238,19 @@ describe('authMiddleware', () => {
       await run('/internal/api/sessions/logout', { authorization: bearerHeader('token') }, undefined, {}, 'POST');
 
       assert.strictEqual(mockNext.mock.calls.length, 1);
+    });
+
+    it('should recognize these requests whatever the case of their path, but not that of the user ID', async () => {
+      const statusOf = async (path: string, method: string) => {
+        const { res } = await run(path, { authorization: bearerHeader('token') }, undefined, {}, method);
+        return res.status.mock.calls[0]?.arguments[0] ?? 'accepted';
+      };
+
+      assert.strictEqual(await statusOf('/API/Engine/Info', 'GET'), 'accepted');
+      assert.strictEqual(await statusOf('/Internal/API/Users/u1/Password', 'POST'), 'accepted');
+      assert.strictEqual(await statusOf('/Internal/API/Sessions/Logout', 'POST'), 'accepted');
+      assert.strictEqual(await statusOf('/internal/api/users/U1/password', 'POST'), 403);
+      assert.strictEqual(await statusOf('/API/South', 'GET'), 403);
     });
 
     it('should return the current user who must change their password', async () => {
@@ -362,6 +423,15 @@ describe('authMiddleware', () => {
         error: 'API tokens are only accepted on the public API (/api)',
         status: 403
       });
+    });
+
+    it('should recognize the public and internal APIs whatever the case of the path', async () => {
+      await run('/API/Scan-Modes', { authorization });
+      assert.strictEqual(mockNext.mock.calls.length, 1);
+
+      const { res } = await run('/INTERNAL/API/users/current-user', { authorization });
+      assert.strictEqual(mockNext.mock.calls.length, 1);
+      assert.strictEqual(res.status.mock.calls[0].arguments[0], 403);
     });
 
     it('should leave the scopes of the endpoint to be checked by its route', async () => {
