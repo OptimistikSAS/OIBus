@@ -1,8 +1,10 @@
+export interface IOdbcConnection {
+  query(sql: string): Promise<Array<Record<string, string>>>;
+  close(): Promise<void>;
+}
+
 export interface IOdbc {
-  connect(args: { connectionString: string; connectionTimeout?: number }): Promise<{
-    query(sql: string): Promise<Array<Record<string, string>>>;
-    close(): Promise<void>;
-  }>;
+  connect(args: { connectionString: string; connectionTimeout?: number; loginTimeout?: number }): Promise<IOdbcConnection>;
 }
 
 let odbc: IOdbc | null = null;
