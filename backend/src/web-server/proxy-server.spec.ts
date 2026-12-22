@@ -68,6 +68,8 @@ const baseProxySettings: EngineSettings['proxyServer'] = {
 };
 
 describe('ProxyServer', () => {
+  // What the relay of a response uses, in addition to what each test checks
+  const relayedResponse = { once: () => undefined, getHeaderNames: () => [] };
   let proxyServer: ProxyServerClass;
 
   beforeEach(() => {
@@ -166,10 +168,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
-    const mockRes = {
-      writeHead: mockWriteHead,
-      end: mockEnd
-    } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mockWriteHead, end: mockEnd } as unknown as http.ServerResponse;
 
     const mockWeb = mock.fn();
     proxyServer['httpProxy'] = { web: mockWeb } as unknown as httpProxy;
@@ -181,7 +180,7 @@ describe('ProxyServer', () => {
     assert.strictEqual(mockWeb.mock.calls.length, 1);
     assert.strictEqual(mockWeb.mock.calls[0].arguments[0], mockReq);
     assert.strictEqual(mockWeb.mock.calls[0].arguments[1], mockRes);
-    assert.deepStrictEqual(mockWeb.mock.calls[0].arguments[2], { target: 'http://example.com' });
+    assert.deepStrictEqual(mockWeb.mock.calls[0].arguments[2], { target: 'http://example.com', prependPath: false });
     assert.strictEqual(typeof mockWeb.mock.calls[0].arguments[3], 'function');
   });
 
@@ -342,10 +341,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
-    const mockRes = {
-      writeHead: mock.fn(),
-      end: mock.fn()
-    } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
 
     const error = new Error();
     const mockWeb = mock.fn((_req: unknown, _res: unknown, _opts: unknown, callback: (err: Error) => void) => {
@@ -367,10 +363,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
 
-    const mockRes = {
-      writeHead: mock.fn(),
-      end: mock.fn()
-    } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
     const mockWeb = mock.fn();
 
     // httpProxy is null (not started), so web should never be called
@@ -544,7 +537,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' },
       pipe: mockReqPipe
     } as unknown as http.IncomingMessage;
-    const mockRes = { writeHead: mockWriteHead } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mockWriteHead } as unknown as http.ServerResponse;
 
     let httpRequestCallback: ((res: unknown) => void) | undefined;
     const mockUpstreamReqOn = mock.fn();
@@ -586,7 +579,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' },
       pipe: mockReqPipe
     } as unknown as http.IncomingMessage;
-    const mockRes = { writeHead: mock.fn() } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mock.fn() } as unknown as http.ServerResponse;
 
     const mockUpstreamReq = { on: mock.fn() };
     mock.method(nodeRequire('node:http'), 'request', (_opts: unknown, _cb: unknown) => mockUpstreamReq);
@@ -613,7 +606,7 @@ describe('ProxyServer', () => {
       socket: { remoteAddress: '127.0.0.1' },
       pipe: mock.fn()
     } as unknown as http.IncomingMessage;
-    const mockRes = { writeHead: mockWriteHead, end: mockEnd } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mockWriteHead, end: mockEnd } as unknown as http.ServerResponse;
 
     let upstreamErrorCallback: ((err: Error) => void) | undefined;
     const mockUpstreamReqOn = mock.fn((_event: string, cb: (err: Error) => void) => {
@@ -627,7 +620,7 @@ describe('ProxyServer', () => {
     upstreamErrorCallback!(new Error('upstream failed'));
 
     assert.deepStrictEqual(loggerMock.error.mock.calls[0].arguments, ['Upstream proxy error: upstream failed']);
-    assert.deepStrictEqual(mockWriteHead.mock.calls[0].arguments, [502]);
+    assert.deepStrictEqual(mockWriteHead.mock.calls[0].arguments, [502, 'Bad Gateway']);
     assert.strictEqual(mockEnd.mock.calls.length, 1);
   });
 
@@ -759,7 +752,7 @@ describe('ProxyServer', () => {
       headers: {},
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
-    const mockRes = { writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
 
     await proxyServer['handleHttpRequest'](mockReq, mockRes);
 
@@ -780,7 +773,7 @@ describe('ProxyServer', () => {
       headers: { 'proxy-authorization': `Basic ${validCred}` },
       socket: { remoteAddress: '127.0.0.1' }
     } as unknown as http.IncomingMessage;
-    const mockRes = { writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
+    const mockRes = { ...relayedResponse, writeHead: mock.fn(), end: mock.fn() } as unknown as http.ServerResponse;
 
     await proxyServer['handleHttpRequest'](mockReq, mockRes);
 
@@ -1148,6 +1141,7 @@ describe('ProxyServer with real sockets', () => {
   let proxyServer: ProxyServerClass;
   let client: net.Socket;
   let upstream: net.Server | null;
+  let proxyServerSockets: Set<net.Socket>;
 
   /** Starts the proxy server and connects a client to it. Resolves with the socket of the client on the server side. */
   const connectClient = async (settings: Partial<EngineSettings['proxyServer']>): Promise<net.Socket> => {
@@ -1158,6 +1152,7 @@ describe('ProxyServer with real sockets', () => {
     client = realNet.connect((webServer.address() as net.AddressInfo).port, '127.0.0.1');
     client.on('error', () => undefined);
     const [serverSocket] = (await connection) as [net.Socket];
+    proxyServerSockets.add(serverSocket);
     return serverSocket;
   };
 
@@ -1188,7 +1183,15 @@ describe('ProxyServer with real sockets', () => {
     argon2VerifyMock.mock.mockImplementation(async (hash: string, plain: string) => hash === plain);
     loggerMock.error.mock.resetCalls();
     upstream = null;
-    mock.method(nodeRequire('node:http'), 'createServer', realCreateServer);
+    proxyServerSockets = new Set();
+    // The free port given to a server listening on all the interfaces can be one another program listens to on 127.0.0.1, which
+    // would then receive the connections of the client
+    mock.method(nodeRequire('node:http'), 'createServer', () => {
+      const server = realCreateServer();
+      const listen = server.listen.bind(server);
+      server.listen = ((port: number, callback: () => void) => listen(port, '127.0.0.1', callback)) as typeof server.listen;
+      return server;
+    });
     createProxyServerMock.mock.mockImplementation((() => realHttpProxy.createProxyServer()) as never);
     proxyServer = new ProxyServer(false);
   });
@@ -1285,7 +1288,11 @@ describe('ProxyServer with real sockets', () => {
     const path = viaUpstreamProxy ? 'the upstream proxy' : 'the target';
 
     /** Sends a request through the proxy server to a server calling `onRequest`, and resolves with the beginning of the answer */
-    const request = async (headers: string, onRequest: (socket: net.Socket, request: string) => void): Promise<string> => {
+    const request = async (
+      headers: string,
+      onRequest: (socket: net.Socket, request: string) => void,
+      target = (url: string) => `${url}/`
+    ): Promise<string> => {
       upstream = realNet.createServer(socket => {
         socket.on('error', () => undefined);
         socket.once('data', data => onRequest(socket, data.toString()));
@@ -1299,7 +1306,7 @@ describe('ProxyServer with real sockets', () => {
         forward: viaUpstreamProxy ? { enabled: true, url, username: null, password: null } : disabledForward
       });
       const authorization = `Proxy-Authorization: Basic ${Buffer.from('admin:secret').toString('base64')}`;
-      client.write(`POST ${url}/ HTTP/1.1\r\nHost: example.com\r\n${authorization}\r\n${headers}\r\n`);
+      client.write(`POST ${target(url)} HTTP/1.1\r\nHost: example.com\r\n${authorization}\r\n${headers}\r\n`);
       const [answer] = (await once(client, 'data')) as [Buffer];
       return answer.toString();
     };
@@ -1308,6 +1315,58 @@ describe('ProxyServer with real sockets', () => {
       const answer = await request('Content-Length: 0\r\n', socket => socket.write('HTTP/1.1 099 Low\r\nContent-Length: 10\r\n\r\nabc'));
       assert.ok(answer.startsWith('HTTP/1.1 502 '), answer);
       assert.deepStrictEqual(errorLogs(), ['Proxy server error: invalid status 99 in the response']);
+    });
+
+    for (const { failure, onRequest } of [
+      { failure: 'a connection reset', onRequest: (socket: net.Socket) => void socket.resetAndDestroy() },
+      { failure: 'a connection closed', onRequest: (socket: net.Socket) => void socket.end() },
+      { failure: 'a malformed response', onRequest: (socket: net.Socket) => void socket.write('hello\r\n\r\n') }
+    ]) {
+      it(`should answer 502 to ${failure} by ${path}`, async () => {
+        const answer = await request('Content-Length: 0\r\n', onRequest);
+        assert.ok(answer.startsWith('HTTP/1.1 502 Bad Gateway\r\n'), answer);
+        assert.strictEqual(errorLogs().length, 1);
+      });
+    }
+
+    for (const { failure, start, fail } of [
+      {
+        failure: 'resets the connection',
+        start: 'Content-Length: 10\r\n\r\nabc',
+        fail: (socket: net.Socket) => void socket.resetAndDestroy()
+      },
+      { failure: 'closes the connection', start: 'Content-Length: 10\r\n\r\nabc', fail: (socket: net.Socket) => void socket.end() },
+      {
+        failure: 'sends a malformed chunk',
+        start: 'Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n',
+        fail: (socket: net.Socket) => void socket.write('zz\r\n')
+      }
+    ]) {
+      it(`should close the connection when ${path} ${failure} in the middle of a response`, async () => {
+        const responding = Promise.withResolvers<net.Socket>();
+        const answer = await request('Content-Length: 0\r\n', socket => {
+          socket.write(`HTTP/1.1 200 OK\r\n${start}`);
+          responding.resolve(socket);
+        });
+        assert.ok(answer.startsWith('HTTP/1.1 200 OK\r\n'), answer);
+        fail(await responding.promise);
+        await closed(client);
+        assert.strictEqual(errorLogs().length, 1);
+      });
+    }
+
+    it(`should not log an error when the client leaves in the middle of a response of ${path}`, async () => {
+      const responding = Promise.withResolvers<net.Socket>();
+      await request('Content-Length: 10\r\n\r\nabc', socket => {
+        socket.write('HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc');
+        responding.resolve(socket);
+      });
+      const [serverSocket] = [...proxyServerSockets];
+      client.resetAndDestroy();
+      await closed(serverSocket);
+      (await responding.promise).resetAndDestroy();
+      await setImmediate();
+      assert.deepStrictEqual(errorLogs(), []);
     });
 
     it(`should relay a response of ${path} without the control characters of its reason`, async () => {
@@ -1355,6 +1414,59 @@ describe('ProxyServer with real sockets', () => {
       assert.match(await received.promise, /transfer-encoding: chunked[^]*\r\n\r\n3\r\nabc\r\n0\r\n\r\n$/i);
     });
   }
+
+  it('should send only the path of the requested URL to the target, and the whole URL to the upstream proxy', async () => {
+    const received: Array<string> = [];
+    const targetServer = realCreateServer((req, res) => {
+      received.push(req.url!);
+      res.end();
+    });
+    targetServer.listen(0, '127.0.0.1');
+    await once(targetServer, 'listening');
+    const url = `http://127.0.0.1:${(targetServer.address() as net.AddressInfo).port}`;
+    try {
+      for (const forward of [disabledForward, { enabled: true, url, username: null, password: null }]) {
+        for (const path of ['/a?x=1', '/', '', '/a/b?url=http://c//d?e']) {
+          await connectClient({ forward });
+          client.write(`GET ${url}${path} HTTP/1.1\r\nHost: example.com\r\n\r\n`);
+          await once(client, 'data');
+          client.destroy();
+          proxyServer.stop();
+        }
+      }
+    } finally {
+      targetServer.close();
+    }
+    assert.deepStrictEqual(received, [
+      '/a?x=1',
+      '/',
+      '/',
+      '/a/b?url=http://c//d?e',
+      `${url}/a?x=1`,
+      `${url}/`,
+      url,
+      `${url}/a/b?url=http://c//d?e`
+    ]);
+  });
+
+  it('should answer 502 without the headers of the target when it resets the connection before the body', async () => {
+    const { url } = await startUpstream(socket => {
+      socket.write('HTTP/1.1 200 Fine\r\nContent-Length: 10\r\nX-Target: 1\r\n\r\n', () => socket.resetAndDestroy());
+    });
+    await connectClient({});
+    client.write(`GET ${url}/ HTTP/1.1\r\nHost: example.com\r\n\r\n`);
+    const [answer] = (await once(client, 'data')) as [Buffer];
+    assert.match(answer.toString(), /^HTTP\/1\.1 502 Bad Gateway\r\n/);
+    assert.doesNotMatch(answer.toString(), /x-target|content-length: 10/i);
+  });
+
+  it('should answer 502 to a request which can not be created', async () => {
+    await connectClient({});
+    client.write('GET http://127.0.0.1:99999/ HTTP/1.1\r\nHost: example.com\r\n\r\n');
+    const [answer] = (await once(client, 'data')) as [Buffer];
+    assert.ok(answer.toString().startsWith('HTTP/1.1 502 Bad Gateway\r\n'));
+    assert.strictEqual(errorLogs().length, 1);
+  });
 
   it('should close the socket of a client which sent data and left before its CONNECT is refused', async () => {
     const verification = Promise.withResolvers<boolean>();
