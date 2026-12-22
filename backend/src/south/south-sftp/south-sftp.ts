@@ -362,7 +362,15 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       `listing of "${item.settings.remoteFolder}"`,
       client.list(item.settings.remoteFolder, fileInfo => {
         filesPreserved.markAsListed(fileInfo.name);
-        return this.checkCondition(item, fileInfo, filesPreserved);
+        if (!this.checkCondition(item, fileInfo, filesPreserved)) {
+          return false;
+        }
+        // The SFTP client refuses to download them: the scan would fail, and the files listed after them would not be sent
+        if (fileInfo.type === 'l' || fileInfo.type === 'd') {
+          this.logger.debug(workUnitLogCtx([item]), `Skipping "${fileInfo.name}": folders and symbolic links are not retrieved`);
+          return false;
+        }
+        return true;
       })
     );
   }
