@@ -23,8 +23,7 @@ export const cacheEntry = (details: CacheContentDetails, id = 'entry'): CacheEnt
   attempts: 0,
   lastAttemptAt: null,
   transformerId: details.transformerId ?? null,
-  stage: 'output',
-  source: null
+  stage: 'output'
 });
 
 /**

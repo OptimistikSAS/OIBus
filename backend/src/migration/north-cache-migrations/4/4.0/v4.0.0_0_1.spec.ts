@@ -77,7 +77,8 @@ describe('North cache migration v4.0.0_0_1', () => {
     await migrateNorthCache(databasePath);
 
     database = knex({ client: 'better-sqlite3', connection: { filename: databasePath }, useNullAsDefault: true });
-    assert.deepStrictEqual((await columns()).slice(-2), ['stage', 'source']);
+    // The source is then moved to its own table (v4.0.0_0_2)
+    assert.deepStrictEqual((await columns()).slice(-1), ['stage']);
   });
 
   it('should remove them on down', async () => {

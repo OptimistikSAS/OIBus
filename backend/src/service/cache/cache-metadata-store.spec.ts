@@ -24,7 +24,6 @@ const entry = (id: string, overrides: Partial<CacheEntry> = {}): CacheEntry => (
   lastAttemptAt: null,
   transformerId: null,
   stage: 'output',
-  source: null,
   ...overrides
 });
 
@@ -77,8 +76,8 @@ describe('CacheMetadataStore', () => {
     store.insert(entry('c', { contentSize: 30, contentType: 'file', numberOfElement: 0 }));
     store.insert(entry('d', { state: 'error', contentSize: 40, numberOfElement: 5 }));
     store.insert(entry('e', { state: 'archive', contentSize: 50, contentType: 'file', numberOfElement: 0 }));
-    store.insert(entry('f', { contentSize: 5, contentType: 'record-list', numberOfElement: 9, stage: 'input', source: '{}' }));
-    store.insert(entry('g', { contentSize: 6, contentType: 'file', stage: 'input', source: '{}' }));
+    store.insertInput(entry('f', { contentSize: 5, contentType: 'record-list', numberOfElement: 9, stage: 'input' }), '{}');
+    store.insertInput(entry('g', { contentSize: 6, contentType: 'file', stage: 'input' }), '{}');
 
     assert.deepStrictEqual(store.totals(), {
       cache: { count: 5, size: 71, elements: 7, rawFiles: 1, inputs: 2 },
@@ -93,9 +92,9 @@ describe('CacheMetadataStore', () => {
     store.insert(entry('c', { createdAt: 1 }));
     store.insert(entry('a', { createdAt: 1 }));
     store.insert(entry('z', { createdAt: 0, state: 'error' }));
-    store.insert(entry('i2', { createdAt: 0, stage: 'input', source: '{}' }));
-    store.insert(entry('i1', { createdAt: 0, stage: 'input', source: '{}' }));
-    store.insert(entry('i0', { createdAt: 0, state: 'error', stage: 'input', source: '{}' }));
+    store.insertInput(entry('i2', { createdAt: 0, stage: 'input' }), '{}');
+    store.insertInput(entry('i1', { createdAt: 0, stage: 'input' }), '{}');
+    store.insertInput(entry('i0', { createdAt: 0, state: 'error', stage: 'input' }), '{}');
 
     assert.strictEqual(store.oldest('output')!.id, 'a');
     assert.strictEqual(store.oldest('input')!.id, 'i1');
@@ -134,9 +133,9 @@ describe('CacheMetadataStore', () => {
     });
 
     it('should never send an input waiting for its transformation', () => {
-      store.insert(entry('input1', { createdAt: 1, stage: 'input', source: '{}' }));
+      store.insertInput(entry('input1', { createdAt: 1, stage: 'input' }), '{}');
       store.insert(entry('a', { createdAt: 2 }));
-      store.insert(entry('input2', { createdAt: 3, stage: 'input', source: '{}' }));
+      store.insertInput(entry('input2', { createdAt: 3, stage: 'input' }), '{}');
       store.insert(entry('b', { createdAt: 4 }));
       assert.deepStrictEqual(ids(store.nextBatch(100, NO_SIZE_LIMIT)), ['a', 'b']);
     });
@@ -253,12 +252,15 @@ describe('CacheMetadataStore', () => {
   });
 
   it('should insert entries and delete others in one transaction', () => {
-    const input = entry('input', { state: 'error', stage: 'input', source: '{"source":"south"}', errorReason: 'failed' });
-    store.insert(input);
+    const input = entry('input', { state: 'error', stage: 'input', errorReason: 'failed' });
+    store.insertInput(input, '{"source":"south"}');
     assert.deepStrictEqual(store.get('input'), input);
+    assert.strictEqual(store.getSource('input'), '{"source":"south"}');
 
     store.replace([entry('a'), entry('b')], ['input']);
     assert.strictEqual(store.get('input'), null);
+    assert.strictEqual(store.getSource('input'), null);
+    assert.strictEqual(store.getSource('a'), null);
     assert.deepStrictEqual(
       store.search('cache', { nameContains: null, createdFrom: null, createdTo: null, limit: 0 }).map(e => e.id),
       ['a', 'b']
@@ -268,6 +270,19 @@ describe('CacheMetadataStore', () => {
     assert.throws(() => store.replace([entry('c'), entry('a')], ['b']), /UNIQUE/);
     assert.strictEqual(store.get('c'), null);
     assert.notStrictEqual(store.get('b'), null);
+  });
+
+  it('should not insert an input without its source', () => {
+    store.insertInput(entry('a', { stage: 'input' }), '{}');
+    assert.throws(() => store.insertInput(entry('a', { stage: 'input' }), '{}'), /UNIQUE/);
+    store.remove(['a']);
+    // The source is removed with its entry: the same id can be inserted again
+    store.insertInput(entry('a', { stage: 'input' }), '{"source":"other"}');
+    assert.strictEqual(store.getSource('a'), '{"source":"other"}');
+
+    store['database'].exec(`INSERT INTO cache_input_sources (id, source) VALUES ('b', '{}')`);
+    assert.throws(() => store.insertInput(entry('b', { stage: 'input' }), '{}'), /UNIQUE/);
+    assert.strictEqual(store.get('b'), null);
   });
 
   it('should set the error reason of an entry in error only', () => {
