@@ -15,6 +15,8 @@ const MAX_SYMBOLIC_LINKS = 40;
 // Layout of the installation folder, see launcher/src/index.ts
 const LAUNCHER_BINARIES_FOLDER = 'binaries';
 const LAUNCHER_UPDATE_FOLDER = 'update';
+const LAUNCHER_FILES = ['oibus-launcher', 'oibus-launcher_backup', 'backup/oibus'];
+const LAUNCHER_UPDATE_SETTINGS_FILE = 'update.json';
 
 const IS_CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin';
 
@@ -124,7 +126,8 @@ const getRefusedFolders = (): Array<Entry> =>
 const getUpdateBackupFolder = (): string => path.resolve(path.dirname(process.execPath), '..', 'backup', 'data-folder');
 
 /**
- * The launcher runs <installation folder>/binaries/oibus, and installs the updates found in <installation folder>/update.
+ * The launcher runs <installation folder>/binaries/oibus, and installs the updates found in <installation folder>/update. Its own
+ * executable, the binary to restore if an update fails and the settings of the update are in the installation folder too.
  * Nothing is private when OIBus is not run from this layout (from its sources, the executable is the one of Node.js).
  */
 const getLauncherEntries = (): { folders: Array<Entry>; files: Array<Entry> } => {
@@ -132,6 +135,7 @@ const getLauncherEntries = (): { folders: Array<Entry>; files: Array<Entry> } =>
   if (path.basename(binariesFolder).toLowerCase() !== LAUNCHER_BINARIES_FOLDER) {
     return { folders: [], files: [] };
   }
+  const extension = process.platform === 'win32' ? '.exe' : '';
   const binaries = getEntry(toRealPath(binariesFolder));
   const update = getEntry(toRealPath(path.resolve(binariesFolder, '..', LAUNCHER_UPDATE_FOLDER)));
   // Without --config argument, the data folder is the folder of the binaries: the users may keep their own folders in it
@@ -139,7 +143,12 @@ const getLauncherEntries = (): { folders: Array<Entry>; files: Array<Entry> } =>
   const isDataFolderInBinaries = [dataFolder, ...getParentFolders(dataFolder)].some(folder => isSameEntry(getEntry(folder), binaries));
   return {
     folders: isDataFolderInBinaries ? [update] : [binaries, update],
-    files: [getEntry(toRealPath(process.execPath))]
+    files: [
+      process.execPath,
+      ...[...LAUNCHER_FILES.map(file => `${file}${extension}`), LAUNCHER_UPDATE_SETTINGS_FILE].map(file =>
+        path.resolve(binariesFolder, '..', file)
+      )
+    ].map(file => getEntry(toRealPath(file)))
   };
 };
 

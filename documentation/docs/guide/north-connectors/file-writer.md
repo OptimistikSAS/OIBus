@@ -12,8 +12,9 @@ for local storage, data processing pipelines, or integration with file-based sys
 :::info OIBus files
 The connector never writes over the files OIBus uses itself: `oibus.db`, `crypto.db`, `oibus.init.json`, its databases and log
 files in the `logs` folder, and everything in the `cache` and `certs` folders of the data folder and in the `binaries` and `update`
-folders of the installation folder. These four folders cannot be used as output folder. A content that would replace one of these files is not written, and follows the usual error management of the
-connector. The other folders of the data folder and of the installation folder can be used.
+folders of the installation folder. These four folders cannot be used as output folder. The files of the launcher in the
+installation folder (`oibus-launcher`, `update.json`, and the backups made during an update) are protected too. A content that would
+replace one of these files is not written, and follows the usual error management of the connector. The other folders of the data folder and of the installation folder can be used.
 :::
 
 ### Network Share Authentication (Windows only)

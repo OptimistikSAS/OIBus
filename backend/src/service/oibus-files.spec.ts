@@ -142,6 +142,20 @@ describe('OIBusFiles', () => {
       assert.strictEqual(await getUsage(process.execPath), 'private');
     });
 
+    it('should recognize the files of the launcher', async () => {
+      const extension = process.platform === 'win32' ? '.exe' : '';
+      const files = [`oibus-launcher${extension}`, `oibus-launcher_backup${extension}`, `backup/oibus${extension}`, 'update.json'];
+      install('binaries');
+      for (const file of files) {
+        assert.strictEqual(await getUsage(path.join('..', file)), 'private', file);
+        assert.strictEqual(await getUsage(path.join('../output', file)), null, file);
+      }
+      install('bin');
+      for (const file of files) {
+        assert.strictEqual(await getUsage(path.join('..', file)), null, file);
+      }
+    });
+
     it('should ignore the folders next to them', async () => {
       install('binaries');
       for (const folder of ['..', '../output', '../binaries-of-the-user', '../update-files', '../backup', '.', 'binaries', 'update']) {
