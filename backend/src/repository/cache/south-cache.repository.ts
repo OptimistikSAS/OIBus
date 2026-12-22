@@ -38,12 +38,16 @@ export default class SouthCacheRepository {
       'SELECT south_id, group_id, item_id, query_time, value, tracked_instant ' +
         'FROM south_item_cache WHERE south_id = ? AND group_id = ? LIMIT 1;'
     );
+    // Updates the row in place. INSERT OR REPLACE deletes it and inserts it again, at the end of the table and in the
+    // index: about 5 times more data to write on each query of each item.
     this.upsertStmt = this._database.prepare(
-      'INSERT OR REPLACE INTO south_item_cache (south_id, group_id, item_id, query_time, value, tracked_instant) ' +
-        'VALUES (?, ?, ?, ?, ?, ?);'
+      'INSERT INTO south_item_cache (south_id, group_id, item_id, query_time, value, tracked_instant) ' +
+        'VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (south_id, item_id) DO UPDATE SET ' +
+        'group_id = excluded.group_id, query_time = excluded.query_time, value = excluded.value, ' +
+        'tracked_instant = excluded.tracked_instant;'
     );
     // Group-shared rows have item_id = NULL, so they can't rely on the (south_id, item_id) PRIMARY
-    // KEY for INSERT OR REPLACE to upsert correctly: SQLite treats every NULL as distinct from every
+    // KEY for the upsert above to work: SQLite treats every NULL as distinct from every
     // other NULL for uniqueness purposes, so two saves with item_id = NULL would never be seen as
     // conflicting and would just keep appending rows instead of replacing. Update-if-exists,
     // else-insert (keyed on group_id explicitly) sidesteps that entirely.

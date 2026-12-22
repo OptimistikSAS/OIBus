@@ -102,10 +102,11 @@ describe('SouthCacheRepository', () => {
   });
 
   describe('saveItemLastValue', () => {
-    it('should INSERT OR REPLACE into south_item_cache with south_id', () => {
+    it('should insert into south_item_cache with south_id, or update the existing row', () => {
       repository.saveItemLastValue('south1', { itemId: 'item1', groupId: 'group1', value: 1, trackedInstant: 'now', queryTime: 'now' });
       const sql = prepareMock.mock.calls[2].arguments[0] as string;
-      assert.ok(sql.includes('INSERT OR REPLACE INTO south_item_cache'));
+      assert.ok(sql.includes('INSERT INTO south_item_cache'));
+      assert.ok(sql.includes('ON CONFLICT (south_id, item_id) DO UPDATE'));
       assert.ok(sql.includes('south_id'));
       assert.deepStrictEqual(runMock.mock.calls[0].arguments, ['south1', 'group1', 'item1', 'now', '1', 'now']);
     });
