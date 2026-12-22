@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import SouthConnector from '../south-connector';
 import { checkAge, compress, getErrorMessage, workUnitLogCtx } from '../../service/utils';
 import { resolveLocalFile } from '../../service/utils-local-file';
+import { PreservedFiles } from '../../service/preserved-files';
 import { endSftpClient, SftpTimeoutError, withSftpTimeout } from '../../service/utils-sftp-timeout';
 
 import { SouthDirectQuery } from '../south-interface';
@@ -185,7 +186,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       );
 
       const queryStart = DateTime.now().toMillis();
-      const filesInFolder = await this.listFilesWithClient(client, item, []);
+      const filesInFolder = await this.listFilesWithClient(client, item, new PreservedFiles());
       const queryDuration = DateTime.now().toMillis() - queryStart;
 
       const values: Array<OIBusTimeValue> = filesInFolder.map(file => ({
@@ -214,7 +215,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     client: sftpClient,
     dirPath: string,
     item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>,
+    filesPreserved: PreservedFiles,
     relativePrefix = ''
   ): Promise<Array<FileInfo>> {
     const files: Array<FileInfo> = [];
@@ -225,9 +226,12 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       if (fileInfo.type === 'd' && item.settings.recursive) {
         const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
         files.push(...subFiles);
-      } else if (fileInfo.type === '-' && this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
-        fileInfo.name = entryRelative;
-        files.push(fileInfo);
+      } else if (fileInfo.type === '-') {
+        filesPreserved.markAsListed(entryRelative);
+        if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
+          fileInfo.name = entryRelative;
+          files.push(fileInfo);
+        }
       }
     }
     return files;
@@ -242,10 +246,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     const item = items[0];
     const logCtx = workUnitLogCtx(items);
     const itemValue = this.southCacheRepository.getItemLastValue(this.connector.id, item.id);
-    let filesPreserved: Array<{ filename: string; modifiedTime: number }> = [];
-    if (itemValue && Array.isArray(itemValue.value)) {
-      filesPreserved = itemValue.value as Array<{ filename: string; modifiedTime: number }>;
-    }
+    const filesPreserved = new PreservedFiles(itemValue?.value);
 
     let fileCount = 0;
     let sizeRetrieved = 0;
@@ -261,6 +262,10 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     const files = await this.listFiles(item, filesPreserved);
     const requestDuration = DateTime.now().toMillis() - startRequest;
     this.logger.debug(logCtx, `Folder ${item.settings.remoteFolder} listed ${files.length} files in ${requestDuration} ms`);
+    const forgottenFiles = filesPreserved.forgetMissingFiles(item.settings.recursive);
+    if (forgottenFiles > 0) {
+      this.logger.debug(logCtx, `Forgot ${forgottenFiles} handled files which are no longer in the folder`);
+    }
 
     for (const file of files) {
       // Check the file count limit (applies across all items in this scan)
@@ -280,7 +285,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       fileCount++;
       await this.getFile(file, item, filesPreserved);
     }
-    return filesPreserved;
+    return filesPreserved.toStoredValue();
   }
 
   /**
@@ -291,7 +296,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   checkCondition(
     item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
     fileInfo: FileInfo,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>,
+    filesPreserved: PreservedFiles,
     relativePath = fileInfo.name
   ): boolean {
     if (!fileInfo.name.match(item.settings.regex)) {
@@ -307,10 +312,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
    * the client's 'close'/'error' callbacks (see connect()), which already null out `this.client`
    * and schedule a reconnect, so there's no need to reactively inspect the error here.
    */
-  async listFiles(
-    item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>
-  ): Promise<Array<FileInfo>> {
+  async listFiles(item: SouthConnectorItemEntity<SouthSFTPItemSettings>, filesPreserved: PreservedFiles): Promise<Array<FileInfo>> {
     // Kept `async` (with this `await`) rather than a plain function returning the delegated
     // promise: callers rely on the "not connected" case rejecting like every other failure here,
     // and a plain function would instead throw synchronously before any Promise exists.
@@ -328,7 +330,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   private async listFilesWithClient(
     client: sftpClient,
     item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>
+    filesPreserved: PreservedFiles
   ): Promise<Array<FileInfo>> {
     if (item.settings.recursive) {
       return await this.listFilesRecursively(client, item.settings.remoteFolder, item, filesPreserved);
@@ -336,7 +338,10 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     return await this.waitFor(
       client,
       `listing of "${item.settings.remoteFolder}"`,
-      client.list(item.settings.remoteFolder, fileInfo => this.checkCondition(item, fileInfo, filesPreserved))
+      client.list(item.settings.remoteFolder, fileInfo => {
+        filesPreserved.markAsListed(fileInfo.name);
+        return this.checkCondition(item, fileInfo, filesPreserved);
+      })
     );
   }
 
@@ -344,11 +349,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
    * Retrieve a file from a SFTP server and send it to the Engine, using the connector's persistent
    * connection.
    */
-  async getFile(
-    file: FileInfo,
-    item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>
-  ): Promise<void> {
+  async getFile(file: FileInfo, item: SouthConnectorItemEntity<SouthSFTPItemSettings>, filesPreserved: PreservedFiles): Promise<void> {
     const logCtx = workUnitLogCtx([item]);
     if (!this.client) {
       throw new Error('SFTP client is not connected');
@@ -376,12 +377,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       }
     } else {
       this.logger.debug(logCtx, `Upsert handled file "${file.name}" with modify time ${file.modifyTime}`);
-      const existingIndex = filesPreserved.findIndex(f => f.filename === file.name);
-      if (existingIndex >= 0) {
-        filesPreserved[existingIndex].modifiedTime = file.modifyTime;
-      } else {
-        filesPreserved.push({ filename: file.name, modifiedTime: file.modifyTime });
-      }
+      filesPreserved.setModifiedTime(file.name, file.modifyTime);
     }
 
     if (this.connector.settings.compression) {

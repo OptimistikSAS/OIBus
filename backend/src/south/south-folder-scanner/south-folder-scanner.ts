@@ -9,6 +9,7 @@ import { encryptionService } from '../../service/encryption.service';
 const execFile = promisify(execFileCb);
 import { checkAge, compress, getErrorMessage, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
 import { OIBusFiles } from '../../service/oibus-files';
+import { PreservedFiles } from '../../service/preserved-files';
 import { SouthDirectQuery } from '../south-interface';
 import { SouthFolderScannerItemSettings, SouthFolderScannerSettings, SouthItemSettings } from '../../../shared/model/south-settings.model';
 import { OIBusConnectionTestResult, OIBusContent, OIBusTimeValue } from '../../../shared/model/engine.model';
@@ -189,7 +190,10 @@ export default class SouthFolderScanner
     for (const file of filteredFiles) {
       const filePath = path.join(inputFolder, file);
       const stats = await fs.stat(filePath);
-      if (checkAge(item, file, stats.mtimeMs, [], this.logger) && !(await this.isRefusedFile(filePath, item, oibusFiles))) {
+      if (
+        checkAge(item, file, stats.mtimeMs, new PreservedFiles(), this.logger) &&
+        !(await this.isRefusedFile(filePath, item, oibusFiles))
+      ) {
         matchedFiles.push({ name: file, modifyTime: DateTime.fromMillis(stats.mtimeMs).toUTC().toISO()! });
       }
     }
@@ -257,10 +261,7 @@ export default class SouthFolderScanner
     const item = items[0];
     const logCtx = workUnitLogCtx(items);
     const itemValue = this.southCacheRepository.getItemLastValue(this.connector.id, item.id);
-    let filesPreserved: Array<{ filename: string; modifiedTime: number }> = [];
-    if (itemValue && Array.isArray(itemValue.value)) {
-      filesPreserved = itemValue.value as Array<{ filename: string; modifiedTime: number }>;
-    }
+    const filesPreserved = new PreservedFiles(itemValue?.value);
 
     const inputFolder = path.resolve(this.connector.settings.inputFolder);
     const oibusFiles = new OIBusFiles();
@@ -277,6 +278,11 @@ export default class SouthFolderScanner
     const files = await this.listFilesRecursively(inputFolder, '', item, oibusFiles);
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
     this.logger.debug(logCtx, `Found ${files.length} files in ${inputFolder} read in ${requestDuration} ms`);
+    files.forEach(file => filesPreserved.markAsListed(file));
+    const forgottenFiles = filesPreserved.forgetMissingFiles(item.settings.recursive);
+    if (forgottenFiles > 0) {
+      this.logger.debug(logCtx, `Forgot ${forgottenFiles} handled files which are no longer in the folder`);
+    }
 
     const filteredFiles = files.filter(file => file.match(item.settings.regex));
     // Filters file that may still currently being written (based on minimum age)
@@ -321,18 +327,13 @@ export default class SouthFolderScanner
         }
       } else {
         this.logger.debug(logCtx, `Upsert handled file "${file.filename}" with modify time ${file.stats.mtimeMs}`);
-        const existingIndex = filesPreserved.findIndex(f => f.filename === file.filename);
-        if (existingIndex >= 0) {
-          filesPreserved[existingIndex].modifiedTime = file.stats.mtimeMs;
-        } else {
-          filesPreserved.push({ filename: file.filename, modifiedTime: file.stats.mtimeMs });
-        }
+        filesPreserved.setModifiedTime(file.filename, file.stats.mtimeMs);
       }
     }
     if (refusedFiles.length > 0) {
       this.logger.warn(logCtx, `Files used by OIBus itself are neither sent nor deleted: ${refusedFiles.join(', ')}`);
     }
-    return filesPreserved;
+    return filesPreserved.toStoredValue();
   }
 
   /**
