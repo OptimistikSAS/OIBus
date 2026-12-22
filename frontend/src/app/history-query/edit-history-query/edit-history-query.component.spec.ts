@@ -19,6 +19,8 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import testData from '../../../../../backend/src/tests/utils/test-data';
 import { HistoryQueryDTO } from '../../../../../backend/shared/model/history-query.model';
+import { NorthConnectorDTO } from '../../../../../backend/shared/model/north-connector.model';
+import { SouthConnectorDTO } from '../../../../../backend/shared/model/south-connector.model';
 
 function configure(activatedRouteValue: object): MockObject<HistoryQueryService> {
   const historyQueryService = createMock(HistoryQueryService);
@@ -87,5 +89,45 @@ describe('EditHistoryQueryComponent', () => {
     const fixture = TestBed.createComponent(EditHistoryQueryComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  test('should limit the transformer of a group to its items, until they are deleted', () => {
+    configure({
+      paramMap: of({ get: () => null }),
+      queryParamMap: of({
+        get: (k: string) => (k === 'southId' ? 'southId1' : k === 'northId' ? 'northId1' : null),
+        getAll: () => []
+      }),
+      snapshot: { queryParamMap: { get: () => null, getAll: () => [] } }
+    });
+    const south = testData.south.list[0];
+    const north = testData.north.list[0];
+    const [groupItem, otherItem] = south.items;
+    const group = { id: 'groupId1', name: 'Group 1' };
+    (TestBed.inject(SouthConnectorService) as MockObject<SouthConnectorService>).findById.mockReturnValue(
+      of({ ...south, items: [{ ...groupItem, group }, otherItem] } as unknown as SouthConnectorDTO)
+    );
+    (TestBed.inject(NorthConnectorService) as MockObject<NorthConnectorService>).findById.mockReturnValue(
+      of({
+        ...north,
+        transformers: [{ ...north.transformers[0], source: { type: 'south', south: { id: south.id }, group, items: [] } }]
+      } as unknown as NorthConnectorDTO)
+    );
+    (TestBed.inject(ConfirmationService) as MockObject<ConfirmationService>).confirm.mockReturnValue(of(undefined));
+
+    const fixture = TestBed.createComponent(EditHistoryQueryComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.inMemoryTransformersWithOptions).toEqual([
+      expect.objectContaining({
+        id: `temp_${north.transformers[0].id}`,
+        items: [expect.objectContaining({ id: `temp_${groupItem.id}`, name: groupItem.name })]
+      })
+    ]);
+
+    // without any item left, it would apply to all of them
+    component.deleteItem(component.inMemoryItems[0]);
+    expect(component.inMemoryItems.map(item => item.name)).toEqual([otherItem.name]);
+    expect(component.inMemoryTransformersWithOptions).toEqual([]);
   });
 });
