@@ -2,27 +2,38 @@ import OIBusTransformer from '../../oibus-transformer';
 import { ReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { CacheMetadata, CacheMetadataSource } from '../../../../shared/model/engine.model';
-import { convertDateTime, generateRandomId, injectIndices, streamToString } from '../../../service/utils';
+import { convertDateTime, generateRandomId, streamToString } from '../../../service/utils';
 import { DateTime } from 'luxon';
 import { Instant } from '../../../model/types';
 import { DateTimeType } from '../../../../shared/model/types';
 import { TransformerJsonToOianalyticsSettings } from '../../../../shared/model/transformer-settings.model';
-import { resolveJsonPath, resolveJsonPathRows } from '../../json-path';
+import { createRowPathResolver, resolveJsonPathRows } from '../../json-path';
+import { JsonArrayBuilder, ROWS_PER_BATCH, yieldToEventLoop } from '../../large-content';
 
 export default class JSONToOIAnalyticsTransformer extends OIBusTransformer {
   public static transformerName = 'json-to-oianalytics';
 
   /**
-   * Stream entry point — kept for callers that hand us a stream (e.g. file-on-disk paths).
-   * Delegates to `transformInMemory` so the actual work lives in one place.
+   * Stream entry point — kept for callers that hand us a stream (e.g. file-on-disk paths), whose content may be large:
+   * same result as `transformInMemory`, batch by batch.
    */
   async transform(
     data: ReadStream | Readable,
-    source: CacheMetadataSource,
-    filename: string | null
+    _source: CacheMetadataSource,
+    _filename: string | null
   ): Promise<{ metadata: CacheMetadata; output: Buffer }> {
-    const text = await streamToString(data);
-    return this.transformInMemory(JSON.parse(text), source, filename);
+    let content: object | string = JSON.parse(await streamToString(data));
+    if (typeof content === 'string') {
+      content = JSON.parse(content) as object;
+    }
+    const rows = resolveJsonPathRows(this.options.rowIteratorPath, content);
+    const toTimeValue = this.createRowMapper(content);
+    const output = new JsonArrayBuilder();
+    for (let start = 0; start < rows.length; start += ROWS_PER_BATCH) {
+      if (start > 0) await yieldToEventLoop();
+      output.add(rows.slice(start, start + ROWS_PER_BATCH).map(toTimeValue));
+    }
+    return { output: output.toBuffer(), metadata: this.createMetadata(output.length) };
   }
 
   /**
@@ -39,29 +50,33 @@ export default class JSONToOIAnalyticsTransformer extends OIBusTransformer {
 
     const rows = resolveJsonPathRows(this.options.rowIteratorPath, content);
 
-    const values = rows.map(row => {
-      const pointId = resolveJsonPath(injectIndices(this.options.pointId, row.indices), content);
-      const value = resolveJsonPath(injectIndices(this.options.value, row.indices), content);
-      const rawTimestamp = resolveJsonPath(injectIndices(this.options.timestamp, row.indices), content);
-
-      return {
-        pointId: String(pointId),
-        timestamp: this.formatInstant(this.toInstant(rawTimestamp), this.options.datetimeSettings?.outputPrecision ?? 'ms'),
-        data: { value }
-      };
+    const values = rows.map(this.createRowMapper(content));
+    return Promise.resolve({
+      output: Buffer.from(JSON.stringify(values)),
+      metadata: this.createMetadata(values.length)
     });
+  }
 
-    const metadata: CacheMetadata = {
+  private createRowMapper(content: object) {
+    const getPointId = createRowPathResolver(this.options.pointId);
+    const getValue = createRowPathResolver(this.options.value);
+    const getTimestamp = createRowPathResolver(this.options.timestamp);
+    const precision = this.options.datetimeSettings?.outputPrecision ?? 'ms';
+    return ({ indices }: { indices: Array<number> }) => ({
+      pointId: String(getPointId(indices, content)),
+      timestamp: this.formatInstant(this.toInstant(getTimestamp(indices, content)), precision),
+      data: { value: getValue(indices, content) }
+    });
+  }
+
+  private createMetadata(numberOfElement: number): CacheMetadata {
+    return {
       contentFile: `${generateRandomId(10)}.json`,
       contentSize: 0, // It will be set outside the transformer, once the file is written
       createdAt: '', // It will be set outside the transformer, once the file is written
-      numberOfElement: values.length,
+      numberOfElement,
       contentType: 'oianalytics'
     };
-    return Promise.resolve({
-      output: Buffer.from(JSON.stringify(values)),
-      metadata
-    });
   }
 
   /**

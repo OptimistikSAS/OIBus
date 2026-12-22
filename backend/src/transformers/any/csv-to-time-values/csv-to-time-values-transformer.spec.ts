@@ -27,6 +27,36 @@ before(() => {
   CSVToTimeValuesTransformer = mod.default;
 });
 
+interface ChunkConfig {
+  chunk: (result: unknown, parser: unknown) => void;
+  complete: () => void;
+}
+
+/** Hand two chunks over, as papaparse does when the parser is paused and resumed by each chunk */
+const parseInChunks = (config: ChunkConfig) => {
+  const chunks = [
+    {
+      data: [
+        { SensorID: 'S1', Time: '2023-01-01', Reading: 10 },
+        { SensorID: 'S2', Time: '2023-01-01', Reading: 10 }
+      ],
+      errors: [],
+      meta: { cursor: 10 }
+    },
+    {
+      data: [{ SensorID: 'S3', Time: '2023-01-01', Reading: 10 }],
+      errors: [{ type: 'FieldMismatch', message: 'Too many fields' }],
+      meta: { cursor: 20 }
+    }
+  ];
+  const next = () => {
+    const chunk = chunks.shift();
+    if (chunk) config.chunk(chunk, { pause: () => undefined, resume: next });
+    else config.complete();
+  };
+  next();
+};
+
 describe('CSVToTimeValuesTransformer', () => {
   let logger: PinoLogger;
 
@@ -91,6 +121,25 @@ describe('CSVToTimeValuesTransformer', () => {
     assert.strictEqual(output[0].pointId, 'S1');
     assert.strictEqual(output[1].data.value, 20);
     assert.strictEqual(result.metadata.contentFile, 'fixed-random-id.json');
+  });
+
+  it('should transform a large CSV chunk by chunk', async () => {
+    const transformer = new CSVToTimeValuesTransformer(logger, testData.transformers.list[0], headerOptions);
+    mockPapaparse.parse = mock.fn((_content: unknown, config: unknown) => parseInChunks(config as ChunkConfig));
+
+    const result = await transformer.transform(Readable.from(['x'.repeat(1024 * 1024 + 1)]), { source: 'test' }, 'data.csv');
+
+    const output = JSON.parse(result.output.toString()) as Array<{ pointId: string }>;
+    assert.deepStrictEqual(
+      output.map(value => value.pointId),
+      ['S1', 'S2', 'S3']
+    );
+    assert.strictEqual(result.metadata.numberOfElement, 3);
+    assert.strictEqual(logger.warn.mock.calls.length, 1);
+    assert.strictEqual(
+      logger.warn.mock.calls[0].arguments[0],
+      '[CSVToTimeValues] Encountered 1 errors while parsing "data.csv". First error: Too many fields'
+    );
   });
 
   it('should transform valid CSV without headers (using indices)', async () => {

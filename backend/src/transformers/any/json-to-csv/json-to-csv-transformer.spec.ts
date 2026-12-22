@@ -439,4 +439,43 @@ describe('JSONToCSVTransformer', () => {
       }
     });
   });
+
+  describe('with more rows than a batch', () => {
+    const rows = Array.from({ length: 1001 }, (_, i) => ({ name: `é${i}` }));
+    const options = {
+      filename: 'test-output.csv',
+      delimiter: 'SEMI_COLON',
+      header: true,
+      rowIteratorPath: '$[*]',
+      fields: [{ jsonPath: '$[*].name', columnName: 'Name', dataType: 'string' }]
+    };
+
+    beforeEach(() => {
+      mockUtils.convertNewline = mock.fn(() => '\n');
+      mockPapaparse.unparse = mock.fn((data: unknown, config: unknown) => {
+        const lines = (data as Array<{ Name: string }>).map(row => row.Name);
+        return ((config as { header: boolean }).header ? ['Name', ...lines] : lines).join('\n');
+      });
+    });
+
+    for (const { encoding, bom, nodeEncoding } of [
+      { encoding: 'UTF_8', bom: [], nodeEncoding: 'utf8' },
+      { encoding: 'UTF_8_BOM', bom: [0xef, 0xbb, 0xbf], nodeEncoding: 'utf8' },
+      { encoding: 'LATIN_1', bom: [], nodeEncoding: 'latin1' },
+      { encoding: 'UTF_16_LE', bom: [0xff, 0xfe], nodeEncoding: 'utf16le' }
+    ] as Array<{ encoding: string; bom: Array<number>; nodeEncoding: BufferEncoding }>) {
+      it(`should write one CSV with one header, encoded in ${encoding}`, async () => {
+        const transformer = new JSONToCSVTransformer(logger, testData.transformers.list[0], { ...options, encoding });
+
+        const result = await transformer.transform(Readable.from([Buffer.from(JSON.stringify(rows))]), { source: 'test' }, 'data.json');
+
+        assert.deepStrictEqual(
+          mockPapaparse.unparse.mock.calls.map(call => (call.arguments[0] as Array<unknown>).length),
+          [500, 500, 1]
+        );
+        const expected = ['Name', ...rows.map(row => row.name)].join('\n');
+        assert.deepStrictEqual(result.output, Buffer.concat([Buffer.from(bom), Buffer.from(expected, nodeEncoding)]));
+      });
+    }
+  });
 });

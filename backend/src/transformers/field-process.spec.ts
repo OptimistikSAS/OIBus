@@ -120,6 +120,28 @@ describe('applyFieldProcess', () => {
     assert.throws(() => applyFieldProcess(0, 'while(true){}'), /Field process evaluation failed/);
   });
 
+  // ─── Isolation between evaluations ───────────────────────────────────────────
+
+  it('should not keep what an expression assigns for the next evaluations', () => {
+    const counter = '(counter = typeof counter === "undefined" ? 1 : counter + 1)';
+    assert.strictEqual(applyFieldProcess('x', counter), 1);
+    assert.strictEqual(applyFieldProcess('x', counter), 1);
+    assert.strictEqual(applyFieldProcess('x', '(Math = value)'), 'x');
+    assert.strictEqual(applyFieldProcess(1.2, 'Math.round(value)'), 1);
+    assert.strictEqual(applyFieldProcess('x', '(value = "changed")'), 'changed');
+    assert.strictEqual(applyFieldProcess('y', 'value'), 'y');
+    assert.strictEqual(
+      applyFieldProcess('x', '(Object.defineProperty(this, "value", { value: "locked", writable: false }), value)'),
+      'locked'
+    );
+    assert.strictEqual(applyFieldProcess('z', 'value'), 'z');
+  });
+
+  it('should not keep what a failing expression has assigned', () => {
+    assert.throws(() => applyFieldProcess('x', '(leak = value, value.missing())'), /Field process evaluation failed/);
+    assert.strictEqual(applyFieldProcess('x', 'typeof leak'), 'undefined');
+  });
+
   // ─── Script caching ──────────────────────────────────────────────────────────
 
   it('should produce the same result when called multiple times with the same expression', () => {

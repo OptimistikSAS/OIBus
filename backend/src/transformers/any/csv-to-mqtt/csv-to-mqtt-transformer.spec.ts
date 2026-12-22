@@ -90,6 +90,20 @@ describe('CSVToMQTTTransformer', () => {
     assert.deepStrictEqual(payload, { temp: 25.5, active: true, time: 1698400000000 });
   });
 
+  it('should transform every row of a large CSV', async () => {
+    const options = { ...baseOptions, payloadType: 'string', valueColumn: 'val' };
+    const transformer = new CSVToMQTTTransformer(logger, testData.transformers.list[0], options);
+    const rows = Array.from({ length: 3000 }, (_, i) => ({ topic: `device/${i}`, payload: `${'x'.repeat(500)}, "line"\n${i}` }));
+    const csvContent = `topic,val\n${rows.map(row => `${row.topic},"${row.payload.replaceAll('"', '""')}"`).join('\n')}`;
+    assert.ok(csvContent.length > 1024 * 1024);
+
+    const result = await transformer.transform(Readable.from([csvContent]), { source: 'test' }, 'data.csv');
+
+    assert.deepStrictEqual(JSON.parse(result.output.toString()), rows);
+    assert.strictEqual(result.metadata.numberOfElement, 3000);
+    assert.strictEqual(logger.warn.mock.calls.length, 0);
+  });
+
   it('should skip object payload creation if the resulting object is empty', async () => {
     const options = { ...baseOptions, payloadType: 'object', objectFields: [] };
     const transformer = new CSVToMQTTTransformer(logger, testData.transformers.list[0], options);

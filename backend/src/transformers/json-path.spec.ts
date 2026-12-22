@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveJsonPath, resolveJsonPathRows } from './json-path';
+import { JSONPath } from 'jsonpath-plus';
+import { createRowPathResolver, resolveJsonPath, resolveJsonPathRows } from './json-path';
+import { injectIndices } from '../service/utils';
 
 describe('resolveJsonPath', () => {
   it('should resolve a plain path with no JSON-stringified intermediate node', () => {
@@ -27,6 +29,80 @@ describe('resolveJsonPath', () => {
   it('should resolve an object field (e.g. an empty object) inside a JSON-stringified node', () => {
     const content = [{ message: JSON.stringify({ rejectCauses: {} }) }];
     assert.deepStrictEqual(resolveJsonPath('$[0].message.rejectCauses', content), {});
+  });
+});
+
+describe('resolveJsonPath with a simple path', () => {
+  const content = {
+    a: { b: [10, { c: null }, 'text'], 'x-y': 0, é: false },
+    list: [[1, 2], [3]],
+    text: 'hello',
+    toString: 'own'
+  };
+
+  it('should give the same value as jsonpath-plus', () => {
+    for (const path of [
+      '$.a',
+      '$.a.b',
+      '$.a.b[0]',
+      '$.a.b[1].c',
+      '$.a.b[1].c.d',
+      '$.a.b[7]',
+      '$.a.x-y',
+      '$.a.é',
+      '$.list[0][1]',
+      '$.list.length',
+      '$.list.map',
+      '$.text.length',
+      '$.a.constructor',
+      '$.toString',
+      '$.missing.b'
+    ]) {
+      const expected = (JSONPath({ path, json: content }) as Array<unknown>)[0];
+      assert.deepStrictEqual(resolveJsonPath(path, content), expected, path);
+    }
+  });
+
+  it('should resolve a content given as a JSON string', () => {
+    assert.strictEqual(resolveJsonPath('$.a.b[0]', JSON.stringify(content)), 10);
+    assert.strictEqual(resolveJsonPath('$.a.b[0]', 'not json'), undefined);
+    assert.strictEqual(resolveJsonPath('$.a.b[0]', null), undefined);
+  });
+
+  it('should resolve nested JSON strings and keep the plain value when they are not JSON', () => {
+    const nested = { m: JSON.stringify({ n: JSON.stringify({ o: 5 }) }), plain: 'not json' };
+    assert.strictEqual(resolveJsonPath('$.m.n.o', nested), 5);
+    assert.strictEqual(resolveJsonPath('$.plain.length', nested), 8);
+    assert.strictEqual(resolveJsonPath('$.plain.other', nested), undefined);
+  });
+});
+
+describe('createRowPathResolver', () => {
+  const content = {
+    'my key': 'k',
+    rows: [
+      { id: 'a', values: [1, 2] },
+      { id: 'b', values: [3], message: JSON.stringify({ metrics: [{ v: 4 }] }) }
+    ]
+  };
+
+  it('should give the same value as the path with the indices of the row', () => {
+    for (const { path, indices } of [
+      { path: '$.rows[*].id', indices: [1] },
+      { path: '$.rows[*].values[*]', indices: [0, 1] },
+      { path: '$.rows[*].id', indices: [1, 0] },
+      { path: '$.rows[*].message.metrics[*].v', indices: [1, 0] },
+      { path: '$.rows[0].id', indices: [1] },
+      { path: '$.rows[*].values', indices: [5] },
+      { path: '$.rows[*].values[*]', indices: [1] },
+      { path: "$['my key']", indices: [0] },
+      { path: '$..id', indices: [0] }
+    ]) {
+      const expected = resolveJsonPath(injectIndices(path, indices), content);
+      assert.deepStrictEqual(createRowPathResolver(path)(indices, content), expected, `${path} ${indices}`);
+    }
+    assert.strictEqual(createRowPathResolver('$.rows[*].message.metrics[*].v')([1, 0], content), 4);
+    assert.strictEqual(createRowPathResolver("$['my key']")([0], content), 'k');
   });
 });
 
@@ -82,6 +158,23 @@ describe('resolveJsonPathRows', () => {
         [0, 1],
         [1, 0]
       ]
+    );
+  });
+
+  it('should keep the indices written in the path itself', () => {
+    assert.deepStrictEqual(resolveJsonPathRows('$.items[1].tags[*]', { items: [{ tags: ['a'] }, { tags: ['b', 'c'] }] }), [
+      { indices: [1, 0] },
+      { indices: [1, 1] }
+    ]);
+  });
+
+  it('should give the same rows as jsonpath-plus when a wildcard is on an object', () => {
+    const content = { lines: { l1: [1, 2], l2: [3] } };
+    const nodes = JSONPath({ path: '$.lines[*][*]', json: content, resultType: 'all' }) as Array<{ path: string }>;
+    assert.strictEqual(nodes.length, 3);
+    assert.deepStrictEqual(
+      resolveJsonPathRows('$.lines[*][*]', content),
+      nodes.map(node => ({ indices: Array.from(node.path.matchAll(/\[(\d+)\]/g), match => Number(match[1])) }))
     );
   });
 });

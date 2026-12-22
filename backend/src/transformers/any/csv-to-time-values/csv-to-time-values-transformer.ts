@@ -4,8 +4,8 @@ import { pipeline, Readable, Transform } from 'node:stream';
 import { CacheMetadata, CacheMetadataSource, OIBusTimeValue } from '../../../../shared/model/engine.model';
 import { promisify } from 'node:util';
 import { convertDateTimeToInstant, convertDelimiter, generateRandomId } from '../../../service/utils';
-import Papa from 'papaparse';
 import { TransformerCsvToTimeValuesSettings } from '../../../../shared/model/transformer-settings.model';
+import { JsonArrayBuilder, parseCsv } from '../../large-content';
 
 const pipelineAsync = promisify(pipeline);
 
@@ -30,24 +30,40 @@ export default class CSVToTimeValuesTransformer extends OIBusTransformer {
     );
     const stringContent = Buffer.concat(chunks).toString('utf-8');
 
-    // 2. Parse CSV Content
-    const parseResult = Papa.parse(stringContent, {
-      header: this.options.hasHeader,
-      delimiter: convertDelimiter(this.options.delimiter),
-      skipEmptyLines: true,
-      dynamicTyping: true // Automatically converts numbers and booleans
-    });
+    // 2. Parse CSV Content and extract the fields of its rows
+    const output = new JsonArrayBuilder();
+    await parseCsv<Record<string, string | number>>(
+      stringContent,
+      {
+        header: this.options.hasHeader,
+        delimiter: convertDelimiter(this.options.delimiter),
+        skipEmptyLines: true,
+        dynamicTyping: true // Automatically converts numbers and booleans
+      },
+      rows => output.add(this.toTimeValues(rows)),
+      errors => {
+        this.logger.warn(
+          `[CSVToTimeValues] Encountered ${errors.length} errors while parsing "${filename}". First error: ${errors[0].message}`
+        );
+      }
+    );
 
-    if (parseResult.errors.length > 0) {
-      this.logger.warn(
-        `[CSVToTimeValues] Encountered ${parseResult.errors.length} errors while parsing "${filename}". First error: ${parseResult.errors[0].message}`
-      );
-    }
+    const metadata: CacheMetadata = {
+      contentFile: `${generateRandomId(10)}.json`,
+      contentSize: 0,
+      createdAt: '',
+      numberOfElement: output.length,
+      contentType: 'time-values'
+    };
 
-    const rows = parseResult.data as Array<Record<string, string | number>>;
+    return {
+      output: output.toBuffer(),
+      metadata
+    };
+  }
+
+  private toTimeValues(rows: Array<Record<string, string | number>>): Array<OIBusTimeValue> {
     const timeValues: Array<OIBusTimeValue> = [];
-
-    // 3. Iterate over rows and extract fields
     for (const row of rows) {
       // Extract Data based on configuration (Header name or Index)
       const pointId = this.extractValue(row, this.options.pointIdColumn, this.options.hasHeader);
@@ -64,18 +80,7 @@ export default class CSVToTimeValuesTransformer extends OIBusTransformer {
       }
     }
 
-    const metadata: CacheMetadata = {
-      contentFile: `${generateRandomId(10)}.json`,
-      contentSize: 0,
-      createdAt: '',
-      numberOfElement: timeValues.length,
-      contentType: 'time-values'
-    };
-
-    return {
-      output: Buffer.from(JSON.stringify(timeValues)),
-      metadata
-    };
+    return timeValues;
   }
 
   /**

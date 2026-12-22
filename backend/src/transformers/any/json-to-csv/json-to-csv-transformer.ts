@@ -10,14 +10,14 @@ import {
   convertEscapeChar,
   convertNewline,
   convertQuoteChar,
-  injectIndices,
   sanitizeFilename,
   stringToBoolean
 } from '../../../service/utils';
 import csv from 'papaparse';
 import { TransformerJsonToCsvSettings } from '../../../../shared/model/transformer-settings.model';
 import { applyFieldProcess } from '../../field-process';
-import { resolveJsonPath, resolveJsonPathRows } from '../../json-path';
+import { createRowPathResolver, resolveJsonPathRows } from '../../json-path';
+import { ROWS_PER_BATCH, yieldToEventLoop } from '../../large-content';
 
 const pipelineAsync = promisify(pipeline);
 
@@ -47,14 +47,12 @@ export default class JSONToCSVTransformer extends OIBusTransformer {
     const rows = resolveJsonPathRows(this.options.rowIteratorPath, content);
 
     // 3. Iterate over rows and extract fields
-    const csvRows = rows.map(row => {
+    const fields = this.options.fields.map(field => ({ field, getValue: createRowPathResolver(field.jsonPath) }));
+    const toCsvRow = (row: { indices: Array<number> }) => {
       const csvRow: Record<string, unknown> = {};
-      this.options.fields.forEach(field => {
-        // Resolve the specific path for this column
-        const specificPath = injectIndices(field.jsonPath, row.indices);
-
+      fields.forEach(({ field, getValue }) => {
         // Query the single specific value, parsing any JSON-stringified intermediate node
-        const result = resolveJsonPath(specificPath, content);
+        const result = getValue(row.indices, content);
 
         let typedValue: unknown;
         if (result === undefined || result === null) {
@@ -101,17 +99,27 @@ export default class JSONToCSVTransformer extends OIBusTransformer {
       });
 
       return csvRow;
-    });
+    };
 
+    // 4. Write the CSV batch by batch: a large content would otherwise block OIBus until its last row
     const quoteChar = convertQuoteChar(this.options.quoteChar);
-    const outputCSV = csv.unparse(csvRows, {
-      header: this.options.header || false,
+    const newline = convertNewline(this.options.newline);
+    const csvOptions = {
       delimiter: convertDelimiter(this.options.delimiter),
       quoteChar: quoteChar || '"',
       escapeChar: convertEscapeChar(this.options.escapeChar),
-      newline: convertNewline(this.options.newline),
+      newline,
       quotes: quoteChar !== ''
-    });
+    };
+    const parts: Array<Buffer> = [this.getByteOrderMark()];
+    let start = 0;
+    do {
+      if (start > 0) await yieldToEventLoop();
+      const csvRows = rows.slice(start, start + ROWS_PER_BATCH).map(toCsvRow);
+      const batch = csv.unparse(csvRows, { header: start === 0 && (this.options.header || false), ...csvOptions });
+      parts.push(this.encode(start === 0 ? batch : `${newline}${batch}`));
+      start += ROWS_PER_BATCH;
+    } while (start < rows.length);
 
     const metadata: CacheMetadata = {
       contentFile: sanitizeFilename(applyFilenameVariables(this.options.filename, source)),
@@ -120,21 +128,29 @@ export default class JSONToCSVTransformer extends OIBusTransformer {
       numberOfElement: 0,
       contentType: 'any'
     };
-    let output: Buffer;
+    return { output: Buffer.concat(parts), metadata };
+  }
+
+  private getByteOrderMark(): Buffer {
     switch (this.options.encoding) {
       case 'UTF_8_BOM':
-        output = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(outputCSV)]);
-        break;
-      case 'LATIN_1':
-        output = Buffer.from(outputCSV, 'latin1');
-        break;
+        return Buffer.from([0xef, 0xbb, 0xbf]);
       case 'UTF_16_LE':
-        output = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(outputCSV, 'utf16le')]);
-        break;
+        return Buffer.from([0xff, 0xfe]);
       default:
-        output = Buffer.from(outputCSV);
+        return Buffer.alloc(0);
     }
-    return { output, metadata };
+  }
+
+  private encode(text: string): Buffer {
+    switch (this.options.encoding) {
+      case 'LATIN_1':
+        return Buffer.from(text, 'latin1');
+      case 'UTF_16_LE':
+        return Buffer.from(text, 'utf16le');
+      default:
+        return Buffer.from(text);
+    }
   }
 
   get options(): TransformerJsonToCsvSettings {
