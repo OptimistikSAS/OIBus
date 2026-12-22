@@ -181,10 +181,55 @@ export default class Launcher {
     console.info(`Rollback OIBus: ${oibusBackupPath} -> ${oibusPath}`);
     await fs.rename(oibusBackupPath, oibusPath);
 
-    console.info(`Rollback OIBus data folder: ${path.resolve(this.backupDir, 'data-folder')} -> ${this.config}`);
-    await fs.cp(path.resolve(this.backupDir, 'data-folder'), this.config, { force: true, recursive: true });
+    const dataFolderBackup = path.resolve(this.backupDir, 'data-folder');
+    console.info(`Rollback OIBus data folder: ${dataFolderBackup} -> ${this.config}`);
+    const filesNotRestored = await this.removeDatabaseJournals(dataFolderBackup);
+    await fs.cp(dataFolderBackup, this.config, { force: true, recursive: true, filter: source => !filesNotRestored.has(source) });
 
-    await fs.rm(path.resolve(this.backupDir, 'data-folder'), { recursive: true, force: true });
+    await fs.rm(dataFolderBackup, { recursive: true, force: true });
+  }
+
+  /**
+   * Remove from the data folder the journals of the databases about to be restored. A version which crashed leaves them
+   * behind, and SQLite would apply them to the restored database, which brings back its changes or corrupts the database.
+   * The journals which are in the backup are restored with their database.
+   *
+   * Returns the files of the backup which must not be restored, because a journal could not be removed.
+   */
+  private async removeDatabaseJournals(dataFolderBackup: string): Promise<Set<string>> {
+    const filesNotRestored = new Set<string>();
+    for (const entry of await fs.readdir(dataFolderBackup, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.db')) {
+        continue;
+      }
+      const backupPath = path.join(entry.parentPath, entry.name);
+      const databasePath = path.join(this.config, path.relative(dataFolderBackup, backupPath));
+      try {
+        await this.removeFileWithRetries(`${databasePath}-wal`);
+        await this.removeFileWithRetries(`${databasePath}-journal`);
+      } catch (error: unknown) {
+        // Restored next to this journal, the database could be corrupted: leave it as the new version left it
+        console.error(`Database ${databasePath} not restored: ${(error as Error).message}`);
+        ['', '-wal', '-journal', '-shm'].forEach(suffix => filesNotRestored.add(`${backupPath}${suffix}`));
+        continue;
+      }
+      try {
+        await this.removeFileWithRetries(`${databasePath}-shm`);
+      } catch (error: unknown) {
+        // Only an index of the -wal file, which SQLite rebuilds at the next opening: the database can be restored
+        console.error((error as Error).message);
+        filesNotRestored.add(`${backupPath}-shm`);
+      }
+    }
+    return filesNotRestored;
+  }
+
+  /**
+   * On Windows, a file can stay locked for a short time by another program (antivirus, backup tool): try several times.
+   * Node.js ignores maxRetries without the recursive option.
+   */
+  private async removeFileWithRetries(filePath: string): Promise<void> {
+    await fs.rm(filePath, { force: true, recursive: true, maxRetries: 5, retryDelay: 200 });
   }
 
   async handleOibusStarted(): Promise<void> {

@@ -776,6 +776,122 @@ describe('Launcher', () => {
       assert.ok(fs.existsSync(path.join(configDir, 'test.txt')));
       assert.strictEqual(fs.existsSync(dataFolderBackup), false);
     });
+
+    describe('with databases', () => {
+      let launcher: Launcher;
+      let backupCacheDir: string;
+      let cacheDir: string;
+
+      const read = (file: string): string => fs.readFileSync(path.join(cacheDir, file), 'utf8');
+
+      const failToRemove = (file: string): void => {
+        const originalRm = fsp.rm.bind(fsp);
+        mock.method(fsp, 'rm', (target: string, options?: Parameters<typeof fsp.rm>[1]) =>
+          target === file ? Promise.reject(new Error(`EBUSY: resource busy or locked, unlink '${file}'`)) : originalRm(target, options)
+        );
+      };
+
+      beforeEach(() => {
+        launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+        fs.writeFileSync(path.resolve(backupDir, 'oibus'), 'backup binary');
+        backupCacheDir = path.resolve(backupDir, 'data-folder', 'cache');
+        cacheDir = path.join(configDir, 'cache');
+        fs.mkdirSync(backupCacheDir, { recursive: true });
+        fs.mkdirSync(cacheDir, { recursive: true });
+        fs.writeFileSync(path.join(backupCacheDir, 'cache.db'), 'old');
+        for (const file of ['cache.db', 'cache.db-wal', 'cache.db-shm', 'cache.db-journal']) {
+          fs.writeFileSync(path.join(cacheDir, file), 'new');
+        }
+      });
+
+      it('removes the journals left by the new version', async () => {
+        fs.mkdirSync(path.join(backupCacheDir, 'sub'));
+        fs.mkdirSync(path.join(cacheDir, 'sub'));
+        fs.writeFileSync(path.join(backupCacheDir, 'sub', 'other.db'), 'old');
+        fs.writeFileSync(path.join(cacheDir, 'sub', 'other.db-wal'), 'new');
+
+        await launcher.rollback();
+
+        assert.deepStrictEqual(fs.readdirSync(cacheDir).sort(), ['cache.db', 'sub']);
+        assert.strictEqual(read('cache.db'), 'old');
+        assert.deepStrictEqual(fs.readdirSync(path.join(cacheDir, 'sub')), ['other.db']);
+      });
+
+      it('restores the journals which are in the backup', async () => {
+        fs.writeFileSync(path.join(backupCacheDir, 'cache.db-wal'), 'old');
+
+        await launcher.rollback();
+
+        assert.deepStrictEqual(fs.readdirSync(cacheDir).sort(), ['cache.db', 'cache.db-wal']);
+        assert.strictEqual(read('cache.db-wal'), 'old');
+      });
+
+      it('does not remove any other file', async () => {
+        fs.writeFileSync(path.join(backupCacheDir, 'data.csv'), 'old');
+        const otherFiles = ['data.csv-wal', 'file.txt', 'not-in-backup.db', 'not-in-backup.db-wal'];
+        otherFiles.forEach(file => fs.writeFileSync(path.join(cacheDir, file), 'new'));
+        fs.writeFileSync(path.join(configDir, 'oibus.db-journal'), 'new');
+
+        await launcher.rollback();
+
+        assert.deepStrictEqual(fs.readdirSync(cacheDir).sort(), ['cache.db', 'data.csv', ...otherFiles].sort());
+        assert.ok(fs.existsSync(path.join(configDir, 'oibus.db-journal')));
+      });
+
+      for (const suffix of ['-wal', '-journal']) {
+        it(`does not restore a database whose ${suffix} file can not be removed`, async () => {
+          const consoleErrorMock = mock.method(console, 'error', () => undefined);
+          fs.writeFileSync(path.join(backupCacheDir, `cache.db${suffix}`), 'old');
+          fs.writeFileSync(path.join(backupCacheDir, 'other.db'), 'old');
+          failToRemove(path.join(cacheDir, `cache.db${suffix}`));
+
+          await launcher.rollback();
+
+          assert.strictEqual(fs.readFileSync(path.resolve(workDir, 'oibus'), 'utf8'), 'backup binary');
+          assert.strictEqual(read('cache.db'), 'new');
+          assert.strictEqual(read(`cache.db${suffix}`), 'new');
+          assert.strictEqual(read('other.db'), 'old');
+          assert.ok(consoleErrorMock.mock.calls.some(c => /cache\.db not restored: EBUSY/.test(c.arguments[0] as string)));
+        });
+      }
+
+      it('restores a database whose -shm file can not be removed', async () => {
+        fs.writeFileSync(path.join(backupCacheDir, 'cache.db-shm'), 'old');
+        failToRemove(path.join(cacheDir, 'cache.db-shm'));
+
+        await launcher.rollback();
+
+        assert.deepStrictEqual(fs.readdirSync(cacheDir).sort(), ['cache.db', 'cache.db-shm']);
+        assert.strictEqual(read('cache.db'), 'old');
+        assert.strictEqual(read('cache.db-shm'), 'new');
+      });
+
+      it('waits for the new version to have exited, then starts the previous binary even if a file is locked', async () => {
+        fs.rmSync(path.resolve(backupDir, 'oibus'));
+        fs.writeFileSync(path.resolve(workDir, 'oibus'), 'previous binary');
+        fs.mkdirSync(path.resolve(updateDir, 'binaries'));
+        fs.writeFileSync(path.resolve(updateDir, 'binaries', 'oibus'), 'new binary');
+        const children: Array<MockChildProcess> = [];
+        mock.method(cp, 'spawn', () => {
+          children.push(new MockChildProcess());
+          return children.at(-1);
+        });
+        const rollbackMock = mock.method(launcher, 'rollback');
+        await launcher.start();
+        failToRemove(path.join(cacheDir, 'cache.db-wal'));
+
+        // Only 'close' tells that the process has ended and that its outputs are closed
+        children[0].emit('error', new Error('error'));
+        children[0].emit('exit', 1);
+        assert.strictEqual(rollbackMock.mock.callCount(), 0);
+
+        await (children[0].rawListeners('close')[0] as (code: number | null) => Promise<void>)(1);
+
+        assert.strictEqual(rollbackMock.mock.callCount(), 1);
+        assert.strictEqual(children.length, 2);
+        assert.strictEqual(fs.readFileSync(path.resolve(workDir, 'oibus'), 'utf8'), 'previous binary');
+      });
+    });
   });
 
   describe('handleOibusStarted', () => {
