@@ -809,17 +809,18 @@ describe('SouthPostgreSQL', () => {
 
     let server: net.Server;
     let south: SouthPostgreSQLClass;
-    /** What the server does with the connection, once the client is connected and when it receives a query */
-    let onConnected: (socket: net.Socket) => void;
+    /** The connection of the client, on the server side */
+    let serverSocket: net.Socket;
+    /** What the server does with the connection when it receives a query */
     let onQuery: (socket: net.Socket) => void;
 
     beforeEach(async () => {
-      onConnected = () => undefined;
       onQuery = () => undefined;
       server = net.createServer(socket => {
+        serverSocket = socket;
         socket.on('error', () => undefined);
         socket.once('data', () => {
-          socket.write(Buffer.concat([AUTHENTICATED, READY]), () => onConnected(socket));
+          socket.write(Buffer.concat([AUTHENTICATED, READY]));
           socket.once('data', () => onQuery(socket));
         });
       });
@@ -886,10 +887,12 @@ describe('SouthPostgreSQL', () => {
 
     it('should log the loss of a connection without a pending query', async () => {
       const client = south['createClient'](await south.createConnectionOptions());
-      const ended = once(client, 'end');
-      onConnected = socket => socket.resetAndDestroy();
+      // Reset only once the client is connected: Windows discards what the client has not read yet
       await client.connect();
-      await ended.catch(() => undefined);
+      // not once(): it would handle the error of the client
+      const ended = new Promise<void>(resolve => client.once('end', () => resolve()));
+      serverSocket.resetAndDestroy();
+      await ended;
       await south['closeClient'](client);
 
       assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['PostgreSQL connection error: read ECONNRESET']);
