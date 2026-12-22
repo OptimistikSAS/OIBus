@@ -321,6 +321,37 @@ describe('Config Import Service', () => {
       assert.match(error.validationErrors[0].message, /historyQueries/);
     });
 
+    it('rejects the entities whose id is not one OIBus could have generated', async () => {
+      const file = cloneFile();
+      file.config.southConnectors[0].oIBusInternalId = 'south/../../id';
+      file.config.northConnectors[0].oIBusInternalId = '../id';
+      file.config.historyQueries[0].oIBusInternalId = 'a'.repeat(65);
+
+      const error = await rejection(file);
+
+      assert.deepStrictEqual(
+        error.validationErrors.map(({ scope, message }) => [scope.split(':')[0], message.replace(/^"[^"]+" /, '')]),
+        [
+          ['south', 'with value "south/../../id" fails to match the identifier pattern'],
+          ['north', 'with value "../id" fails to match the identifier pattern'],
+          ['historyQuery', 'length must be less than or equal to 64 characters long']
+        ]
+      );
+    });
+
+    it('accepts any id set through the API for the elements of an entity', async () => {
+      const file = cloneFile();
+      file.config.southConnectors[1].settings.items[0].id = 'item id: 1';
+      file.config.northConnectors[0].settings.transformers[0].id = 'transformer/1';
+
+      // only the settings of the items, checked after the ids, are refused
+      const { validationErrors } = await rejection(file);
+      assert.deepStrictEqual(
+        validationErrors.filter(({ scope, message }) => !scope.endsWith(':item') || message.includes('"id"')),
+        []
+      );
+    });
+
     it('accepts keys it does not know, such as metadata added by OIAnalytics', async () => {
       const file = validFile() as ConfigExportDTO & { source: string };
       file.source = 'oianalytics';

@@ -10,6 +10,7 @@ import type { SouthConnectorEntity } from '../model/south-connector.model';
 import type SouthCacheRepository from '../repository/cache/south-cache.repository';
 import type OIAnalyticsRegistrationRepository from '../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../service/certificate.service';
+import type * as Utils from '../service/utils';
 import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils';
 import type * as SouthConnectorFactory from './south-connector-factory';
 
@@ -57,7 +58,8 @@ describe('South Connector Factory', () => {
     ])
   );
 
-  const utilsExports = { createFolder: mock.fn(async (_path: string) => undefined) };
+  const realUtils: typeof Utils = nodeRequire('../service/utils');
+  const utilsExports = { ...realUtils, createFolder: mock.fn(async (_path: string) => undefined) };
 
   before(() => {
     mockModule(nodeRequire, '../service/utils', utilsExports);
@@ -142,6 +144,12 @@ describe('South Connector Factory', () => {
         path.join(baseFolder, 'cache', `south-${id}`),
         { recursive: true, force: true }
       ]);
+    });
+
+    it('should remove nothing out of the data folder of OIBus', async () => {
+      const rmMock = mock.method(fs, 'rm', async () => undefined);
+      await assert.rejects(factory.deleteSouthCache('a/../../other', baseFolder), /is not the name of a folder of/);
+      assert.strictEqual(rmMock.mock.calls.length, 0);
     });
   });
 });

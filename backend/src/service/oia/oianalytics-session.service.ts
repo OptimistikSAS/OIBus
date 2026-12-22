@@ -32,7 +32,7 @@ import { encryptionService } from '../encryption.service';
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
 import type SouthService from '../south.service';
-import { getErrorMessage, withTimeout } from '../utils';
+import { generateRandomId, getErrorMessage, withTimeout } from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
@@ -243,8 +243,9 @@ export default class OIAnalyticsSessionService {
       return;
     }
 
+    // Named by OIBus: neither the id nor the type of the request, which OIAnalytics sends, is part of the path
     const fileName = `${request.type.toLowerCase().replaceAll('_', '-')}-result.json`;
-    const filePath = path.resolve(this.tmpFolder, `session-request-${request.id}.json`);
+    const filePath = path.resolve(this.tmpFolder, `session-request-${generateRandomId()}.json`);
     try {
       await fs.writeFile(filePath, serializedResult);
       await this.oIAnalyticsClient.uploadSessionRequestFile(registration, session.id, request.id, filePath, fileName);

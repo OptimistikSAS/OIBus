@@ -42,8 +42,19 @@ import { FIELD_OPERATIONS_SCHEMA } from '../field-process.utils';
  */
 export const RESERVED_SCAN_MODE_ID = 'subscription';
 
+/**
+ * The id of an entity. The import keeps it, and some name the folders of their entity (`cache/north-<id>`): only the
+ * characters OIBus puts in the ids it generates (now, and with the nanoid of the previous versions) are accepted. The
+ * elements of an entity (items, groups, workflows, transformers with their options) name no folder, and the API can set
+ * their id: any text is accepted.
+ */
+const entityId = Joi.string()
+  .pattern(/^[A-Za-z0-9_-]+$/, 'identifier')
+  .max(64)
+  .required();
+
 const auditFields = {
-  oIBusInternalId: Joi.string().required(),
+  oIBusInternalId: entityId,
   oIBusCreatedBy: Joi.string().allow(null, ''),
   oIBusUpdatedBy: Joi.string().allow(null, ''),
   oIBusCreatedAt: Joi.string().allow(null, ''),
@@ -95,7 +106,7 @@ const certificateEntry = Joi.object({
 });
 
 const transformerEntry = Joi.object({
-  oIBusInternalId: Joi.string().required(),
+  oIBusInternalId: entityId,
   type: Joi.string().valid('custom', 'standard').required(),
   settings: Joi.when('type', {
     is: 'standard',
