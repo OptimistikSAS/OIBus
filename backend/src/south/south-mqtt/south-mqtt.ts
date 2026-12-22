@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import mqtt from 'mqtt';
-import type { IConnackPacket, QoS } from 'mqtt-packet';
+import type { IConnackPacket, IPublishPacket, QoS } from 'mqtt-packet';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
@@ -23,7 +23,10 @@ import type { SouthSubscription } from '../south-interface';
  * Class SouthMQTT - Subscribe to a data topic from a MQTT broker
  */
 export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQTTItemSettings> implements SouthSubscription {
+  // The only client, from the opening of its connection (it may not be connected yet) to its end
   private client: mqtt.MqttClient | null = null;
+  // Aborted when the connection of the client ends: whatever comes from this connection afterwards is ignored
+  private connection = new AbortController();
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
   private flushTimeout: NodeJS.Timeout | null = null;
@@ -33,7 +36,6 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
     timestamp: Instant;
   }> = [];
-  private disconnecting = false;
 
   private readonly certificateService: CertificateService;
 
@@ -92,69 +94,137 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   }
 
   override async connect(): Promise<void> {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
+    this.closeConnection();
     if (this.flushTimeout) {
       clearTimeout(this.flushTimeout);
       this.flushTimeout = null;
     }
+    this.connection = new AbortController();
+    const { signal } = this.connection;
     try {
       // inside the try: the certificate trusted may have been revoked, and a reconnection is not awaited by anything
       const options = this.connectionOptions();
       this.logger.debug(`Connecting to "${this.connector.settings.url}"`);
       const connectStart = DateTime.now().toMillis();
-      this.client = await mqtt.connectAsync(this.connector.settings.url, options);
+      // Not `connectAsync`, which gives the client once connected only: it could not be ended before
+      this.client = mqtt.connect(this.connector.settings.url, options);
+      await this.waitForConnection(this.client, signal);
+      if (signal.aborted) {
+        return;
+      }
       const connectDuration = DateTime.now().toMillis() - connectStart;
-      this.client.once('error', async error => {
-        await this.disconnect();
-        this.logger.error(`MQTT Client error: ${getErrorMessage(error)}`);
-        this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
-      });
-      this.client.once('close', () => {
-        if (this.disconnecting) {
-          this.logger.debug('MQTT Client intentionally disconnected');
-        } else {
-          this.logger.debug(`MQTT Client closed unintentionally`);
-          // Reconnects without disconnecting: the lost connection is reported here
-          this.metricsEvent.emit('disconnect', { expected: false });
-          this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
-        }
-      });
-      this.client.on('message', async (topic, message, packet) => {
-        // Per-message hot path: gate the template-literal interpolation so we don't
-        // pay the cost (including `message.toString()` implicit coercion) when no
-        // transport accepts trace.
-        if (this.logger.isLevelEnabled('trace')) {
-          this.logger.trace(`MQTT message for topic ${topic}: ${message}, dup:${packet.dup}, qos:${packet.qos}, retain:${packet.retain}`);
-        }
-        try {
-          const item = getItem(topic, this.connector.items);
-          this.bufferedMessages.push({ topic, message: message.toString(), item, timestamp: DateTime.now().toUTC().toISO() });
-          if (this.bufferedMessages.length >= this.connector.settings.maxNumberOfMessages) {
-            await this.flushMessages();
-          }
-        } catch (error: unknown) {
-          this.logger.error(`Error for topic ${topic}: ${getErrorMessage(error)}`);
-          return;
-        }
-      });
       this.logger.info(
         `MQTT South connector "${this.connector.name}" connected to "${this.connector.settings.url}" in ${connectDuration} ms`
       );
-      this.flushTimeout = setTimeout(this.flushMessages.bind(this), this.connector.settings.flushMessageTimeout);
+      this.scheduleFlush(signal);
       await super.connect();
     } catch (error: unknown) {
-      this.logger.error(`Error while connecting to the MQTT broker: ${getErrorMessage(await this.toConnectionError(error))}`);
-      await this.disconnect();
-      if (!this.disconnecting && this.connector.enabled) {
-        this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
+      const connectionError = signal.aborted ? error : await this.toConnectionError(error);
+      // Disconnected while connecting: this connection did not fail, and must not start another one
+      if (signal.aborted) {
+        return;
+      }
+      this.logger.error(`Error while connecting to the MQTT broker: ${getErrorMessage(connectionError)}`);
+      await this.triggerReconnect();
+    }
+  }
+
+  /** Wait for the client to be connected, then receive its messages and reconnect when the connection is lost */
+  private waitForConnection(client: mqtt.MqttClient, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let connected = false;
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      client.once('connect', () => {
+        connected = true;
+        resolve();
+      });
+      // The listeners are kept once the client is ended: an error without a listener would be thrown
+      client.on('error', async error => {
+        if (!connected) {
+          reject(error);
+        } else if (!signal.aborted) {
+          this.logger.error(`MQTT Client error: ${getErrorMessage(error)}`);
+          await this.triggerReconnect();
+        }
+      });
+      client.on('close', async () => {
+        if (!connected) {
+          // The broker may close the connection without an error
+          reject(new Error('Connection closed by the broker'));
+        } else if (!signal.aborted) {
+          this.logger.debug('MQTT Client closed unintentionally');
+          await this.triggerReconnect();
+        }
+      });
+      client.on('message', async (topic, message, packet) => {
+        if (!signal.aborted) {
+          await this.onMessage(topic, message, packet);
+        }
+      });
+    });
+  }
+
+  private async onMessage(topic: string, message: Buffer, packet: IPublishPacket): Promise<void> {
+    // Per-message hot path: gate the template-literal interpolation so we don't
+    // pay the cost (including `message.toString()` implicit coercion) when no
+    // transport accepts trace.
+    if (this.logger.isLevelEnabled('trace')) {
+      this.logger.trace(`MQTT message for topic ${topic}: ${message}, dup:${packet.dup}, qos:${packet.qos}, retain:${packet.retain}`);
+    }
+    try {
+      const item = getItem(topic, this.connector.items);
+      this.bufferedMessages.push({ topic, message: message.toString(), item, timestamp: DateTime.now().toUTC().toISO() });
+      if (this.bufferedMessages.length >= this.connector.settings.maxNumberOfMessages) {
+        await this.flushMessages();
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Error for topic ${topic}: ${getErrorMessage(error)}`);
+    }
+  }
+
+  /**
+   * End the current client, connected or not, and cancel the next connection. Synchronous, so that a stop and a
+   * reconnection never interleave.
+   */
+  private closeConnection(): void {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    this.connection.abort(new Error('Connection closed'));
+    if (this.client) {
+      const wasConnected = this.client.connected;
+      this.client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
+      this.client = null;
+      if (wasConnected) {
+        this.logger.info(`Disconnected from ${this.connector.settings.url}`);
       }
     }
   }
 
+  private async triggerReconnect(): Promise<void> {
+    this.closeConnection();
+    if (this.connector.enabled) {
+      this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
+    }
+    // Before the flush, which may end after the reconnection
+    await super.disconnect();
+    await this.flushMessages();
+  }
+
+  /** Schedule the next flush of the messages, unless the connection they come from has ended */
+  private scheduleFlush(signal: AbortSignal): void {
+    if (signal.aborted) {
+      return;
+    }
+    if (this.flushTimeout) {
+      clearTimeout(this.flushTimeout);
+    }
+    this.flushTimeout = setTimeout(this.flushMessages.bind(this), this.connector.settings.flushMessageTimeout);
+  }
+
   async flushMessages(): Promise<void> {
+    const { signal } = this.connection;
     // Swap-and-walk: take ownership of the current buffer in O(1) and let the
     // message handler accumulate into a fresh one. Avoids the Array.from copy.
     const messageToParse = this.bufferedMessages;
@@ -231,28 +301,13 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
         this.logger.error(`Error when flushing messages: ${getErrorMessage(error)}`);
       }
     }
-    this.flushTimeout = setTimeout(this.flushMessages.bind(this), this.connector.settings.flushMessageTimeout);
+    this.scheduleFlush(signal);
   }
 
   override async disconnect(): Promise<void> {
-    this.disconnecting = true;
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
-    if (this.client) {
-      this.client.removeAllListeners();
-      this.client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
-      this.logger.info(`Disconnected from ${this.connector.settings.url}`);
-      this.client = null;
-    }
+    this.closeConnection();
     await this.flushMessages();
-    if (this.flushTimeout) {
-      clearTimeout(this.flushTimeout);
-      this.flushTimeout = null;
-    }
     await super.disconnect();
-    this.disconnecting = false;
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
@@ -353,9 +408,9 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   }
 
   async subscribe(items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>): Promise<void> {
-    if (!this.client) {
-      // Inside the loop to manage client error events that end the client connection
-      this.logger.error('MQTT client could not subscribe to items: client not set');
+    if (!this.client?.connected) {
+      // Every item is subscribed to once connected
+      this.logger.error('MQTT client could not subscribe to items: client not connected');
       return;
     }
 
@@ -370,9 +425,8 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   }
 
   async unsubscribe(items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>): Promise<void> {
-    if (!this.client) {
-      // Inside the loop to manage client error events that end the client connection
-      this.logger.warn('MQTT client is not set. Nothing to unsubscribe');
+    if (!this.client?.connected) {
+      this.logger.warn('MQTT client is not connected. Nothing to unsubscribe');
       return;
     }
     try {
