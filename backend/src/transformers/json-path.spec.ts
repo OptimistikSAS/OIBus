@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { resolveJsonPath, resolveJsonPathRows } from './json-path';
+import { JSONPath } from 'jsonpath-plus';
+
+import { injectIndices } from '../service/utils';
+import { createRowPathResolver, resolveJsonPath, resolveJsonPathRows } from './json-path';
 
 describe('resolveJsonPath', () => {
   it('should resolve a plain path with no JSON-stringified intermediate node', () => {
@@ -188,6 +191,23 @@ describe('resolveJsonPathRows', () => {
     assert.deepStrictEqual(
       rows.map(r => r.indices),
       [[0], [1]]
+    );
+  });
+
+  it('should keep the indices written in the path itself', () => {
+    assert.deepStrictEqual(resolveJsonPathRows('$.items[1].tags[*]', { items: [{ tags: ['a'] }, { tags: ['b', 'c'] }] }), [
+      { indices: [1, 0] },
+      { indices: [1, 1] }
+    ]);
+  });
+
+  it('should give the same rows as jsonpath-plus when a wildcard is on an object', () => {
+    const content = { lines: { l1: [1, 2], l2: [3] } };
+    const nodes = JSONPath({ path: '$.lines[*][*]', json: content, resultType: 'all' }) as Array<{ path: string }>;
+    assert.strictEqual(nodes.length, 3);
+    assert.deepStrictEqual(
+      resolveJsonPathRows('$.lines[*][*]', content),
+      nodes.map(node => ({ indices: Array.from(node.path.matchAll(/\[(\d+)\]/g), match => Number(match[1])) }))
     );
   });
 

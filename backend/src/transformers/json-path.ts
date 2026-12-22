@@ -1,4 +1,5 @@
 import { JSONPath } from 'jsonpath-plus';
+
 import { injectIndices } from '../service/utils';
 
 // A path made only of property names, array indices and [*], which can be followed without jsonpath-plus. A name starting

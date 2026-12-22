@@ -3,8 +3,8 @@ import Papa from 'papaparse';
 import type { CsvCharacter } from '../../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 
-import { convertDelimiter, injectIndices } from '../../service/utils';
-import { resolveJsonPath, resolveJsonPathRows } from '../json-path';
+import { convertDelimiter } from '../../service/utils';
+import { createRowPathResolver, resolveJsonPathRows } from '../json-path';
 import type { Row } from '../record-list/point-record';
 
 const KEY = 'configuration.oibus.manifest.transformers.file-input';
@@ -96,12 +96,15 @@ export function readFileRows(data: unknown, input: FileInputSettings, paths: Arr
   }
   const content: unknown = typeof data === 'string' ? JSON.parse(data) : data;
   const rowIteratorPath = input.rowIteratorPath || '$[*]';
-  const jsonPaths = paths.filter((path): path is string => !!path && path.startsWith('$'));
+  const resolveNode = createRowPathResolver(rowIteratorPath);
+  const jsonPaths = paths
+    .filter((path): path is string => !!path && path.startsWith('$'))
+    .map(path => ({ path, resolve: createRowPathResolver(path) }));
   const rows = resolveJsonPathRows(rowIteratorPath, content).map(({ indices }) => {
-    const node: unknown = resolveJsonPath(injectIndices(rowIteratorPath, indices), content);
+    const node: unknown = resolveNode(indices, content);
     const row: Row = isObject(node) ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, toFieldValue(value)])) : {};
-    for (const path of jsonPaths) {
-      row[path] = toFieldValue(resolveJsonPath(injectIndices(path, indices), content));
+    for (const { path, resolve } of jsonPaths) {
+      row[path] = toFieldValue(resolve(indices, content));
     }
     return row;
   });

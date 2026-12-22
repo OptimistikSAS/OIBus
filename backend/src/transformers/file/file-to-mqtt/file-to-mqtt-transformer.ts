@@ -79,6 +79,8 @@ export default class FileToMQTTTransformer extends OIBusTransformer {
     if (!this.options.valueField) return null;
     const value = valueOf(row[this.options.valueField], processValue);
     if (value === null) return null;
+    // A date with an offset, in a CSV file
+    if (value instanceof Date) return value.toISOString();
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
 
