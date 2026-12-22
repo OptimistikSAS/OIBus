@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
-import type net from 'node:net';
+import net from 'node:net';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
@@ -8,6 +8,7 @@ import type ModbusTCPClient from 'jsmodbus/dist/modbus-tcp-client';
 import type { NorthModbusSettings } from '../../../shared/model/connector/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type * as Utils from '../../service/utils';
@@ -42,6 +43,7 @@ describe('NorthModbus', () => {
 
   const utilsExports: typeof Utils = { ...nodeRequire('../../service/utils') };
   const utilsModbusExports: typeof UtilsModbus = { ...nodeRequire('../../service/utils-modbus') };
+  const realConnectSocket = utilsModbusExports.connectSocket;
 
   before(() => {
     // The real net.Socket is created but never connected: connectSocket is mocked
@@ -121,29 +123,18 @@ describe('NorthModbus', () => {
   });
 
   it('should properly reconnect on connect error', async () => {
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-    north['disconnecting'] = true;
-
-    // First fail
-    connectSocket.mock.mockImplementationOnce(() => {
+    connectSocket.mock.mockImplementationOnce(async () => {
       throw new Error('connect error');
     });
 
     await north.connect();
 
-    assert.strictEqual(connectSocket.mock.calls.length, 1);
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
-
-    // Second fail (clean state)
-    north['disconnecting'] = false;
-    connectSocket.mock.mockImplementationOnce(() => {
-      throw new Error('connect error');
-    });
-
-    await north.connect();
-
-    assert.strictEqual(disconnectMock.mock.calls.length, 2);
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Modbus socket error: connect error'));
+    assert.strictEqual(north['socket'], null);
+    mock.timers.tick(configuration.settings.retryInterval);
+    await flushPromises();
+    assert.strictEqual(connectSocket.mock.calls.length, 2);
+    assert.strictEqual(north['reconnectTimeout'], null);
   });
 
   it('should properly disconnect', async () => {
@@ -167,6 +158,87 @@ describe('NorthModbus', () => {
     await assert.rejects(north.handleContent(readStream, metadata), /Connector is reconnecting\.\.\./);
   });
 
+  describe('single connection', () => {
+    let sockets: Array<net.Socket>;
+
+    beforeEach(() => {
+      sockets = [];
+      // The real connectSocket, on sockets connected once the test emits 'connect'
+      Object.assign(utilsModbusExports, { connectSocket: realConnectSocket });
+      mock.method(net.Socket.prototype, 'connect', function (this: net.Socket) {
+        sockets.push(this);
+        return this;
+      });
+      streamToString.mock.mockImplementation(async () =>
+        JSON.stringify([{ address: '0x001', value: 123, modbusType: 'register' }] satisfies Array<OIBusModbusValue>)
+      );
+    });
+
+    afterEach(() => {
+      sockets.forEach(socket => socket.destroy());
+    });
+
+    it('should retry a content received while connecting, without closing the connection in progress', async () => {
+      let connected = false;
+      // As the modbus client does
+      const modbusFunction = mock.method(north, 'modbusFunction', async () => {
+        if (!connected) {
+          throw { err: 'Offline', message: 'no connection to modbus server' };
+        }
+      });
+      const connection = north.connect();
+
+      await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, true);
+        return true;
+      });
+      assert.strictEqual(sockets[0].destroyed, false);
+      assert.strictEqual(north['reconnectTimeout'], null);
+
+      connected = true;
+      sockets[0].emit('connect');
+      await connection;
+      await north.handleContent(readStream, metadata);
+      mock.timers.tick(configuration.settings.connectTimeout);
+      await flushPromises();
+
+      assert.strictEqual(sockets.length, 1);
+      assert.strictEqual(sockets[0].destroyed, false);
+      assert.strictEqual(modbusFunction.mock.calls.length, 1);
+    });
+
+    it('should end the connection in progress when stopped, without reconnecting', async () => {
+      const connection = north.connect();
+
+      await north.stop();
+      // Not left pending until the connection timeout
+      await connection;
+      mock.timers.tick(configuration.settings.connectTimeout);
+      await flushPromises();
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flushPromises();
+
+      assert.strictEqual(sockets.length, 1);
+      assert.strictEqual(sockets[0].destroyed, true);
+      assert.strictEqual(north['reconnectTimeout'], null);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should close the previous socket before opening another one', async () => {
+      const firstConnection = north.connect();
+      sockets[0].emit('connect');
+      await firstConnection;
+
+      const secondConnection = north.connect();
+      assert.strictEqual(sockets[0].destroyed, true);
+      sockets[1].emit('connect');
+      await secondConnection;
+
+      assert.strictEqual(sockets[1].destroyed, false);
+      assert.strictEqual(north['socket'], sockets[1]);
+    });
+  });
+
   it('should properly handle modbus content', async () => {
     const values: Array<OIBusModbusValue> = [
       { address: '0x001', value: 123, modbusType: 'register' },
@@ -184,26 +256,16 @@ describe('NorthModbus', () => {
     assert.deepStrictEqual(modbusFnMock.mock.calls[1].arguments, [modbusClient, values[1]]);
   });
 
-  it('should throw error if modbus client not set during content handling', async () => {
-    prepareContent([]);
-    north['modbusClient'] = null;
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-
-    await assert.rejects(north.handleContent(readStream, metadata), /Modbus client not set\. The connector cannot write values/);
-
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
-  });
-
   it('should handle errors during processing and trigger reconnect', async () => {
     prepareContent([{ address: '0x001', value: 123, modbusType: 'register' }]);
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
     mock.method(north, 'modbusFunction', async () => {
       throw new Error('write error');
     });
 
     await assert.rejects(north.handleContent(readStream, metadata), /write error/);
 
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(north['modbusClient'], null);
+    assert.notStrictEqual(north['reconnectTimeout'], null);
   });
 
   it('should keep the cache running when the connection is lost and reconnected', async () => {
@@ -243,9 +305,7 @@ describe('NorthModbus', () => {
 
   it('should not trigger reconnect when disabled', async () => {
     north.connectorConfiguration.enabled = false;
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
     await north['triggerReconnect']();
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
     assert.strictEqual(north['reconnectTimeout'], null);
   });
 
