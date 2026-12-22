@@ -23,13 +23,22 @@ import path from 'node:path';
 import TypedEventEmitter from '../service/typed-event-emitter';
 
 type HistoryQueryWarning = 'missing-time-variable' | 'inline-offset';
-// State of a history query in flight. `cancelled` is set by stop() and, unlike `stopping`, stays set once stop() has
-// returned: a run that outlived the stop still ends after its current interval
-interface HistoryRunState {
+// State of a run in flight: a scheduled task (with its history query, if any) or a history query driven directly.
+// Unlike `stopping`, it stays set once stop() has returned, for the runs that outlived the stop
+interface RunState {
+  items: Array<{ id: string; name: string }>;
+  // Set by stop(): the run ends after its current query
   cancelled: boolean;
+  // Set when stop() gave up waiting for the run: the connector may be stopped, deleted or started again when the run
+  // ends, so it must not change the cached last values nor the scheduling of the connector anymore
+  abandoned: boolean;
 }
-// Maximum time stop() waits for the history queries in flight, see SouthConnector.waitForHistoryRuns
-const HISTORY_RUN_STOP_TIMEOUT_MS = 10_000;
+// Time stop() waits for the runs in flight which do not add any content, and its limit for the ones which still do, see
+// SouthConnector.waitForRuns
+const RUN_STOP_TIMEOUT_MS = 10_000;
+const RUN_STOP_MAX_DURATION_MS = 60_000;
+// Maximum number of item names in the log of the runs stop() did not wait for
+const MAX_LOGGED_ITEMS = 10;
 
 /** Events published by a South connector's {@link SouthConnector.metricsEvent}. */
 export interface SouthMetricsEvents {
@@ -98,8 +107,8 @@ import { loggerService } from '../service/logger/logger.service';
  *    `await` between checking for a free slot and claiming it — every time
  *    new work is queued or a task finishes, so a freed slot is picked up
  *    immediately.
- *  - `stop()` flips a `stopping` flag and awaits every in-flight task from
- *    `runningTasks` and (for a bounded time) every history query from `historyRuns` (including the
+ *  - `stop()` flips a `stopping` flag and awaits, for a bounded time, every in-flight task from
+ *    `runningTasks` and every history query from `historyRuns` (including the
  *    one-shot History Query runs that call `historyQueryHandler` directly,
  *    bypassing this scheduler entirely), so the engine can shut down cleanly
  *    mid-scan regardless of how many queries are running at once.
@@ -117,11 +126,14 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   private itemStatus = new Map<string, 'pending' | 'queued' | 'running'>();
   // FIFO queue of work-units (groups, or singleton arrays for connectors in SOUTH_SINGLE_ITEMS) waiting for a free slot.
   private taskQueue: Array<{ scanModeId: string; items: Array<SouthConnectorItemEntity<I>> }> = [];
-  // Every currently-running task's promise. Its size is the current concurrency; stop() awaits all of them.
-  private runningTasks = new Set<Promise<void>>();
+  // Every currently-running task's promise, with its state. Its size is the current concurrency; stop() cancels and
+  // awaits all of them.
+  private runningTasks = new Map<Promise<void>, RunState>();
   // Every history query in flight, scheduled or driven directly (see HistoryQuery), with its state. stop() cancels and
   // awaits all of them
-  private historyRuns = new Map<Promise<void>, HistoryRunState>();
+  private historyRuns = new Map<Promise<void>, RunState>();
+  // Number of contents added by the runs in flight since the connector is stopping, see waitForRuns
+  private contentsAddedWhileStopping = 0;
   // Enabled items grouped via `groupItemsByGroup`, bucketed by their effective scan mode id (own
   // scan mode, or the group's when synced). Rebuilt once whenever `connector.items` changes (see
   // the constructor and the `connectorConfiguration` setter) so `trigger()` — called on every scan
@@ -129,6 +141,8 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   // work on every single tick.
   private itemGroupsByScanModeId = new Map<string, Array<Array<SouthConnectorItemEntity<I>>>>();
   private stopping = false;
+  // Whether the connector has been started and not stopped since, see onAbandonedRunEnd
+  private started = false;
   private subscribedItems: Array<SouthConnectorItemEntity<I>> = [];
   protected readonly tmpFolder: string;
 
@@ -260,6 +274,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   async start(): Promise<void> {
     if (this.isEnabled()) {
       this.logger.debug(`South connector ${this.connector.name} enabled. Starting services...`);
+      this.started = true;
       await this.connect();
     }
   }
@@ -427,14 +442,20 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       for (const item of task.items) {
         this.itemStatus.set(item.id, 'running');
       }
-      const taskPromise: Promise<void> = this.runTask(task)
+      const state: RunState = { items: task.items, cancelled: false, abandoned: false };
+      const taskPromise: Promise<void> = this.runTask(task, state)
         .catch((error: unknown) => {
           // Safety net for anything unexpected outside runTask's own per-branch try/catch (e.g. a
           // metrics emit throwing synchronously). Logged rather than left as an unhandled
           // rejection; this.taskQueue/itemStatus cleanup below still runs via finally() regardless.
           this.logger.error(`Unhandled error in South task runner: ${getErrorMessage(error)}`);
         })
-        .finally(() => {
+        .finally(async () => {
+          // The items may already be queried again by the connector started since
+          if (state.abandoned) {
+            await this.onAbandonedRunEnd();
+            return;
+          }
           this.runningTasks.delete(taskPromise);
           for (const item of task.items) {
             this.itemStatus.set(item.id, 'pending');
@@ -443,7 +464,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
             this.dispatch();
           }
         });
-      this.runningTasks.add(taskPromise);
+      this.runningTasks.set(taskPromise, state);
     }
   }
 
@@ -460,7 +481,10 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * work-unit must not abort or hide errors from any other concurrently
    * running work-unit.
    */
-  private async runTask(task: { scanModeId: string; items: Array<SouthConnectorItemEntity<I>> }): Promise<void> {
+  private async runTask(
+    task: { scanModeId: string; items: Array<SouthConnectorItemEntity<I>> },
+    state: RunState = { items: task.items, cancelled: false, abandoned: false }
+  ): Promise<void> {
     const { items } = task;
     const runStart = DateTime.now();
     this.metricsEvent.emit('run-start', {
@@ -469,12 +493,13 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
 
     if (this.hasDirectQuery()) {
       try {
-        await this.directQueryHandler(items);
+        await this.directQueryHandler(items, state);
       } catch (error: unknown) {
-        this.logger.error(workUnitLogCtx(items), `Error when querying items with direct access: ${getErrorMessage(error)}`);
+        this.logRunError(items, state, `Error when querying items with direct access: ${getErrorMessage(error)}`);
       }
     }
-    if (this.hasHistoryQuery()) {
+    // Not when a stop was requested during the direct query: the history query would only start to be interrupted
+    if (this.hasHistoryQuery() && !state.cancelled) {
       try {
         // By default, retrieve the last hour. If the scan mode has already run and retrieves data, the max instant will
         // be retrieved from the South cache inside the history query handler.
@@ -488,15 +513,33 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
         // fractionally larger than maxReadInterval and causing generateIntervals to
         // produce a spurious 1 ms second sub-interval.
         const now = DateTime.now().toUTC();
-        await this.historyQueryHandler(items, now.minus((maxReadInterval || 3600) * 1000).toISO() as Instant, now.toISO() as Instant);
+        await this.historyQueryHandler(
+          items,
+          now.minus((maxReadInterval || 3600) * 1000).toISO() as Instant,
+          now.toISO() as Instant,
+          state
+        );
       } catch (error: unknown) {
-        this.logger.error(workUnitLogCtx(items), `Error when querying items with history capabilities: ${getErrorMessage(error)}`);
+        this.logRunError(items, state, `Error when querying items with history capabilities: ${getErrorMessage(error)}`);
       }
     }
 
+    if (state.abandoned) {
+      this.logger.debug(workUnitLogCtx(items), 'A task still running when the connector stopped has ended');
+      return;
+    }
     this.metricsEvent.emit('run-end', {
       lastRunDuration: DateTime.now().toMillis() - runStart.toMillis()
     });
+  }
+
+  /** An abandoned run usually fails because the stop closed its connection: this is not an error of the connector. */
+  private logRunError(items: Array<SouthConnectorItemEntity<I>>, state: RunState, message: string): void {
+    if (state.abandoned) {
+      this.logger.debug(workUnitLogCtx(items), `${message} (task still running when the connector stopped)`);
+    } else {
+      this.logger.error(workUnitLogCtx(items), message);
+    }
   }
 
   /**
@@ -508,7 +551,10 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * "last value" without re-querying. `trackedInstant` stays `null` here —
    * direct reads don't bound a time window; that's what history queries do.
    */
-  async directQueryHandler(items: Array<SouthConnectorItemEntity<I>>): Promise<void> {
+  async directQueryHandler(
+    items: Array<SouthConnectorItemEntity<I>>,
+    state: RunState = { items, cancelled: false, abandoned: false }
+  ): Promise<void> {
     const itemsToRead = this.filterDirectItems(items);
     if (!itemsToRead.length) {
       this.logger.trace('No direct items to read. Ignoring directQuery');
@@ -519,6 +565,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-expect-error
     const lastValue = await this.directQuery(items);
+    if (state.abandoned) return;
 
     const lead = items[0];
     if (lead.group && lead.syncWithGroup && !SOUTH_SINGLE_ITEMS.includes(this.connector.type)) {
@@ -558,7 +605,13 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * `historyIsRunning` is set for the duration so concurrent triggers and the
    * metrics layer can detect whether a historical pass is in flight.
    */
-  async historyQueryHandler(items: Array<SouthConnectorItemEntity<I>>, startTime: Instant, endTime: Instant): Promise<void> {
+  async historyQueryHandler(
+    items: Array<SouthConnectorItemEntity<I>>,
+    startTime: Instant,
+    endTime: Instant,
+    // Shared with the scheduled task running this history query, if any
+    state: RunState = { items, cancelled: false, abandoned: false }
+  ): Promise<void> {
     const itemsToRead = this.filterHistoryItems(items);
     if (!itemsToRead.length) {
       this.logger.trace('No history items to read. Ignoring historyQuery');
@@ -578,7 +631,6 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     // A history query driven directly (see HistoryQuery) is not a scheduled task: track it too, so that stop() waits
     // for it. Otherwise the run outlived the stop and kept querying its remaining intervals, writing into a stopped north.
     // Tracked before it starts, so that a stop requested at any point of the run cancels it
-    const state: HistoryRunState = { cancelled: false };
     let settle!: () => void;
     const trackedRun = new Promise<void>(resolve => (settle = resolve));
     this.historyRuns.set(trackedRun, state);
@@ -587,6 +639,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     } finally {
       this.historyRuns.delete(trackedRun);
       settle();
+      if (state.abandoned) await this.onAbandonedRunEnd();
     }
   }
 
@@ -594,7 +647,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     itemsToRead: Array<SouthConnectorItemEntity<I>>,
     startTime: Instant,
     endTime: Instant,
-    state: HistoryRunState
+    state: RunState
   ): Promise<void> {
     this.historyRunningCount++;
     this.historyIsRunning = true;
@@ -613,9 +666,11 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
       }
     } finally {
       // Guaranteed even if runHistoryQueryForLead throws, so a failed history query can't leave
-      // historyIsRunning stuck true for other concurrently running work-units.
-      this.historyRunningCount--;
-      this.historyIsRunning = this.historyRunningCount > 0;
+      // historyIsRunning stuck true for other concurrently running work-units. An abandoned run is not counted anymore.
+      if (!state.abandoned) {
+        this.historyRunningCount--;
+        this.historyIsRunning = this.historyRunningCount > 0;
+      }
     }
   }
 
@@ -631,7 +686,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     groupId: string | null,
     startTime: Instant,
     endTime: Instant,
-    state: HistoryRunState
+    state: RunState
   ): Promise<void> {
     // A non-null groupId means this is a batched, synced group (the only caller that passes one —
     // see historyQueryHandler): the cache is shared by the whole group, keyed by group_id alone, so
@@ -747,7 +802,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     southCache: SouthCacheEntry,
     readDelay: number,
     strategy: SouthHistoryRecoveryStrategy,
-    state: HistoryRunState
+    state: RunState
   ) {
     // For 'newest' strategy, track the max trackedInstant seen across all intervals. Intervals are
     // queried newest-first (see generateIntervals), so this is expected to resolve on the first
@@ -772,7 +827,14 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
         // @ts-expect-error
         lastValue = await this.historyQuery(items, interval.start, interval.end);
       } finally {
-        this.currentHistoryQueryInterval = null;
+        // An abandoned run must not clear the interval of the connector started since
+        if (!state.abandoned) {
+          this.currentHistoryQueryInterval = null;
+        }
+      }
+      if (state.abandoned) {
+        this.logger.debug(workUnitLogCtx(items), `Connector stopped. Ignoring the last value of interval ${index}`);
+        return;
       }
       this.logger.debug(
         workUnitLogCtx(items),
@@ -803,6 +865,8 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
 
       if (index !== intervals.length - 1) {
         await delay(readDelay);
+        // A stop requested during the delay: do not send another query
+        if (state.cancelled) return;
       }
     }
 
@@ -892,16 +956,23 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    *   - `'any-content'`  → opaque serialised payload (MQTT messages, etc.)
    *   - `'any'`          → a file on disk (folder-scanner, FTP, etc.)
    */
-  addContent(data: OIBusContent, queryTime: Instant, items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void> {
+  async addContent(data: OIBusContent, queryTime: Instant, items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void> {
+    // The content of an abandoned run is still added: its source may not have it anymore (FTP and SFTP remove a file once
+    // it is downloaded)
     switch (data.type) {
       case 'time-values':
-        return this.addValues(data, queryTime, items);
+        await this.addValues(data, queryTime, items);
+        break;
       case 'any-content':
-        return this.addAnyContent(data, queryTime, items);
+        await this.addAnyContent(data, queryTime, items);
+        break;
       case 'any':
-        return this.addFile(data, queryTime, items);
-      default:
-        return Promise.resolve();
+        await this.addFile(data, queryTime, items);
+        break;
+    }
+    // Only the contents of the runs stop() waits for: a subscription may still push some until the disconnection
+    if (this.stopping && this.getRunsInFlight().some(run => run.items.some(item => item.id === items[0]?.id))) {
+      this.contentsAddedWhileStopping++;
     }
   }
 
@@ -983,54 +1054,97 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   }
 
   /**
-   * Graceful shutdown. Flips `stopping`, cancels the history queries in flight, awaits every in-flight
-   * scheduled task via `runningTasks` and the history queries (for a bounded time, see
-   * `waitForHistoryRuns`), then disconnects. Used by the engine on connector delete / config reload /
-   * OIBus shutdown.
+   * Graceful shutdown. Flips `stopping`, cancels the runs in flight, awaits every in-flight scheduled task via
+   * `runningTasks` and the history queries (for a bounded time, see `waitForRuns`), then disconnects. Used by the
+   * engine on connector delete / config reload / OIBus shutdown.
    */
   async stop(): Promise<void> {
     this.stopping = true;
     this.logger.debug(`Stopping South "${this.connector.name}" (${this.connector.id})...`);
     // History queries end at their next interval
-    for (const state of this.historyRuns.values()) {
+    for (const state of this.getRunsInFlight()) {
       state.cancelled = true;
     }
 
     if (this.runningTasks.size > 0) {
       this.logger.debug(`Waiting for ${this.runningTasks.size} South task(s) to finish`);
-      await Promise.all(this.runningTasks);
     }
     if (this.historyRuns.size > 0) {
       this.logger.debug(`Waiting for ${this.historyRuns.size} history query(ies) to finish`);
-      await this.waitForHistoryRuns();
+    }
+    if (this.runningTasks.size > 0 || this.historyRuns.size > 0) {
+      await this.waitForRuns();
     }
 
+    this.started = false;
     await this.disconnect();
     this.stopping = false;
     this.logger.info(`South connector "${this.connector.name}" stopped`);
   }
 
+  /** States of the scheduled tasks and of the history queries in flight. A task shares its state with its history query. */
+  private getRunsInFlight(): Array<RunState> {
+    return Array.from(new Set([...this.runningTasks.values(), ...this.historyRuns.values()]));
+  }
+
   /**
-   * Wait for the history queries in flight, for at most HISTORY_RUN_STOP_TIMEOUT_MS: a slow or hung source request must
-   * not block a pause, an update or the shutdown of OIBus. A run still in flight is cancelled already, so it ends after
-   * its current interval.
+   * Wait for the runs in flight, until they have not added any content for RUN_STOP_TIMEOUT_MS: a slow or hung source
+   * request must not block a pause, an update or the shutdown of OIBus. A run which still adds contents (many files to
+   * retrieve for example) is given more time, up to RUN_STOP_MAX_DURATION_MS: the last value of an abandoned run is not
+   * saved, so what it has already retrieved is retrieved again at the next start.
    */
-  private async waitForHistoryRuns(): Promise<void> {
-    let timeout: NodeJS.Timeout | null = null;
-    const timedOut = await Promise.race([
-      Promise.all(this.historyRuns.keys()).then(() => false),
-      new Promise<boolean>(resolve => {
-        timeout = setTimeout(() => resolve(true), HISTORY_RUN_STOP_TIMEOUT_MS);
-      })
-    ]);
-    if (timeout) {
+  private async waitForRuns(): Promise<void> {
+    const allRuns = Promise.all([...this.runningTasks.keys(), ...this.historyRuns.keys()]).then(() => true);
+    let waitedMs = 0;
+    let contentsAdded: number;
+    do {
+      contentsAdded = this.contentsAddedWhileStopping;
+      let timeout: NodeJS.Timeout | undefined;
+      const ended = await Promise.race([
+        allRuns,
+        new Promise<boolean>(resolve => {
+          timeout = setTimeout(() => resolve(false), RUN_STOP_TIMEOUT_MS);
+        })
+      ]);
       clearTimeout(timeout);
+      if (ended) return;
+      waitedMs += RUN_STOP_TIMEOUT_MS;
+    } while (this.contentsAddedWhileStopping > contentsAdded && waitedMs < RUN_STOP_MAX_DURATION_MS);
+    this.abandonRuns(waitedMs);
+  }
+
+  /** Detach the runs in flight from the connector, so that they have no effect on it when they end, see RunState */
+  private abandonRuns(waitedMs: number): void {
+    const runs = this.getRunsInFlight();
+    // Already done by another call of stop()
+    if (runs.length === 0) return;
+    for (const state of runs) {
+      state.abandoned = true;
     }
-    if (timedOut) {
-      this.logger.warn(
-        `${this.historyRuns.size} history query(ies) still waiting for the source after ${HISTORY_RUN_STOP_TIMEOUT_MS / 1000} s: ` +
-          'stopping without them. They end after their current interval'
-      );
+    this.runningTasks.clear();
+    this.historyRuns.clear();
+    this.historyRunningCount = 0;
+    this.historyIsRunning = false;
+    this.currentHistoryQueryInterval = null;
+
+    const itemNames = runs.flatMap(state => state.items.map(item => `"${item.name}"`));
+    const otherItems = itemNames.length > MAX_LOGGED_ITEMS ? ` and ${itemNames.length - MAX_LOGGED_ITEMS} more` : '';
+    this.logger.warn(
+      `${runs.length} task(s) still running after ${waitedMs / 1000} s: stopping without waiting for them. ` +
+        `Items: ${itemNames.slice(0, MAX_LOGGED_ITEMS).join(', ')}${otherItems}`
+    );
+  }
+
+  /**
+   * Several connectors connect again when a query fails. When the failure is the one of an abandoned run, this must not
+   * leave a connection open, or a reconnection scheduled, on a connector which is stopped or deleted.
+   */
+  private async onAbandonedRunEnd(): Promise<void> {
+    if (this.started) return;
+    try {
+      await this.disconnect();
+    } catch (error: unknown) {
+      this.logger.debug(`Error when disconnecting after the end of a task: ${getErrorMessage(error)}`);
     }
   }
 
