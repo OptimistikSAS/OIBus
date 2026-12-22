@@ -118,4 +118,56 @@ describe('OIBusFiles', () => {
       process.execPath = execPath;
     }
   });
+
+  describe('with the folders of the launcher', () => {
+    const execPath = process.execPath;
+    const executable = process.platform === 'win32' ? 'oibus.exe' : 'oibus';
+
+    const install = (binariesFolder: string) => {
+      fs.mkdirSync(path.join(testFolder, binariesFolder), { recursive: true });
+      process.execPath = path.join(testFolder, binariesFolder, executable);
+      fs.writeFileSync(process.execPath, '');
+    };
+
+    afterEach(() => {
+      process.execPath = execPath;
+    });
+
+    it('should recognize the folders of the binaries and of the update, whether they exist or not', async () => {
+      install('binaries');
+      for (const folder of ['../binaries', '../binaries/new', '../update', '../update/binaries']) {
+        assert.strictEqual(await isPrivateFolder(folder), true, folder);
+        assert.strictEqual(await getUsage(path.join(folder, 'file.csv')), 'private', folder);
+      }
+      assert.strictEqual(await getUsage(process.execPath), 'private');
+    });
+
+    it('should ignore the folders next to them', async () => {
+      install('binaries');
+      for (const folder of ['..', '../output', '../binaries-of-the-user', '../update-files', '../backup', '.', 'binaries', 'update']) {
+        assert.strictEqual(await isPrivateFolder(folder), false, folder);
+        assert.strictEqual(await getUsage(path.join(folder, 'file.csv')), null, folder);
+      }
+    });
+
+    it('should only recognize the executable when the data folder is in the folder of the binaries', async () => {
+      // The launcher starts OIBus from this folder, which is then the data folder if there is no --config argument
+      install('binaries');
+      process.chdir(path.join(testFolder, 'binaries'));
+      for (const folder of ['.', 'output']) {
+        assert.strictEqual(await isPrivateFolder(folder), false, folder);
+        assert.strictEqual(await getUsage(path.join(folder, 'file.csv')), null, folder);
+      }
+      assert.strictEqual(await getUsage(executable), 'private');
+      assert.strictEqual(await isPrivateFolder('../update'), true);
+    });
+
+    it('should ignore the folder of the executable when it is not the one of the launcher', async () => {
+      install('bin');
+      for (const folder of ['../bin', '../update']) {
+        assert.strictEqual(await isPrivateFolder(folder), false, folder);
+        assert.strictEqual(await getUsage(path.join(folder, 'file.csv')), null, folder);
+      }
+    });
+  });
 });
