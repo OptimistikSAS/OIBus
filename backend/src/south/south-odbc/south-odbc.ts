@@ -21,9 +21,21 @@ import { OIBusConnectionTestResult, OIBusContent } from '../../../shared/model/e
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { loadOdbc } from './odbc-loader';
+import { IOdbc, IOdbcConnection, loadOdbc } from './odbc-loader';
 import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
 import { encryptionService } from '../../service/encryption.service';
+
+// The driver opens and closes the connections of all the ODBC connectors one at a time: on top of its own timeout, a call may
+// have to wait for the ones of the other connectors
+const DRIVER_CALL_MARGIN = 60_000;
+// There is no setting for the queries run without agent. This is the longest request timeout accepted with an agent.
+const DRIVER_QUERY_TIMEOUT = 3_600_000;
+// Time given to the agent to answer, on top of the timeouts it applies itself
+const AGENT_MARGIN = 30_000;
+// Time given to the agent to run a query and read its rows, unless the timeouts of the connector are longer
+const AGENT_MIN_READ_TIMEOUT = 300_000;
+
+class OdbcTimeoutError extends Error {}
 
 /**
  * Class SouthODBC - Retrieve data from SQL databases with ODBC driver and send them to the cache as CSV files.
@@ -31,6 +43,8 @@ import { encryptionService } from '../../service/encryption.service';
 export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthODBCItemSettings> implements SouthHistoryQuery {
   private connected = false;
   private reconnectTimeout: NodeJS.Timeout | null = null;
+  /** Calls to the driver given up after their timeout, and still not answered */
+  private unansweredDriverCalls = 0;
 
   constructor(
     connector: SouthConnectorEntity<SouthODBCSettings, SouthODBCItemSettings>,
@@ -58,7 +72,8 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
           body: JSON.stringify({
             connectionString: this.connector.settings.connectionString,
             connectionTimeout: this.connector.settings.connectionTimeout
-          })
+          }),
+          timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
         };
         const requestUrl = new URL(`/api/odbc/${this.connector.id}/connect`, this.connector.settings.agentUrl);
         // Drain the response body so undici can return the connection to its pool.
@@ -88,7 +103,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     if (this.connector.settings.remoteAgent && this.connected) {
       const disconnectStart = DateTime.now().toMillis();
       try {
-        const fetchOptions: ReqOptions = { method: 'DELETE' };
+        const fetchOptions: ReqOptions = { method: 'DELETE', timeout: AGENT_MARGIN };
         const requestUrl = new URL(`/api/odbc/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
         // Drain the response body so undici can return the connection to its pool.
         await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
@@ -174,11 +189,13 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
 
   async testOdbcConnection(): Promise<void> {
     const odbc = loadOdbc();
-    let connection;
+    let connection: IOdbcConnection;
     try {
-      const connectionConfig = await this.createConnectionConfig(this.connector.settings);
-      connection = await odbc.connect(connectionConfig);
+      connection = await this.openConnection(odbc);
     } catch (error: unknown) {
+      if (error instanceof OdbcTimeoutError) {
+        throw error;
+      }
       const { odbcErrors } = error as {
         odbcErrors: Array<{
           message: string;
@@ -208,24 +225,25 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
           throw new Error(`Unable to connect to database`);
       }
     }
-    await connection.close();
+    await this.closeConnection(connection);
   }
 
   async testAgentConnection(): Promise<void> {
-    const fetchOptions = {
+    const fetchOptions: ReqOptions = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         connectionString: this.connector.settings.connectionString,
         connectionTimeout: this.connector.settings.connectionTimeout
-      })
+      }),
+      timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
     };
     const requestUrl = new URL(`/api/odbc/${this.connector.id}/connect`, this.connector.settings.agentUrl);
     const response = await HTTPRequest(requestUrl, fetchOptions);
     if (response.statusCode === 200) {
       const requestUrl = new URL(`/api/odbc/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
       // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(requestUrl, { method: 'DELETE' })).body.dump();
+      await (await HTTPRequest(requestUrl, { method: 'DELETE', timeout: AGENT_MARGIN })).body.dump();
     } else if (response.statusCode === 400) {
       const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}: ${errorMessage}`);
@@ -285,7 +303,13 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
         delimiter: convertDelimiter(item.settings.serialization.delimiter),
         outputTimestampFormat: item.settings.serialization.outputTimestampFormat,
         outputTimezone: item.settings.serialization.outputTimezone
-      })
+      }),
+      // The agent applies the request timeout and answers once it has read all the rows. Without this option, the wait stops after
+      // 5 minutes, even with a longer request timeout. The time to download the answer is not limited while data is received.
+      headersTimeout: Math.max(
+        AGENT_MIN_READ_TIMEOUT,
+        this.connector.settings.connectionTimeout + (this.connector.settings.requestTimeout ?? 0) + AGENT_MARGIN
+      )
     };
     const requestUrl = new URL(`/api/odbc/${this.connector.id}/read`, this.connector.settings.agentUrl);
     const response = await HTTPRequest(requestUrl, fetchOptions);
@@ -350,18 +374,17 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
 
     const logCtx = workUnitLogCtx([item]);
     let result: Array<Record<string, string>> = [];
-    let connection;
+    let connection: IOdbcConnection | undefined;
     try {
-      const connectionConfig = await this.createConnectionConfig(this.connector.settings);
-      connection = await odbc.connect(connectionConfig);
+      connection = await this.openConnection(odbc);
 
       const referenceTimestampField = item.settings.dateTimeFields?.find(dateTimeField => dateTimeField.useAsReference);
       const odbcStartTime = referenceTimestampField ? formatInstant(startTime, referenceTimestampField) : startTime;
       const odbcEndTime = referenceTimestampField ? formatInstant(endTime, referenceTimestampField) : endTime;
       const adaptedQuery = item.settings.query.replace(/@StartTime/g, `${odbcStartTime}`).replace(/@EndTime/g, `${odbcEndTime}`);
       logQuery(adaptedQuery, odbcStartTime, odbcEndTime, this.logger, logCtx);
-      result = await connection.query(adaptedQuery);
-      await connection.close();
+      result = await this.runQuery(connection, adaptedQuery);
+      await this.closeConnection(connection, logCtx);
     } catch (error: unknown) {
       if (
         (
@@ -387,12 +410,73 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
           logCtx
         );
       }
-      if (connection) {
-        await connection.close();
+      // After a timeout, the connection is still used by the query: it is closed once the driver has answered
+      if (connection && !(error instanceof OdbcTimeoutError)) {
+        await this.closeConnection(connection, logCtx);
       }
       throw new Error(getErrorMessage(error));
     }
     return result;
+  }
+
+  private async openConnection(odbc: IOdbc): Promise<IOdbcConnection> {
+    if (this.unansweredDriverCalls > 0) {
+      throw new OdbcTimeoutError('The ODBC driver has still not answered a previous call that timed out');
+    }
+    const connectionConfig = await this.createConnectionConfig(this.connector.settings);
+    return await this.waitForDriver(
+      odbc.connect(connectionConfig),
+      this.connector.settings.connectionTimeout + DRIVER_CALL_MARGIN,
+      'connection',
+      async lateConnection => await lateConnection?.close()
+    );
+  }
+
+  private async runQuery(connection: IOdbcConnection, query: string): Promise<Array<Record<string, string>>> {
+    return await this.waitForDriver(connection.query(query), DRIVER_QUERY_TIMEOUT, 'query', async () => await connection.close());
+  }
+
+  private async closeConnection(connection: IOdbcConnection, logCtx: Record<string, string> = {}): Promise<void> {
+    try {
+      await this.waitForDriver(connection.close(), DRIVER_CALL_MARGIN, 'end of the connection');
+    } catch (error: unknown) {
+      // The rows are already retrieved
+      if (!(error instanceof OdbcTimeoutError)) {
+        throw error;
+      }
+      this.logger.warn(logCtx, error.message);
+    }
+  }
+
+  /**
+   * Wait for a call to the ODBC driver for a limited time. A call cannot be interrupted safely: canceling a query runs in the
+   * main thread and may block it. After the timeout, the call still uses one of the few threads of the process until the driver
+   * answers, so the connector does not start another one meanwhile. onLateAnswer releases what the call was using, and gets its
+   * result if it did not fail.
+   */
+  private async waitForDriver<T>(
+    call: Promise<T>,
+    timeout: number,
+    description: string,
+    onLateAnswer?: (result: T | undefined) => Promise<void>
+  ): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        this.unansweredDriverCalls++;
+        call
+          .catch(() => undefined)
+          .then(onLateAnswer)
+          .catch((error: unknown) => this.logger.debug(`Error when releasing an ODBC connection: ${getErrorMessage(error)}`))
+          .finally(() => this.unansweredDriverCalls--);
+        reject(new OdbcTimeoutError(`No answer from the ODBC driver after ${timeout / 1000} s (${description})`));
+      }, timeout);
+    });
+    try {
+      return await Promise.race([call, timedOut]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async queryOdbcData(
@@ -451,6 +535,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
   async createConnectionConfig(settings: SouthODBCSettings): Promise<{
     connectionString: string;
     connectionTimeout?: number;
+    loginTimeout?: number;
   }> {
     let connectionString = settings.connectionString;
 
@@ -466,7 +551,10 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
 
     return {
       connectionString,
-      connectionTimeout: settings.connectionTimeout
+      connectionTimeout: settings.connectionTimeout,
+      // The timeout that applies when opening a connection, in seconds. The connectionTimeout option applies, with some drivers,
+      // to the requests sent afterward: it is also in seconds, and is left as is to not stop long queries.
+      loginTimeout: Math.ceil(settings.connectionTimeout / 1000)
     };
   }
 

@@ -304,7 +304,8 @@ describe('SouthODBC', () => {
       const result = await south.createConnectionConfig(settingsCopy);
       assert.deepStrictEqual(result, {
         connectionString: 'Driver={SQL Server};SERVER=127.0.0.1;TrustServerCertificate=yes;PWD=password;',
-        connectionTimeout: 1000
+        connectionTimeout: 1000,
+        loginTimeout: 1
       });
     });
 
@@ -363,7 +364,8 @@ describe('SouthODBC', () => {
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
       assert.deepStrictEqual(odbc.connect.mock.calls[0].arguments[0], {
         connectionString: `${configuration.settings.connectionString};PWD=password;`,
-        connectionTimeout: configuration.settings.connectionTimeout
+        connectionTimeout: configuration.settings.connectionTimeout,
+        loginTimeout: 1
       });
       assert.ok(
         (logger.debug as ReturnType<typeof mock.fn>).mock.calls.some((c: { arguments: Array<unknown> }) =>
@@ -548,7 +550,8 @@ describe('SouthODBC', () => {
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
       assert.deepStrictEqual(odbc.connect.mock.calls[0].arguments[0], {
         connectionString: `${configuration.settings.connectionString};PWD=password;`,
-        connectionTimeout: configuration.settings.connectionTimeout
+        connectionTimeout: configuration.settings.connectionTimeout,
+        loginTimeout: 1
       });
       assert.ok(
         (logger.debug as ReturnType<typeof mock.fn>).mock.calls.some((c: { arguments: Array<unknown> }) =>
@@ -560,6 +563,124 @@ describe('SouthODBC', () => {
       // Every row is in the test result, and nothing is sent to the engine
       assert.strictEqual((utilsExports.generateCsvContent.mock.calls[0].arguments as Array<Array<unknown>>)[0].length, 2);
       assert.strictEqual(utilsExports.persistResults.mock.calls.length, 0);
+    });
+
+    describe('when the driver does not answer', () => {
+      const startTime = '2020-01-01T00:00:00.000Z';
+      const endTime = '2022-01-01T00:00:00.000Z';
+      const flush = () => new Promise(resolve => setImmediate(resolve));
+
+      const createConnection = () => ({
+        query: mock.fn(async (_sql: string): Promise<Array<Record<string, string>>> => [{ value: '1' }]),
+        close: mock.fn(async (): Promise<void> => undefined)
+      });
+
+      it('should give the login timeout to the driver in seconds, rounded up', async () => {
+        const result = await south.createConnectionConfig({ ...configuration.settings, connectionTimeout: 1100 });
+        assert.strictEqual(result.loginTimeout, 2);
+      });
+
+      it('should stop waiting for a connection, and close it if it is opened later', async () => {
+        const lateConnection = createConnection();
+        const connection = createConnection();
+        const late = Promise.withResolvers<typeof lateConnection>();
+        let connectCount = 0;
+        const odbc = { connect: mock.fn((_args: unknown) => (connectCount++ === 0 ? late.promise : Promise.resolve(connection))) };
+        odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'No answer from the ODBC driver after 61 s (connection)'
+        });
+        await flush();
+        mock.timers.tick(61_000);
+        await query;
+
+        // The first call still uses a thread: no other one is made
+        await assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'The ODBC driver has still not answered a previous call that timed out'
+        });
+        assert.strictEqual(odbc.connect.mock.calls.length, 1);
+
+        late.resolve(lateConnection);
+        await flush();
+        assert.strictEqual(lateConnection.query.mock.calls.length, 0);
+        assert.strictEqual(lateConnection.close.mock.calls.length, 1);
+
+        assert.deepStrictEqual(await south.queryData(configuration.items[1], startTime, endTime), [{ value: '1' }]);
+        assert.strictEqual(connection.close.mock.calls.length, 1);
+      });
+
+      it('should ignore the late failure of a connection', async () => {
+        const late = Promise.withResolvers<never>();
+        const connection = createConnection();
+        let connectCount = 0;
+        const odbc = { connect: mock.fn((_args: unknown) => (connectCount++ === 0 ? late.promise : Promise.resolve(connection))) };
+        odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), /No answer from the ODBC driver/);
+        await flush();
+        mock.timers.tick(61_000);
+        await query;
+        late.reject(new Error('late error'));
+        await flush();
+
+        assert.deepStrictEqual(await south.queryData(configuration.items[1], startTime, endTime), [{ value: '1' }]);
+      });
+
+      it('should stop waiting for a query, and close its connection only once the driver has answered', async () => {
+        const connection = createConnection();
+        const late = Promise.withResolvers<Array<Record<string, string>>>();
+        connection.query = mock.fn((_sql: string) => late.promise);
+        connection.close = mock.fn(async () => {
+          throw new Error('close error');
+        });
+        const odbc = { connect: mock.fn(async (_args: unknown) => connection) };
+        odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'No answer from the ODBC driver after 3600 s (query)'
+        });
+        await flush();
+        mock.timers.tick(3_599_999);
+        await flush();
+        assert.strictEqual(connection.close.mock.calls.length, 0);
+        mock.timers.tick(1);
+        await query;
+        assert.strictEqual(connection.close.mock.calls.length, 0);
+
+        // Neither the late failure of the query nor the one of the close is thrown
+        late.reject(new Error('late error'));
+        await flush();
+        assert.strictEqual(connection.close.mock.calls.length, 1);
+        assert.strictEqual(south['unansweredDriverCalls'], 0);
+      });
+
+      it('should keep the rows when the connection cannot be closed in time', async () => {
+        const connection = createConnection();
+        connection.close = mock.fn(() => new Promise<void>(() => undefined));
+        const odbc = { connect: mock.fn(async (_args: unknown) => connection) };
+        odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
+
+        const query = south.queryData(configuration.items[1], startTime, endTime);
+        await flush();
+        mock.timers.tick(60_000);
+
+        assert.deepStrictEqual(await query, [{ value: '1' }]);
+        assert.strictEqual(
+          (logger.warn as ReturnType<typeof mock.fn>).mock.calls[0].arguments[1],
+          'No answer from the ODBC driver after 60 s (end of the connection)'
+        );
+      });
+
+      it('should report the timeout when testing the connection', async () => {
+        const odbc = { connect: mock.fn((_args: unknown) => new Promise<never>(() => undefined)) };
+        odbcLoaderExports.loadOdbc = mock.fn((): OdbcMockInstance => odbc);
+
+        const test = assert.rejects(south.testConnection(), { message: 'No answer from the ODBC driver after 61 s (connection)' });
+        await flush();
+        mock.timers.tick(61_000);
+        await test;
+      });
     });
   });
 
@@ -727,7 +848,8 @@ describe('SouthODBC', () => {
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
       assert.deepStrictEqual(odbc.connect.mock.calls[0].arguments[0], {
         connectionString: configuration.settings.connectionString,
-        connectionTimeout: configuration.settings.connectionTimeout
+        connectionTimeout: configuration.settings.connectionTimeout,
+        loginTimeout: 1
       });
       assert.ok(
         (logger.debug as ReturnType<typeof mock.fn>).mock.calls.some((c: { arguments: Array<unknown> }) =>
@@ -763,7 +885,8 @@ describe('SouthODBC', () => {
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
       assert.deepStrictEqual(odbc.connect.mock.calls[0].arguments[0], {
         connectionString: configuration.settings.connectionString,
-        connectionTimeout: configuration.settings.connectionTimeout
+        connectionTimeout: configuration.settings.connectionTimeout,
+        loginTimeout: 1
       });
     });
   });
@@ -1211,7 +1334,8 @@ describe('SouthODBC', () => {
         }),
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        timeout: 31_000
       });
 
       await south.disconnect();
@@ -1221,7 +1345,8 @@ describe('SouthODBC', () => {
           `${configuration.settings.agentUrl}/api/odbc/${configuration.id}/disconnect`
       );
       assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[1].arguments[1], {
-        method: 'DELETE'
+        method: 'DELETE',
+        timeout: 30_000
       });
     });
 
@@ -1247,7 +1372,8 @@ describe('SouthODBC', () => {
         }),
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        timeout: 31_000
       });
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
@@ -1360,7 +1486,8 @@ describe('SouthODBC', () => {
         }),
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        headersTimeout: 300_000
       });
 
       assert.deepStrictEqual(result, {
@@ -1420,7 +1547,8 @@ describe('SouthODBC', () => {
         }),
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        headersTimeout: 300_000
       });
 
       assert.deepStrictEqual(result, {
@@ -1447,6 +1575,19 @@ describe('SouthODBC', () => {
       await assert.rejects(south.queryRemoteAgentData(configuration.items[0], startTime, endTime), {
         message: `Error occurred when querying remote agent with status 500`
       });
+    });
+
+    it('should wait for the rows as long as the timeouts given to the agent', async () => {
+      const connector = { ...configuration, settings: { ...configuration.settings, connectionTimeout: 10_000, requestTimeout: 600_000 } };
+      south = new SouthODBC(connector, addContentCallback, southCacheRepository, 'cacheFolder');
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) =>
+        createMockResponse(200, { recordCount: 0, content: '', maxInstant: '' })
+      );
+
+      await south.queryRemoteAgentData(configuration.items[0], '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z');
+
+      const options = httpRequestExports.HTTPRequest.mock.calls[0].arguments[1] as { headersTimeout: number };
+      assert.strictEqual(options.headersTimeout, 640_000);
     });
 
     it('should keep only the beginning of a long error answer of the agent', async () => {
