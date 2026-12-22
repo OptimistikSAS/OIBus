@@ -261,6 +261,109 @@ describe('Launcher', () => {
       assert.deepStrictEqual(mockChild.killMock.mock.calls[0].arguments, ['SIGINT']);
     });
 
+    it('cancels the started timer so that nothing keeps the launcher running', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      const oibusPath = path.resolve(workDir, 'oibus');
+      fs.mkdirSync(workDir, { recursive: true });
+      fs.writeFileSync(oibusPath, 'binary');
+      mock.method(cp, 'spawn', () => new MockChildProcess());
+      const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted', () => Promise.resolve());
+
+      await launcher.start();
+      launcher.stop();
+      mock.timers.tick(30000);
+
+      assert.strictEqual(handleOibusStartedMock.mock.calls.length, 0);
+    });
+
+    it('cancels the started timer of a previous start when OIBus restarted within its delay', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      const oibusPath = path.resolve(workDir, 'oibus');
+      fs.mkdirSync(workDir, { recursive: true });
+      fs.writeFileSync(oibusPath, 'binary');
+      const mockChildren: Array<MockChildProcess> = [];
+      mock.method(cp, 'spawn', () => {
+        const child = new MockChildProcess();
+        mockChildren.push(child);
+        return child;
+      });
+      const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted', () => Promise.resolve());
+
+      await launcher.start();
+      mock.timers.tick(10000);
+      // OIBus exits by itself (a restart asked from the interface): the launcher starts it again
+      const closeListener = mockChildren[0].rawListeners('close').at(-1) as (code: number | null) => Promise<void>;
+      await closeListener(0);
+      assert.strictEqual(mockChildren.length, 2);
+      launcher.stop();
+      mock.timers.tick(30000);
+
+      assert.strictEqual(handleOibusStartedMock.mock.calls.length, 0);
+    });
+
+    describe('when OIBus stops within the delay of the started timer', () => {
+      const startedDelay = 30000;
+      const binaryPath = () => path.join(workDir, 'oibus');
+      const backupPath = () => path.join(backupDir, 'oibus');
+      const stageUpdate = (content: string) => {
+        fs.mkdirSync(path.join(updateDir, 'binaries'), { recursive: true });
+        fs.writeFileSync(path.join(updateDir, 'binaries', 'oibus'), content);
+      };
+      const closeLastChild = (children: Array<MockChildProcess>) =>
+        (children.at(-1)!.rawListeners('close').at(-1) as (code: number | null) => Promise<void>)(1);
+      let children: Array<MockChildProcess>;
+
+      beforeEach(() => {
+        children = [];
+        mock.method(cp, 'spawn', () => {
+          children.push(new MockChildProcess());
+          return children.at(-1);
+        });
+        fs.writeFileSync(binaryPath(), 'previous version');
+        fs.mkdirSync(path.join(configDir, 'cache'));
+        fs.writeFileSync(path.join(configDir, 'cache', 'data.txt'), 'previous data');
+      });
+
+      it('keeps the backup of an update while it is restored', async () => {
+        stageUpdate('new version');
+        const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+        const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted');
+        await launcher.start();
+        assert.strictEqual(fs.readFileSync(binaryPath(), 'utf8'), 'new version');
+        fs.writeFileSync(path.join(configDir, 'cache', 'data.txt'), 'new data');
+
+        const rollback = launcher.rollback.bind(launcher);
+        mock.method(launcher, 'rollback', async () => {
+          mock.timers.tick(startedDelay);
+          await rollback();
+        });
+        await closeLastChild(children);
+
+        assert.strictEqual(handleOibusStartedMock.mock.callCount(), 0);
+        assert.strictEqual(children.length, 2);
+        assert.strictEqual(fs.readFileSync(binaryPath(), 'utf8'), 'previous version');
+        assert.strictEqual(fs.readFileSync(path.join(configDir, 'cache', 'data.txt'), 'utf8'), 'previous data');
+      });
+
+      it('keeps the backup made by an update which is being installed', async () => {
+        const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+        const handleOibusStartedMock = mock.method(launcher, 'handleOibusStarted');
+        await launcher.start();
+
+        // OIBus downloads an update, then stops to have it installed
+        stageUpdate('new version');
+        const update = launcher.update.bind(launcher);
+        mock.method(launcher, 'update', async () => {
+          await update();
+          mock.timers.tick(startedDelay);
+        });
+        await closeLastChild(children);
+
+        assert.strictEqual(handleOibusStartedMock.mock.callCount(), 0);
+        assert.strictEqual(fs.readFileSync(backupPath(), 'utf8'), 'previous version');
+      });
+    });
+
     it('handles stop when no child exists', () => {
       const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
       assert.doesNotThrow(() => launcher.stop());
