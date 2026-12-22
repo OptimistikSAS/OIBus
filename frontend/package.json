@@ -6,7 +6,7 @@
   "license": "EUPL",
   "description": "OIBus frontend",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "packageManager": "pnpm@12.23.0",
   "scripts": {
