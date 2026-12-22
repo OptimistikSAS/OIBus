@@ -50,7 +50,19 @@ jobs:
               const ref = input || context.ref || '';
               const tagName = ref.startsWith('refs/tags/') ? ref.slice('refs/tags/'.length) : (ref || 'dev');
               const version = tagName.startsWith('v') ? tagName.slice(1) : tagName;
-              core.setOutput("prerelease", "false");
+              // A rebuild publishes like the release did: a pre-release never becomes the latest Docker image nor the
+              // public documentation. Without a release for the ref, the publish job has nowhere to upload and fails
+              let prerelease = false;
+              try {
+                const release = await github.rest.repos.getReleaseByTag({ owner: context.repo.owner, repo: context.repo.repo, tag: tagName });
+                prerelease = release.data.prerelease;
+              } catch (error) {
+                if (error.status !== 404) {
+                  throw error;
+                }
+                core.warning(`No published release for ${tagName}`);
+              }
+              core.setOutput("prerelease", prerelease);
               core.setOutput("tag_name", version);
               core.setOutput("release_name", tagName);
               return;
@@ -311,6 +323,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+          # When the job is run again
+          overwrite: true
 
       # --- WINDOWS SPECIFIC ---
       - name: Cache Inno Setup
@@ -375,6 +389,7 @@ jobs:
           path: ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
           if-no-files-found: error
           retention-days: 7
+          overwrite: true
 
   # On the very archive the publish job uploads
   integration:
@@ -408,7 +423,7 @@ jobs:
           path: release
 
       - name: Download SBOM
-        if: ${{ github.event_name == 'release' && needs.prepare.outputs.prerelease == 'false' }}
+        if: ${{ needs.prepare.outputs.prerelease == 'false' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: oibus-sbom

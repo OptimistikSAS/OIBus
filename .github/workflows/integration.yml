@@ -46,7 +46,10 @@ jobs:
 
       - name: Extract the archive of the release
         if: ${{ inputs.artifact }}
-        run: unzip -q "$RUNNER_TEMP"/archive/*.zip -d build/bin/linux-x64
+        # build/bin is not in the repository, and unzip only creates the last folder of the path
+        run: |
+          mkdir -p build/bin/linux-x64
+          unzip -q "$RUNNER_TEMP"/archive/*.zip -d build/bin/linux-x64
 
       - name: Bundle OIBus frontend
         if: ${{ !inputs.artifact }}
@@ -75,3 +78,4 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+          overwrite: true
