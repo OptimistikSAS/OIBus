@@ -407,9 +407,28 @@ describe('SouthOLEDB', () => {
       assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect']);
     });
 
+    it('should release the connection kept by the agent when stopped during a retry', async () => {
+      for (const retry of [
+        () => new Promise(() => undefined),
+        async () => {
+          throw new Error('timeout');
+        }
+      ]) {
+        httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(400));
+        await south.connect();
+        httpRequestExports.HTTPRequest.mock.resetCalls();
+        httpRequestExports.HTTPRequest.mock.mockImplementationOnce(retry as () => Promise<never>);
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flush();
+        await south.disconnect();
+        assert.deepStrictEqual(requests(), ['PUT connect', 'DELETE disconnect']);
+      }
+    });
+
     it('should not retry when the connector was stopped in the meantime', async () => {
       let answer!: () => void;
       httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => {
+        if ((_options as { method: string }).method === 'DELETE') return createMockResponse(200);
         await new Promise<void>(resolve => (answer = resolve));
         return createMockResponse(400);
       });
@@ -420,7 +439,7 @@ describe('SouthOLEDB', () => {
       await connection;
       mock.timers.tick(configuration.settings.retryInterval);
       await flush();
-      assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
+      assert.deepStrictEqual(requests(), ['PUT connect', 'DELETE disconnect']);
     });
   });
 
