@@ -54,6 +54,21 @@ If `crypto.db` is deleted or lost, OIBus can no longer decrypt any connector sec
 be re-entered after restarting OIBus. Treat `crypto.db` with the same care as a private key file.
 :::
 
+### Memory Dumps {#memory-dumps}
+
+To connect to its servers, OIBus decrypts secrets in its memory. The memory dumps it writes, from its **Engine** page or
+for [OIAnalytics](../installation/oianalytics.mdx#command-permissions), help to find a memory leak without them:
+
+- The texts held in memory (secrets, settings, data) are replaced with `[redacted]` before the file is written.
+- The structure of the memory is kept: the objects, their size, what holds them, and the names of the classes, functions
+  and properties. A text used as the key of an object, such as an identifier, is one of these names: check who you share
+  a dump with.
+
+A dump taken by the operating system holds the whole memory, secrets included. On Linux, the systemd unit written by
+`oibus-setup.sh` sets `LimitCORE=0`: no core dump is written when OIBus crashes. Add this line to the `[Service]` section
+of a unit which does not have it (`systemctl cat oibus` shows it), or `--ulimit core=0` to the Docker command. A dump
+requested by an administrator (`gcore`, or the Windows Task Manager) cannot be prevented: treat it like `crypto.db`.
+
 ### Database Layout {#database-layout}
 
 OIBus uses five SQLite databases:

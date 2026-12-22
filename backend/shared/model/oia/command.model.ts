@@ -390,7 +390,8 @@ export interface OIBusOpenInteractiveSessionCommandDTO extends BaseOIBusCommandD
 }
 
 /**
- * Command DTO for writing a V8 heap snapshot (memory dump) of OIBus, zipped and uploaded to OIAnalytics.
+ * Command DTO for writing a V8 heap snapshot (memory dump) of OIBus, without the texts held in memory (secrets, data), zipped
+ * and uploaded to OIAnalytics.
  * The result of the command describes the uploaded file (see {@link OIBusUploadedFileCommandResult}).
  */
 export interface OIBusDumpMemoryCommandDTO extends BaseOIBusCommandDTO {

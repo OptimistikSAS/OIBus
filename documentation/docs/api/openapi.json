@@ -17326,7 +17326,7 @@
 					},
 					"diagnostics": {
 						"type": "boolean",
-						"description": "Retrieve a memory dump or the logs database. A memory dump may contain secrets in clear text.",
+						"description": "Retrieve a memory dump, without the texts held in memory (secrets, data), or the logs database.",
 						"example": false
 					},
 					"setpoint": {

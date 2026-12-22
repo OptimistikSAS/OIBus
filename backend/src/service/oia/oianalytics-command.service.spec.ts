@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import Database from 'better-sqlite3';
@@ -128,6 +126,7 @@ const createUtilsMocks = () => ({
 });
 const utilsExports = { ...realUtils, ...createUtilsMocks() };
 const encryptionServiceExports = { encryptionService: new EncryptionServiceMock() };
+const heapSnapshotExports = { __esModule: true, writeRedactedHeapSnapshot: mock.fn<(filePath: string) => Promise<void>>() };
 
 const FAKE_NOW = testData.constants.dates.FAKE_NOW;
 const TEST_FOLDER = path.join(os.tmpdir(), `oibus-command-service-spec-${process.pid}`);
@@ -158,6 +157,7 @@ let service: OIAnalyticsCommandServiceType;
 before(() => {
   mockModule(nodeRequire, '../utils', utilsExports);
   mockModule(nodeRequire, '../encryption.service', encryptionServiceExports);
+  mockModule(nodeRequire, '../heap-snapshot', heapSnapshotExports);
 
   const mod = reloadModule<{
     default: typeof OIAnalyticsCommandServiceType;
@@ -2093,13 +2093,11 @@ describe('OIAnalytics Command Service', () => {
       type: 'retrieve-logs-database'
     });
     const engineName = realUtils.sanitizeFilename(testData.engine.settings.general.name);
-    const mockHeapSnapshot = () =>
-      mock.method(v8, 'writeHeapSnapshot', (filePath: string) => {
-        writeFileSync(filePath, 'heap snapshot');
-        return filePath;
-      });
 
     beforeEach(async () => {
+      Object.assign(heapSnapshotExports, {
+        writeRedactedHeapSnapshot: mock.fn(async (filePath: string) => fs.writeFile(filePath, 'heap snapshot'))
+      });
       await fs.mkdir(TEST_FOLDER, { recursive: true });
     });
 
@@ -2108,13 +2106,11 @@ describe('OIAnalytics Command Service', () => {
     });
 
     it('should upload a zipped memory dump', async () => {
-      const writeHeapSnapshot = mockHeapSnapshot();
-
       await executeCommand(dumpMemoryCommand);
 
       const filename = `heapdump-${engineName}-2021_01_02_00_00_00.zip`;
       const [snapshotPath, entryName, zipPath] = utilsExports.zipFile.mock.calls[0].arguments;
-      assert.deepStrictEqual(writeHeapSnapshot.mock.calls[0].arguments, [snapshotPath]);
+      assert.deepStrictEqual(heapSnapshotExports.writeRedactedHeapSnapshot.mock.calls[0].arguments, [snapshotPath]);
       assert.strictEqual(entryName, `heapdump-${engineName}-2021_01_02_00_00_00.heapsnapshot`);
       assert.strictEqual(path.basename(zipPath), filename);
       assert.deepStrictEqual(oIAnalyticsClient.uploadCommandFile.mock.calls[0].arguments, [
@@ -2157,7 +2153,6 @@ describe('OIAnalytics Command Service', () => {
     });
 
     it('should remove the temporary files when the upload fails', async () => {
-      mockHeapSnapshot();
       oIAnalyticsClient.uploadCommandFile.mock.mockImplementationOnce(async () => {
         throw new Error('413 - Payload Too Large');
       });
@@ -2166,6 +2161,35 @@ describe('OIAnalytics Command Service', () => {
 
       assertErrored(dumpMemoryCommand, '413 - Payload Too Large');
       assert.deepStrictEqual(await fs.readdir(TMP_FOLDER), []);
+    });
+
+    it('should remove at startup the temporary files of the interrupted commands, and no other', async () => {
+      mock.method(service, 'refreshCommands', async () => undefined);
+      mock.method(service, 'processNextCommand', async () => undefined);
+      for (const name of ['dump-memory-Ab12Cd', 'retrieve-logs-database-Ab12Cd', 'uploads']) {
+        await fs.mkdir(path.join(TMP_FOLDER, name), { recursive: true });
+        await fs.writeFile(path.join(TMP_FOLDER, name, 'file'), 'content');
+      }
+      await fs.writeFile(path.join(TMP_FOLDER, 'session-request-id.json'), '{}');
+
+      await service.start();
+      service.stop();
+
+      assert.deepStrictEqual((await fs.readdir(TMP_FOLDER)).sort(), ['session-request-id.json', 'uploads']);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should start even when these temporary files cannot be removed', async () => {
+      const refreshCommands = mock.method(service, 'refreshCommands', async () => undefined);
+      mock.method(service, 'processNextCommand', async () => undefined);
+      // Not a folder
+      await fs.writeFile(TMP_FOLDER, '');
+
+      await service.start();
+      service.stop();
+
+      assert.match(logged(logger.error)[0] as string, /^Could not remove the temporary files of the interrupted commands: ENOTDIR/);
+      assert.strictEqual(refreshCommands.mock.calls.length, 1);
     });
 
     for (const command of [dumpMemoryCommand, retrieveLogsDatabaseCommand]) {

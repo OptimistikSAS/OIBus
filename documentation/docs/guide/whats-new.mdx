@@ -226,6 +226,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   no longer calls the API.
 - From OIAnalytics, OIBus can also import a configuration or a certificate, start or stop a South or North connector, and
   upload its logs database or a memory dump.
+- The [**memory dumps**](./advanced/oibus-security.md#memory-dumps) no longer hold the texts OIBus has in memory, such as
+  secrets and data. The dumps written in the data folder by the previous versions are deleted on upgrade.
+- On Linux, the service writes no [**core dump**](./advanced/oibus-security.md#memory-dumps) when OIBus crashes. An update
+  from OIAnalytics does not change the service: run `oibus-setup.sh` again on an existing instance.
 - The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
   by what they put at risk (data flow, certificates, connection to the data sources, cache, diagnostics, setpoints…) instead of one
   per command. On upgrade, a permission is granted only if every former permission it gathers was.

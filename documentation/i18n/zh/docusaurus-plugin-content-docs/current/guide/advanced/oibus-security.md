@@ -45,6 +45,19 @@ OIBus 首次启动时会创建一个密码为 **pass** 的 **admin** 账户，�
 在重启 OIBus 后重新输入。请以对待私钥文件同等的谨慎程度对待 `crypto.db`。
 :::
 
+### 内存转储 {#memory-dumps}
+
+为了连接服务器，OIBus 会在内存中解密机密信息。OIBus 从其**引擎**页面或为
+[OIAnalytics](../installation/oianalytics.mdx#command-permissions) 写入的内存转储可用于查找内存泄漏，且不包含这些机密信息：
+
+- 内存中的文本（机密信息、设置、数据）在写入文件之前会被替换为 `[redacted]`。
+- 内存的结构会保留：对象、对象的大小、持有对象的引用，以及类、函数和属性的名称。用作对象键的文本（例如标识符）也属于这些名称：
+  请注意转储的分享对象。
+
+操作系统生成的转储包含全部内存，包括机密信息。在 Linux 上，由 `oibus-setup.sh` 写入的 systemd 单元设置了 `LimitCORE=0`：OIBus
+崩溃时不会写入核心转储。如果某个单元没有这一行（可用 `systemctl cat oibus` 查看），请将其添加到 `[Service]` 部分；使用 Docker
+时，请在命令中添加 `--ulimit core=0`。管理员主动生成的转储（`gcore` 或 Windows 任务管理器）无法阻止：请像对待 `crypto.db` 一样对待它。
+
 ### 数据库布局 {#database-layout}
 
 OIBus 使用五个 SQLite 数据库：

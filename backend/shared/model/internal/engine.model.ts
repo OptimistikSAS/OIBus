@@ -10,7 +10,7 @@ import type { DataSourceType } from '../domain/transformer.model';
 
 /**
  * Memory dump result Data Transfer Object.
- * Returned after a heap snapshot has been written in the OIBus data folder.
+ * Returned after a heap snapshot has been written in the OIBus data folder, without the texts held in memory (secrets, data).
  */
 export interface EngineMemoryDumpDTO {
   /**

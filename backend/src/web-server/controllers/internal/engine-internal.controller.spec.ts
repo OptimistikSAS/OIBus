@@ -130,7 +130,7 @@ describe('EngineInternalController', () => {
   });
 
   it('should dump OIBus memory', async () => {
-    oIBusService.dumpMemory.mock.mockImplementation(() => ({ filename: 'oibus-memory-dump.heapsnapshot' }));
+    oIBusService.dumpMemory.mock.mockImplementation(async () => ({ filename: 'oibus-memory-dump.heapsnapshot' }));
 
     const result = await controller.dumpMemory(mockRequest as CustomExpressRequest);
 
