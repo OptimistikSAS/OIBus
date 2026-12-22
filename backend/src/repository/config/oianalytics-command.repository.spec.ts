@@ -701,6 +701,15 @@ describe('OIAnalyticsCommandRepository', () => {
     );
   });
 
+  it('should replace the content of a command', () => {
+    const command = repository.findAll().find(element => element.type === 'create-north')!;
+
+    repository.updateContent(command.id, { name: 'new content' });
+
+    assert.deepStrictEqual(repository.findById(command.id), { ...command, commandContent: { name: 'new content' } });
+    repository.updateContent(command.id, (command as unknown as { commandContent: Record<string, unknown> }).commandContent);
+  });
+
   it('should mark a command as ERRORED', () => {
     repository.markAsErrored(testData.oIAnalytics.commands.oIBusList[1].id, 'not ok');
 

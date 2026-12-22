@@ -90,6 +90,7 @@ import { createOIAnalyticsClientMock } from '../../tests/__mocks__/service/oia/o
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createMock, flushPromises, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import { SECRET_OPTION_TRANSFORMER } from '../../tests/utils/transformer-utils';
 import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError } from '../config-transfer/config-import.service';
@@ -752,7 +753,7 @@ const executionCases = (): Array<ExecutionCase> => {
       command: testTransformerCommand('testTransformerNoOptionsId'),
       setup: () => transformerService.testTransformer.mock.mockImplementationOnce(async () => itemTestResult),
       calls: () => transformerService.testTransformer.mock.calls,
-      args: ['transformerId', {}, 'pasted content'],
+      args: ['transformerId', {}, 'pasted content', undefined],
       result: completedItemTest
     },
     {
@@ -760,7 +761,7 @@ const executionCases = (): Array<ExecutionCase> => {
       command: testTransformerCommand('testTransformerPasteId', {}),
       setup: () => transformerService.testTransformer.mock.mockImplementationOnce(async () => itemTestResult),
       calls: () => transformerService.testTransformer.mock.calls,
-      args: ['transformerId', {}, 'pasted content'],
+      args: ['transformerId', {}, 'pasted content', undefined],
       result: completedItemTest
     },
     {
@@ -1683,6 +1684,63 @@ describe('OIAnalytics Command Service', () => {
       assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 0);
     });
   }
+
+  describe('with the secret options of a transformer', () => {
+    const command = buildCommand<OIBusTestTransformerCommand>({
+      id: 'testTransformer',
+      type: 'test-transformer',
+      transformerId: SECRET_OPTION_TRANSFORMER.id,
+      commandContent: { inputData: 'data', options: { token: 'my token' } }
+    });
+    const withoutSecrets = [command.id, { inputData: 'data', options: { token: '' } }];
+    const updates = () => oIAnalyticsCommandRepository.updateContent.mock.calls.map(call => call.arguments as Array<unknown>);
+
+    beforeEach(() => {
+      encryptionService.filterSecrets.mock.mockImplementation(<T>(): T => ({ token: '' }) as T);
+      transformerService.findAll.mock.mockImplementation(() => [SECRET_OPTION_TRANSFORMER]);
+      oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+    });
+
+    it('should remove them from the command once it is executed', async () => {
+      await executeCommand(command);
+      transformerService.testTransformer.mock.mockImplementation(async () => {
+        throw new Error('test error');
+      });
+      await executeCommand(command);
+
+      assert.strictEqual(transformerService.testTransformer.mock.calls[0].arguments[1].token, 'my token');
+      assert.deepStrictEqual(updates(), [withoutSecrets, withoutSecrets]);
+    });
+
+    it('should remove them from a command refused, cancelled or interrupted', async () => {
+      await executeCommand({ ...command, targetVersion: 'another' });
+      oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementationOnce(() => ({
+        ...testData.oIAnalytics.registration.completed,
+        allowedCommands: []
+      }));
+      await executeCommand(command);
+      oIAnalyticsCommandRepository.list.mock.mockImplementation(() => [command]);
+      oIAnalyticsClient.retrieveCancelledCommands.mock.mockImplementationOnce(async () => [
+        { ...testData.oIAnalytics.commands.oIAnalyticsList[0], id: command.id }
+      ]);
+      await service.checkForCancelledCommands(testData.oIAnalytics.registration.completed);
+      service['failInterruptedCommands']();
+
+      assert.strictEqual(transformerService.testTransformer.mock.calls.length, 0);
+      assert.deepStrictEqual(updates(), Array(4).fill(withoutSecrets));
+    });
+
+    it('should log an error when they cannot be removed', async () => {
+      oIAnalyticsCommandRepository.updateContent.mock.mockImplementation(() => {
+        throw new Error('database error');
+      });
+
+      await executeCommand(command);
+
+      assert.ok(logged(logger.error).includes(`Error while removing the secret options from command ${command.id}: database error`));
+      assert.strictEqual(service['isExecutingCommand'], false);
+    });
+  });
 
   it('should show the identity of a server not trusted to an OIAnalytics sending the trust of its form', async () => {
     const serverTrust = {
