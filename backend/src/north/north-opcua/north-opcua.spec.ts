@@ -13,6 +13,7 @@ import type { NorthOPCUASettings } from '../../../shared/model/connector/north-s
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import type * as Utils from '../../service/utils';
@@ -161,7 +162,6 @@ describe('NorthOPCUA', () => {
 
   it('should properly connect', async () => {
     north['reconnectTimeout'] = setTimeout(() => null);
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.connect();
 
@@ -176,35 +176,19 @@ describe('NorthOPCUA', () => {
     assert.deepStrictEqual(logOPCUASecurityWarnings.mock.calls[0].arguments, [north['connector'].settings, logger]);
     // reconnectTimeout cleared — should be null after successful connect
     assert.strictEqual(north['reconnectTimeout'], null);
-    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(sessionClose.mock.calls.length, 0);
   });
 
   it('should handle connection error and trigger reconnect', async () => {
     createOPCUASession.mock.mockImplementationOnce(async () => {
       throw new Error('Session creation failed');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.connect();
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error while connecting to the OPC UA server: Session creation failed'));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
     // reconnect timeout should be set
     assert.notStrictEqual(north['reconnectTimeout'], null);
-  });
-
-  it('should not reconnect if disconnecting', async () => {
-    createOPCUASession.mock.mockImplementationOnce(async () => {
-      throw new Error('Fail');
-    });
-    north['disconnecting'] = true;
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
-
-    await north.connect();
-
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
-    // No reconnect timeout set because disconnecting is true
-    assert.strictEqual(north['reconnectTimeout'], null);
   });
 
   describe('server identity trust', () => {
@@ -265,14 +249,12 @@ describe('NorthOPCUA', () => {
         north.serverIdentityVerifier.verify(presented, null);
         throw new Error('server certificate refused');
       });
-      const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
       await north.connect();
 
       assert.ok(
         logger.error.mock.calls.some(c => c.arguments[0] === 'Error while connecting to the OPC UA server: server certificate refused')
       );
-      assert.strictEqual(disconnectMock.mock.calls.length, 1);
       assert.strictEqual(north.isServerNotTrusted(), true);
       assert.deepStrictEqual(north.getPendingServerIdentity(), { identity: presented, status: 'unknown' });
       assert.strictEqual(north['reconnectTimeout'], null);
@@ -289,20 +271,157 @@ describe('NorthOPCUA', () => {
     assert.strictEqual(north.client, null);
   });
 
+  describe('single session', () => {
+    /** Makes each connection wait for the test: the sessions are created once the test opens them */
+    const connectManually = () => {
+      const attempts: Array<{ open: () => ClientSession; fail: (error: Error) => void }> = [];
+      const sessions: Array<Mocked<ClientSession>> = [];
+      createOPCUASession.mock.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            attempts.push({
+              open: () => {
+                const created = createMock<ClientSession>({ close: async () => undefined, read: sessionRead, write: sessionWrite });
+                sessions.push(created);
+                resolve(created);
+                return created;
+              },
+              fail: reject
+            });
+          })
+      );
+      /** The sessions created that have not been closed */
+      const liveSessions = () => sessions.filter(created => created.close.mock.calls.length === 0);
+      return { attempts, liveSessions };
+    };
+
+    beforeEach(() => {
+      streamToString.mock.mockImplementation(async () => JSON.stringify([{ nodeId: 'ns=1;s=Tag1', value: 123 }]));
+      sessionRead.mock.mockImplementation(async () => ({ value: { value: { value: DataType.Double } } }));
+    });
+
+    it('should retry a content received while connecting, without starting another connection', async () => {
+      const { attempts, liveSessions } = connectManually();
+      const connection = north.connect();
+      await flushPromises();
+
+      await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, true);
+        assert.match(error.message, /OPC UA client not connected yet/);
+        return true;
+      });
+      assert.strictEqual(north['reconnectTimeout'], null);
+
+      attempts[0].open();
+      await connection;
+      mock.timers.tick(north.connectorConfiguration.settings.retryInterval);
+      await flushPromises();
+      await north.handleContent(readStream, metadata);
+
+      assert.strictEqual(attempts.length, 1);
+      assert.strictEqual(liveSessions().length, 1);
+      assert.strictEqual(sessionWrite.mock.calls.length, 1);
+    });
+
+    it('should close the previous session before opening another one', async () => {
+      const { attempts, liveSessions } = connectManually();
+      const firstConnection = north.connect();
+      await flushPromises();
+      let closed!: () => void;
+      const firstSession = attempts[0].open() as Mocked<ClientSession>;
+      firstSession.close.mock.mockImplementation(() => new Promise<void>(resolve => (closed = resolve)));
+      await firstConnection;
+
+      const secondConnection = north.connect();
+      await flushPromises();
+      assert.strictEqual(firstSession.close.mock.calls.length, 1);
+      assert.strictEqual(attempts.length, 1);
+
+      closed();
+      await flushPromises();
+      const secondSession = attempts[1].open();
+      await secondConnection;
+
+      assert.deepStrictEqual(liveSessions(), [secondSession]);
+      assert.strictEqual(north.client, secondSession);
+    });
+
+    it('should still reconnect when the session cannot be closed', async () => {
+      await north.connect();
+      sessionClose.mock.mockImplementationOnce(async () => {
+        throw new Error('BadConnectionClosed');
+      });
+      sessionRead.mock.mockImplementationOnce(async () => {
+        throw new Error('Connection Lost');
+      });
+
+      await assert.rejects(north.handleContent(readStream, metadata), /Connection Lost/);
+      assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error closing OPC UA session: BadConnectionClosed'));
+      assert.strictEqual(north.client, null);
+      mock.timers.tick(north.connectorConfiguration.settings.retryInterval);
+      await flushPromises();
+
+      assert.strictEqual(createOPCUASession.mock.calls.length, 2);
+      assert.strictEqual(north.client, session);
+    });
+
+    it('should close the session created after a stop, without reconnecting', async () => {
+      const { attempts, liveSessions } = connectManually();
+      const connection = north.connect();
+      await flushPromises();
+
+      await north.stop();
+      attempts[0].open();
+      await connection;
+      mock.timers.tick(north.connectorConfiguration.settings.retryInterval);
+      await flushPromises();
+
+      assert.strictEqual(liveSessions().length, 0);
+      assert.strictEqual(attempts.length, 1);
+      assert.strictEqual(north.client, null);
+      assert.strictEqual(north['reconnectTimeout'], null);
+    });
+
+    it('should not reconnect when the connection fails after a stop', async () => {
+      const { attempts } = connectManually();
+      const connection = north.connect();
+      await flushPromises();
+
+      await north.stop();
+      attempts[0].fail(new Error('Connection timeout'));
+      await connection;
+
+      assert.strictEqual(north['reconnectTimeout'], null);
+      assert.ok(!logger.error.mock.calls.some(c => String(c.arguments[0]).startsWith('Error while connecting')));
+    });
+
+    it('should not reconnect when stopped while closing the lost session', async () => {
+      await north.connect();
+      let closed!: () => void;
+      sessionClose.mock.mockImplementationOnce(() => new Promise<undefined>(resolve => (closed = () => resolve(undefined))));
+      sessionRead.mock.mockImplementationOnce(async () => {
+        throw new Error('Connection Lost');
+      });
+      const sending = assert.rejects(north.handleContent(readStream, metadata), /Connection Lost/);
+      await flushPromises();
+
+      const stop = north.stop();
+      closed();
+      await stop;
+      await sending;
+      mock.timers.tick(north.connectorConfiguration.settings.retryInterval);
+      await flushPromises();
+
+      assert.strictEqual(sessionClose.mock.calls.length, 1);
+      assert.strictEqual(createOPCUASession.mock.calls.length, 1);
+      assert.strictEqual(north['reconnectTimeout'], null);
+    });
+  });
+
   it('should throw error if connector is in reconnecting state', async () => {
     north['reconnectTimeout'] = setTimeout(() => null);
 
     await assert.rejects(north.handleContent(readStream, metadata), /Connector is reconnecting\.\.\./);
-  });
-
-  it('should throw error if client is not set', async () => {
-    prepareContent([
-      { nodeId: 'ns=1;s=Tag1', value: 123 },
-      { nodeId: 'ns=1;s=Tag2', value: 456 }
-    ]);
-    north.client = null;
-
-    await assert.rejects(north.handleContent(readStream, metadata), /OPC UA client not set/);
   });
 
   it('should handle content success', async () => {
@@ -356,12 +475,11 @@ describe('NorthOPCUA', () => {
     resolveNodeId.mock.mockImplementationOnce(() => {
       throw new Error('BadNodeId');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.handleContent(readStream, metadata);
 
     assert.ok(logger.error.mock.calls.some(c => (c.arguments[0] as string).includes('Error when parsing node ID')));
-    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(sessionClose.mock.calls.length, 0);
   });
 
   it('should handle write error without disconnecting', async () => {
@@ -369,12 +487,11 @@ describe('NorthOPCUA', () => {
     sessionRead.mock.mockImplementation(async () => {
       throw new Error('BadNodeId');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await north.handleContent(readStream, metadata);
 
     assert.ok(logger.error.mock.calls.some(c => (c.arguments[0] as string).includes('Write error on node ID "bad-node": BadNodeId')));
-    assert.strictEqual(disconnectMock.mock.calls.length, 0);
+    assert.strictEqual(sessionClose.mock.calls.length, 0);
   });
 
   it('should handle critical errors and trigger reconnect', async () => {
@@ -382,12 +499,11 @@ describe('NorthOPCUA', () => {
     sessionRead.mock.mockImplementation(async () => {
       throw new Error('Connection Lost');
     });
-    const disconnectMock = mock.method(north, 'disconnect', async () => undefined);
 
     await assert.rejects(north.handleContent(readStream, metadata), /Connection Lost/);
 
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Unexpected OPC UA error: Connection Lost'));
-    assert.strictEqual(disconnectMock.mock.calls.length, 1);
+    assert.strictEqual(sessionClose.mock.calls.length, 1);
     // reconnect timeout should be set
     assert.notStrictEqual(north['reconnectTimeout'], null);
   });

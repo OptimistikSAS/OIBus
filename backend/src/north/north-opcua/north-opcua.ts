@@ -20,8 +20,11 @@ import NorthConnector from '../north-connector';
  * Class NorthOPCUA - Write values in an OPCUA server
  */
 export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
-  private disconnecting = false;
   client: ClientSession | null = null;
+  // Aborted when the connection ends, established or not: whatever comes from this connection afterwards is ignored
+  private connection = new AbortController();
+  // Settled once the previous session is closed: the next one is opened afterwards, so that there is a single session
+  private sessionClosed: Promise<void> = Promise.resolve();
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
   private readonly certificateService: CertificateService;
@@ -162,35 +165,62 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
   }
 
   override async connect(): Promise<void> {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
+    const sessionClosed = this.closeConnection();
+    this.connection = new AbortController();
+    const { signal } = this.connection;
     try {
-      this.client = await this.createSession();
+      await sessionClosed;
+      if (signal.aborted) {
+        return;
+      }
+      const session = await this.createSession();
+      if (signal.aborted) {
+        // Disconnected while connecting: nothing else references this session
+        await this.closeSession(session);
+        return;
+      }
+      this.client = session;
       this.logger.info(`OPC UA North connector "${this.connector.name}" connected`);
       logOPCUASecurityWarnings(this.connector.settings, this.logger);
       await super.connect();
     } catch (error: unknown) {
+      // Disconnected while connecting: this connection did not fail, and must not start another one
+      if (signal.aborted) {
+        return;
+      }
       this.logger.error(`Error while connecting to the OPC UA server: ${(error as Error).message}`);
       await this.triggerReconnect();
     }
   }
 
-  override async disconnect(): Promise<void> {
-    this.disconnecting = true;
+  /**
+   * End the current connection, established or not, and cancel the next one. The state is updated synchronously, so that a
+   * stop and a reconnection never interleave. The promise returned is settled once the session is closed, and never rejects.
+   */
+  private closeConnection(): Promise<void> {
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
     }
-
+    this.connection.abort(new Error('Connection closed'));
     if (this.client) {
-      await this.client.close();
+      this.sessionClosed = this.closeSession(this.client);
       this.client = null;
     }
+    return this.sessionClosed;
+  }
 
+  private async closeSession(session: ClientSession): Promise<void> {
+    try {
+      await session.close();
+    } catch (error: unknown) {
+      this.logger.error(`Error closing OPC UA session: ${(error as Error).message}`);
+    }
+  }
+
+  override async disconnect(): Promise<void> {
+    await this.closeConnection();
     await super.disconnect();
-    this.disconnecting = false;
   }
 
   async createSession(): Promise<ClientSession> {
@@ -210,14 +240,16 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
+    const client = this.client;
+    const { signal } = this.connection;
+    if (!client) {
+      // The connection in progress is about to succeed, or to schedule the next one: starting another one would break it
+      throw new OIBusError('OPC UA client not connected yet. The connector cannot write values', true);
+    }
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusOPCUAValue>;
     for (const value of values) {
       let nodeId;
       try {
-        if (!this.client) {
-          throw new OIBusError('OPC UA client not set. The connector cannot write values', true);
-        }
-
         try {
           nodeId = resolveNodeId(value.nodeId);
         } catch (error: unknown) {
@@ -226,7 +258,7 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
         }
 
         // Read DataType
-        const dataValue = await this.client.read({
+        const dataValue = await client.read({
           nodeId,
           attributeId: AttributeIds.DataType
         });
@@ -247,7 +279,7 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
         }
 
         // Write the value to the node
-        const writeResult = await this.client.write({
+        const writeResult = await client.write({
           nodeId,
           attributeId: AttributeIds.Value,
           value: {
@@ -274,17 +306,23 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
 
         const oibusError = new OIBusError((error as Error).message, true);
         this.logger.error(`Unexpected OPC UA error: ${oibusError.message}`);
-        await this.triggerReconnect();
+        // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
+        if (!signal.aborted) {
+          await this.triggerReconnect();
+        }
         throw oibusError;
       }
     }
   }
 
   private async triggerReconnect(): Promise<void> {
-    await this.disconnect();
-    // A server not trusted is not reconnected to: trusting its identity restarts the connector
-    if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout && !this.isServerNotTrusted()) {
+    const sessionClosed = this.closeConnection();
+    // Scheduled before the session is closed, for a stop in the meantime to cancel it. A server not trusted is not
+    // reconnected to: trusting its identity restarts the connector
+    if (this.connector.enabled && !this.isServerNotTrusted()) {
       this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
     }
+    await sessionClosed;
+    await super.disconnect();
   }
 }
