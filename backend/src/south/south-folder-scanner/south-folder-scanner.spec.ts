@@ -335,6 +335,53 @@ describe('SouthFolderScanner', () => {
       assert.strictEqual(result.find((f: { filename: string }) => f.filename === 'file2.csv')?.modifiedTime, 1600000000000);
     });
 
+    describe('with preserved files', () => {
+      const setStoredFiles = (...filenames: Array<string>) => {
+        southCacheRepository.getItemLastValue = mock.fn(() => ({
+          itemId: 'id1',
+          groupId: null,
+          queryTime: null,
+          trackedInstant: null,
+          value: filenames.map(filename => ({ filename, modifiedTime: 1000 }))
+        }));
+      };
+
+      beforeEach(() => {
+        configuration.items[0].settings.preserveFiles = true;
+        utilsExports.checkAge = mock.fn(() => false);
+        setStoredFiles('file1.csv', 'ignore.txt', 'deleted.csv', path.join('sub', 'file.csv'));
+      });
+
+      it('should forget the files which are no longer in the folder', async () => {
+        configuration.items[0].settings.recursive = true;
+        // A file which does not match the regex anymore is still in the folder
+        assert.deepStrictEqual(await south.directQuery(configuration.items), [
+          { filename: 'file1.csv', modifiedTime: 1000 },
+          { filename: 'ignore.txt', modifiedTime: 1000 }
+        ]);
+      });
+
+      it('should not forget the files of the sub-folders when they are not scanned', async () => {
+        const result = await south.directQuery(configuration.items);
+        assert.deepStrictEqual(
+          result.map(file => file.filename),
+          ['file1.csv', 'ignore.txt', path.join('sub', 'file.csv')]
+        );
+      });
+
+      it('should not forget the files when the folder is empty or cannot be listed', async () => {
+        const listFiles = mock.fn(async (): Promise<Array<string>> => []);
+        (south as unknown as Record<string, unknown>)['listFilesRecursively'] = listFiles;
+        assert.strictEqual((await south.directQuery(configuration.items)).length, 4);
+
+        listFiles.mock.mockImplementation(async () => {
+          throw new Error('ETIMEDOUT');
+        });
+        // Nothing is returned, so the stored list does not change
+        await assert.rejects(south.directQuery(configuration.items), /ETIMEDOUT/);
+      });
+    });
+
     it('should safely log and ignore unlink errors', async () => {
       mock.method(
         fs,

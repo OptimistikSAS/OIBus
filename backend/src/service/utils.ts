@@ -27,6 +27,7 @@ import Stream from 'node:stream';
 import { SouthConnectorItemEntity, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
 import { SouthFolderScannerItemSettings, SouthItemSettings } from '../../shared/model/south-settings.model';
 import type { ILogger } from '../model/logger.model';
+import type { PreservedFiles } from './preserved-files';
 
 const COMPRESSION_LEVEL = 9;
 
@@ -1251,7 +1252,7 @@ export const checkAge = (
   item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
   filename: string,
   mtimeMs: number,
-  filesPreserved: Array<{ filename: string; modifiedTime: number }>,
+  filesPreserved: PreservedFiles,
   logger: ILogger
 ): boolean => {
   const timestamp = new Date().getTime();
@@ -1265,8 +1266,7 @@ export const checkAge = (
   // Check if the file was already sent (if preserveFiles is true)
   if (item.settings.preserveFiles) {
     if (item.settings.ignoreModifiedDate) return true;
-    const fileEntry = filesPreserved.find(f => f.filename === filename);
-    const lastModifiedTime = fileEntry ? fileEntry.modifiedTime : 0;
+    const lastModifiedTime = filesPreserved.getModifiedTime(filename);
     if (mtimeMs <= lastModifiedTime) return false;
     logger.trace(`File "${filename}" last modified time ${lastModifiedTime} is older than mtimeMs ${mtimeMs}. The file will be sent`);
   }
