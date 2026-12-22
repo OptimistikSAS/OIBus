@@ -122,6 +122,32 @@ describe('AuthenticationLimiter', () => {
     assert.strictEqual(await retryAfter('10.0.0.1'), 900);
   });
 
+  it('should tell once that an address is blocked, when the block starts', async () => {
+    const onBlock = mock.fn();
+    limiter = new AuthenticationLimiter(() => now, onBlock);
+    const blocks = () => onBlock.mock.calls.map(call => call.arguments);
+
+    await fail('10.0.0.1', 'alice', 9);
+    assert.deepStrictEqual(blocks(), []);
+    now += 60_000;
+    await Promise.all(Array.from({ length: 20 }, () => limiter.attempt('10.0.0.1', 'alice', invalid)));
+    assert.deepStrictEqual(blocks(), [['10.0.0.1', 14 * 60]]);
+
+    // The next block is told too
+    now += WINDOW_MS;
+    await fail('10.0.0.1', 'alice', 20);
+    assert.deepStrictEqual(blocks().slice(1), [['10.0.0.1', 900]]);
+
+    // Once for the total of an address
+    await Promise.all(Array.from({ length: 200 }, (_, i) => limiter.attempt('10.0.0.2', `login${i}`, invalid)));
+    assert.deepStrictEqual(blocks().slice(2), [['10.0.0.2', 900]]);
+  });
+
+  it('should not share the failures with another limiter', async () => {
+    await fail('10.0.0.1', 'alice');
+    assert.strictEqual((await new AuthenticationLimiter(() => now).attempt('10.0.0.1', 'alice', valid)).result, 'hash');
+  });
+
   it('should not depend on the clock of the machine', async () => {
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-02T00:00:00Z') });
     try {
