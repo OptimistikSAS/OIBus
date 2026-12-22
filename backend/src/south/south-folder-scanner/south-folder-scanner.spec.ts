@@ -12,6 +12,7 @@ import type { SouthConnectorItemTestingSettings } from '../../../shared/model/so
 import type { SouthConnectorEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type SouthFolderScannerClass from './south-folder-scanner';
+import { OIBusFiles } from '../../service/oibus-files';
 import { DateTime } from 'luxon';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -250,7 +251,8 @@ describe('SouthFolderScanner', () => {
       const files = await (south as unknown as Record<string, (...args: Array<unknown>) => Promise<Array<string>>>)['listFilesRecursively'](
         '/base',
         '',
-        configuration.items[0]
+        configuration.items[0],
+        new OIBusFiles()
       );
       assert.deepStrictEqual(files, ['file1.csv']);
     });
@@ -277,7 +279,8 @@ describe('SouthFolderScanner', () => {
       const files = await (south as unknown as Record<string, (...args: Array<unknown>) => Promise<Array<string>>>)['listFilesRecursively'](
         '/base',
         '',
-        configuration.items[0]
+        configuration.items[0],
+        new OIBusFiles()
       );
       assert.strictEqual(files.length, 2);
       assert.ok(files.includes('file1.csv'));

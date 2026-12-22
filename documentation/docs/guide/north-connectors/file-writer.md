@@ -9,6 +9,13 @@ for local storage, data processing pipelines, or integration with file-based sys
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | **Output folder** | Directory where files will be stored. Relative paths are resolved based on the **Data folder** (see _About_ section). | `/data/oibus-out` |
 
+:::info OIBus files
+The connector never writes over the files OIBus uses itself: `oibus.db`, `crypto.db`, `oibus.init.json`, its databases and log
+files in the `logs` folder, and everything in the `cache` and `certs` folders of the data folder. These two folders cannot be used as
+output folder. A content that would replace one of these files is not written, and follows the usual error management of the
+connector. The other folders of the data folder can be used.
+:::
+
 ### Network Share Authentication (Windows only)
 
 To write to a Windows network share, set **Output folder** to a UNC path (`\\server\share\...`) and provide credentials

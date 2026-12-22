@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import NorthConnector from '../north-connector';
 import { encryptionService } from '../../service/encryption.service';
 import { sanitizeCommandError } from '../../service/utils';
+import { OIBusFiles } from '../../service/oibus-files';
 
 const execFile = promisify(execFileCb);
 import { DateTime } from 'luxon';
@@ -109,6 +110,9 @@ export default class NorthFileWriter extends NorthConnector<NorthFileWriterSetti
     // mount, so there is nothing to clean up here.
     await this.mountNetworkShare(this.connector.settings.outputFolder);
     const outputFolder = path.resolve(this.connector.settings.outputFolder);
+    if (await new OIBusFiles().isPrivateFolder(outputFolder)) {
+      throw new Error(`Folder "${outputFolder}" is used by OIBus itself, files cannot be written in it`);
+    }
 
     const testFile = path.join(outputFolder, `.oibus-write-test`);
     try {
@@ -142,6 +146,9 @@ export default class NorthFileWriter extends NorthConnector<NorthFileWriterSetti
     const suffix = (this.connector.settings.suffix || '').replace('@CurrentDate', nowDate).replace('@ConnectorName', this.connector.name);
     const resultingFilename = `${prefix}${name}${suffix}${ext}`;
     const destinationPath = path.join(path.resolve(this.connector.settings.outputFolder), resultingFilename);
+    if (await new OIBusFiles().getUsage(destinationPath)) {
+      throw new Error(`"${destinationPath}" is used by OIBus itself and cannot be written by a connector`);
+    }
 
     await pipeline(fileStream, createWriteStream(destinationPath));
     this.logger.debug(`File "${cacheMetadata.contentFile}" copied into "${resultingFilename}"`);
