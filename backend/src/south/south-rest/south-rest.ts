@@ -26,7 +26,15 @@ import { OIBusConnectionTestResult, OIBusContent } from '../../../shared/model/e
 import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
-import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse, readErrorBody } from '../../service/http-request.utils';
+import {
+  HTTPRequest,
+  ReqAuthOptions,
+  ReqOptions,
+  ReqProxyOptions,
+  ReqResponse,
+  getEndpointUrl,
+  readErrorBody
+} from '../../service/http-request.utils';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { encryptionService } from '../../service/encryption.service';
@@ -52,7 +60,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     const testMethod = this.connector.settings.test.method;
     const successCode = this.connector.settings.test.successCode;
 
-    const requestUrl = new URL(testEndpoint, host);
+    const requestUrl = getEndpointUrl(testEndpoint, host);
 
     let response: ReqResponse;
     try {
@@ -157,7 +165,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
     endTime: Instant
   ): Promise<{ filename: string; content: string; maxInstant: Instant | null }> {
     const host = this.connector.settings.host;
-    const requestUrl = new URL(item.settings.endpoint, host);
+    const requestUrl = getEndpointUrl(item.settings.endpoint, host);
 
     const query: Record<string, string | number | Array<string | number>> = {};
 

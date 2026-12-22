@@ -1,7 +1,7 @@
 import { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/south-settings.model';
 import { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/north-settings.model';
-import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse, readErrorBody } from './http-request.utils';
+import { HTTPRequest, ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse, getEndpointUrl, readErrorBody } from './http-request.utils';
 import { ClientCertificateCredential, ClientSecretCredential, type TokenCredential } from '@azure/identity';
 import { BoundedCache } from './bounded-cache';
 
@@ -220,9 +220,11 @@ export const getUrl = (
   apiGateway: { useApiGateway: boolean; apiGatewayBaseEndpoint: string | null }
 ): URL => {
   if (apiGateway.useApiGateway && apiGateway.apiGatewayBaseEndpoint) {
-    return new URL(apiGateway.apiGatewayBaseEndpoint + targetEndpoint, host);
+    // The base endpoint belongs to the configuration of the gateway, which can be on its own host
+    const { origin } = new URL(apiGateway.apiGatewayBaseEndpoint, host);
+    return getEndpointUrl(apiGateway.apiGatewayBaseEndpoint + targetEndpoint, host, origin);
   }
-  return new URL(targetEndpoint, host);
+  return getEndpointUrl(targetEndpoint, host);
 };
 
 /**

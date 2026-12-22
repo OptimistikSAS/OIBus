@@ -10,8 +10,9 @@ import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import type { NorthRESTSettings } from '../../../shared/model/north-settings.model';
 import type { CacheMetadata } from '../../../shared/model/engine.model';
 import type { ReqOptions } from '../../service/http-request.utils';
+import type { OIBusError } from '../../model/engine.model';
 import type NorthRESTClass from './north-rest';
-import { readErrorBody } from '../../service/http-request.utils';
+import { getEndpointUrl, readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -46,6 +47,7 @@ describe('NorthREST', () => {
 
   const httpRequestExports = {
     __esModule: true,
+    getEndpointUrl,
     readErrorBody,
     HTTPRequest: httpRequestMock,
     retryableHttpStatusCodes: [429, 500, 502, 503, 504]
@@ -168,6 +170,33 @@ describe('NorthREST', () => {
       throw new Error('Network error');
     });
     await assert.rejects(async () => north.testConnection(), /Fetch error: Network error/);
+  });
+
+  it('should not send the connection test to another host', async () => {
+    north.connectorConfiguration.settings.test.testEndpoint = 'https://other.example.com/health';
+
+    await assert.rejects(north.testConnection(), /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
+    assert.strictEqual(httpRequestMock.mock.calls.length, 0);
+  });
+
+  it('should not send the content to another host, and keep it until the endpoint is fixed', async () => {
+    north.connectorConfiguration.settings.endpoint = 'https://other.example.com/upload';
+
+    await assert.rejects(
+      north.handleContent(
+        new MockReadStream('/path/to/file.csv') as unknown as ReadStream,
+        {
+          contentFile: 'file.csv',
+          contentType: 'any'
+        } as CacheMetadata
+      ),
+      (error: OIBusError) => {
+        assert.match(error.message, /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
+        assert.strictEqual(error.forceRetry, true);
+        return true;
+      }
+    );
+    assert.strictEqual(httpRequestMock.mock.calls.length, 0);
   });
 
   it('should use Basic Auth', async () => {

@@ -14,6 +14,7 @@ import {
   ReqOptions,
   ReqProxyOptions,
   ReqResponse,
+  getEndpointUrl,
   readErrorBody,
   retryableHttpStatusCodes
 } from '../../service/http-request.utils';
@@ -39,7 +40,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
     const testMethod = this.connector.settings.test.testMethod;
     const successCode = this.connector.settings.test.testSuccessCode;
 
-    const requestUrl = new URL(testEndpoint, this.connector.settings.host);
+    const requestUrl = getEndpointUrl(testEndpoint, this.connector.settings.host);
 
     let response: ReqResponse;
     try {
@@ -76,7 +77,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
   }
 
   async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
-    const requestUrl = new URL(this.connector.settings.endpoint, this.connector.settings.host);
+    const requestUrl = getEndpointUrl(this.connector.settings.endpoint, this.connector.settings.host);
 
     const query: Record<string, string | number> = {};
     for (const queryParam of this.connector.settings.queryParams) {

@@ -4,6 +4,7 @@ import { encryptionService } from './encryption.service';
 import { version } from '../../package.json';
 import { BoundedCache } from './bounded-cache';
 import { getErrorMessage } from './utils';
+import { OIBusError } from '../model/engine.model';
 
 // Bounded well above any realistic number of distinct proxy configs in use at once, so eviction
 // only ever kicks in for genuinely stale entries left behind by connector reconfiguration.
@@ -75,6 +76,22 @@ export type ReqAuthOptions =
 export type ReqResponse = Awaited<ReturnType<typeof request>> & {
   ok: boolean;
 };
+
+/**
+ * Get the URL of an endpoint of the configured host. An endpoint written as a full URL replaces the host: it is only accepted
+ * when it leads to the allowed origin (the configured host by default), because the request carries the credentials of this host.
+ * @throws OIBusError with forceRetry, so that a north keeps its content until the endpoint is fixed
+ */
+export function getEndpointUrl(endpoint: string, host: string, allowedOrigin = new URL(host).origin): URL {
+  const url = new URL(endpoint, host);
+  if (url.origin !== allowedOrigin) {
+    throw new OIBusError(
+      `The endpoint leads to "${url.origin}" instead of the configured host "${allowedOrigin}": the request has not been sent`,
+      true
+    );
+  }
+  return url;
+}
 
 export async function HTTPRequest(url: ReqURL, options: ReqOptions = {}): Promise<ReqResponse> {
   if (!options.headers) {
