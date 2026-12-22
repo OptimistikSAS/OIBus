@@ -279,6 +279,8 @@ export default class SouthOPCUA
       this.flushTimeout = null;
     }
     const { signal } = this.connection;
+    // Opened by an exploration since the disconnection: replaced, as it may be lost without the connector being told
+    this.releaseSession();
     try {
       await this.openSession();
       if (signal.aborted) {
@@ -350,7 +352,7 @@ export default class SouthOPCUA
 
   override async disconnect(): Promise<void> {
     this.disconnecting = true;
-    this.connection.abort(new Error('OPC UA South connector disconnected while connecting'));
+    this.connection.abort(new Error('OPC UA South connector disconnected'));
     this.connection = new AbortController();
     this.sessionOpening = null;
     if (this.flushTimeout) {
@@ -362,18 +364,22 @@ export default class SouthOPCUA
       this.reconnectTimeout = null;
     }
 
-    this.clearSubscriptionWatchdog();
-    this.monitoredItems.clear();
-    if (this.subscription || this.session) {
-      // Detached before being closed, for a stop during a reconnection not to close them twice
-      this.sessionClosed = this.closeSession(this.subscription, this.session);
-      this.subscription = null;
-      this.session = null;
-    }
+    this.releaseSession();
     await this.sessionClosed;
 
     await super.disconnect();
     this.disconnecting = false;
+  }
+
+  /** Detach the current session and its subscription, then close them (see `sessionClosed`): they are never closed twice */
+  private releaseSession(): void {
+    this.clearSubscriptionWatchdog();
+    this.monitoredItems.clear();
+    if (this.subscription || this.session) {
+      this.sessionClosed = this.closeSession(this.subscription, this.session);
+      this.subscription = null;
+      this.session = null;
+    }
   }
 
   /** Close a session and its subscription. Never rejects: the connection may already be lost */
@@ -670,7 +676,10 @@ export default class SouthOPCUA
       return await request(session);
     } catch (error) {
       if (isSessionError(error)) {
-        await this.disconnect();
+        // Otherwise the connector has already released this session: its reconnection must go on
+        if (this.session === session) {
+          await this.disconnect();
+        }
         throw new Error(`${expiredMessage}: ${(error as Error).message}`);
       }
       throw error;
@@ -1494,6 +1503,7 @@ export default class SouthOPCUA
         }
       }
     }
+    const { signal } = this.connection;
     const { subscription: subscriptionSettings } = this.connector.settings;
     if (!this.subscription) {
       this.subscription = await this.session!.createSubscription2({
@@ -1546,6 +1556,8 @@ export default class SouthOPCUA
         },
         TimestampsToReturn.Neither
       );
+      // Not kept as monitored when disconnected meanwhile: it has to be monitored again on the next session
+      signal.throwIfAborted();
       monitoredItem.on('changed', (dataValue: DataValue) => {
         this.resetSubscriptionWatchdog();
         const parsedValue = parseOPCUAValue(item.name, dataValue.value, this.logger);

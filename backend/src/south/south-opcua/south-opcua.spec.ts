@@ -1922,16 +1922,89 @@ describe('SouthOPCUA', () => {
       assert.strictEqual(liveSessions().length, 1);
     });
 
-    it('should use the session an exploration opened, instead of replacing it', async () => {
+    it('should replace the session an exploration opened, which may be lost since', async () => {
       const exploration = south.explore(null);
       await flushPromises();
-      const session = attempts[0].open();
+      const explorationSession = attempts[0].open();
       await exploration;
 
-      await south.connect();
+      const connection = south.connect();
+      await flushPromises();
+      assert.strictEqual(explorationSession.close.mock.calls.length, 1);
+      const session = attempts[1].open();
+      await connection;
 
-      assert.strictEqual(attempts.length, 1);
       assert.strictEqual(south['session'], session);
+      assert.deepStrictEqual(liveSessions(), [session]);
+    });
+
+    it('should still reconnect when an exploration fails because its session is being closed', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      let failBrowse!: (error: Error) => void;
+      let closed!: () => void;
+      attempts[0].open({
+        browse: () => new Promise((_resolve, reject) => (failBrowse = reject)),
+        close: () => new Promise<void>(resolve => (closed = resolve))
+      });
+      await connection;
+      const exploration = assert.rejects(south.explore(null), /explore session expired/);
+      await flushPromises();
+
+      south['triggerReconnect']();
+      failBrowse(new Error('BadSessionClosed'));
+      await exploration;
+      closed();
+      await flushPromises();
+      await waitRetryInterval();
+
+      assert.strictEqual(attempts.length, 2);
+    });
+
+    it('should not stop the connection in progress when an exploration fails on the previous session', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      let failBrowse!: (error: Error) => void;
+      attempts[0].open({ browse: () => new Promise((_resolve, reject) => (failBrowse = reject)) });
+      await connection;
+      const exploration = assert.rejects(south.explore(null), /explore session expired/);
+      await flushPromises();
+      south['triggerReconnect']();
+      await flushPromises();
+      await waitRetryInterval();
+      assert.strictEqual(attempts.length, 2);
+
+      failBrowse(new Error('BadSessionClosed'));
+      await exploration;
+      const session = attempts[1].open();
+      await flushPromises();
+
+      assert.strictEqual(south['session'], session);
+      assert.strictEqual(session.close.mock.calls.length, 0);
+    });
+
+    it('should monitor again, once reconnected, an item being monitored when the connection was lost', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      let monitored!: () => void;
+      const monitor = mock.fn((..._args: Array<unknown>): Promise<unknown> => Promise.resolve(new CustomStream()));
+      monitor.mock.mockImplementationOnce(() => new Promise(resolve => (monitored = () => resolve(new CustomStream()))));
+      const createSubscription2 = async () => Object.assign(new EventEmitter(), { monitor, terminate: async () => undefined });
+      attempts[0].open({ createSubscription2 });
+      await connection;
+      const subscription = assert.rejects(south.subscribe([configuration.items[2]]), /connector disconnected/);
+      await flushPromises();
+
+      south['triggerReconnect']();
+      monitored();
+      await subscription;
+      await flushPromises();
+      await waitRetryInterval();
+      attempts[1].open({ createSubscription2 });
+      await flushPromises();
+      await south.subscribe([configuration.items[2]]);
+
+      assert.strictEqual(monitor.mock.calls.length, 2);
     });
 
     it('should give the failure of the connection to the exploration sharing it, and reconnect', async () => {
@@ -1948,7 +2021,7 @@ describe('SouthOPCUA', () => {
     });
 
     it('should close the session an exploration opens after a stop', async () => {
-      const exploration = assert.rejects(south.explore(null), /disconnected while connecting/);
+      const exploration = assert.rejects(south.explore(null), /connector disconnected/);
       await flushPromises();
 
       await south.stop();
