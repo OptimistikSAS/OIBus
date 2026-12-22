@@ -35,7 +35,8 @@ export function applyFieldOperations(value: unknown, operations: Array<FieldOper
 
 /**
  * A function applying the operations of a field process to the values of a field, for the values of a batch: a value an
- * operation fails on becomes null, with a warning logged once per logger (the same values fail batch after batch).
+ * operation fails on becomes null, with a warning logged once per logger (the same values fail batch after batch), for the
+ * first values of the field only.
  * Without operations, the values are returned as is.
  */
 export function createFieldProcess(
@@ -48,7 +49,7 @@ export function createFieldProcess(
     try {
       return applyFieldOperations(value, operations);
     } catch (error: unknown) {
-      warnOnce(logger, `Field process of ${label} skipped a value: ${(error as Error).message}`);
+      warnOnce(logger, label, (error as Error).message);
       return null;
     }
   };
@@ -222,18 +223,28 @@ function roundDownInstant(instant: Instant, precision: FieldDatetimePrecision, t
     .toISO()!;
 }
 
-/** The warnings already logged by each logger, a field process being applied to many values of a batch */
-const loggedWarnings = new WeakMap<ILogger, Set<string>>();
+/** The number of values skipped by a field process a logger warns about: each value may be a different one */
+const MAX_WARNINGS_PER_FIELD = 20;
 
-function warnOnce(logger: ILogger | undefined, message: string): void {
+/** The warnings already logged by each logger for each field, a field process being applied to many values of a batch */
+const loggedWarnings = new WeakMap<ILogger, Map<string, Set<string>>>();
+
+function warnOnce(logger: ILogger | undefined, label: string, reason: string): void {
   if (!logger) return;
-  let messages = loggedWarnings.get(logger);
-  if (!messages) {
-    messages = new Set();
-    loggedWarnings.set(logger, messages);
+  let fields = loggedWarnings.get(logger);
+  if (!fields) {
+    fields = new Map();
+    loggedWarnings.set(logger, fields);
   }
-  if (!messages.has(message)) {
-    messages.add(message);
-    logger.warn(message);
+  let reasons = fields.get(label);
+  if (!reasons) {
+    reasons = new Set();
+    fields.set(label, reasons);
+  }
+  if (reasons.size >= MAX_WARNINGS_PER_FIELD || reasons.has(reason)) return;
+  reasons.add(reason);
+  logger.warn(`Field process of ${label} skipped a value: ${reason}`);
+  if (reasons.size === MAX_WARNINGS_PER_FIELD) {
+    logger.warn(`Field process of ${label} skipped ${MAX_WARNINGS_PER_FIELD} different values: the next ones are not logged`);
   }
 }

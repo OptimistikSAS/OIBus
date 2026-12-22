@@ -169,6 +169,22 @@ describe('createFieldProcess', () => {
       [['Field process of value "v" skipped a value: "abc" is not a number']]
     );
   });
+
+  it('should warn about the first values skipped of each field only', () => {
+    const logger = createMock<ILogger>();
+    const process = createFieldProcess([{ type: 'round', decimals: 1 }], 'value "v"', logger);
+
+    for (let i = 0; i < 50; i++) {
+      assert.strictEqual(process(`bad ${i}`), null);
+    }
+    const messages = logger.warn.mock.calls.map(call => call.arguments[0]);
+    assert.strictEqual(messages.length, 21);
+    assert.strictEqual(messages[19], 'Field process of value "v" skipped a value: "bad 19" is not a number');
+    assert.strictEqual(messages[20], 'Field process of value "v" skipped 20 different values: the next ones are not logged');
+
+    createFieldProcess([{ type: 'round', decimals: 1 }], 'value "w"', logger)('bad');
+    assert.strictEqual(logger.warn.mock.calls.length, 22);
+  });
 });
 
 describe('createStringFieldProcess', () => {
