@@ -122,4 +122,6 @@ not change what you can expect from us as a reporter.
   is reviewed regularly.
 - The `main` and `stable` branches are protected: every change goes through a reviewed pull request.
 - Dependencies are monitored for known vulnerabilities and kept up to date by Renovate and Dependabot.
-- Release binaries are built by GitHub Actions from the tagged source.
+- Release binaries are built by GitHub Actions from the tagged source, and published only once a maintainer other
+  than the one who started the release, or a repository administrator, approves it. The code signing key is only
+  available to the builds of release tags.

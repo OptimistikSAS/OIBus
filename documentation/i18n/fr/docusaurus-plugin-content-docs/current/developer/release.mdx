@@ -31,7 +31,9 @@ pipeline.
 | `stable` | Branche de release — reçoit `main` périodiquement, déclenche le workflow de release lors d'un push. |
 
 Une release est initiée en **avançant rapidement `stable` vers `main`** (typiquement via une PR depuis
-`main`). Aucune autre étape manuelle n'est requise — le reste se produit via Actions.
+`main`). La seule autre étape manuelle est l'approbation de sa publication par un second mainteneur ou un
+administrateur (voir
+[`publish`](#publish)) — le reste se produit via Actions.
 
 ## Le pipeline en un coup d'œil {#the-pipeline-at-a-glance}
 
@@ -49,9 +51,10 @@ Une release est initiée en **avançant rapidement `stable` vers `main`** (typiq
           └─ When that PR is merged → tags + publishes a GitHub Release
             │
             ▼
-  .github/workflows/build.yml   (on: release published — or manual workflow_dispatch)
+  .github/workflows/build.yml   (on: release published — or run by hand from a release tag)
     ├── prepare              → resolve release info + generate the SBOM (once)
-    ├── build (5-platform matrix) → build · sign (Windows) · package · upload to the release
+    ├── build (5-platform matrix) → build · sign · package              (environment: signing)
+    ├── publish              → approval · attest · upload to the release (environment: release)
     ├── snyk                 → monitor the SBOM                         (stable only)
     ├── docker               → build & push the multi-arch image to ghcr.io
     ├── deploy-documentation → build & publish the documentation site   (stable only)
@@ -115,16 +118,17 @@ release, étendez cette liste.
 ## 🛠 Ce que le workflow de release produit réellement {#-what-the-release-workflow-actually-produces}
 
 `build.yml` s'exécute sur `release: types: [published]` — c'est-à-dire **uniquement après que la PR de
-release de release-please a été fusionnée et que l'objet GitHub Release a été créé.** (Il peut également
-être déclenché manuellement via **workflow_dispatch**, éventuellement avec une entrée `tag`, pour
-reconstruire une release spécifique.) C'est un unique workflow composé de jobs coopérants :
+release de release-please a été fusionnée et que l'objet GitHub Release a été créé.** Pour reconstruire
+une release publiée, relancez les jobs en échec de son exécution, ou lancez le workflow manuellement
+(**workflow_dispatch**) depuis son tag, choisi dans **Use workflow from** : il refuse toute référence qui
+n'est pas le tag d'une release publiée. C'est un unique workflow composé de jobs coopérants :
 
 ### `prepare` {#prepare}
 
 S'exécute une seule fois. Résout les informations de release (`tag_name`, `release_name`, si c'est une
 `prerelease`) et **génère le SBOM une seule fois** (`cdxgen` → `oibus-sbom.json`), le téléversant en tant
-qu'artefact de workflow et — pour les non-pré-versions uniquement — l'attachant à la GitHub Release. Les
-builds de la matrice téléchargent cet unique artefact plutôt que de le régénérer chacun.
+qu'artefact de workflow, que le job `publish` attache à la GitHub Release pour les non-pré-versions
+uniquement. Les builds de la matrice téléchargent cet unique artefact plutôt que de le régénérer chacun.
 
 ### `build` (matrice 5 plateformes, `needs: prepare`) {#build-5-platform-matrix-needs-prepare}
 
@@ -144,17 +148,34 @@ autres) :
    Sectigo (s'exécute uniquement sur la ligne Windows).
 3. **Vérifie** l'environnement d'exécution en invoquant `oibus-launcher --version true`.
 4. **Regroupe** le SBOM issu de `prepare` dans le package, puis **empaquette** un zip
-   (`oibus-<platform>-<tag>.zip`) et le téléverse vers la GitHub Release.
+   (`oibus-<platform>-<tag>.zip`) et le conserve en tant qu'artefact de workflow pour le job `publish`.
 5. **Windows uniquement** : construit l'installateur Inno Setup (`oibus-win_x64-setup-<tag>.exe`) et le
-   téléverse.
+   conserve de la même façon.
 
-### `snyk`, `docker`, `deploy-documentation`, `slack` (`needs: build`) {#snyk-docker-deploy-documentation-slack-needs-build}
+Le build ne publie rien. Il s'exécute dans l'environnement `signing`, qui détient les secrets de la clé de
+signature de code : sa règle de déploiement ne les accorde qu'aux tags de release (`v*`).
+
+### `publish` (`needs: build`) {#publish}
+
+Une fois toutes les plateformes construites, attend qu'un relecteur de l'environnement `release` approuve
+l'exécution (dans l'exécution, **Review deployments**). Le relecteur, un mainteneur autre que celui qui a
+déclenché l'exécution, vérifie que le tag pointe vers un commit relu de `main`, `stable` ou `release/*`,
+puis approuve. Un administrateur du dépôt peut aussi lancer le job sans autre approbation
+(l'environnement autorise les administrateurs à le contourner), par exemple pour publier seul une
+pré-version. Le job atteste alors la provenance de build des archives, de l'installateur et, pour une
+release stable, du SBOM, et les téléverse vers la GitHub Release. Rien n'est publié avant l'approbation,
+et une exécution refusée ne publie rien : les jobs ci-dessous dépendent de celui-ci.
+
+L'attestation nomme `build.yml` au tag de la release : OIAnalytics la vérifie avant d'envoyer une mise à
+jour à un OIBus.
+
+### `snyk`, `docker`, `deploy-documentation`, `slack` (`needs: publish`) {#snyk-docker-deploy-documentation-slack-needs-build}
 
 | Job                     | S'exécute quand      | Ce qu'il fait                                                                                       |
 | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------- |
 | `snyk`                  | **stable uniquement** | Surveille le SBOM avec Snyk (`snyk monitor`, référence cible `OIBus-<tag>`).                            |
 | `docker`                | toujours               | Construit et pousse l'image multi-architecture (`linux/amd64,linux/arm64`) vers `ghcr.io/optimistiksas/oibus`. |
-| `deploy-documentation`  | **stable uniquement** | Construit le site Docusaurus et le publie sur GitHub Pages (`needs: [build, docker]`).                  |
+| `deploy-documentation`  | **stable uniquement** | Construit le site Docusaurus et le publie sur GitHub Pages (`needs: docker`).                  |
 | `slack`                 | toujours (`always()`) | Notifie `#oibus-ci` avec le résultat du job `docker` (`needs: [snyk, docker, deploy-documentation]`).   |
 
 Les tags de l'image Docker dépendent du type de release :
@@ -183,7 +204,8 @@ seul le téléversement séparé en tant qu'asset de release est ignoré.)
 
 2. Remplissez le formulaire :
    - **Tag** : `vX.Y.Z-<suffix>.N` (suffixe de pré-version semver — `alpha.1`, `beta.1`, `rc.1`).
-   - **Cible** : la branche ou le commit à partir duquel vous voulez construire (généralement `main`).
+   - **Cible** : le commit à construire, sur `main`, `stable` ou `release/*` (généralement `main`) :
+     jamais une branche de fonctionnalité, le relecteur de la release la refuse.
    - **Titre** : `vX.Y.Z-<suffix>.N (Pre-release)`.
    - **Description** : ce qui a changé depuis la dernière (pré-)version, les problèmes connus, et les
      instructions de test pour les personnes qui la récupéreront.
@@ -191,9 +213,11 @@ seul le téléversement séparé en tant qu'asset de release est ignoré.)
    - **Set as the latest release** : ❌ laissez décochée — les pré-versions ne doivent pas devenir le
      téléchargement par défaut.
 
-3. Cliquez sur **Publish release**. L'événement de publication déclenche `build.yml` ; les binaires et
-   l'image Docker taguée `beta` seront disponibles quelques minutes plus tard, accompagnés d'une
-   notification Slack.
+3. Cliquez sur **Publish release** : seuls les mainteneurs autorisés à créer des tags de release le
+   peuvent. L'événement de publication déclenche `build.yml` ; une fois toutes les plateformes
+   construites, un autre mainteneur approuve le job [`publish`](#publish) (un administrateur peut le
+   lancer seul), et les binaires et l'image Docker taguée `beta` sont disponibles quelques minutes plus
+   tard, accompagnés d'une notification Slack.
 
 :::tip Nommage des pré-versions
 Tenez-vous-en aux suffixes semver standard (`-alpha`, `-beta`, `-rc`) et à un compteur numérique. Ils se
@@ -207,15 +231,17 @@ trient correctement par rapport aux futures releases stables (`v3.8.0-rc.1` < `v
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aucune PR de release n'apparaît après un push sur `stable` | release-please n'ouvre une PR que lorsqu'il y a des commits qui déclenchent un incrément depuis le dernier tag. `chore:` / `docs:` seuls n'incrémentent pas la version.                                    |
 | PR de release ouverte mais avec la mauvaise version | Inspectez les sujets des commits — un `feat!:` n'importe où déclenche un incrément majeur. Modifiez `release-please-manifest.json` si vous devez corriger manuellement la prochaine version.               |
-| `build.yml` ne se déclenche pas                     | Confirmez qu'un objet **Release** GitHub a réellement été créé (pas seulement un tag). `build.yml` écoute `release: types: [published]` (ou exécutez-le manuellement via workflow_dispatch).               |
-| Binaires Windows non signés                          | L'étape d'authentification KMS a besoin des secrets `GCP_SERVICE_ACCOUNT_JSON` et `CERT` configurés pour le dépôt / fork en cours d'exécution — ceux-ci ne sont pas disponibles sur les forks de contributeurs. |
+| `build.yml` ne se déclenche pas                     | Confirmez qu'un objet **Release** GitHub a réellement été créé (pas seulement un tag). `build.yml` écoute `release: types: [published]` (ou lancez-le manuellement depuis le tag de la release). |
+| Binaires Windows non signés                          | Les étapes de signature ont besoin des secrets `GCP_SERVICE_ACCOUNT_JSON` et `CERT` de l'environnement `signing`, que seuls les tags de release (`v*`) peuvent utiliser — ils ne sont pas disponibles sur les forks de contributeurs. |
 | Image Docker non taguée `latest`                    | La release a été marquée comme pré-version. Les releases stables obtiennent `latest` ; les pré-versions obtiennent `beta`. Voir le job `docker` dans `build.yml`.                                          |
-| Le site de documentation ne s'est pas mis à jour     | Le job `deploy-documentation` (dans `build.yml`) s'exécute **uniquement pour les non-pré-versions** et `needs: [build, docker]` — confirmez que la release n'était pas une pré-version et que les jobs build + docker ont réussi. |
-| Une seule plateforme a échoué mais les autres ont été publiées | Attendu — la matrice `build` a `fail-fast: false`. Relancez uniquement le job en échec, ou relancez `build.yml` pour le tag via workflow_dispatch.                                                          |
+| Le site de documentation ne s'est pas mis à jour     | Le job `deploy-documentation` (dans `build.yml`) s'exécute **uniquement pour les non-pré-versions** et `needs: docker` — confirmez que la release n'était pas une pré-version et que les jobs publish + docker ont réussi. |
+| Une seule plateforme a échoué                       | Rien n'est publié tant que toutes les plateformes ne sont pas construites (la matrice `build` a `fail-fast: false`, les autres vont donc jusqu'au bout). Relancez les jobs en échec de l'exécution, puis approuvez le job `publish`. |
+| `publish` est en attente                            | Il attend qu'un relecteur de l'environnement `release`, autre que celui qui a déclenché l'exécution, l'approuve : **Review deployments** dans l'exécution. Un administrateur peut l'y lancer sans approbation. |
 
 :::info Exécution sur un fork
-Le workflow de release nécessite les secrets `REPO_ACCESS_TOKEN`, `GCP_SERVICE_ACCOUNT_JSON`, `CERT`,
-`SNYK_TOKEN`, et `SLACK_BOT_TOKEN`. Les forks ne les auront pas par défaut ; le workflow ignorera les
+Les workflows de release nécessitent les secrets `REPO_ACCESS_TOKEN` (dans l'environnement
+`release-please`), `GCP_SERVICE_ACCOUNT_JSON` et `CERT` (dans l'environnement `signing`), `SNYK_TOKEN`, et
+`SLACK_BOT_TOKEN`. Les forks ne les auront pas par défaut ; le workflow ignorera les
 parties qu'il ne peut pas authentifier, mais vous obtiendrez un ensemble d'artefacts incomplet. Le
 pipeline est conçu pour être exécuté depuis `OptimistikSAS/OIBus` lui-même.
 :::
