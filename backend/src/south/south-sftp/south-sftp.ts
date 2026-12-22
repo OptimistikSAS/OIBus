@@ -365,8 +365,10 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
         if (!this.checkCondition(item, fileInfo, filesPreserved)) {
           return false;
         }
-        // The SFTP client refuses to download them: the scan would fail, and the files listed after them would not be sent
-        if (fileInfo.type === 'l' || fileInfo.type === 'd') {
+        // The SFTP client refuses to download them: the scan would fail, and the files listed after them would not be sent.
+        // The type is the first character of the long name: it means nothing if the server does not use the format of "ls -l".
+        const { longname } = fileInfo as FileInfo & { longname?: string }; // Missing from the types of the library
+        if (longname && /^[dl][r-][w-]/.test(longname)) {
           this.logger.debug(workUnitLogCtx([item]), `Skipping "${fileInfo.name}": folders and symbolic links are not retrieved`);
           return false;
         }

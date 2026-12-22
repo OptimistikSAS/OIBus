@@ -687,9 +687,9 @@ describe('SouthSFTP', () => {
 
     it('should skip the symbolic links and the folders, which cannot be downloaded, and send the files listed after them', async () => {
       const listed = [
-        { ...createFile('link.csv', 500), type: 'l' },
-        { ...createFile('folder.csv', 500), type: 'd' },
-        { ...createFile('a.csv', 1000), type: '-' }
+        { ...createFile('link.csv', 500), type: 'l', longname: 'lrwxrwxrwx 1 user group 7 Jan 1 2020 link.csv' },
+        { ...createFile('folder.csv', 500), type: 'd', longname: 'drwxr-xr-x 2 user group 4096 Jan 1 2020 folder.csv' },
+        { ...createFile('a.csv', 1000), type: '-', longname: '-rw-r--r-- 1 user group 100 Jan 1 2020 a.csv' }
       ] as Array<FileInfo>;
       mockSftpClient.list = mock.fn(async (_folder?: string, filter?: (fileInfo: FileInfo) => boolean) => listed.filter(filter!));
       mockSftpClient.stat = mock.fn(async (_path: string) => listed[2]);
@@ -701,6 +701,15 @@ describe('SouthSFTP', () => {
       assert.strictEqual(addContentCallback.mock.calls.length, 1);
       assert.ok(logIncludes(logger.debug, 'Skipping "link.csv"'));
       assert.ok(logIncludes(logger.debug, 'Skipping "folder.csv"'));
+    });
+
+    it('should not take a file for a folder or a link when the server gives another format than "ls -l"', async () => {
+      // The type is the first character of the long name, whatever its format
+      const listed = ['data.csv', 'line.csv'].map(name => ({ ...createFile(name, 1000), type: name[0], longname: name }) as FileInfo);
+      mockSftpClient.list = mock.fn(async (_folder?: string, filter?: (fileInfo: FileInfo) => boolean) => listed.filter(filter!));
+      mockSftpClient.stat = mock.fn(async (_path: string) => listed[0]);
+      await south.directQuery([item]);
+      assert.strictEqual(addContentCallback.mock.calls.length, 2);
     });
 
     it('should not count the files to remove in the limits of a scan', async () => {
