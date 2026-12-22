@@ -49,7 +49,9 @@ OIBus 的正式发布——无论是稳定版还是预发布版——**只**由 
             ▼
   .github/workflows/build.yml   (on: release published — or manual workflow_dispatch)
     ├── prepare              → resolve release info + generate the SBOM (once)
-    ├── build (5-platform matrix) → build · sign (Windows) · package · upload to the release
+    ├── build (5-platform matrix) → build · sign (Windows) · package
+    ├── integration          → integration tests on the Linux x64 archive
+    ├── publish              → attest · upload to the release
     ├── snyk                 → monitor the SBOM                         (stable only)
     ├── docker               → build & push the multi-arch image to ghcr.io
     ├── deploy-documentation → build & publish the documentation site   (stable only)
@@ -120,7 +122,7 @@ release PR 被合并、且 GitHub Release 对象被创建之后。**（也可以
 
 只运行一次。解析发布信息（`tag_name`、`release_name`、是否为 `prerelease`），并
 **只生成一次 SBOM**（`cdxgen` → `oibus-sbom.json`），将其上传为工作流产物——对于
-非预发布版本，还会将其附加到 GitHub Release 上。矩阵构建会下载这一份产物，而
+非预发布版本，`publish` job 还会将其附加到 GitHub Release 上。矩阵构建会下载这一份产物，而
 不是各自重新生成。
 
 ### `build`（5 平台矩阵，`needs: prepare`） {#build-5-platform-matrix-needs-prepare}
@@ -140,17 +142,33 @@ release PR 被合并、且 GitHub Release 对象被创建之后。**（也可以
    （`oibus.exe`、`oibus-launcher.exe`）（仅在 Windows 行运行）。
 3. 通过调用 `oibus-launcher --version true` 对运行时进行**健全性检查**。
 4. 将 `prepare` 中的 SBOM **打包**进产物中，然后**打包**成一个 zip 文件
-   （`oibus-<platform>-<tag>.zip`），并上传到 GitHub Release。
+   （`oibus-<platform>-<tag>.zip`），并保留为工作流产物供 `publish` job 使用。
 5. **仅 Windows**：构建 Inno Setup 安装程序（`oibus-win_x64-setup-<tag>.exe`）
-   并上传。
+   并以同样方式保留。
 
-### `snyk`、`docker`、`deploy-documentation`、`slack`（`needs: build`） {#snyk-docker-deploy-documentation-slack-needs-build}
+### `integration`（`needs: build`） {#integration}
+
+对 `build` job 生成的 Linux x64 归档文件（即 `publish` job 上传的同一个文件）运行
+[集成测试](./local-test-stack.md#integration-tests)：从该归档启动 OIBus，并与真实的服务器
+（OPC UA、Modbus、MQTT、PostgreSQL 和 SFTP）交换数据。如果某个测试失败，`publish` 不会运行：
+不会发布任何内容，但 tag 和 GitHub Release 已经存在，只是没有文件。
+
+要在 tag 存在之前发现失败，请先手动运行这些测试：在合并发布 PR 之前对 `stable` 运行，或对预发布版本的
+分支运行。操作路径为 **Actions → [Integration tests](https://github.com/OptimistikSAS/OIBus/actions/workflows/integration.yml) → Run workflow**，并在 **Use workflow from** 中选择分支。
+这些测试不会在 push 或 pull request 时运行。
+
+### `publish`（`needs: [build, integration]`） {#publish}
+
+所有平台构建完成且集成测试通过后，为归档文件生成构建来源证明，并将它们与安装程序以及（稳定版时的）SBOM
+一起上传到 GitHub Release。下面的 job 都依赖于它：构建或测试失败时，不会发布任何内容。
+
+### `snyk`、`docker`、`deploy-documentation`、`slack`（`needs: publish`） {#snyk-docker-deploy-documentation-slack-needs-build}
 
 | Job                     | 运行条件           | 作用                                                                                             |
 | ----------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
 | `snyk`                  | **仅稳定版**        | 使用 Snyk 监控 SBOM（`snyk monitor`，目标引用为 `OIBus-<tag>`）。                                    |
 | `docker`                | 始终运行            | 构建并推送多架构镜像（`linux/amd64,linux/arm64`）到 `ghcr.io/optimistiksas/oibus`。                  |
-| `deploy-documentation`  | **仅稳定版**        | 构建 Docusaurus 站点并发布到 GitHub Pages（`needs: [build, docker]`）。                              |
+| `deploy-documentation`  | **仅稳定版**        | 构建 Docusaurus 站点并发布到 GitHub Pages（`needs: docker`）。                              |
 | `slack`                 | 始终运行（`always()`）| 将 `docker` job 的结果通知到 `#oibus-ci`（`needs: [snyk, docker, deploy-documentation]`）。          |
 
 Docker 镜像标签取决于发布类型：
@@ -204,8 +222,9 @@ Docker 镜像标签取决于发布类型：
 | `build.yml` 没有触发                           | 确认确实创建了一个 GitHub **Release** 对象（而不仅仅是一个 tag）。`build.yml` 监听 `release: types: [published]`（或者通过 workflow_dispatch 手动运行）。                                             |
 | Windows 二进制文件未签名                       | KMS 身份验证步骤需要为正在运行的仓库 / fork 配置 `GCP_SERVICE_ACCOUNT_JSON` 和 `CERT` 密钥——这些在贡献者的 fork 上不可用。                                                                             |
 | Docker 镜像未打上 `latest` 标签                | 该发布被标记为预发布版。稳定版发布会获得 `latest`；预发布版获得 `beta`。参见 `build.yml` 中的 `docker` job。                                                                                          |
-| 文档站点没有更新                               | `deploy-documentation` job（在 `build.yml` 中）**仅针对非预发布版本**运行，且依赖 `needs: [build, docker]`——请确认该发布不是预发布版本，并且 build 和 docker job 均已成功。                            |
-| 单个平台失败，但其他平台已成功发布              | 这是预期行为——`build` 矩阵设置了 `fail-fast: false`。可以只重新运行失败的 job，或者通过 workflow_dispatch 针对该 tag 重新运行 `build.yml`。                                                            |
+| 文档站点没有更新                               | `deploy-documentation` job（在 `build.yml` 中）**仅针对非预发布版本**运行，且依赖 `needs: docker`——请确认该发布不是预发布版本，并且 publish 和 docker job 均已成功。                            |
+| 单个平台失败                                   | 在所有平台构建完成之前不会发布任何内容（`build` 矩阵设置了 `fail-fast: false`，其他平台会继续完成）。重新运行该运行中失败的 job。 |
+| `integration` 失败                             | 不会发布任何内容。OIBus 和各服务器的日志以及 OIBus 写入的文件位于该运行的 `integration-tests-logs` 产物中。如果是某个服务器未能启动，请重新运行失败的 job；否则请修复代码并发布新版本。 |
 
 :::info 在 fork 上运行
 发布工作流需要 `REPO_ACCESS_TOKEN`、`GCP_SERVICE_ACCOUNT_JSON`、`CERT`、

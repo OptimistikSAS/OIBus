@@ -1,0 +1,77 @@
+name: Integration tests
+
+# Runs the integration tests (backend/integration) against the packaged Linux binary, connected to real servers in Docker:
+# - before a release is published, on the archive about to be published (called by build.yml),
+# - by hand, on the binary built from the selected branch (Use workflow from).
+# They do not run on the pushes nor on the pull requests: run them locally with "pnpm run test:integration" in backend.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifact:
+        description: 'Artifact of the run holding the Linux x64 archive to test'
+        type: string
+        required: true
+    secrets:
+      GH_ACTIONS_CACHE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Test the Linux x64 binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install unixODBC development library
+        run: sudo apt-get install -y unixodbc-dev
+
+      - name: Setup environment
+        uses: ./.github/actions/setup_environment
+        with:
+          cache_version: ${{ secrets.GH_ACTIONS_CACHE_KEY }}
+          platform_arch: linux-x64
+
+      - name: Download the archive of the release
+        if: ${{ inputs.artifact }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/archive
+
+      - name: Extract the archive of the release
+        if: ${{ inputs.artifact }}
+        run: unzip -q "$RUNNER_TEMP"/archive/*.zip -d build/bin/linux-x64
+
+      - name: Bundle OIBus frontend
+        if: ${{ !inputs.artifact }}
+        working-directory: ./frontend
+        run: pnpm run build
+
+      - name: Build OIBus binary
+        if: ${{ !inputs.artifact }}
+        working-directory: ./backend
+        run: pnpm run build:linux-x64
+
+      - name: Run the integration tests
+        working-directory: ./backend
+        run: pnpm run test:integration --binary ../build/bin/linux-x64/binaries/oibus
+
+      - name: Keep the logs and what OIBus wrote
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-tests-logs
+          path: |
+            backend/integration/.run/*.log
+            backend/integration/.run/output
+            backend/integration/.run/data/logs
+          # .run is a hidden folder
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

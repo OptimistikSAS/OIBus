@@ -1,5 +1,7 @@
 name: Build OIBus binaries
 
+# Builds the release of a tag, runs the integration tests on it, then publishes it: the release files with their build
+# provenance attestation, the Docker image and the documentation site. Nothing is published when a build or a test fails.
 on:
   workflow_dispatch:
     inputs:
@@ -75,14 +77,6 @@ jobs:
           name: oibus-sbom
           path: oibus-sbom.json
 
-      - name: Upload SBOM to release
-        if: ${{ github.event_name == 'release' && steps.release_info.outputs.prerelease == 'false' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          gh release upload ${{ steps.release_info.outputs.release_name }} oibus-sbom.json --clobber
-
   build-documentation:
     name: 'Build embedded documentation'
     runs-on: ubuntu-26.04
@@ -120,13 +114,9 @@ jobs:
     name: Build for ${{ matrix.config['friendlyName'] }}
     needs: [ prepare, build-documentation ]
     runs-on: ${{ matrix.config['os'] }}
-    # The permissions of the workflow, plus what the build provenance attestation of the archives needs: an OIDC
-    # token for its Sigstore signing certificate, and the right to store it in the attestations of the repository
+    # Builds and signs, but publishes nothing
     permissions:
-      contents: write
-      packages: write
-      id-token: write
-      attestations: write
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -312,21 +302,15 @@ jobs:
           cd build/bin/${{ matrix.config['platform'] }}
           ${{ matrix.config['zip'] }} ../${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip .
 
-      # The archive is also the package of the updates sent by OIAnalytics: before offering one, OIAnalytics looks up
-      # the attestation of its SHA-256 and checks it was built by this workflow from the tag of its version. Attest the
-      # very file uploaded below, and change nothing in it afterwards
-      - name: Attest build provenance of ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # Attested and uploaded to the release by the publish job: change nothing in it afterwards
+      - name: Keep ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          subject-path: ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
-
-      # Uploaded to the release once published: the repository must not enable immutable releases, which refuse a new
-      # asset on a published release, until the archives are uploaded to the draft before it is published
-      - name: Upload Artifact ${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run:
-          gh release upload ${{ needs.prepare.outputs.release_name }} ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
+          name: release-${{ matrix.config['platform'] }}
+          path: ./build/bin/${{ matrix.config['archiveName'] }}-${{ needs.prepare.outputs.release_name }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
       # --- WINDOWS SPECIFIC ---
       - name: Cache Inno Setup
@@ -378,23 +362,78 @@ jobs:
         shell: pwsh
         run: ./build/deps/win-x64/verify-signature.ps1 -FilePaths ./build/bin/win-setup-release/oibus-setup.exe
 
-      - name: Rename & Upload Windows installer
+      - name: Rename Windows installer
         if: ${{ matrix.config['platform'] == 'win-x64' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mv ./build/bin/win-setup-release/oibus-setup.exe ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
-          gh release upload ${{ needs.prepare.outputs.release_name }} ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
 
-    outputs:
-      release_name: ${{ needs.prepare.outputs.release_name }}
-      prerelease: ${{ needs.prepare.outputs.prerelease }}
-      tag_name: ${{ needs.prepare.outputs.tag_name }}
+      - name: Keep Windows installer for the publish job
+        if: ${{ matrix.config['platform'] == 'win-x64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.config['platform'] }}-setup
+          path: ./build/bin/win-setup-release/${{ matrix.config['archiveName'] }}-setup-${{ needs.prepare.outputs.release_name }}.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # On the very archive the publish job uploads
+  integration:
+    name: Integration tests
+    needs: build
+    uses: ./.github/workflows/integration.yml
+    with:
+      artifact: release-linux-x64
+    secrets:
+      GH_ACTIONS_CACHE_KEY: ${{ secrets.GH_ACTIONS_CACHE_KEY }}
+
+  # The only job that publishes release files, and the gate of the jobs publishing anything else: every platform is built
+  # and the integration tests pass
+  publish:
+    name: Attest and publish the release files
+    needs: [ prepare, build, integration ]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # The right to upload release assets, and what the build provenance attestation needs: an OIDC token for its Sigstore
+    # signing certificate, and the right to store it in the attestations of the repository
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the archives and the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+
+      - name: Download SBOM
+        if: ${{ github.event_name == 'release' && needs.prepare.outputs.prerelease == 'false' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oibus-sbom
+          path: release
+
+      # The archives are also the packages of the updates sent by OIAnalytics: before offering one, OIAnalytics looks up
+      # the attestation of its SHA-256 and checks it was built by this workflow from the tag of its version. Attest the
+      # very files uploaded below
+      - name: Attest build provenance of the archives
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.zip
+
+      # Uploaded to the release once published: the repository must not enable immutable releases, which refuse a new
+      # asset on a published release, until the files are uploaded to the draft before it is published
+      - name: Upload the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_name }}
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
 
   snyk:
     name: Monitor with Snyk
-    needs: [ build ]
-    if: ${{ needs.build.outputs.prerelease == 'false' }}
+    needs: [ prepare, publish ]
+    if: ${{ needs.prepare.outputs.prerelease == 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -416,25 +455,26 @@ jobs:
             --all-projects \
             --detection-depth=2 \
             --exclude=dist,documentation \
-            --target-reference="OIBus-${{ needs.build.outputs.tag_name }}" \
+            --target-reference="OIBus-${{ needs.prepare.outputs.tag_name }}" \
             --remote-repo-url="https://github.com/${{ github.repository }}"
 
   docker:
     name: 'Publish Docker image'
-    needs: [ build ]
+    # Builds the image from the binaries of the release: after they are published
+    needs: [ prepare, publish ]
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/docker.yml
     with:
-      version: ${{ needs.build.outputs.release_name }}
-      prerelease: ${{ needs.build.outputs.prerelease }}
+      version: ${{ needs.prepare.outputs.release_name }}
+      prerelease: ${{ needs.prepare.outputs.prerelease }}
       ref: ${{ inputs.tag || github.ref }}
 
   deploy-documentation:
     name: 'Deploy documentation'
-    needs: [ build, docker ]
-    if: ${{ needs.build.outputs.prerelease == 'false' }}
+    needs: [ prepare, docker ]
+    if: ${{ needs.prepare.outputs.prerelease == 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -478,7 +518,8 @@ jobs:
     # Leaves time for the retries of the Slack action (5 retries over about 5 minutes)
     timeout-minutes: 7
     steps:
-      # The Docker job is the last one of the release: it is skipped when a build failed, which reports a failure
+      # The Docker job is the last one of the release: it is skipped when a build or the integration tests failed,
+      # which reports a failure
       - name: Slack notification
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
