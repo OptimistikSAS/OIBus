@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { HistoryQueryLightDTO } from '@oibus/shared/api/history-query.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
+import { clickRowAction, openRowAction } from '../../test/row-menu';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { HistoryQueryService } from '../services/history-query.service';
@@ -26,7 +27,7 @@ class HistoryQueryListComponentTester {
   readonly createButton = this.root.getByRole('button', { name: 'Create a new history query' });
   readonly nameFilter = this.root.getByLabelText('Name');
   readonly clearButton = this.root.getByRole('button', { name: 'Clear' });
-  readonly none = this.root.getByText('No History query');
+  readonly none = this.root.getByText('No history query yet');
   readonly pagination = this.root.getByCss('oi-pagination');
 
   cell(row: number, column: number) {
@@ -97,7 +98,7 @@ describe('HistoryQueryListComponent', () => {
     await expect.element(tester.cell(1, 0).getByRole('img')).toHaveAccessibleName('Running');
     await expect.element(tester.cell(1, 3)).toHaveTextContent('Microsoft SQL Server™');
     await expect.element(tester.cell(1, 4)).toHaveTextContent('OIAnalytics®');
-    await expect.element(tester.pagination).not.toBeInTheDocument();
+    await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
     // the name opens the page of the history query
     await expect.element(tester.cell(1, 1).getByRole('link', { name: 'my first History Query' })).toHaveAttribute('href', '/historyId1');
   });
@@ -189,7 +190,7 @@ describe('HistoryQueryListComponent', () => {
   test('should start a pending history query', async () => {
     const tester = new HistoryQueryListComponentTester();
 
-    await tester.rows.nth(0).getByRole('button', { name: 'Start history query' }).click();
+    await clickRowAction(tester.rows.nth(0), 'Start');
 
     expect(historyQueryService.start).toHaveBeenCalledWith(pending.id);
     expect(historyQueryService.list).toHaveBeenCalledTimes(2);
@@ -199,12 +200,27 @@ describe('HistoryQueryListComponent', () => {
   test('should pause a running history query and restart a finished one', async () => {
     const tester = new HistoryQueryListComponentTester();
 
-    await tester.rows.nth(1).getByRole('button', { name: 'Pause history query' }).click();
+    await clickRowAction(tester.rows.nth(1), 'Pause');
     expect(historyQueryService.pause).toHaveBeenCalledWith(running.id);
     expect(notificationService.success).toHaveBeenCalledWith('history-query.paused', { name: running.name });
 
-    await tester.rows.nth(2).getByRole('button', { name: 'Restart history query' }).click();
+    await clickRowAction(tester.rows.nth(2), 'Restart');
     expect(historyQueryService.start).toHaveBeenCalledWith('historyId3');
+  });
+
+  test('should only keep the start and the pause unavailable while a history query is paused', async () => {
+    const paused = new Subject<void>();
+    historyQueryService.pause.mockReturnValue(paused);
+    const tester = new HistoryQueryListComponentTester();
+    await clickRowAction(tester.rows.nth(1), 'Pause');
+
+    await expect.element(await openRowAction(tester.rows.nth(1), 'Pause')).toBeDisabled();
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: 'Duplicate' }).click();
+    expect(historyQueryEditor.open).toHaveBeenCalledWith({ duplicateId: running.id });
+
+    paused.next();
+    paused.complete();
+    await expect.element(await openRowAction(tester.rows.nth(1), 'Pause')).toBeEnabled();
   });
 
   test('should delete a history query after confirmation', async () => {
@@ -212,7 +228,7 @@ describe('HistoryQueryListComponent', () => {
     await expect.element(tester.rows).toHaveLength(3);
     historyQueryService.list.mockReturnValue(of(queries.slice(1)));
 
-    await tester.rows.nth(1).getByRole('button', { name: 'Delete history query' }).click();
+    await clickRowAction(tester.rows.nth(1), 'Delete…');
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'history-query.confirm-deletion',
@@ -237,7 +253,10 @@ describe('HistoryQueryListComponent', () => {
     await expect.element(tester.rows).toHaveLength(3);
     historyQueryService.list.mockClear();
 
-    await tester.rows.nth(1).getByRole('button', { name: 'Edit history query' }).click();
+    await tester.rows
+      .nth(1)
+      .getByRole('button', { name: /^Edit / })
+      .click();
 
     expect(historyQueryEditor.open).toHaveBeenCalledWith({ historyQueryId: running.id });
     await vi.waitFor(() => expect(historyQueryService.list).toHaveBeenCalled());
@@ -246,7 +265,7 @@ describe('HistoryQueryListComponent', () => {
   test('should duplicate a history query in the editor', async () => {
     const tester = new HistoryQueryListComponentTester();
 
-    await tester.rows.nth(1).getByRole('button', { name: 'Duplicate history query' }).click();
+    await clickRowAction(tester.rows.nth(1), 'Duplicate');
 
     expect(historyQueryEditor.open).toHaveBeenCalledWith({ duplicateId: running.id });
   });
@@ -256,7 +275,7 @@ describe('HistoryQueryListComponent', () => {
     TestBed.inject<MockModalService<AuditHistoryModalComponent>>(MockModalService).mockClosedModal(auditModal);
     const tester = new HistoryQueryListComponentTester();
 
-    await tester.rows.nth(1).getByRole('button', { name: 'View history query audit history' }).click();
+    await clickRowAction(tester.rows.nth(1), 'Audit trail');
 
     expect(auditModal.prepare).toHaveBeenCalledWith('history_query', running.id);
   });

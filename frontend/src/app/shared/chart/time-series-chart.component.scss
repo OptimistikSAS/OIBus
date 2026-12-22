@@ -4,8 +4,8 @@
   margin-bottom: 1rem;
 
   .oi-chart-title {
-    font-size: 1rem;
-    font-weight: 600;
+    font-size: var(--oib-text-base);
+    font-weight: 700;
     margin-bottom: 0.25rem;
   }
 
@@ -14,11 +14,11 @@
     align-items: center;
     justify-content: center;
     border: 1px dashed var(--oib-color-border);
-    border-radius: 0.375rem;
+    border-radius: var(--oib-radius-sm);
   }
 
   .u-legend {
-    font-size: 0.9rem;
+    font-size: var(--oib-text-sm);
     text-align: left;
 
     .u-marker {

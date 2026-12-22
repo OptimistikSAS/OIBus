@@ -1,7 +1,7 @@
 <div id="test-result-container" [class.compact]="compact()">
   @if (isLoading()) {
     <div id="loading-spinner-container" class="align-items-center d-flex justify-content-center">
-      <oi-loading-spinner />
+      <oi-skeleton />
     </div>
   }
   @if (message(); as message) {
@@ -24,11 +24,7 @@
       @let page = genericTableView();
       @if (page.totalElements) {
         <!-- the file name, the paging and the names of the columns stay in place: only the values scroll -->
-        <div class="d-flex flex-row-reverse" id="result-pagination">
-          <div [class]="page.totalPages > 1 ? 'ms-2' : ''">
-            <oi-pagination [page]="page" [compact]="compact()" (pageChanged)="changePage($event)" />
-          </div>
-        </div>
+        <oi-pagination class="px-2" id="result-pagination" [page]="page" [compact]="compact()" (pageChanged)="changePage($event)" />
       }
 
       @let headerNames = headers();

@@ -6,25 +6,11 @@
   <p class="confirmation-message">{{ message() }}</p>
 </div>
 <div class="modal-footer">
+  <!-- Declining is the quiet action, first; confirming is the main one, in red when it destroys something -->
   <div class="btn-group">
-    <ng-template #yesButton>
-      <button type="button" class="btn" [class]="danger() ? 'btn-danger' : 'btn-cancel'" (click)="activeModal.close()" id="yes-button">
-        {{ yes() }}
-      </button>
-    </ng-template>
-    <ng-template #noButton>
-      <button type="button" class="btn" [class]="danger() ? 'btn-cancel' : 'btn-primary'" (click)="activeModal.dismiss()" id="no-button">
-        {{ no() }}
-      </button>
-    </ng-template>
-    <!-- The quiet action comes first: confirming what destroys something stands out in red, declining being the quiet action;
-    otherwise declining is the main action -->
-    @if (danger()) {
-      <ng-container [ngTemplateOutlet]="noButton" />
-      <ng-container [ngTemplateOutlet]="yesButton" />
-    } @else {
-      <ng-container [ngTemplateOutlet]="yesButton" />
-      <ng-container [ngTemplateOutlet]="noButton" />
-    }
+    <button type="button" class="btn btn-cancel" (click)="activeModal.dismiss()" id="no-button">{{ no() }}</button>
+    <button type="button" class="btn" [class]="danger() ? 'btn-danger' : 'btn-primary'" (click)="activeModal.close()" id="yes-button">
+      {{ yes() }}
+    </button>
   </div>
 </div>

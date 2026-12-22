@@ -17,7 +17,6 @@ import { TranslateDirective } from '@ngx-translate/core';
 @Component({
   selector: 'oi-enabled-selector',
   templateUrl: './enabled-selector.component.html',
-  styleUrl: './enabled-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslateDirective],
   providers: [

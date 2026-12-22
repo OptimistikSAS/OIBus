@@ -14,8 +14,8 @@ import {
 import { TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 import { createPageFromArray, Page } from '@oibus/shared/common/types';
 
-import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { transformerName, transformerOptionsSummary } from '../../north-summary';
 import { TransformerSourcePreset } from '../north-transformer-editor/north-transformer-editor.component';
 import { groupLevelTransformers, ItemRouting, resolveItemRouting, southLevelTransformers, SouthTransformer } from '../transformer-routing';
@@ -62,7 +62,7 @@ const toItemLight = (item: SouthConnectorItemDTO): ItemLightDTO => ({
   selector: 'oi-north-south-transformers',
   templateUrl: './north-south-transformers.component.html',
   styleUrl: '../routing-rows.scss',
-  imports: [FormsModule, TranslateDirective, TranslatePipe, NgbTooltip, LoadingSpinnerComponent, PaginationComponent],
+  imports: [FormsModule, TranslateDirective, TranslatePipe, NgbTooltip, SkeletonComponent, PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NorthSouthTransformersComponent {

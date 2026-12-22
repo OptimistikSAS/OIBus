@@ -229,8 +229,8 @@ création/modification du connecteur, ils sont enregistrés avec le connecteur.
   connecteur. Plusieurs éléments sélectionnés peuvent être activés ou désactivés en une seule fois.
 - **Copier** : ouvre la fenêtre de l'élément pré-remplie avec les paramètres de l'élément, pour créer un élément
   similaire.
-- **Voir la dernière valeur** (🔍) : ouvre un panneau en lecture seule affichant l'état de la dernière récupération
-  de l'élément. Voir [Inspecter la dernière valeur récupérée](#inspecting-the-last-retrieved-value) pour plus de
+- **Voir et tester** : ouvre un panneau en lecture seule affichant l'état de la dernière récupération de l'élément,
+  depuis son nom ou le menu **…** de sa ligne. Voir [Inspecter la dernière valeur récupérée](#inspecting-the-last-retrieved-value) pour plus de
   détails.
 - **Déplacer vers le groupe** : sélectionnez plusieurs éléments et utilisez le menu d'actions groupées pour les
   réassigner à un groupe en une seule fois.
@@ -455,8 +455,8 @@ actuel. Un décalage significativement différent peut provoquer de petits écar
 
 ### Inspecter la dernière valeur récupérée {#inspecting-the-last-retrieved-value}
 
-Cliquez sur l'icône **🔍** sur n'importe quelle ligne d'élément pour ouvrir le panneau **Dernière valeur récupérée**.
-Il affiche :
+Cliquez sur le nom d'un élément, ou sur **Voir et tester** dans le menu **…** de sa ligne, pour ouvrir le panneau
+**Dernière valeur récupérée**. Il affiche :
 
 | Paramètre               | Description                                                                                                                                                                                                                                                              | Exemple de valeur             |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |

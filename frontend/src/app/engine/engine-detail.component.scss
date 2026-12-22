@@ -19,8 +19,8 @@
 }
 
 .engine-link-title {
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--oib-text-xs);
+  font-weight: 700;
   color: var(--oib-color-ink-500);
 }
 
@@ -30,12 +30,12 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   min-height: 1.75rem;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: var(--oib-text-xl);
+  font-weight: 700;
 }
 
 .engine-link-detail {
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   color: var(--bs-secondary-color);
 }
 
@@ -45,16 +45,17 @@
   right: 1rem;
   transform: translateY(-50%);
   color: var(--oib-color-ink-500);
-  transition: transform 0.15s;
+  transition: transform var(--oib-duration-fast) var(--oib-ease-out);
 }
 
 // the status of the registration reads as the counts of the other cards: same size, no badge background
 #registration-status {
+  font-family: inherit;
   padding: 0;
   background-color: transparent;
   font-size: inherit;
 }
 
 #certificates-to-renew {
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
 }

@@ -11,6 +11,7 @@ import { ScanModeUsage } from '@oibus/shared/domain/scan-mode.model';
 import { ScanModeNextExecutionsDTO } from '@oibus/shared/internal/scan-mode.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
+import { clickRowAction, openRowAction } from '../../../test/row-menu';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { ScanModeService } from '../../services/scan-mode.service';
@@ -181,7 +182,7 @@ describe('ScanModeListComponent', () => {
       confirmationService.confirm.mockReturnValue(of(undefined));
       scanModeService.delete.mockReturnValue(of(undefined));
 
-      await tester.rowButton(scanMode1, 'Delete scan mode').click();
+      await clickRowAction(tester.row(scanMode1), 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'engine.scan-mode.confirm-deletion',
@@ -193,13 +194,13 @@ describe('ScanModeListComponent', () => {
     });
 
     test('should not delete a scan mode in use', async () => {
-      await expect.element(tester.rowButton(scanMode2, 'Delete scan mode')).toBeDisabled();
+      await expect.element(await openRowAction(tester.row(scanMode2), 'Delete…')).toHaveAttribute('aria-disabled', 'true');
     });
 
     test('should not delete a scan mode if not confirmed', async () => {
       confirmationService.confirm.mockReturnValue(EMPTY);
 
-      await tester.rowButton(scanMode1, 'Delete scan mode').click();
+      await clickRowAction(tester.row(scanMode1), 'Delete…');
 
       expect(scanModeService.delete).not.toHaveBeenCalled();
     });
@@ -208,7 +209,10 @@ describe('ScanModeListComponent', () => {
       const fakeEditComponent = createMock(EditScanModeModalComponent);
       modalService.mockClosedModal(fakeEditComponent, { ...scanMode1, name: 'updated-scan-mode' });
 
-      await tester.rowButton(scanMode1, 'Edit scan mode').click();
+      await tester
+        .row(scanMode1)
+        .getByRole('button', { name: /^Edit / })
+        .click();
 
       expect(fakeEditComponent.prepareForEdition).toHaveBeenCalledWith(scanMode1);
       expect(notificationService.success).toHaveBeenCalledWith('engine.scan-mode.updated', { name: 'updated-scan-mode' });
@@ -268,7 +272,7 @@ describe('ScanModeListComponent', () => {
       const fakeAuditComponent = createMock(AuditHistoryModalComponent);
       modalService.mockClosedModal(fakeAuditComponent);
 
-      await tester.rowButton(scanMode1, 'View scan mode audit history').click();
+      await clickRowAction(tester.row(scanMode1), 'Audit trail');
 
       expect(fakeAuditComponent.prepare).toHaveBeenCalledWith('scan_mode', 'scanModeId1');
     });
@@ -303,7 +307,7 @@ describe('ScanModeListComponent', () => {
     const tester = await createTester();
 
     await expect.element(tester.row(scanMode2)).toMatchTextContent('Unavailable');
-    await expect.element(tester.rowButton(scanMode2, 'Delete scan mode')).toBeEnabled();
+    await expect.element(await openRowAction(tester.row(scanMode2), 'Delete…')).not.toHaveAttribute('aria-disabled');
   });
 
   test('should warn about an activation window that can never fire again, and summarize the windows', async () => {

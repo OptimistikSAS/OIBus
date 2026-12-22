@@ -2,7 +2,14 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
-import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
@@ -11,6 +18,7 @@ import { CacheContentEntry, CacheMetadata, DataFolderType } from '@oibus/shared/
 import { CacheOperation } from '@oibus/shared/internal/engine.model';
 
 import { DatetimePipe } from '../../datetime.pipe';
+import { EmptyStateComponent } from '../../empty-state/empty-state.component';
 import { FileSizePipe } from '../../file-size.pipe';
 import { PaginationComponent } from '../../pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../resizable-columns.directive';
@@ -41,7 +49,9 @@ const enum ColumnSortState {
     NgbDropdownMenu,
     NgbDropdownItem,
     PaginationComponent,
-    DecimalPipe
+    DecimalPipe,
+    EmptyStateComponent,
+    NgbDropdownButtonItem
   ]
 })
 export class CacheContentComponent {

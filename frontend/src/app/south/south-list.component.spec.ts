@@ -8,6 +8,7 @@ import { page } from 'vitest/browser';
 import { SouthConnectorListDTO } from '@oibus/shared/api/south-connector.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
+import { clickRowAction, openRowAction } from '../../test/row-menu';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { SouthConnectorService } from '../services/south-connector.service';
@@ -34,7 +35,8 @@ class SouthListComponentTester {
   readonly disabledChip = this.root.getByRole('button', { name: 'Disabled', exact: true });
   readonly clearEnabledStates = this.root.getByCss('#clear-enabled-states-button');
   readonly clearTypes = this.root.getByCss('#clear-types-button');
-  readonly empty = this.root.getByText('No south connector matches the search');
+  readonly empty = this.root.getByText('No south connector yet');
+  readonly noMatch = this.root.getByText('No south connector matches the search or the filters');
   readonly pagination = this.root.getByCss('oi-pagination');
   readonly filterCount = this.root.getByCss('.filter-count');
   readonly resetFilters = this.root.getByRole('button', { name: 'Reset filters' });
@@ -98,7 +100,6 @@ describe('SouthListComponent', () => {
     await expect.element(tester.row(0)).toMatchTextContent('Folder scanner');
     await expect.element(tester.row(0)).toMatchTextContent('my folder scanner');
     await expect.element(tester.row(2)).toMatchTextContent('South 3');
-    await expect.element(tester.row(0).getByRole('link', { name: 'View south connector details' })).toHaveAttribute('href', '/southId1');
     // the name opens the page too
     await expect.element(tester.row(0).getByCss('a.oi-name-link')).toHaveAttribute('href', '/southId1');
   });
@@ -108,7 +109,10 @@ describe('SouthListComponent', () => {
     await expect.element(tester.rows).toHaveLength(southConnectors.length);
     southConnectorService.list.mockClear();
 
-    await tester.row(0).getByRole('button', { name: 'Edit south connector' }).click();
+    await tester
+      .row(0)
+      .getByRole('button', { name: /^Edit / })
+      .click();
 
     expect(southEditor.open).toHaveBeenCalledWith({ southId: 'southId1' });
     await vi.waitFor(() => expect(southConnectorService.list).toHaveBeenCalled());
@@ -117,7 +121,7 @@ describe('SouthListComponent', () => {
   test('should duplicate a connector in the editor', async () => {
     const tester = new SouthListComponentTester();
 
-    await tester.row(0).getByRole('button', { name: 'Duplicate south connector' }).click();
+    await clickRowAction(tester.row(0), 'Duplicate');
 
     expect(southEditor.open).toHaveBeenCalledWith({ duplicateId: 'southId1' });
   });
@@ -131,21 +135,20 @@ describe('SouthListComponent', () => {
   });
 
   test.each([
-    { south: southConnectors[0], button: 'Stop south connector', method: 'stop', message: 'south.stopped' },
-    { south: southConnectors[1], button: 'Start south connector', method: 'start', message: 'south.started' }
-  ] as const)('should $method a connector and reload the list', async ({ south, button, method, message }) => {
+    { south: southConnectors[0], button: 'Stop', otherButton: 'Start', method: 'stop', message: 'south.stopped' },
+    { south: southConnectors[1], button: 'Start', otherButton: 'Stop', method: 'start', message: 'south.started' }
+  ] as const)('should $method a connector and reload the list', async ({ south, button, otherButton, method, message }) => {
     const tester = new SouthListComponentTester();
     const row = tester.row(southConnectors.indexOf(south));
     await expect.element(tester.rows).toHaveLength(southConnectors.length);
     southConnectorService.list.mockReturnValue(of(southConnectors.map(s => (s.id === south.id ? { ...s, enabled: !s.enabled } : s))));
 
-    await row.getByRole('button', { name: button }).click();
+    await clickRowAction(row, button);
 
     expect(southConnectorService[method]).toHaveBeenCalledWith(south.id);
     expect(notificationService.success).toHaveBeenCalledWith(message, { name: south.name });
     expect(southConnectorService.list).toHaveBeenCalledTimes(2);
-    const otherButton = button === 'Stop south connector' ? 'Start south connector' : 'Stop south connector';
-    await expect.element(row.getByRole('button', { name: otherButton })).toBeVisible();
+    await expect.element(await openRowAction(row, otherButton)).toBeVisible();
   });
 
   test('should delete a connector after confirmation and reload the list', async () => {
@@ -153,7 +156,7 @@ describe('SouthListComponent', () => {
     await expect.element(tester.rows).toHaveLength(3);
     southConnectorService.list.mockReturnValue(of(southConnectors.slice(1)));
 
-    await tester.row(0).getByRole('button', { name: 'Delete south connector' }).click();
+    await clickRowAction(tester.row(0), 'Delete…');
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'south.confirm-deletion',
@@ -170,7 +173,7 @@ describe('SouthListComponent', () => {
     confirmationService.confirm.mockReturnValue(of());
     const tester = new SouthListComponentTester();
 
-    await tester.row(0).getByRole('button', { name: 'Delete south connector' }).click();
+    await clickRowAction(tester.row(0), 'Delete…');
 
     expect(southConnectorService.delete).not.toHaveBeenCalled();
   });
@@ -189,7 +192,7 @@ describe('SouthListComponent', () => {
     modalService.mockClosedModal(fakeModalComponent);
     const open = vi.spyOn(modalService, 'open');
 
-    await tester.row(0).getByRole('button', { name: 'View south connector audit history' }).click();
+    await clickRowAction(tester.row(0), 'Audit trail');
 
     expect(open).toHaveBeenCalledWith(AuditHistoryModalComponent, { size: 'xl' });
     expect(fakeModalComponent.prepare).toHaveBeenCalledWith('south_connector', 'southId1');
@@ -211,6 +214,21 @@ describe('SouthListComponent', () => {
     await expect.element(tester.names.nth(0)).toMatchTextContent('South 3');
   });
 
+  test('should only keep the start and the stop unavailable while a connector stops', async () => {
+    const stopped = new Subject<void>();
+    southConnectorService.stop.mockReturnValue(stopped);
+    const tester = new SouthListComponentTester();
+    await clickRowAction(tester.row(0), 'Stop');
+
+    await expect.element(await openRowAction(tester.row(0), 'Stop')).toBeDisabled();
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: 'Duplicate' }).click();
+    expect(southEditor.open).toHaveBeenCalledWith({ duplicateId: 'southId1' });
+
+    stopped.next();
+    stopped.complete();
+    await expect.element(await openRowAction(tester.row(0), 'Stop')).toBeEnabled();
+  });
+
   test('should filter by name', async () => {
     const tester = new SouthListComponentTester();
 
@@ -220,7 +238,7 @@ describe('SouthListComponent', () => {
     await expect.element(tester.row(0)).toMatchTextContent('South 2');
 
     await tester.searchName.fill('unknown');
-    await expect.element(tester.empty).toBeVisible();
+    await expect.element(tester.noMatch).toBeVisible();
   });
 
   test('should filter by status', async () => {
@@ -309,7 +327,7 @@ describe('SouthListComponent', () => {
       southConnectorService.list.mockReturnValue(loadedSouths);
       const tester = await createTester('/?type=opcua');
 
-      await expect.element(tester.root.getByCss('oi-loading-spinner')).toBeInTheDocument();
+      await expect.element(tester.root.getByCss('oi-skeleton')).toBeInTheDocument();
       await expect.element(tester.filterCount).not.toBeInTheDocument();
 
       loadedSouths.next(southConnectors);
@@ -328,7 +346,7 @@ describe('SouthListComponent', () => {
     test('should show a type of the URL that no connector has, to unselect it', async () => {
       const tester = await createTester('/?type=modbus');
 
-      await expect.element(tester.empty).toBeVisible();
+      await expect.element(tester.noMatch).toBeVisible();
       await expect.element(tester.typeChip('Modbus')).toHaveClass('active');
 
       await tester.typeChip('Modbus').click();

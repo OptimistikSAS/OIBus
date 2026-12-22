@@ -90,11 +90,9 @@
           </div>
         }
       </div>
-
-      @if (pages().totalPages > 1) {
-        <oi-pagination [page]="pages()" (pageChanged)="currentPage.set($event)" />
-      }
     </div>
+
+    <oi-pagination [page]="pages()" (pageChanged)="currentPage.set($event)" />
 
     <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="cache-content">
       <thead>
@@ -146,11 +144,11 @@
                 [attr.aria-label]="file.metadata.contentFile"
               />
             </td>
-            <td>{{ file.metadata.createdAt | datetime: 'mediumWithSeconds' }}</td>
+            <td class="oi-mono">{{ file.metadata.createdAt | datetime: 'mediumWithSeconds' }}</td>
             <td class="filename">
               <span [ngbTooltip]="file.metadata.contentFile" placement="top-start">{{ file.metadata.contentFile }}</span>
             </td>
-            <td>{{ file.metadata.contentSize | fileSize }}</td>
+            <td class="oi-mono">{{ file.metadata.contentSize | fileSize }}</td>
             @let transformer = transformerLabel(file.transformerId);
             <td class="transformer">
               @if (file.transformationInput) {
@@ -276,6 +274,6 @@
       </tbody>
     </table>
   } @else {
-    <div class="oi-grey-container empty" [translate]="'explore-cache.' + currentCacheType + '.none'"></div>
+    <oi-empty-state [heading]="'explore-cache.' + currentCacheType + '.none'" [compact]="true" />
   }
 </section>

@@ -52,7 +52,7 @@ describe('WorkflowRecordsPreviewComponent', () => {
     await expect.element(tester.rows).toHaveLength(3);
     await expect.element(tester.rows.nth(1)).toMatchTextContent('Plant/Boiler/Sensor1');
     await expect.element(tester.count).toHaveTextContent('Records shown: 3 of 3');
-    await expect.element(tester.pagination).not.toBeInTheDocument();
+    await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
   });
 
   test('should scroll many columns horizontally in their container, rather than squeezing them or widening the page', async () => {
@@ -126,7 +126,7 @@ describe('WorkflowRecordsPreviewComponent', () => {
     await expect.element(tester.count).toHaveTextContent('Records shown: 12 of 25');
     await tester.search.fill('Sensor24');
     await expect.element(tester.rows).toHaveLength(1);
-    await expect.element(tester.pagination).not.toBeInTheDocument();
+    await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
   });
 
   test('should say when no record matches the search, and show them all again when it is cleared', async () => {

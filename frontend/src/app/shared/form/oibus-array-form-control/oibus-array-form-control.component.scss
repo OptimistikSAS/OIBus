@@ -25,8 +25,8 @@
 
     // lighter than the title of the array, which they come under
     th {
-      font-size: 0.8125rem;
-      font-weight: 600;
+      font-size: var(--oib-text-xs);
+      font-weight: 700;
       color: var(--oib-color-ink-500);
     }
   }
@@ -44,12 +44,12 @@
   background-color: var(--oib-color-table-zebra);
   border-bottom: 1px solid var(--oib-color-border-strong);
   // the frame does not clip its content, which would hide the menu of the actions
-  border-radius: 0.75rem 0.75rem 0 0;
+  border-radius: var(--oib-radius-md) var(--oib-radius-md) 0 0;
 }
 
 .array-group-title {
   margin-right: auto;
-  font-size: 0.9375rem;
+  font-size: var(--oib-text-lg);
   font-weight: 700;
   color: var(--oib-color-secondary-ink-strong);
 }

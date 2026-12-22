@@ -8,7 +8,7 @@
 // Tabs as small as the captions under them
 .pipeline-tabs .nav-link {
   padding: 0.25rem 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
 }
 
 // Over the whole window, in the top layer: the default style of a popover is reset
@@ -40,7 +40,7 @@
 .pipeline-caption {
   min-height: 1.75rem;
   padding: 0.125rem 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
   color: var(--bs-secondary-color);
   background-color: var(--bs-tertiary-bg);
   border-bottom: 1px solid var(--oib-color-border-strong);

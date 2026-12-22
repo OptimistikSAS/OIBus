@@ -12,7 +12,8 @@ import { AuditJsonDiffComponent } from '../audit-diff/audit-json-diff.component'
 import { AuditJsonSideBySideComponent } from '../audit-diff/audit-json-side-by-side.component';
 import { AuditUserPipe } from '../audit-user.pipe';
 import { DatetimePipe } from '../datetime.pipe';
-import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.component';
+import { EmptyStateComponent } from '../empty-state/empty-state.component';
+import { SkeletonComponent } from '../skeleton/skeleton.component';
 
 export type AuditDiffMode = 'table' | 'json-diff' | 'json-side-by-side';
 
@@ -27,13 +28,14 @@ export type AuditDiffMode = 'table' | 'json-diff' | 'json-side-by-side';
     TranslateDirective,
     TranslatePipe,
     DatetimePipe,
-    LoadingSpinnerComponent,
+    SkeletonComponent,
     AuditDiffComponent,
     AuditJsonDiffComponent,
     AuditJsonSideBySideComponent,
     NgbTooltip,
     NgbDropdownModule,
-    AuditUserPipe
+    AuditUserPipe,
+    EmptyStateComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

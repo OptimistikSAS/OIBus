@@ -15,14 +15,23 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import { NgbDropdown, NgbDropdownMenu, NgbDropdownToggle, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { createPageFromArray } from '@oibus/shared/common/types';
 
 import { AuditInfoComponent } from '../audit-info/audit-info.component';
 import { DescribedNameComponent } from '../described-name/described-name.component';
+import { EmptyStateComponent } from '../empty-state/empty-state.component';
 import { FilterSummaryComponent } from '../filter-summary/filter-summary.component';
+import { MenuFocusDirective } from '../menu-focus.directive';
 import { PaginationComponent } from '../pagination/pagination.component';
 import { ResizableColumnsDirective } from '../resizable-columns.directive';
 import { paramValue, UrlState } from '../url-state';
@@ -67,19 +76,23 @@ const PAGE_SIZE = 20;
   styleUrl: './item-table.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    MenuFocusDirective,
     ResizableColumnsDirective,
     ReactiveFormsModule,
     NgTemplateOutlet,
     TranslateDirective,
     TranslatePipe,
     NgbDropdown,
+    NgbDropdownButtonItem,
+    NgbDropdownItem,
     NgbDropdownToggle,
     NgbDropdownMenu,
     NgbTooltip,
     AuditInfoComponent,
     DescribedNameComponent,
     PaginationComponent,
-    FilterSummaryComponent
+    FilterSummaryComponent,
+    EmptyStateComponent
   ],
   providers: [UrlState]
 })

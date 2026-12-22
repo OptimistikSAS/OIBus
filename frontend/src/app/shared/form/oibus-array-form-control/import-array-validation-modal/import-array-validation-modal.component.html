@@ -10,6 +10,7 @@
         <i class="fa-solid fa-times me-2 status-red" aria-hidden="true"></i>
         <span translate="south.items.import.error-title"></span>
       </h6>
+      <oi-pagination [page]="elementsError" (pageChanged)="changePageError($event)" />
       <table class="mb-2 table table-sm table-hover oi-simple-table" oiResizableColumns>
         <thead class="light">
           <tr>
@@ -31,11 +32,6 @@
         </tbody>
       </table>
     </div>
-    <div class="d-flex flex-row-reverse">
-      <div [class]="elementsError.totalPages > 1 ? 'ms-2' : ''">
-        <oi-pagination [page]="elementsError" (pageChanged)="changePageError($event)" />
-      </div>
-    </div>
   }
   @let elementsNew = displayedElementsNew();
   @if (elementsNew.totalElements > 0) {
@@ -44,6 +40,7 @@
         <i class="fa-solid fa-check me-2 status-green" aria-hidden="true"></i>
         <span translate="south.items.import.valid-title"></span>
       </h6>
+      <oi-pagination [page]="elementsNew" (pageChanged)="changePageNew($event)" />
       <div class="table-responsive oi-import-preview">
         <table class="table table-sm table-hover oi-simple-table" oiResizableColumns>
           <thead class="light">
@@ -75,18 +72,14 @@
         </table>
       </div>
     </div>
-    <div class="d-flex flex-row-reverse">
-      <div [class]="elementsNew.totalPages > 1 ? 'ms-2' : ''">
-        <oi-pagination [page]="elementsNew" (pageChanged)="changePageNew($event)" />
-      </div>
-    </div>
   }
 </div>
 <div class="modal-footer">
   <div class="btn-group">
     <button type="button" class="btn btn-cancel" (click)="cancel()" translate="common.cancel" id="cancel-button"></button>
     <button
-      [disabled]="newElementList().length === 0"
+      [oiUnavailable]="newElementList().length === 0"
+      [ngbTooltip]="newElementList().length === 0 ? ('configuration.oibus.edit-array-element-modal.nothing-to-import' | translate) : null"
       type="button"
       class="btn btn-primary"
       (click)="submit()"

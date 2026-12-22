@@ -50,7 +50,7 @@ class WorkflowRunHistoryComponentTester {
   readonly searchButton = this.root.getByRole('button', { name: 'Search' });
   readonly clearStatusesButton = this.root.getByCss('#clear-statuses-button');
   readonly clearTriggerTypesButton = this.root.getByCss('#clear-trigger-types-button');
-  readonly empty = this.root.getByCss('.empty');
+  readonly empty = this.root.getByCss('.empty-state-heading');
 
   chip(label: string) {
     return this.root.getByRole('button', { name: label, exact: true });

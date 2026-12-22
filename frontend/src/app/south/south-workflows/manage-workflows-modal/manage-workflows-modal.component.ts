@@ -17,6 +17,7 @@ import { ConfigurationWorkflowService } from '../../../services/configuration-wo
 import { ScanModeService } from '../../../services/scan-mode.service';
 import { ConfirmationService } from '../../../shared/confirmation.service';
 import { DescribedNameComponent } from '../../../shared/described-name/described-name.component';
+import { EmptyStateComponent } from '../../../shared/empty-state/empty-state.component';
 import { extractErrorMessage } from '../../../shared/extract-error-message';
 import { withCreated } from '../../../shared/form/select-or-create/select-or-create.component';
 import { ModalService } from '../../../shared/modal.service';
@@ -50,7 +51,15 @@ export type ExploreAndSyncResult = Extract<ExploreWizardResult, { kind: 'items' 
   templateUrl: './manage-workflows-modal.component.html',
   styleUrl: './manage-workflows-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResizableColumnsDirective, TranslateDirective, TranslatePipe, NgbTooltip, ReactiveFormsModule, DescribedNameComponent]
+  imports: [
+    ResizableColumnsDirective,
+    TranslateDirective,
+    TranslatePipe,
+    NgbTooltip,
+    ReactiveFormsModule,
+    DescribedNameComponent,
+    EmptyStateComponent
+  ]
 })
 export default class ManageWorkflowsModalComponent {
   private modal = inject(NgbActiveModal);

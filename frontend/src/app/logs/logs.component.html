@@ -95,7 +95,7 @@
                     <div class="search-buttons ms-auto d-flex gap-2 align-items-center flex-shrink-0">
                       <button
                         type="button"
-                        class="btn btn-primary"
+                        class="btn btn-secondary"
                         id="auto-reload-toggle"
                         (click)="toggleAutoReload()"
                         [ngbTooltip]="(paused() ? 'logs.tooltips.resume-auto-reload' : 'logs.tooltips.pause-auto-reload') | translate"
@@ -110,7 +110,7 @@
 
                       <button
                         type="submit"
-                        class="btn btn-primary"
+                        class="btn btn-action"
                         id="search-button"
                         [disabled]="loading()"
                         [attr.aria-label]="'common.search' | translate"
@@ -242,11 +242,7 @@
       </div>
 
       @if (logs().totalElements !== 0) {
-        <div class="d-flex justify-content-end mb-2">
-          <oi-pagination [page]="logs()" [navigate]="true" [pageParam]="paramName('page')" />
-        </div>
-      }
-      @if (logs().totalElements !== 0) {
+        <oi-pagination [page]="logs()" [navigate]="true" [pageParam]="paramName('page')" />
         <div class="table-container">
           <table class="table table-sm oi-table oi-table-logs" oiResizableColumns="logs">
             <thead>
@@ -273,7 +269,7 @@
                       [attr.aria-label]="log.level | logLevelsEnum"
                     ></span>
                   </td>
-                  <td class="text-nowrap">{{ log.timestamp | datetime: 'mediumWithMillis' }}</td>
+                  <td class="text-nowrap oi-mono">{{ log.timestamp | datetime: 'mediumWithMillis' }}</td>
                   @if (standalone()) {
                     <td>{{ log.scopeType | scopeTypesEnum }}</td>
                     <td>
@@ -293,7 +289,7 @@
           </table>
         </div>
       } @else {
-        <div class="oi-details empty" translate="logs.none"></div>
+        <oi-empty-state kind="no-data" heading="logs.none" description="logs.none-hint" />
       }
     </div>
   </div>

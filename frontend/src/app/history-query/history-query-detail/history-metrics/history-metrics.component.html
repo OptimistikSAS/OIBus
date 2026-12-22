@@ -51,12 +51,12 @@
       @if (historyQuery().status === 'RUNNING') {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.values-per-second"></dt>
-          <dd>{{ southRate() | number: '1.0-2' }}</dd>
+          <dd class="oi-mono">{{ southRate() | number: '1.0-2' }}</dd>
         </div>
         @if (southEta(); as eta) {
           <div class="oi-summary-entry">
             <dt translate="history-query.monitoring.south.eta"></dt>
-            <dd>{{ eta * 1000 | duration: 'short' }}</dd>
+            <dd class="oi-mono">{{ eta * 1000 | duration: 'short' }}</dd>
           </div>
         }
       }
@@ -71,19 +71,19 @@
       @if (metrics.south.lastConnection; as lastConnection) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.last-connection"></dt>
-          <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
+          <dd class="oi-mono">{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.south.lastRunStart; as lastRunStart) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.last-run-start"></dt>
-          <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
+          <dd class="oi-mono">{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.south.lastRunDuration; as lastRunDuration) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.south.last-run-duration"></dt>
-          <dd>{{ lastRunDuration | duration: 'short' }}</dd>
+          <dd class="oi-mono">{{ lastRunDuration | duration: 'short' }}</dd>
         </div>
       }
       @if (metrics.south.lastFileRetrieved; as lastFileRetrieved) {
@@ -115,19 +115,19 @@
       @if (metrics.north.lastConnection; as lastConnection) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.last-connection"></dt>
-          <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
+          <dd class="oi-mono">{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.north.lastRunStart; as lastRunStart) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.last-run-start"></dt>
-          <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
+          <dd class="oi-mono">{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
         </div>
       }
       @if (metrics.north.lastRunDuration; as lastRunDuration) {
         <div class="oi-summary-entry">
           <dt translate="history-query.monitoring.north.last-run-duration"></dt>
-          <dd>{{ lastRunDuration | duration: 'short' }}</dd>
+          <dd class="oi-mono">{{ lastRunDuration | duration: 'short' }}</dd>
         </div>
       }
       <!-- the sizes of the cache, the errors and the archive now, and what went through them since the metrics started -->
@@ -196,7 +196,7 @@
               <span [translate]="'history-query.monitoring.south.items-status.' + itemStatus.status"></span>
             </td>
             <td>{{ itemStatus.itemName }}</td>
-            <td>{{ itemStatus.lastValueTimestamp ? (itemStatus.lastValueTimestamp | datetime: 'ff') : '' }}</td>
+            <td class="oi-mono">{{ itemStatus.lastValueTimestamp ? (itemStatus.lastValueTimestamp | datetime: 'ff') : '' }}</td>
             <td>{{ itemStatus.recordsCount }}</td>
           </tr>
         }

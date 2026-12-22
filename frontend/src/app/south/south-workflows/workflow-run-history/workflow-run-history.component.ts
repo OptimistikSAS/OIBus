@@ -20,6 +20,7 @@ import { WorkflowRunDTO } from '@oibus/shared/internal/workflow-run.model';
 import { ConfigurationWorkflowService } from '../../../services/configuration-workflow.service';
 import { DatetimePipe } from '../../../shared/datetime.pipe';
 import { DatetimepickerComponent } from '../../../shared/datetimepicker/datetimepicker.component';
+import { EmptyStateComponent } from '../../../shared/empty-state/empty-state.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../../../shared/form/form-validation-directives';
 import { ascendingDates } from '../../../shared/form/validators';
 import { ModalService } from '../../../shared/modal.service';
@@ -47,7 +48,8 @@ import PreviewWorkflowModalComponent from '../preview-workflow-modal/preview-wor
     NgbTooltip,
     ReactiveFormsModule,
     DatetimepickerComponent,
-    OI_FORM_VALIDATION_DIRECTIVES
+    OI_FORM_VALIDATION_DIRECTIVES,
+    EmptyStateComponent
   ],
   templateUrl: './workflow-run-history.component.html',
   styleUrl: './workflow-run-history.component.scss',

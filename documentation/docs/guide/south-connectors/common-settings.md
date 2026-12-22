@@ -208,7 +208,8 @@ item can't be saved, none of them is attached. On the connector's create/edit pa
 - **Disable/Enable**: Toggle from the item modal or directly from the connector's display page. Several selected items
   can be enabled or disabled at once.
 - **Copy**: Opens the item modal pre-filled with the item's settings, to create a similar item.
-- **View last value** (🔍): Opens a read-only panel showing the item's last retrieval state. See
+- **View and test**: Opens a read-only panel showing the item's last retrieval state, from the item's name or the **…** menu
+  of its row. See
   [Inspecting the last retrieved value](#inspecting-the-last-retrieved-value) for details.
 - **Move to group**: Select multiple items and use the mass-action menu to reassign them to a group at once.
 
@@ -410,7 +411,8 @@ gaps or duplicates at the boundary.
 
 ### Inspecting the last retrieved value {#inspecting-the-last-retrieved-value}
 
-Click the **🔍** icon on any item row to open the **Last retrieved value** panel. It shows:
+Click the name of an item, or **View and test** in the **…** menu of its row, to open the **Last retrieved value** panel. It
+shows:
 
 | Setting             | Description                                                                                                                                                                                                 | Example Value                 |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |

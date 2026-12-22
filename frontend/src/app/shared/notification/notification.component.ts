@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { NgbToastModule } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateDirective } from '@ngx-translate/core';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { map, merge, scan, Subject } from 'rxjs';
 
 import { Notification, NotificationService } from '../notification.service';
@@ -17,7 +17,7 @@ interface Action {
   templateUrl: './notification.component.html',
   styleUrl: './notification.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgbToastModule, TranslateDirective]
+  imports: [NgbToastModule, TranslateDirective, TranslatePipe]
 })
 export class NotificationComponent {
   private readonly notificationService = inject(NotificationService);

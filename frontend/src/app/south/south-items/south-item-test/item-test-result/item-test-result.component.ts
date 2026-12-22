@@ -22,8 +22,8 @@ import { createPageFromArray, Page } from '@oibus/shared/common/types';
 
 import { ProgressbarComponent } from '../../../../history-query/history-query-detail/history-metrics/progressbar/progressbar.component';
 import { CodeMirror, loadCodeMirror, loadOnDemand } from '../../../../shared/code-mirror/code-mirror.loader';
-import { LoadingSpinnerComponent } from '../../../../shared/loading-spinner/loading-spinner.component';
 import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
+import { SkeletonComponent } from '../../../../shared/skeleton/skeleton.component';
 
 export type ContentDisplayMode = 'table' | 'raw' | 'json';
 
@@ -52,7 +52,7 @@ function emptyPage<T>(): Page<T> {
   templateUrl: './item-test-result.component.html',
   styleUrl: './item-test-result.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadingSpinnerComponent, TranslatePipe, PaginationComponent, ProgressbarComponent]
+  imports: [SkeletonComponent, TranslatePipe, PaginationComponent, ProgressbarComponent]
 })
 export class ItemTestResultComponent {
   private readonly _result = signal<OIBusContent | null>(null);

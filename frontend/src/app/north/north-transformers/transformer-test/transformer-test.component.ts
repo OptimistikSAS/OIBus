@@ -15,6 +15,7 @@ import {
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { catchError, EMPTY, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
@@ -40,6 +41,7 @@ import {
   TransformerTestResultComponent
 } from '../../../shared/transformer-test-result/transformer-test-result.component';
 import { TruncatedFileNoticeComponent } from '../../../shared/truncated-file-notice/truncated-file-notice.component';
+import { UnavailableDirective } from '../../../shared/unavailable.directive';
 
 /** Where the "from a source item" input pulls values from (or `none` for paste-only sources). */
 export type TransformerTestItemSource =
@@ -74,7 +76,9 @@ interface TestItem {
     PipelineActionsDirective,
     DateRangeSelectorComponent,
     TruncatedFileNoticeComponent,
-    ...OI_TYPEAHEAD_DIRECTIVES
+    ...OI_TYPEAHEAD_DIRECTIVES,
+    UnavailableDirective,
+    NgbTooltip
   ]
 })
 export class NorthTransformerTestComponent {

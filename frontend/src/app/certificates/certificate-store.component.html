@@ -3,7 +3,7 @@
     <h1>
       <span translate="engine.certificate.list" id="title"></span>
       @if (allCertificates()?.length) {
-        <span class="mx-1">({{ allCertificates()?.length }})</span>
+        <span class="mx-1 oi-mono">({{ allCertificates()?.length }})</span>
       }
       <oi-help [url]="helpUrl" />
     </h1>
@@ -29,11 +29,12 @@
     />
 
     @if (!allCertificates()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       @let displayed = displayedCertificates();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="certificate-store">
+        <oi-pagination [page]="displayed" (pageChanged)="changePage($event)" />
+        <table class="table table-sm table-hover oi-table" oiResizableColumns="certificate-store">
           <thead>
             <tr>
               <th>
@@ -59,7 +60,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oi-actions-column-6"></th>
+              <th class="oi-actions-column-2"></th>
             </tr>
           </thead>
           <tbody>
@@ -73,7 +74,7 @@
                 <td>
                   <button
                     type="button"
-                    class="btn btn-link p-0 text-start certificate-name"
+                    class="oi-name-link certificate-name"
                     [attr.aria-label]="'engine.certificate.tooltips.detail' | translate: { name: certificate.name }"
                     (click)="showDetail(certificate)"
                   >
@@ -124,10 +125,10 @@
                     }
                   }
                 </td>
-                <td class="text-nowrap">{{ certificate | certificateKey }}</td>
+                <td class="text-nowrap oi-mono">{{ certificate | certificateKey }}</td>
                 <td class="text-nowrap">
                   @if (certificate.expiry) {
-                    <span class="expiry" [class.text-danger]="certificate.validity === 'expired'">{{
+                    <span class="expiry oi-mono" [class.text-danger]="certificate.validity === 'expired'">{{
                       certificate.expiry | datetime: 'mediumDate'
                     }}</span>
                   }
@@ -150,81 +151,81 @@
                 <td class="oi-actions">
                   <button
                     type="button"
-                    class="btn btn-link"
-                    [ngbTooltip]="'engine.certificate.tooltips.edit' | translate"
-                    [attr.aria-label]="'engine.certificate.tooltips.edit' | translate"
+                    class="btn btn-link edit-certificate"
+                    [ngbTooltip]="'common.edit' | translate"
+                    [attr.aria-label]="'common.row-actions.edit' | translate: { name: certificate.name }"
                     (click)="editCertificate(certificate)"
                   >
                     <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-link"
-                    [ngbTooltip]="'engine.certificate.tooltips.export' | translate"
-                    [attr.aria-label]="'engine.certificate.tooltips.export' | translate"
-                    (click)="exportCertificate(certificate)"
-                  >
-                    <span class="fa-solid fa-download" aria-hidden="true"></span>
-                  </button>
-                  @if (certificate.status === 'revoked') {
+                  <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
                     <button
                       type="button"
-                      class="btn btn-link"
-                      [ngbTooltip]="'engine.certificate.tooltips.reinstate' | translate"
-                      [attr.aria-label]="'engine.certificate.tooltips.reinstate' | translate"
-                      (click)="reinstateCertificate(certificate)"
+                      class="btn btn-link oi-menu-toggle certificate-menu"
+                      ngbDropdownToggle
+                      #menuToggle
+                      [attr.aria-label]="'common.row-actions.menu' | translate: { name: certificate.name }"
                     >
-                      <span class="fa-solid fa-rotate-left" aria-hidden="true"></span>
+                      <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
                     </button>
-                  } @else {
-                    @let revocationBlocked = revocationBlocker(certificate);
-                    <span [ngbTooltip]="revocationBlocked ?? 'engine.certificate.tooltips.revoke' | translate">
+                    <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                      <button type="button" ngbDropdownItem class="export-certificate" (click)="exportCertificate(certificate)">
+                        <span class="fa-solid fa-download fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="engine.certificate.menu.export"></span>
+                      </button>
+                      @if (certificate.status === 'revoked') {
+                        <button type="button" ngbDropdownItem class="reinstate-certificate" (click)="reinstateCertificate(certificate)">
+                          <span class="fa-solid fa-rotate-left fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="engine.certificate.menu.reinstate"></span>
+                        </button>
+                      } @else {
+                        @let revocationBlocked = revocationBlocker(certificate);
+                        <button
+                          type="button"
+                          ngbDropdownItem
+                          class="revoke-certificate"
+                          [oiUnavailable]="!!revocationBlocked"
+                          placement="left"
+                          [ngbTooltip]="revocationBlocked ? (revocationBlocked | translate) : null"
+                          (click)="revokeCertificate(certificate)"
+                        >
+                          <span class="fa-solid fa-ban fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="engine.certificate.menu.revoke"></span>
+                        </button>
+                      }
+                      <button type="button" ngbDropdownItem class="show-audit-certificate" (click)="showAudit(certificate)">
+                        <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.audit"></span>
+                      </button>
+                      <div class="dropdown-divider"></div>
+                      @let deletionBlocked = deletionBlocker(certificate);
                       <button
                         type="button"
-                        class="btn btn-link"
-                        [disabled]="!!revocationBlocked"
-                        [attr.aria-label]="'engine.certificate.tooltips.revoke' | translate"
-                        (click)="revokeCertificate(certificate)"
+                        ngbDropdownItem
+                        class="delete-certificate text-danger"
+                        [oiUnavailable]="!!deletionBlocked"
+                        placement="left"
+                        [ngbTooltip]="deletionBlocked ? (deletionBlocked | translate: { count: certificate.usages.length }) : null"
+                        (click)="deleteCertificate(certificate)"
                       >
-                        <span class="fa-solid fa-ban" aria-hidden="true"></span>
+                        <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.delete"></span>
                       </button>
-                    </span>
-                  }
-                  @let deletionBlocked = deletionBlocker(certificate);
-                  <span
-                    [ngbTooltip]="deletionBlocked ?? 'engine.certificate.tooltips.delete' | translate: { count: certificate.usages.length }"
-                  >
-                    <button
-                      type="button"
-                      class="btn btn-link"
-                      [disabled]="!!deletionBlocked"
-                      [attr.aria-label]="'engine.certificate.tooltips.delete' | translate"
-                      (click)="deleteCertificate(certificate)"
-                    >
-                      <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                    </button>
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-link"
-                    [ngbTooltip]="'engine.certificate.tooltips.audit' | translate"
-                    [attr.aria-label]="'engine.certificate.tooltips.audit' | translate"
-                    (click)="showAudit(certificate)"
-                  >
-                    <span class="fa-solid fa-history" aria-hidden="true"></span>
-                  </button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             }
           </tbody>
         </table>
-        @if (displayed.totalPages > 1) {
-          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
-        }
       } @else if (filtered()) {
-        <div class="oi-grey-container empty" id="no-matching-certificate" translate="engine.certificate.none-matching"></div>
+        <oi-empty-state id="no-matching-certificate" kind="no-results" heading="engine.certificate.none-matching">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" id="no-certificate" translate="engine.certificate.none"></div>
+        <oi-empty-state id="no-certificate" heading="engine.certificate.none" description="engine.certificate.none-hint">
+          <button type="button" class="btn btn-primary" (click)="addCertificate()" translate="common.add"></button>
+        </oi-empty-state>
       }
     }
   </section>

@@ -32,7 +32,7 @@
 .result-placeholder {
   min-height: 8rem;
   border: 1px dashed var(--oib-color-border-strong);
-  border-radius: 4px;
+  border-radius: var(--oib-radius-sm);
   gap: 0.5rem;
 }
 

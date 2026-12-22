@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 
 import { Page } from '@oibus/shared/common/types';
 
+import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { createMock, MockObject, stubRoute } from '../../../test/vitest-create-mock';
 import { emptyPage, toPage } from '../utils/page.utils';
 import { PaginationComponent } from './pagination.component';
@@ -27,6 +28,7 @@ class PaginationComponentTester {
   readonly fixture = TestBed.createComponent(TestPaginationWrapper);
   readonly root = page.elementLocator(this.fixture.nativeElement);
   readonly pagination = this.root.getByRole('navigation');
+  readonly count = this.root.getByCss('.pagination-count');
   readonly firstPageLink = this.root.getByRole('link', { name: 'First' });
   readonly pageLinks = this.root.getByCss('li.page-item');
   readonly activePage = this.root.getByCss('li.page-item.active');
@@ -39,7 +41,7 @@ class PaginationComponentTester {
 describe('PaginationComponent', () => {
   describe('without routing', () => {
     beforeEach(() => {
-      TestBed.configureTestingModule({ imports: [TestPaginationWrapper] });
+      TestBed.configureTestingModule({ imports: [TestPaginationWrapper], providers: [provideI18nTesting()] });
     });
 
     test('should not display pagination without page', async () => {
@@ -50,12 +52,14 @@ describe('PaginationComponent', () => {
     test('should not display pagination if page is empty', async () => {
       const tester = new PaginationComponentTester();
       tester.setPage(emptyPage());
+      await expect.element(tester.count).not.toBeInTheDocument();
       await expect.element(tester.pagination).not.toBeInTheDocument();
     });
 
-    test('should not display pagination if page is alone', async () => {
+    test('should only tell how many elements there are if page is alone', async () => {
       const tester = new PaginationComponentTester();
       tester.setPage(toPage(['a'], 1));
+      await expect.element(tester.count).toHaveTextContent('1 in total');
       await expect.element(tester.pagination).not.toBeInTheDocument();
     });
 
@@ -68,12 +72,23 @@ describe('PaginationComponent', () => {
       await expect.element(tester.activePage).toHaveTextContent('1');
     });
 
+    test('should tell which elements are shown out of all of them', async () => {
+      const tester = new PaginationComponentTester();
+      tester.setPage(toPage(['a'], 1240, 1, 50));
+      await expect.element(tester.count).toHaveTextContent('51–100 of 1,240');
+
+      // the last page is not full
+      tester.setPage(toPage(['a'], 1240, 24, 50));
+      await expect.element(tester.count).toHaveTextContent('1,201–1,240 of 1,240');
+    });
+
     test('should only show the current page out of the total between the previous and next links when compact', async () => {
       const tester = new PaginationComponentTester();
       tester.fixture.componentInstance.compact.set(true);
       tester.setPage(toPage(['a'], 50, 1, 10));
 
       await expect.element(tester.root.getByCss('#pagination-position')).toHaveTextContent('2 / 5');
+      await expect.element(tester.count).not.toBeInTheDocument();
       await expect.element(tester.firstPageLink).not.toBeInTheDocument();
 
       await tester.root.getByRole('link', { name: 'Next' }).click();
@@ -100,10 +115,7 @@ describe('PaginationComponent', () => {
 
       TestBed.configureTestingModule({
         imports: [TestPaginationWrapper],
-        providers: [
-          { provide: ActivatedRoute, useValue: route },
-          { provide: Router, useValue: router }
-        ]
+        providers: [provideI18nTesting(), { provide: ActivatedRoute, useValue: route }, { provide: Router, useValue: router }]
       });
     });
 

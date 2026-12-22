@@ -2,7 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder } from '@angular/forms';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { filter, firstValueFrom, map, switchMap, tap } from 'rxjs';
@@ -19,8 +26,9 @@ import { ConfirmationService } from '../../shared/confirmation.service';
 import { CurrentUserService } from '../../shared/current-user.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { FilterGroup, ListFiltersComponent, translatedChips } from '../../shared/list-filters/list-filters.component';
-import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
+import { MenuFocusDirective } from '../../shared/menu-focus.directive';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
@@ -28,6 +36,8 @@ import { PaginationComponent } from '../../shared/pagination/pagination.componen
 import { pollMetrics, visibleTimer } from '../../shared/polling';
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
 import { isScanModeWindowExpired, ScanModeSchedulePipe } from '../../shared/scan-mode-schedule.pipe';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
+import { UnavailableDirective } from '../../shared/unavailable.directive';
 import {
   listParam,
   nextSort,
@@ -89,6 +99,7 @@ function toUsage(usage: ScanModeUsage): Usage {
 @Component({
   selector: 'oi-scan-mode-list',
   imports: [
+    MenuFocusDirective,
     ResizableColumnsDirective,
     TranslateDirective,
     OiHelpComponent,
@@ -101,7 +112,14 @@ function toUsage(usage: ScanModeUsage): Usage {
     DatetimePipe,
     ListFiltersComponent,
     UsageSummaryComponent,
-    LoadingSpinnerComponent
+    SkeletonComponent,
+    EmptyStateComponent,
+    UnavailableDirective,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem
   ],
   templateUrl: './scan-mode-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -808,7 +808,9 @@
         class="btn explore-checked-action"
         [class.btn-primary]="$last"
         [class.btn-secondary]="!$last"
-        [disabled]="actionDisabled(action)"
+        [disabled]="selectionPending()"
+        [oiUnavailable]="actionUnavailable(action)"
+        [ngbTooltip]="actionUnavailable(action) ? ('south.explore.check-first' | translate) : null"
         (click)="chooseFlow(action.flow)"
         [translate]="action.labelKey"
       ></button>

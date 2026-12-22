@@ -75,7 +75,7 @@
                           @for (file of fileArray(); track file) {
                             <tr>
                               <td>{{ file.filename }}</td>
-                              <td>{{ file.modifiedTime | datetime: 'mediumWithSeconds' }}</td>
+                              <td class="oi-mono">{{ file.modifiedTime | datetime: 'mediumWithSeconds' }}</td>
                             </tr>
                           }
                         </tbody>

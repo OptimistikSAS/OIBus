@@ -1,7 +1,7 @@
 // The log retention is titled like the other fields, its fields being named by level beneath the title
 .log-retention {
   legend.form-label {
-    font-size: 0.9rem;
+    font-size: var(--oib-text-sm);
     font-weight: bold;
     color: var(--oib-color-ink-900);
   }

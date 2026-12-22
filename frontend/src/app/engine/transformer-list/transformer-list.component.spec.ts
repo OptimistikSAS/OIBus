@@ -10,6 +10,7 @@ import { TransformerUsage } from '@oibus/shared/domain/transformer.model';
 
 import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { buildEngineSettings } from '../../../test/builders';
+import { clickRowAction } from '../../../test/row-menu';
 import testData from '../../../test/test-data';
 import { createMock, MockObject } from '../../../test/vitest-create-mock';
 import { EngineService } from '../../services/engine.service';
@@ -47,10 +48,7 @@ class TransformerListComponentTester {
     return this.root.getByTestId(`transformer-${transformer.id}`);
   }
 
-  button(
-    transformer: Pick<TransformerDTO, 'id'>,
-    name: 'Edit this Custom Transformer' | 'Delete this Custom Transformer' | "View this Custom Transformer's audit history" | string
-  ) {
+  button(transformer: Pick<TransformerDTO, 'id'>, name: string) {
     return this.row(transformer).getByRole('button', { name });
   }
 
@@ -187,7 +185,7 @@ describe('TransformerListComponent', () => {
       confirmationService.confirm.mockReturnValue(of(undefined));
       transformerService.delete.mockReturnValue(of(undefined));
 
-      await tester.button(transformer1, 'Delete this Custom Transformer').click();
+      await clickRowAction(tester.row(transformer1), 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'configuration.oibus.manifest.transformers.confirm-deletion',
@@ -204,7 +202,7 @@ describe('TransformerListComponent', () => {
       confirmationService.confirm.mockReturnValue(of(undefined));
       transformerService.delete.mockReturnValue(of(undefined));
 
-      await tester.button(transformer2, 'Delete this Custom Transformer').click();
+      await clickRowAction(tester.row(transformer2), 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith(
         expect.objectContaining({ messageKey: 'configuration.oibus.manifest.transformers.confirm-deletion-unused' })
@@ -215,7 +213,7 @@ describe('TransformerListComponent', () => {
     test('should not delete a transformer without confirmation', async () => {
       confirmationService.confirm.mockReturnValue(EMPTY);
 
-      await tester.button(transformer1, 'Delete this Custom Transformer').click();
+      await clickRowAction(tester.row(transformer1), 'Delete…');
 
       expect(transformerService.delete).not.toHaveBeenCalled();
     });
@@ -243,7 +241,10 @@ describe('TransformerListComponent', () => {
       const editModal = createMock(EditTransformerModalComponent);
       modalService.mockClosedModal(editModal, transformer1);
 
-      await tester.button(transformer1, 'Edit this Custom Transformer').click();
+      await tester
+        .row(transformer1)
+        .getByRole('button', { name: /^Edit / })
+        .click();
 
       expect(editModal.prepareForEdition).toHaveBeenCalledWith(transformer1);
       expect(notificationService.success).toHaveBeenCalledWith('configuration.oibus.manifest.transformers.updated', {
@@ -254,7 +255,10 @@ describe('TransformerListComponent', () => {
     test('should not notify when the edition is cancelled', async () => {
       modalService.mockDismissedModal(createMock(EditTransformerModalComponent));
 
-      await tester.button(transformer1, 'Edit this Custom Transformer').click();
+      await tester
+        .row(transformer1)
+        .getByRole('button', { name: /^Edit / })
+        .click();
 
       expect(notificationService.success).not.toHaveBeenCalled();
     });
@@ -294,7 +298,7 @@ describe('TransformerListComponent', () => {
       const auditModal = createMock(AuditHistoryModalComponent);
       modalService.mockClosedModal(auditModal);
 
-      await tester.button(transformer1, "View this Custom Transformer's audit history").click();
+      await clickRowAction(tester.row(transformer1), 'Audit trail');
 
       expect(auditModal.prepare).toHaveBeenCalledWith('transformer', 'transformer1');
     });
@@ -398,7 +402,7 @@ describe('TransformerListComponent', () => {
     const tester = await createTester();
 
     await expect.element(tester.row(transformer2)).toMatchTextContent('Unavailable');
-    await tester.button(transformer2, 'Delete this Custom Transformer').click();
+    await clickRowAction(tester.row(transformer2), 'Delete…');
 
     expect(confirmationService.confirm).toHaveBeenCalledWith(
       expect.objectContaining({ messageKey: 'configuration.oibus.manifest.transformers.confirm-deletion' })

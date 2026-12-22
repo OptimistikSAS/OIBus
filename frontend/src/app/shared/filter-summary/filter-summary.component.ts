@@ -20,5 +20,7 @@ export class FilterSummaryComponent {
   readonly total = input.required<number>();
   /** True when a search or a filter is active (nothing is displayed otherwise) */
   readonly filtered = input.required<boolean>();
+  /** True when the list offers to reset the filters itself once they hide everything (see `oi-empty-state`): not offered twice */
+  readonly emptyState = input(false);
   readonly resetFilters = output();
 }

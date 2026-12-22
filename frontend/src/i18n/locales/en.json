@@ -116,6 +116,18 @@
     "create": "Create",
     "add": "Add",
     "edit": "Edit",
+    "duplicate": "Duplicate",
+    "loading": "Loading",
+    "pagination": {
+      "range": "{{ from }}–{{ to }} of {{ total }}",
+      "total": "{{ total }} in total"
+    },
+    "row-actions": {
+      "edit": "Edit {{ name }}",
+      "menu": "Actions — {{ name }}",
+      "delete": "Delete…",
+      "audit": "Audit trail"
+    },
     "copy-name": "{{ name }} copy",
     "copy-name-numbered": "{{ name }} copy {{ number }}",
     "cache": "Cache",
@@ -139,7 +151,8 @@
     "reset-filters": "Reset filters",
     "section-link": "Link to this section",
     "section-link-copied": "Link to this section copied to the clipboard",
-    "general": "General"
+    "general": "General",
+    "choose-valid-file": "Choose a file without errors first"
   },
   "datepicker": {
     "parse-pattern": "d/M/yyyy",
@@ -1254,6 +1267,7 @@
       "create-new": "Create a new scan mode...",
       "deleted": "Scan mode {{ name }} deleted",
       "none": "No scan mode",
+      "none-hint": "A scan mode tells when the connectors run. Add one to choose their schedule.",
       "name": "Name",
       "description": "Description",
       "cron": "Cron",
@@ -1309,10 +1323,7 @@
       "cron-next-occurrences": "Next occurrences:",
       "tooltips": {
         "add": "Add a new scan mode",
-        "edit": "Edit scan mode",
-        "delete": "Delete scan mode",
-        "overnight": "The end time is on the following day",
-        "audit": "View scan mode audit history"
+        "overnight": "The end time is on the following day"
       },
       "search": "Search by name, description or cron",
       "none-matching": "No scan mode matches the search or the filters",
@@ -1350,6 +1361,7 @@
       "imported": "Certificate {{ name }} successfully imported",
       "deleted": "Certificate {{ name }} deleted",
       "none": "No certificate",
+      "none-hint": "Add one to identify OIBus, or to trust the server of a connector.",
       "name": "Name",
       "description": "Description",
       "expiry": "Expires",
@@ -1374,14 +1386,16 @@
       "days-before-expiry": "Days before expiry",
       "tooltips": {
         "export": "Export certificate",
-        "edit": "Edit certificate",
-        "delete": "Delete certificate",
         "copy-certificate": "Copy certificate to clipboard",
-        "audit": "View certificate audit history",
         "detail": "Show the details of {{ name }}",
         "revoke": "Revoke certificate",
         "reinstate": "Reinstate certificate",
         "copy-fingerprint": "Copy fingerprint to clipboard"
+      },
+      "menu": {
+        "export": "Export",
+        "revoke": "Revoke…",
+        "reinstate": "Reinstate"
       },
       "import": {
         "title": "Import a certificate",
@@ -1706,7 +1720,8 @@
           "copy": "Copy element",
           "delete": "Delete element"
         },
-        "more-actions": "More actions on the elements"
+        "more-actions": "More actions on the elements",
+        "nothing-to-import": "The file has no valid element to import"
       },
       "manifest": {
         "proxy": {
@@ -2022,6 +2037,7 @@
           "add": "Add a transformer",
           "list": "Custom Transformers",
           "none": "No Custom Transformer",
+          "none-hint": "A custom transformer converts the data with your own code before it is sent. Add one to write it.",
           "created": "Transformer {{ name }} created",
           "updated": "Transformer {{ name }} updated",
           "edited": "Transformer {{ name }} edited",
@@ -2087,10 +2103,7 @@
             "select-language": "Select a programming language first.",
             "test": "Test",
             "tooltips": {
-              "add": "Add a Custom Transformer",
-              "edit": "Edit this Custom Transformer",
-              "delete": "Delete this Custom Transformer",
-              "audit": "View this Custom Transformer's audit history"
+              "add": "Add a Custom Transformer"
             }
           },
           "test-transformer-modal": {
@@ -3293,7 +3306,9 @@
     "deleted": "South connector {{ name }} deleted",
     "search-by-name": "Name",
     "edit": "Edit",
-    "none": "No south connector matches the search",
+    "none": "No south connector yet",
+    "none-hint": "A south connector collects data from a source. Create one to start collecting.",
+    "none-match": "No south connector matches the search or the filters",
     "name": "Name",
     "description": "Description",
     "copy-cache-path": "Copy cache path ({{ id }})",
@@ -3359,6 +3374,7 @@
       "check-children": "Select all the sub-nodes of {{name}}",
       "uncheck-children": "Unselect all the sub-nodes of {{name}}",
       "checked-count": "{{count}} selected",
+      "check-first": "Check at least one node first",
       "keep-in-sync": "Keep in sync…",
       "add-as-items": "Add as items",
       "in-sync": "Already in sync:",
@@ -3485,6 +3501,7 @@
       },
       "import": {
         "button": "Import",
+        "nothing-to-import": "Choose a file with at least one valid item to import",
         "imported": "Items imported",
         "title": "Import validation",
         "error-title": "These items have errors and won't be imported",
@@ -3514,7 +3531,6 @@
       "updated": "South connector item successfully updated",
       "created": "South connector item successfully created",
       "deleted": "South connector item deleted",
-      "view-item": "View and test {{name}}",
       "last-value-error": "Error fetching last value: {{ error }}",
       "last-value-not-available-in-create-mode": "Last value not available in create mode",
       "view-item-modal": {
@@ -3808,6 +3824,7 @@
       "preview-discovered": "{{discovered}} discovered, {{eligible}} eligible",
       "preview-none": "Nothing new, changed, reactivated, or missing - the next run would have nothing to do",
       "preview-export": "Export CSV",
+      "preview-export-none": "There is nothing to export",
       "preview-search": "Search by key or value",
       "preview-shown": "Shown: {{count}} of {{total}}",
       "preview-no-match": "No entry matches the search",
@@ -3906,10 +3923,7 @@
       "add": "Create a new south connector",
       "start": "Start south connector",
       "stop": "Stop south connector",
-      "view": "View south connector details",
       "edit": "Edit south connector",
-      "duplicate": "Duplicate south connector",
-      "delete": "Delete south connector",
       "copy-cache-path": "Copy cache path to clipboard",
       "audit": "View south connector audit history"
     },
@@ -3943,7 +3957,9 @@
     "updated": "North connector {{ name }} successfully updated",
     "created": "North connector {{ name }} successfully created",
     "deleted": "North connector {{ name }} deleted",
-    "none": "No north connector matches the search",
+    "none": "No north connector yet",
+    "none-hint": "A north connector sends the data OIBus collects to an application. Create one to send the data.",
+    "none-match": "No north connector matches the search or the filters",
     "name": "Name",
     "description": "Description",
     "copy-cache-path": "Copy cache path ({{ id }})",
@@ -4022,6 +4038,7 @@
       "test": {
         "title": "Testing transformer",
         "run": "Run test",
+        "run-no-item": "Select an item to run the test",
         "input": "Input",
         "source-paste": "Paste data",
         "source-item": "From a source item",
@@ -4183,10 +4200,7 @@
       "add": "Create a new north connector",
       "start": "Start north connector",
       "stop": "Stop north connector",
-      "view": "View north connector details",
       "edit": "Edit north connector",
-      "duplicate": "Duplicate north connector",
-      "delete": "Delete north connector",
       "copy-cache-path": "Copy cache path to clipboard",
       "audit": "View north connector audit history"
     },
@@ -4209,9 +4223,9 @@
   },
   "audit": {
     "none": "No audit trail entry found",
+    "none-hint": "Widen the time range or the filters to see more",
     "history-modal": {
       "title": "Audit trail",
-      "loading": "Loading the audit trail…",
       "none": "No history found",
       "tooltips": {
         "expand": "Show details",
@@ -4276,6 +4290,7 @@
     "group": "Group",
     "message": "Message",
     "none": "No log found",
+    "none-hint": "Widen the time range or the filters to see more",
     "tooltips": {
       "pause-auto-reload": "Pause auto-reload",
       "resume-auto-reload": "Resume auto-reload"
@@ -4301,7 +4316,9 @@
     "general-settings": "General settings",
     "add": "Add",
     "edit": "Edit",
-    "none": "No History query",
+    "none": "No history query yet",
+    "none-hint": "A history query retrieves the past data of a source and sends it once. Create one to choose a time range.",
+    "none-match": "No history query matches the search or the filters",
     "name": "Name",
     "description": "Description",
     "status": "Status",
@@ -4465,10 +4482,7 @@
       "pause": "Pause history query",
       "resume": "Resume history query",
       "restart": "Restart history query",
-      "view": "View history query details",
       "edit": "Edit history query",
-      "duplicate": "Duplicate history query",
-      "delete": "Delete history query",
       "copy-cache-path": "Copy cache path to clipboard",
       "audit": "View history query audit history"
     },

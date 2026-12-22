@@ -7,13 +7,13 @@
 
 .nested-attributes-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--oib-text-base);
 }
 
 .nested-attributes-path {
   padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--oib-radius-sm);
   background: var(--oib-color-surface-sunken);
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
   color: var(--oib-color-secondary-ink-strong);
 }
