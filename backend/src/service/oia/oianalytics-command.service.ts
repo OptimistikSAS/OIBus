@@ -112,6 +112,7 @@ import {
   zipFile
 } from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
+import { withoutCommandSecrets } from './command-secrets.utils';
 import { OIANALYTICS_FETCH_COMMAND_TYPES } from './oianalytics.model';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsMessageService from './oianalytics-message.service';
@@ -246,6 +247,7 @@ export default class OIAnalyticsCommandService {
     });
     for (const command of interruptedCommands) {
       this.oIAnalyticsCommandRepository.markAsErrored(command.id, 'OIBus stopped unexpectedly while executing this command');
+      this.removeSecretOptions(command.id);
       this.logger.warn(`Command ${command.id} of type ${command.type} interrupted by an unexpected stop of OIBus: marked as errored`);
     }
   }
@@ -397,6 +399,7 @@ export default class OIAnalyticsCommandService {
         this.logger.trace(`${commandsToCancel.length} commands cancelled among the ${pendingCommands.length} pending commands`);
         for (const command of commandsToCancel) {
           this.oIAnalyticsCommandRepository.cancel(command.id);
+          this.removeSecretOptions(command.id);
         }
       }
     } catch (error: unknown) {
@@ -449,12 +452,14 @@ export default class OIAnalyticsCommandService {
         command.id,
         `Wrong target version: ${command.targetVersion} for OIBus version ${engineSettings.version}`
       );
+      this.removeSecretOptions(command.id);
       this.commandEvent.emit('next');
       return;
     }
 
     if (!isCommandAllowed(command.type, registration.allowedCommands)) {
       this.oIAnalyticsCommandRepository.markAsErrored(command.id, `Command ${command.id} of type ${command.type} is not authorized`);
+      this.removeSecretOptions(command.id);
       this.commandEvent.emit('next');
       return;
     }
@@ -684,10 +689,27 @@ export default class OIAnalyticsCommandService {
       );
       this.oIAnalyticsCommandRepository.markAsErrored(command.id, errorMessage);
     }
+    this.removeSecretOptions(command.id);
     this.isExecutingCommand = false;
 
     this.commandEvent.emit('next');
     await this.enqueueAck(command);
+  }
+
+  /**
+   * Removes the secret options of the transformers from the stored content of a command which will not be executed (again).
+   * It is read again: executing a command decrypts the secrets of its content.
+   */
+  private removeSecretOptions(commandId: string): void {
+    try {
+      const command = this.oIAnalyticsCommandRepository.findById(commandId);
+      const content = command ? withoutCommandSecrets(command, this.transformerService.findAll()) : null;
+      if (content) {
+        this.oIAnalyticsCommandRepository.updateContent(commandId, content);
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Error while removing the secret options from command ${commandId}: ${getErrorMessage(error)}`);
+    }
   }
 
   /**
@@ -1518,7 +1540,8 @@ export default class OIAnalyticsCommandService {
       result = await this.transformerService.testTransformer(
         command.transformerId,
         (command.commandContent.options as Record<string, unknown>) || {},
-        command.commandContent.inputData
+        command.commandContent.inputData,
+        command.commandContent.retrieveSecretsFromTransformer
       );
     } else {
       this.decryptTestTransformerItemSettings(command.commandContent, privateKeys);

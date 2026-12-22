@@ -426,6 +426,10 @@ export default class OIAnalyticsCommandRepository {
     this.database.prepare(query).run(id);
   }
 
+  updateContent(id: string, commandContent: Record<string, unknown>): void {
+    this.database.prepare(`UPDATE ${COMMANDS_TABLE} SET command_content = ? WHERE id = ?;`).run(JSON.stringify(commandContent), id);
+  }
+
   markAsAcknowledged(id: string): void {
     const query = `UPDATE ${COMMANDS_TABLE}
                    SET ack = 1
