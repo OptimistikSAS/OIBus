@@ -329,6 +329,29 @@ describe('NorthFileWriter', () => {
         assert.ok((await north.testConnection()).items.length > 0);
       }
     });
+
+    it('should refuse the folders of the launcher, and still write next to them', async () => {
+      const execPath = process.execPath;
+      process.execPath = path.join(testFolder, 'binaries', 'oibus');
+      try {
+        for (const folder of ['binaries', 'update/binaries', 'output']) {
+          await fs.mkdir(path.join(testFolder, folder), { recursive: true });
+        }
+        await fs.writeFile(process.execPath, 'initial');
+        for (const outputFolder of ['../binaries', '../update', path.join(testFolder, 'update', 'binaries')]) {
+          await assert.rejects(write(outputFolder, 'oibus'), /is used by OIBus itself and cannot be written by a connector/);
+          await assert.rejects(north.testConnection(), /is used by OIBus itself, files cannot be written in it/);
+        }
+        assert.strictEqual(await fs.readFile(process.execPath, 'utf8'), 'initial');
+        await assert.rejects(fs.stat(path.join(testFolder, 'update', 'binaries', 'oibus')), /ENOENT/);
+
+        await write('../output', 'user.csv');
+        assert.strictEqual(await fs.readFile(path.join(testFolder, 'output', 'user.csv'), 'utf8'), 'new');
+        assert.ok((await north.testConnection()).items.length > 0);
+      } finally {
+        process.execPath = execPath;
+      }
+    });
   });
 
   describe('connect and disconnect (SMB)', () => {

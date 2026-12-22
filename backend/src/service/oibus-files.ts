@@ -12,6 +12,9 @@ const LOG_FILE_REGEX = /^journal(\.\d+)?\.log$/i;
 // SQLite keeps recent changes in these files, next to the database
 const SQLITE_FILE_SUFFIXES = ['', '-wal', '-shm', '-journal'];
 const MAX_SYMBOLIC_LINKS = 40;
+// Layout of the installation folder, see launcher/src/index.ts
+const LAUNCHER_BINARIES_FOLDER = 'binaries';
+const LAUNCHER_UPDATE_FOLDER = 'update';
 
 const IS_CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin';
 
@@ -23,7 +26,7 @@ interface Entry {
 
 /**
  * How OIBus uses one of its own files:
- *  - private: configuration, encryption, cache, and the databases of the logs and metrics
+ *  - private: configuration, encryption, cache, databases of the logs and metrics, and binaries
  *  - log: text file where OIBus writes its logs
  */
 export type OIBusFileUsage = 'private' | 'log';
@@ -62,8 +65,10 @@ export const isReadOnlyOIBusFile = (dbPath: string): boolean => isOneOfDatabases
  * are read asynchronously, since they may be on a network share that does not answer.
  */
 export class OIBusFiles {
-  private readonly privateFolders = getRefusedFolders();
+  private readonly launcherEntries = getLauncherEntries();
+  private readonly privateFolders = [...getRefusedFolders(), ...this.launcherEntries.folders];
   private readonly privateFiles = [
+    ...this.launcherEntries.files,
     ...getDatabaseEntries([...REFUSED_DATABASES, ...READ_ONLY_DATABASES]),
     getEntry(toRealPath(path.resolve(INIT_FILE)))
   ];
@@ -117,6 +122,26 @@ const getRefusedFolders = (): Array<Entry> =>
  * The launcher runs <installation folder>/binaries/oibus, and copies the data folder there during an update
  */
 const getUpdateBackupFolder = (): string => path.resolve(path.dirname(process.execPath), '..', 'backup', 'data-folder');
+
+/**
+ * The launcher runs <installation folder>/binaries/oibus, and installs the updates found in <installation folder>/update.
+ * Nothing is private when OIBus is not run from this layout (from its sources, the executable is the one of Node.js).
+ */
+const getLauncherEntries = (): { folders: Array<Entry>; files: Array<Entry> } => {
+  const binariesFolder = path.dirname(process.execPath);
+  if (path.basename(binariesFolder).toLowerCase() !== LAUNCHER_BINARIES_FOLDER) {
+    return { folders: [], files: [] };
+  }
+  const binaries = getEntry(toRealPath(binariesFolder));
+  const update = getEntry(toRealPath(path.resolve(binariesFolder, '..', LAUNCHER_UPDATE_FOLDER)));
+  // Without --config argument, the data folder is the folder of the binaries: the users may keep their own folders in it
+  const dataFolder = toRealPath(process.cwd());
+  const isDataFolderInBinaries = [dataFolder, ...getParentFolders(dataFolder)].some(folder => isSameEntry(getEntry(folder), binaries));
+  return {
+    folders: isDataFolderInBinaries ? [update] : [binaries, update],
+    files: [getEntry(toRealPath(process.execPath))]
+  };
+};
 
 const isOneOfDatabases = (target: Entry, databases: Array<string>): boolean =>
   getDatabaseEntries(databases).some(database => isSameEntry(target, database));
