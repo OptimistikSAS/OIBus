@@ -33,6 +33,7 @@ const mockSftpClient = {
   connect: mock.fn(async () => undefined),
   list: mock.fn(async (_folder?: string, _callback?: (fi: FileInfo) => boolean) => [] as Array<FileInfo>),
   fastGet: mock.fn(async () => undefined),
+  stat: mock.fn(async (_path: string) => ({}) as Partial<FileInfo>),
   delete: mock.fn(async () => undefined),
   end: mock.fn(async () => undefined)
 };
@@ -230,6 +231,7 @@ describe('SouthSFTP', () => {
     mockSftpClient.connect = mock.fn(async () => undefined);
     mockSftpClient.list = mock.fn(async (_folder?: string, _callback?: (fi: FileInfo) => boolean) => [] as Array<FileInfo>);
     mockSftpClient.fastGet = mock.fn(async () => undefined);
+    mockSftpClient.stat = mock.fn(async (_path: string) => ({}) as Partial<FileInfo>);
     mockSftpClient.delete = mock.fn(async () => undefined);
     mockSftpClient.end = mock.fn(async () => undefined);
     utilsExports.checkAge.mock.mockImplementation(() => true);
@@ -481,6 +483,7 @@ describe('SouthSFTP', () => {
 
     it('should send the downloaded file and reconnect when the removal gets no answer', async () => {
       const addContentMock = mock.method(south, 'addContent', async () => undefined);
+      mockSftpClient.stat.mock.mockImplementation(async () => ({ size: 100 }));
       mockSftpClient.delete.mock.mockImplementation(never);
 
       const download = south.getFile({ name: 'file1.csv', size: 100 } as FileInfo, configuration.items[0], new PreservedFiles());
@@ -587,6 +590,7 @@ describe('SouthSFTP', () => {
       mockSftpClient.delete = mock.fn(record('remove')) as unknown as typeof mockSftpClient.delete;
       mock.method(south, 'addContent', record('add'));
       const file = { name: 'a.csv', size: 1 } as FileInfo;
+      mockSftpClient.stat = mock.fn(async (_path: string) => file);
       await south['runContext'].run(run, () => south.getFile(file, configuration.items[0], new PreservedFiles()));
       assert.deepStrictEqual(uninterruptible, [
         ['download', undefined],
@@ -608,6 +612,7 @@ describe('SouthSFTP', () => {
         files.forEach(file => filesPreserved.markAsListed(file.name));
         return files;
       });
+      mockSftpClient.stat = mock.fn(async (remotePath: string) => files.find(file => `input/${file.name}` === remotePath)!);
       storedValue = JSON.parse(JSON.stringify(await south.directQuery([item])));
       return storedValue;
     };
@@ -657,6 +662,27 @@ describe('SouthSFTP', () => {
       await scan([createFile('a.csv', 2000)]);
       await scan([createFile('a.csv', 2000)]);
       assert.strictEqual(addContentCallback.mock.calls.length, 2);
+    });
+
+    it('should not remove a file which has changed since the folder was listed', async () => {
+      const files = [createFile('a.csv', 1000)];
+      for (const currentFile of [
+        { modifyTime: 2000, size: 100 },
+        { modifyTime: 1000, size: 101 }
+      ]) {
+        // Whether it has just been sent, or was sent by a previous scan which could not remove it
+        for (const previousValue of [null, [{ filename: 'a.csv', modifiedTime: 1000, unremovedSize: 100 }]]) {
+          storedValue = previousValue;
+          const scanned = scan(files);
+          mockSftpClient.stat = mock.fn(async (_path: string) => currentFile);
+          await scanned;
+          assert.strictEqual(mockSftpClient.delete.mock.calls.length, 0);
+        }
+        assert.strictEqual((await scan([{ ...files[0], ...currentFile }]), mockSftpClient.delete.mock.calls.length), 1);
+        mockSftpClient.delete.mock.resetCalls();
+      }
+      // Sent once for each version, except by the scans which only had to remove it
+      assert.strictEqual(addContentCallback.mock.calls.length, 4);
     });
 
     it('should not count the files to remove in the limits of a scan', async () => {
@@ -862,6 +888,7 @@ describe('SouthSFTP', () => {
       mock.method(fs, 'unlink', async () => undefined);
 
       const fileInfo = { name: 'myFile1', size: 123 } as FileInfo;
+      mockSftpClient.stat.mock.mockImplementation(async () => fileInfo);
       await south.getFile(fileInfo, configuration.items[0], new PreservedFiles());
 
       // connect() (from start()) is the only connection ever opened.
@@ -1200,6 +1227,7 @@ describe('SouthSFTP with preserve file and compression', () => {
     mockSftpClient.connect = mock.fn(async () => undefined);
     mockSftpClient.list = mock.fn(async (_folder?: string, _callback?: (fi: FileInfo) => boolean) => [] as Array<FileInfo>);
     mockSftpClient.fastGet = mock.fn(async () => undefined);
+    mockSftpClient.stat = mock.fn(async (_path: string) => ({}) as Partial<FileInfo>);
     mockSftpClient.delete = mock.fn(async () => undefined);
     mockSftpClient.end = mock.fn(async () => undefined);
     utilsExports.compress.mock.mockImplementation(async () => undefined);
@@ -1524,6 +1552,7 @@ describe('SouthSFTP test connection with private key', () => {
     mockSftpClient.connect = mock.fn(async () => undefined);
     mockSftpClient.list = mock.fn(async (_folder?: string, _callback?: (fi: FileInfo) => boolean) => [] as Array<FileInfo>);
     mockSftpClient.fastGet = mock.fn(async () => undefined);
+    mockSftpClient.stat = mock.fn(async (_path: string) => ({}) as Partial<FileInfo>);
     mockSftpClient.delete = mock.fn(async () => undefined);
     mockSftpClient.end = mock.fn(async () => undefined);
     utilsExports.checkAge.mock.mockImplementation(() => true);
