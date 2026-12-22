@@ -27,6 +27,8 @@ minimumReleaseAgeExclude:
 # first version without them
 overrides:
   odbc>node-addon-api: 4.3.0
+  # azure-kusto-data asks for the exact 4.13.1, whose @azure/msal-node has a known vulnerability
+  azure-kusto-data>@azure/identity: ^4.14.1
 
 # Dependencies allowed to run their install scripts; any other is skipped
 allowBuilds:

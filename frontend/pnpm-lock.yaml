@@ -6,6 +6,7 @@ settings:
 
 overrides:
   odbc>node-addon-api: 4.3.0
+  azure-kusto-data>@azure/identity: ^4.14.1
 
 importers:
 
