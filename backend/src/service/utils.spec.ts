@@ -81,7 +81,6 @@ describe('Service utils', () => {
         configFile: path.resolve('./'),
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: '3.4.0'
       });
     });
@@ -105,7 +104,6 @@ describe('Service utils', () => {
         configFile: path.resolve('myConfig.json'),
         ignoreIpFilters: true,
         ignoreRemoteUpdate: true,
-        ignoreRemoteConfig: true,
         launcherVersion: '3.5.0'
       });
     });
