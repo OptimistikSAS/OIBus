@@ -1,6 +1,7 @@
-import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
+import { afterEach, describe, it, mock } from 'node:test';
+
 import { createMultipartFile } from './utils-multipart';
 
 const readBody = async (body: Readable): Promise<string> => Buffer.concat(await body.toArray()).toString();
@@ -19,6 +20,12 @@ describe('Service utils multipart', () => {
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="my file_été.csv"\r\n` +
         `Content-Type: application/octet-stream\r\n\r\na;b\n1;2\r\n--${boundary}--\r\n`
     );
+  });
+
+  it('should create a body with the content type of the file', async () => {
+    const { body } = createMultipartFile('file.json', Readable.from([Buffer.from('{}')]), 'application/json');
+
+    assert.ok((await readBody(body)).includes('; filename="file.json"\r\nContent-Type: application/json\r\n\r\n{}\r\n'));
   });
 
   it('should escape the quotes and the line breaks of the file name', async () => {

@@ -7,6 +7,7 @@ import type { NorthRESTSettings } from '../../../shared/model/connector/north-se
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type CertificateService from '../../service/certificate.service';
 import type * as HttpRequestUtils from '../../service/http-request.utils';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
@@ -16,7 +17,6 @@ import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthRESTClass from './north-rest';
-import { getEndpointUrl, readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = require;
 
@@ -158,27 +158,18 @@ describe('NorthREST', () => {
     north.connectorConfiguration.settings.test.testEndpoint = 'https://other.example.com/health';
 
     await assert.rejects(north.testConnection(), /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
-    assert.strictEqual(httpRequestMock.mock.calls.length, 0);
+    assert.strictEqual(HTTPRequest.mock.calls.length, 0);
   });
 
   it('should not send the content to another host, and keep it until the endpoint is fixed', async () => {
     north.connectorConfiguration.settings.endpoint = 'https://other.example.com/upload';
 
-    await assert.rejects(
-      north.handleContent(
-        new MockReadStream('/path/to/file.csv') as unknown as ReadStream,
-        {
-          contentFile: 'file.csv',
-          contentType: 'any'
-        } as CacheMetadata
-      ),
-      (error: OIBusError) => {
-        assert.match(error.message, /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
-        assert.strictEqual(error.forceRetry, true);
-        return true;
-      }
-    );
-    assert.strictEqual(httpRequestMock.mock.calls.length, 0);
+    await assert.rejects(north.handleContent(fileStream, metadata('file.csv')), (error: OIBusError) => {
+      assert.match(error.message, /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
+      assert.strictEqual(error.forceRetry, true);
+      return true;
+    });
+    assert.strictEqual(HTTPRequest.mock.calls.length, 0);
   });
 
   it('should use Basic Auth', async () => {
@@ -210,8 +201,30 @@ describe('NorthREST', () => {
 
     const result = await north.testConnection();
 
-    const url = HTTPRequest.mock.calls[0].arguments[0] as URL;
-    assert.strictEqual(url.searchParams.get('api_key'), 'secret');
+    const [url, options] = HTTPRequest.mock.calls[0].arguments;
+    assert.strictEqual(url.toString(), 'https://api.example.com/health');
+    assert.deepStrictEqual(options?.query, { api_key: 'secret' });
+    assert.ok(!JSON.stringify(result).includes('secret'));
+  });
+
+  it('should send the API Key with the other query params, and keep it out of the error', async () => {
+    createNorth({
+      endpoint: '/upload?site=a&tag=1',
+      queryParams: [{ key: 'tag', value: '2' }],
+      authentication: { type: 'api-key', apiKey: 'api_key', apiValue: 'secret', addTo: 'query-params' }
+    });
+    HTTPRequest.mock.mockImplementationOnce(async () => {
+      throw new Error('http error');
+    });
+
+    await assert.rejects(
+      north.handleContent(fileStream, metadata('file.txt')),
+      new Error('Failed to reach file endpoint "https://api.example.com/upload": http error')
+    );
+
+    const [url, options] = HTTPRequest.mock.calls[0].arguments;
+    assert.strictEqual((url as URL).search, '');
+    assert.deepStrictEqual(options?.query, { tag: ['2', '1'], site: 'a', api_key: 'secret' });
   });
 
   it('should upload file successfully via multipart stream', async () => {
@@ -287,11 +300,10 @@ describe('NorthREST', () => {
   });
 
   it('should keep only the beginning of a long error answer', async () => {
-    httpRequestMock.mock.mockImplementationOnce(async (_url: URL, _options: ReqOptions) => createMockResponse(500, 'a'.repeat(10_000)));
-    const mockStream = new MockReadStream('file.txt') as unknown as ReadStream;
+    HTTPRequest.mock.mockImplementationOnce(async () => createMockResponse(500, 'a'.repeat(10_000)));
 
     await assert.rejects(
-      async () => north.handleContent(mockStream, { contentType: 'any', contentFile: 'file.txt' } as CacheMetadata),
+      north.handleContent(fileStream, metadata('file.txt')),
       /HTTP request failed with status code 500 and message: a{4096}\.\.\. \(truncated\)$/
     );
   });

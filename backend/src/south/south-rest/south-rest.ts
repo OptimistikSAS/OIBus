@@ -32,7 +32,7 @@ import type SouthCacheRepository from '../../repository/cache/south-cache.reposi
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
-import { HTTPRequest } from '../../service/http-request.utils';
+import { HTTPRequest, readErrorBody } from '../../service/http-request.utils';
 import { toReqProxyOptions, toTlsProbeProxy } from '../../service/proxy.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
@@ -134,15 +134,6 @@ const getContentLength = (response: ReqResponse): number | null => {
   return response.headers['content-length'] !== undefined && Number.isSafeInteger(contentLength) && contentLength >= 0
     ? contentLength
     : null;
-};
-
-/** The size of the start of the body of an error response read for its message */
-const ERROR_MESSAGE_SIZE = 4096;
-
-/** The message of an error response: the start of its body only, a large one is not read whole */
-const readErrorMessage = async (response: ReqResponse): Promise<string> => {
-  const { content, truncated } = await readStreamStart(response.body, ERROR_MESSAGE_SIZE);
-  return truncated ? `${trimIncompleteUtf8(content).toString('utf-8')}…` : content.toString('utf-8');
 };
 
 /** The value of a JSON text, null when it is not JSON */
@@ -306,7 +297,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     if (response.statusCode !== successCode) {
       throw new Error(
-        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await readErrorMessage(response)}`
+        `HTTP request failed with status code ${response.statusCode}, expected ${successCode}. Message: ${await readErrorBody(response)}`
       );
     }
     // Drain the response body so undici can return the connection to its pool.
@@ -493,7 +484,7 @@ export default class SouthRest extends SouthConnector<SouthRestSettings, SouthRe
 
     const response = await this.request(requestUrl, fetchOptions);
     if (!response.ok) {
-      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorMessage(response)}`);
+      throw new Error(`HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`);
     }
     return response;
   }

@@ -13,6 +13,7 @@ import type { ServerIdentity } from '../../../shared/model/domain/server-identit
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
+import type * as HttpRequestUtils from '../../service/http-request.utils';
 import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
 import type * as Utils from '../../service/utils';
 import { SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
@@ -105,7 +106,9 @@ describe('SouthRestAPI connector', () => {
   let cacheFolder: string;
   let tmpFolder: string;
 
-  const httpRequestExports: Record<string, unknown> = { HTTPRequest: undefined };
+  const httpRequestExports: Record<string, unknown> = {
+    ...(nodeRequire('../../service/http-request.utils') as typeof HttpRequestUtils)
+  };
 
   const realUtils: typeof Utils = nodeRequire('../../service/utils');
   const createUtilsMocks = () => ({
@@ -262,6 +265,30 @@ describe('SouthRestAPI connector', () => {
     });
   });
 
+  // The endpoint is appended to the host: even a full URL is a path of the host
+  for (const { endpoint, expected } of [
+    { endpoint: 'https://other.example.com/data', expected: 'https://api.example.com/https://other.example.com/data' },
+    { endpoint: '//other.example.com/data', expected: 'https://api.example.com/other.example.com/data' },
+    { endpoint: '\\\\other.example.com/data', expected: 'https://api.example.com///other.example.com/data' },
+    { endpoint: '/\\other.example.com/data', expected: 'https://api.example.com//other.example.com/data' },
+    { endpoint: '@other.example.com/data', expected: 'https://api.example.com/@other.example.com/data' },
+    { endpoint: '\t//other.example.com/data', expected: 'https://api.example.com///other.example.com/data' }
+  ]) {
+    it(`should send the requests to the configured host with the endpoint ${JSON.stringify(endpoint)}`, async () => {
+      configure(settings => {
+        settings.test.endpoint = endpoint;
+      });
+
+      await south.testConnection();
+      await south.queryData(createItem({ endpoint }), DATE_1, DATE_2);
+
+      assert.deepStrictEqual(
+        HTTPRequest.mock.calls.map(call => call.arguments[0].toString()),
+        [expected, expected]
+      );
+    });
+  }
+
   it('should handle API Key authentication in query params', async () => {
     configure(settings => {
       settings.authentication.type = 'api-key';
@@ -276,7 +303,26 @@ describe('SouthRestAPI connector', () => {
     await south.testConnection();
 
     const url = HTTPRequest.mock.calls[0].arguments[0];
-    assert.strictEqual(url.searchParams.get('api_key'), 'secret');
+    assert.strictEqual(url.search, '');
+    assert.deepStrictEqual(getRequestOptions().query, { api_key: 'secret' });
+  });
+
+  it('should query with the API key added to the query params of the endpoint and of the item, without logging it', async () => {
+    configure(settings => {
+      settings.authentication.type = 'api-key';
+      settings.authentication.apiKey = 'api_key';
+      settings.authentication.apiValue = 'secret';
+      settings.authentication.addTo = 'query-params';
+    });
+    respondWith(200, { data: [] });
+
+    await south.queryData(createItem({ endpoint: '/data?site=b', queryParams: [{ key: 'tag', value: 'a' }] }), DATE_1, DATE_2);
+
+    const url = HTTPRequest.mock.calls[0].arguments[0];
+    assert.strictEqual(url.toString(), 'https://api.example.com/data');
+    assert.deepStrictEqual(getRequestOptions().query, { tag: 'a', site: 'b', api_key: 'secret' });
+    assert.strictEqual(logger.info.mock.calls.length, 1);
+    assert.ok(!JSON.stringify(logger.info.mock.calls[0].arguments).includes('secret'));
   });
 
   // --------------------------------------------------------------------------
@@ -915,14 +961,14 @@ describe('SouthRestAPI connector', () => {
 
     await assert.rejects(
       south.queryData(createItem(), DATE_1, DATE_2),
-      new Error(`HTTP request failed with status code 500 and message: ${'e'.repeat(4096)}…`)
+      new Error(`HTTP request failed with status code 500 and message: ${'e'.repeat(4096)}... (truncated)`)
     );
     assert.strictEqual(response.body.destroyed, true);
 
     respondWith(500, 'e'.repeat(10_000));
     await assert.rejects(
       south.testConnection(),
-      new Error(`HTTP request failed with status code 500, expected 200. Message: ${'e'.repeat(4096)}…`)
+      new Error(`HTTP request failed with status code 500, expected 200. Message: ${'e'.repeat(4096)}... (truncated)`)
     );
   });
 
@@ -935,13 +981,16 @@ describe('SouthRestAPI connector', () => {
     );
   });
 
-  it('should keep only the beginning of a long error answer', async () => {
-    const item = createItem();
-    httpRequestExports.HTTPRequest = mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(500, 'a'.repeat(10_000)));
+  it('should give the status of an error response whose body cannot be read', async () => {
+    HTTPRequest.mock.mockImplementation(async () => {
+      const response = createMockResponse(503);
+      response.body.destroy(new Error('connection lost'));
+      return response;
+    });
 
     await assert.rejects(
-      south.queryData(item, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2),
-      new Error(`HTTP request failed with status code 500 and message: ${'a'.repeat(4096)}... (truncated)`)
+      south.queryData(createItem(), DATE_1, DATE_2),
+      /^Error: HTTP request failed with status code 503 and message: \.\.\. \(the rest of the response could not be read: connection lost\)$/
     );
   });
 

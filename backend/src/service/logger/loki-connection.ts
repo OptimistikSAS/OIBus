@@ -2,7 +2,7 @@ import { usesTls } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
 import type { EngineSettings } from '../../model/engine.model';
-import { HTTPRequest } from '../http-request.utils';
+import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { type TlsProbeTarget, TlsServerTrust, type TlsTrust, type TrustStore } from '../utils-tls';
 
 /** How long the test of the export to Loki waits for the Loki server, to connect and to answer */
@@ -48,7 +48,7 @@ export const testLokiConnection = async (
     timeout: LOKI_TEST_TIMEOUT_MS,
     tls
   });
-  const body = await response.body.text();
+  const body = await readErrorBody(response);
   if (response.statusCode === 401 || response.statusCode === 403) {
     throw new Error(`The Loki server refused the credentials (${response.statusCode})${body ? `: ${body}` : ''}`);
   }

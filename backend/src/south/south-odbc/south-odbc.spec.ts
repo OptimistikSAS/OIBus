@@ -77,6 +77,17 @@ const buildConfiguration = (settings: Partial<SouthODBCSettings>): SouthConnecto
   updatedAt: ''
 });
 
+/** A promise settled by the test */
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+};
+
 describe('SouthODBC', () => {
   let SouthODBC: typeof SouthODBCClass;
   let south: SouthODBCClass;
@@ -306,6 +317,115 @@ describe('SouthODBC', () => {
       assert.deepStrictEqual(result, { result: { type: 'record-list', content: records }, connectionDuration: 0, queryDuration: 25 });
       assert.strictEqual(addContentCallback.mock.calls.length, 0);
     });
+
+    describe('when the driver does not answer', () => {
+      const startTime = '2020-01-01T00:00:00.000Z';
+      const endTime = '2022-01-01T00:00:00.000Z';
+
+      const createConnection = () => ({
+        query: mock.fn(async (_sql: string): Promise<Array<Record<string, string>>> => [{ value: '1' }]),
+        close: mock.fn(async (): Promise<void> => undefined)
+      });
+
+      it('should give the login timeout to the driver in seconds, rounded up', () => {
+        const result = south.createConnectionConfig({ ...configuration.settings, connectionTimeout: 1100 });
+        assert.strictEqual(result.loginTimeout, 2);
+      });
+
+      it('should stop waiting for a connection, and close it if it is opened later', async () => {
+        const lateConnection = createConnection();
+        const connection = createConnection();
+        const late = createDeferred<typeof lateConnection>();
+        let connectCount = 0;
+        odbc.connect = mock.fn((_args: unknown) => (connectCount++ === 0 ? late.promise : Promise.resolve(connection)));
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'No answer from the ODBC driver after 61 s (connection)'
+        });
+        await flushPromises();
+        mock.timers.tick(61_000);
+        await query;
+
+        // The first call still uses a thread: no other one is made
+        await assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'The ODBC driver has still not answered a previous call that timed out'
+        });
+        assert.strictEqual(odbc.connect.mock.calls.length, 1);
+
+        late.resolve(lateConnection);
+        await flushPromises();
+        assert.strictEqual(lateConnection.query.mock.calls.length, 0);
+        assert.strictEqual(lateConnection.close.mock.calls.length, 1);
+
+        assert.deepStrictEqual(await south.queryData(configuration.items[1], startTime, endTime), [{ value: '1' }]);
+        assert.strictEqual(connection.close.mock.calls.length, 1);
+      });
+
+      it('should ignore the late failure of a connection', async () => {
+        const late = createDeferred<never>();
+        const connection = createConnection();
+        let connectCount = 0;
+        odbc.connect = mock.fn((_args: unknown) => (connectCount++ === 0 ? late.promise : Promise.resolve(connection)));
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), /No answer from the ODBC driver/);
+        await flushPromises();
+        mock.timers.tick(61_000);
+        await query;
+        late.reject(new Error('late error'));
+        await flushPromises();
+
+        assert.deepStrictEqual(await south.queryData(configuration.items[1], startTime, endTime), [{ value: '1' }]);
+      });
+
+      it('should stop waiting for a query, and close its connection only once the driver has answered', async () => {
+        const connection = createConnection();
+        const late = createDeferred<Array<Record<string, string>>>();
+        connection.query = mock.fn((_sql: string) => late.promise);
+        connection.close = mock.fn(async () => {
+          throw new Error('close error');
+        });
+        odbc.connect = mock.fn(async (_args: unknown) => connection);
+
+        const query = assert.rejects(south.queryData(configuration.items[1], startTime, endTime), {
+          message: 'No answer from the ODBC driver after 3600 s (query)'
+        });
+        await flushPromises();
+        mock.timers.tick(3_599_999);
+        await flushPromises();
+        assert.strictEqual(connection.close.mock.calls.length, 0);
+        mock.timers.tick(1);
+        await query;
+        assert.strictEqual(connection.close.mock.calls.length, 0);
+
+        // Neither the late failure of the query nor the one of the close is thrown
+        late.reject(new Error('late error'));
+        await flushPromises();
+        assert.strictEqual(connection.close.mock.calls.length, 1);
+        assert.strictEqual(south['unansweredDriverCalls'], 0);
+      });
+
+      it('should keep the rows when the connection cannot be closed in time', async () => {
+        const connection = createConnection();
+        connection.close = mock.fn(() => new Promise<void>(() => undefined));
+        odbc.connect = mock.fn(async (_args: unknown) => connection);
+
+        const query = south.queryData(configuration.items[1], startTime, endTime);
+        await flushPromises();
+        mock.timers.tick(60_000);
+
+        assert.deepStrictEqual(await query, [{ value: '1' }]);
+        assert.strictEqual(logger.warn.mock.calls[0].arguments[1], 'No answer from the ODBC driver after 60 s (end of the connection)');
+      });
+
+      it('should report the timeout when testing the connection', async () => {
+        odbc.connect = mock.fn((_args: unknown) => new Promise<never>(() => undefined));
+
+        const test = assert.rejects(south.testConnection(), { message: 'No answer from the ODBC driver after 61 s (connection)' });
+        await flushPromises();
+        mock.timers.tick(61_000);
+        await test;
+      });
+    });
   });
 
   describe('SouthODBC odbc driver without authentication', () => {
@@ -423,7 +543,11 @@ describe('SouthODBC', () => {
       assert.strictEqual(odbc.connect.mock.calls.length, 1);
       // The password is appended to the connection string
       assert.deepStrictEqual(odbc.connect.mock.calls[0].arguments, [
-        { connectionString: 'Driver={SQL Server};SERVER=127.0.0.1;TrustServerCertificate=yes;PWD=password;', connectionTimeout: 1000 }
+        {
+          connectionString: 'Driver={SQL Server};SERVER=127.0.0.1;TrustServerCertificate=yes;PWD=password;',
+          connectionTimeout: 1000,
+          loginTimeout: 1
+        }
       ]);
       assert.strictEqual(odbcConnection.close.mock.calls.length, 1);
     });

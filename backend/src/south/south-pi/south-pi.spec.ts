@@ -76,6 +76,17 @@ const END = '2026-01-01T01:00:00.000Z';
 
 const emptyResult = (): PiReadResult => ({ points: [], notFound: [], pointsErrors: [], queries: [] });
 
+/** A promise settled by the test */
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+};
+
 describe('SouthPI', () => {
   let SouthPI: typeof SouthPIClass;
   let south: SouthPIClass;
@@ -217,6 +228,41 @@ describe('SouthPI', () => {
       assert.strictEqual(disconnect.mock.calls.length, 0);
       mock.timers.tick(configuration.settings.retryInterval);
       assert.strictEqual(piExports.PiConnection.connect.mock.calls.length, 1);
+    });
+
+    it('should not retry a connection which fails once the connector is stopped', async () => {
+      const opening = createDeferred<never>();
+      piExports.PiConnection.connect.mock.mockImplementation(() => opening.promise);
+
+      const connection = south.connect();
+      await south.disconnect();
+      opening.reject(new Error('connection failed'));
+      await connection;
+
+      mock.timers.tick(configuration.settings.retryInterval);
+      assert.strictEqual(piExports.PiConnection.connect.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should close a connection opened once the connector is stopped', async () => {
+      const opening = createDeferred<ReturnType<typeof createConnection>>();
+      piExports.PiConnection.connect.mock.mockImplementationOnce(() => opening.promise);
+      const connected = mock.fn();
+      south.connectedEvent.on('connected', connected);
+
+      const connection = south.connect();
+      await south.disconnect();
+      opening.resolve(createConnection());
+      await connection;
+
+      assert.strictEqual(connections[0].disconnect.mock.calls.length, 1);
+      assert.strictEqual(connected.mock.calls.length, 0);
+      mock.timers.tick(configuration.settings.retryInterval);
+      assert.strictEqual(piExports.PiConnection.connect.mock.calls.length, 1);
+
+      await south.connect();
+      assert.strictEqual(connected.mock.calls.length, 1);
+      assert.strictEqual(connections[1].disconnect.mock.calls.length, 0);
     });
 
     it('should not schedule a second reconnection when one is pending', async () => {

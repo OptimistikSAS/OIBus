@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import https from 'node:https';
+import { stringify } from 'node:querystring';
 
 import { Agent, getGlobalDispatcher, ProxyAgent, request, setGlobalDispatcher } from 'undici';
 
 import { version } from '../../package.json';
+import { OIBusError } from '../model/engine.model';
 import { BoundedCache } from './bounded-cache';
 import { encryptionService } from './encryption.service';
+import { getErrorMessage } from './utils';
 import { getRevocationSourceId, type TlsTrust } from './utils-tls';
 
 // Bounded well above any realistic number of distinct proxy configs in use at once, so eviction

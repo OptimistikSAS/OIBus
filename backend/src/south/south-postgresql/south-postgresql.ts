@@ -169,7 +169,7 @@ export default class SouthPostgreSQL
    */
   private async withClient<T>(fn: (client: pg.ClientBase) => Promise<T>): Promise<T> {
     if (!this.poolEnabled) {
-      const client = new pg.Client(this.createConnectionOptions());
+      const client = this.createClient(this.createConnectionOptions());
       try {
         try {
           await client.connect();
@@ -178,7 +178,7 @@ export default class SouthPostgreSQL
         }
         return await fn(client);
       } finally {
-        await client.end();
+        await this.closeClient(client);
       }
     }
     this.pool ??= this.createPool();
@@ -188,14 +188,38 @@ export default class SouthPostgreSQL
     } catch (error: unknown) {
       throw await this.toConnectionError(error);
     }
+    // The pool only handles the errors of its idle clients
+    client.on('error', this.logConnectionError);
+    let failure: Error | undefined;
     try {
-      const result = await fn(client);
-      client.release();
-      return result;
+      return await fn(client);
     } catch (error: unknown) {
-      // Released with the error, the client is closed rather than given to another query
-      client.release(error instanceof Error ? error : new Error(getErrorMessage(error)));
+      failure = error instanceof Error ? error : new Error(getErrorMessage(error));
       throw error;
+    } finally {
+      client.off('error', this.logConnectionError);
+      // Released with an error, the client is closed rather than given to another query
+      client.release(failure);
+    }
+  }
+
+  private readonly logConnectionError = (error: Error): void => {
+    this.logger.error(`PostgreSQL connection error: ${getErrorMessage(error)}`);
+  };
+
+  private createClient(config: ClientConfig): pg.Client {
+    const client = new pg.Client(config);
+    // The client emits an error when its connection is lost, with or without a pending query: without a listener, it would stop OIBus
+    client.on('error', this.logConnectionError);
+    return client;
+  }
+
+  /** Closes a client, whose connection may already be lost: a failure is logged, not to hide the result or the error of the query */
+  private async closeClient(client: pg.Client): Promise<void> {
+    try {
+      await client.end();
+    } catch (error: unknown) {
+      this.logger.warn(`Error while closing the PostgreSQL connection: ${getErrorMessage(error)}`);
     }
   }
 
@@ -255,14 +279,14 @@ export default class SouthPostgreSQL
       `);
       table_count = rows[0]?.table_count ?? 0;
     } catch (error: unknown) {
-      await connection.end();
+      await this.closeClient(connection);
       throw new Error(
         `Unable to read tables in database "${this.connector.settings.connectionSettings.database}". ${getErrorMessage(error)}`
       );
     }
 
     if (table_count === 0) {
-      await connection.end();
+      await this.closeClient(connection);
       throw new Error(`Database "${this.connector.settings.connectionSettings.database}" has no tables`);
     }
 

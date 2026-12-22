@@ -9,6 +9,9 @@ import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import type { TlsProbeTarget, TlsTrust } from './utils-tls';
 
+// The MQTT client logs the packets it sends, and the connection packet contains the password
+const hidePassword = (key: string, value: unknown): unknown => (key === 'password' && value ? '***' : value);
+
 /** The default port of the MQTT brokers over TLS, by protocol of their URL */
 const TLS_DEFAULT_PORTS: Record<string, number> = { 'mqtts:': 8883, 'tls:': 8883, 'wss:': 443 };
 

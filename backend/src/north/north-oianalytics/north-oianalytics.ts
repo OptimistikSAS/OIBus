@@ -1,4 +1,5 @@
-import { pipeline, Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream';
 import zlib from 'node:zlib';
 
 import type { NorthOIAnalyticsSettings } from '../../../shared/model/connector/north-settings.model';
@@ -12,9 +13,10 @@ import type OIAnalyticsRegistrationRepository from '../../repository/config/oian
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
-import { HTTPRequest, retryableHttpStatusCodes } from '../../service/http-request.utils';
+import { HTTPRequest, readErrorBody, retryableHttpStatusCodes } from '../../service/http-request.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { getErrorMessage } from '../../service/utils';
+import { createMultipartFile } from '../../service/utils-multipart';
 import {
   buildHttpOptions,
   getHost,
@@ -211,8 +213,9 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
       { useApiGateway: registrationSettings.useApiGateway, apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint }
     );
     addDataSourceParams(url, cacheMetadata);
-    httpOptions.body = Readable.from(multipartStream(boundary, filename, readStream));
-    httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
+    const multipart = createMultipartFile(filename, readStream);
+    httpOptions.body = multipart.body;
+    httpOptions.headers = { ...httpOptions.headers, 'content-type': multipart.contentType };
     let response: ReqResponse;
     try {
       response = await this.request(url, httpOptions);

@@ -16,7 +16,7 @@ import type SouthCacheRepository from '../../repository/cache/south-cache.reposi
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../../service/certificate.service';
 import type { ReqOptions, ReqResponse } from '../../service/http-request.utils';
-import { HTTPRequest } from '../../service/http-request.utils';
+import { HTTPRequest, readErrorBody } from '../../service/http-request.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { formatQueryParams, workUnitLogCtx } from '../../service/utils';
 import type { OIATimeValues } from '../../service/utils-oianalytics';

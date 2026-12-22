@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { URL } from 'node:url';
+import type { Readable } from 'node:stream';
+import type { URL } from 'node:url';
 
 import type { UndiciHeaders } from 'undici/types/dispatcher';
 
@@ -14,9 +14,10 @@ import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from '../../service/http-request.utils';
-import { HTTPRequest, retryableHttpStatusCodes } from '../../service/http-request.utils';
+import { getEndpointUrl, HTTPRequest, readErrorBody, retryableHttpStatusCodes } from '../../service/http-request.utils';
 import { toReqProxyOptions, toTlsProbeProxy } from '../../service/proxy.utils';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import { createMultipartFile } from '../../service/utils-multipart';
 import { TlsServerTrust } from '../../service/utils-tls';
 import NorthConnector from '../north-connector';
 
@@ -121,7 +122,7 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
   }
 
   async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
-    const requestUrl = new URL(this.connector.settings.endpoint, this.connector.settings.host);
+    const requestUrl = getEndpointUrl(this.connector.settings.endpoint, this.connector.settings.host);
 
     const query: Record<string, string | number> = {};
     for (const queryParam of this.connector.settings.queryParams) {
@@ -132,9 +133,9 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
     let body: Readable;
 
     if (this.connector.settings.sendAs === 'file') {
-      const boundary = `OIBusBoundary${Date.now()}`;
-      headers['content-type'] = `multipart/form-data; boundary=${boundary}`;
-      body = Readable.from(multipartStream(boundary, cacheMetadata.contentFile, contentStream));
+      const multipart = createMultipartFile(cacheMetadata.contentFile, contentStream);
+      headers['content-type'] = multipart.contentType;
+      body = multipart.body;
     } else {
       // Send raw body
       body = contentStream;

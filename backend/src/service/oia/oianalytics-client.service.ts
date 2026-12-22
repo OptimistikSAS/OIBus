@@ -1,5 +1,4 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { DateTime } from 'luxon';
@@ -18,9 +17,10 @@ import type { OIAnalyticsRegistration } from '../../model/oianalytics-registrati
 import { OIAnalyticsResponseError } from '../../model/types';
 import { encryptionService } from '../encryption.service';
 import type { ReqOptions, ReqResponse } from '../http-request.utils';
-import { HTTPRequest } from '../http-request.utils';
+import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { toStoredProxySettings } from '../proxy.utils';
 import { generateRandomId } from '../utils';
+import { createMultipartFile } from '../utils-multipart';
 import {
   buildHttpOptions,
   getHeaders,
@@ -53,16 +53,6 @@ const SESSION_OIANALYTICS_ENDPOINT = (sessionId: string) => `/api/oianalytics/oi
 const SESSION_REQUEST_OIANALYTICS_ENDPOINT = (sessionId: string, requestId: string) =>
   `${SESSION_OIANALYTICS_ENDPOINT(sessionId)}/requests/${encodeURIComponent(requestId)}`;
 
-async function* multipartStream(boundary: string, filename: string, dataStream: AsyncIterable<Buffer>, contentType = 'application/zip') {
-  yield Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`
-  );
-  for await (const chunk of dataStream) {
-    yield chunk;
-  }
-  yield Buffer.from(`\r\n--${boundary}--\r\n`);
-}
-
 /**
  * Thrown when OIAnalytics refuses to issue new tokens (refresh token unknown, expired or revoked): OIBus must be
  * registered again.
@@ -79,7 +69,7 @@ export class OIAnalyticsTokenRefreshUnsupportedError extends Error {}
  * Turn a failed token request into an error, telling apart the refusal of the grant from a transient failure
  */
 async function tokenRequestError(response: ReqResponse): Promise<Error> {
-  const text = await response.body.text();
+  const text = await readErrorBody(response);
   if (response.statusCode === 404) {
     return new OIAnalyticsTokenRefreshUnsupportedError(`${response.statusCode} - ${text}`);
   }
@@ -310,7 +300,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registration, url, httpOptions, formServerIdentity(command));
     if (!response.ok) {
-      throw new OIAnalyticsResponseError(response.statusCode, await response.body.text());
+      throw new OIAnalyticsResponseError(response.statusCode, await readErrorBody(response));
     }
 
     return { ...((await response.body.json()) as object), activationCode } as {
@@ -441,7 +431,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     // Drain the response body so undici can return the connection to its pool.
     await response.body.dump();
@@ -491,7 +481,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     return response.body.text();
   }
@@ -510,13 +500,13 @@ export default class OIAnalyticsClient {
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
     const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
-    const boundary = `OIBusBoundary${Date.now()}`;
-    httpOptions.body = Readable.from(multipartStream(boundary, filename, createReadStream(filePath)));
-    httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
+    const multipart = createMultipartFile(filename, createReadStream(filePath), 'application/zip');
+    httpOptions.body = multipart.body;
+    httpOptions.headers = { ...httpOptions.headers, 'content-type': multipart.contentType };
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     const { fileId } = (await response.body.json()) as { fileId: string };
     return fileId;
@@ -538,7 +528,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     return (await response.body.json()) as Array<OIBusInteractiveSessionRequestDTO>;
   }
@@ -562,7 +552,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     await response.body.dump();
   }
@@ -583,13 +573,13 @@ export default class OIAnalyticsClient {
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
     const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
-    const boundary = `OIBusBoundary${Date.now()}`;
-    httpOptions.body = Readable.from(multipartStream(boundary, filename, createReadStream(filePath), 'application/json'));
-    httpOptions.headers = { ...httpOptions.headers, 'content-type': `multipart/form-data; boundary=${boundary}` };
+    const multipart = createMultipartFile(filename, createReadStream(filePath), 'application/json');
+    httpOptions.body = multipart.body;
+    httpOptions.headers = { ...httpOptions.headers, 'content-type': multipart.contentType };
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     await response.body.dump();
   }
@@ -606,7 +596,7 @@ export default class OIAnalyticsClient {
 
     const response = await this.request(registrationSettings, url, httpOptions);
     if (!response.ok) {
-      throw new Error(`${response.statusCode} - ${await response.body.text()}`);
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
     }
     await response.body.dump();
   }

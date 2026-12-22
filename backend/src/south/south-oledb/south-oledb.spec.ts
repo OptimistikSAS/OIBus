@@ -110,6 +110,17 @@ const queryResult = (timestampType: OleDbColumn['type'], timestamps: Array<strin
   records: timestamps.map((timestamp, index) => ({ timestamp, value: index }))
 });
 
+/** A promise settled by the test */
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+};
+
 describe('SouthOLEDB', () => {
   let SouthOLEDB: typeof SouthOLEDBClass;
   let south: SouthOLEDBClass;
@@ -309,6 +320,54 @@ describe('SouthOLEDB', () => {
 
       assert.strictEqual(oledbExports.OleDbConnection.connect.mock.calls.length, 1);
       assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should not retry a connection which fails once the connector is stopped', async () => {
+      const opening = createDeferred<never>();
+      oledbExports.OleDbConnection.connect.mock.mockImplementation(() => opening.promise);
+
+      const connection = south.connect();
+      await south.disconnect();
+      opening.reject(new Error('connection failed'));
+      await connection;
+
+      mock.timers.tick(configuration.settings.retryInterval);
+      assert.strictEqual(oledbExports.OleDbConnection.connect.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 0);
+    });
+
+    it('should close a connection opened once the connector is stopped', async () => {
+      const opening = createDeferred<ReturnType<typeof createConnection>>();
+      oledbExports.OleDbConnection.connect.mock.mockImplementationOnce(() => opening.promise);
+      const connected = mock.fn();
+      south.connectedEvent.on('connected', connected);
+
+      const connection = south.connect();
+      await south.disconnect();
+      opening.resolve(createConnection());
+      await connection;
+
+      assert.strictEqual(connections[0].disconnect.mock.calls.length, 1);
+      assert.strictEqual(connected.mock.calls.length, 0);
+      mock.timers.tick(configuration.settings.retryInterval);
+      assert.strictEqual(oledbExports.OleDbConnection.connect.mock.calls.length, 1);
+
+      await south.connect();
+      assert.strictEqual(connected.mock.calls.length, 1);
+      assert.strictEqual(connections[1].disconnect.mock.calls.length, 0);
+    });
+
+    it('should not query on a connection opened once the connector is stopped', async () => {
+      const opening = createDeferred<ReturnType<typeof createConnection>>();
+      oledbExports.OleDbConnection.connect.mock.mockImplementationOnce(() => opening.promise);
+
+      const query = south.historyQuery([configuration.items[0]], '2020-01-01T00:00:00.000Z', '2021-01-01T00:00:00.000Z');
+      await south.disconnect();
+      opening.resolve(createConnection());
+
+      await assert.rejects(query, new Error('The connector was disconnected while connecting to the OLE DB data source'));
+      assert.strictEqual(connections[0].query.mock.calls.length, 0);
+      assert.strictEqual(connections[0].disconnect.mock.calls.length, 1);
     });
 
     it('should clear the reconnect timeout on disconnect', async () => {

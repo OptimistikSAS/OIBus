@@ -10,6 +10,7 @@ import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type * as HttpRequestUtils from '../http-request.utils';
 import type { ReqOptions, ReqResponse } from '../http-request.utils';
 import type * as UtilsTls from '../utils-tls';
 import type OIAnalyticsClientType from './oianalytics-client.service';
@@ -55,7 +56,8 @@ const createUtilsTlsMocks = () => {
     }
   };
 };
-const httpRequestExports = createHttpRequestMocks();
+const realHttpRequest: typeof HttpRequestUtils = nodeRequire('../http-request.utils');
+const httpRequestExports = { ...realHttpRequest, ...createHttpRequestMocks() };
 const utilsTlsExports = createUtilsTlsMocks();
 const encryptionExports = createEncryptionMocks();
 const utilsExports = createUtilsMocks();
@@ -172,7 +174,7 @@ describe('OIAnalytics Client', () => {
     });
 
     it('should keep only the beginning of a long error answer', async () => {
-      mockHttpRequest.HTTPRequest = mock.fn(async () => createMockResponse(400, 'a'.repeat(10_000)));
+      respondWith(400, 'a'.repeat(10_000));
       await assert.rejects(
         () => service.updateCommandStatus(testData.oIAnalytics.registration.completed, 'payload'),
         new Error(`400 - ${'a'.repeat(4096)}... (truncated)`)
@@ -563,7 +565,7 @@ describe('OIAnalytics Client', () => {
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.includes('/api/oianalytics/oibus/commands/command%201/file'));
       const contentType = (calledOptions.headers as Record<string, string>)['content-type'];
-      const boundary = contentType.replace('multipart/form-data; boundary=', '');
+      const boundary = contentType.match(/^multipart\/form-data; boundary=(OIBusBoundary[0-9a-f]{32})$/)![1];
       const chunks: Array<Buffer> = [];
       for await (const chunk of calledOptions.body as Readable) {
         chunks.push(chunk);

@@ -8,7 +8,7 @@ import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import type { Instant } from '../../model/types';
 import { encryptionService } from '../encryption.service';
-import { HTTPRequest } from '../http-request.utils';
+import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { buildHttpOptions, getUrl } from '../utils-oianalytics';
 import { getTrustedCertificate, resolveTlsTrust, type TrustStore } from '../utils-tls';
 import { applyLogCertificateAuthorities, toConfigTrustStore } from './config-trust-store';
@@ -115,11 +115,12 @@ class OianalyticsTransport {
    * Method used to send the logs to OIAnalytics: a batch of them, or all of them for the last send
    */
   sendOIALogs = async (timeout = SEND_TIMEOUT_MS, all = false): Promise<void> => {
+    // Taken first: a full batch still there after a failure would be sent again at once (see `flush`)
+    const logs = all ? this.batchLogs.splice(0) : this.batchLogs.splice(0, this.batchLimit);
     const url = getUrl(LOGS_OIANALYTICS_ENDPOINT, this.options.registrationSettings.host, {
       useApiGateway: this.options.registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: this.options.registrationSettings.apiGatewayBaseEndpoint
     });
-    const logs = all ? this.batchLogs.splice(0) : this.batchLogs.splice(0, this.batchLimit);
     if (this.droppedLogs > 0) {
       console.error(`${this.droppedLogs} logs were not sent to OIAnalytics: it did not take them as fast as they came`);
       this.droppedLogs = 0;

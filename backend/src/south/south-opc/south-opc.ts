@@ -46,7 +46,8 @@ export default class SouthOPC
   private browseConnection: Promise<OpcConnection> | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
-  // Changed by each connection and disconnection, so that a connection which fails once the connector is stopped is not retried
+  // Changed by each connection and disconnection, so that a connection which ends once the connector is stopped is neither kept
+  // nor retried
   private connectionAttempt = 0;
 
   constructor(
@@ -73,7 +74,12 @@ export default class SouthOPC
     try {
       this.logger.debug(`Connecting to the OPC ${this.connector.settings.mode.toUpperCase()} server`);
       const connectStart = DateTime.now().toMillis();
-      this.connection = await this.openConnection();
+      const connection = await this.openConnection();
+      if (attempt !== this.connectionAttempt) {
+        await connection.disconnect();
+        return;
+      }
+      this.connection = connection;
       const { vendorInfo, productVersion } = this.connection.serverInfo;
       this.logger.info(`Connected to the OPC server ${vendorInfo} (v${productVersion}) in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
@@ -83,6 +89,7 @@ export default class SouthOPC
       if (!this.connector.enabled) {
         throw error;
       }
+      if (attempt !== this.connectionAttempt) return;
       this.logger.error(
         `Error while connecting to the OPC server. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
@@ -352,6 +359,7 @@ export default class SouthOPC
       // agent-based version's own resilience strategy — any read error here forces a reconnect rather
       // than assuming the connection is still good.
       this.logger.error(logCtx, `Error while querying the OPC server: ${getErrorMessage(error)}`);
+      if (this.isRunAbandoned()) throw error;
       await this.disconnect();
       if (!this.disconnecting && this.connector.enabled) {
         await this.connect();

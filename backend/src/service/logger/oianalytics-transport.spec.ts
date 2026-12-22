@@ -7,9 +7,11 @@ import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type * as HttpRequestUtils from '../http-request.utils';
 import type { TlsTrust, TrustStore } from '../utils-tls';
 
 const nodeRequire = require;
@@ -77,7 +79,7 @@ before(() => {
   nodeRequire.cache[encPath]!.exports = { __esModule: true, encryptionService: encryptionStub };
 
   // http-request.utils: wrapper that always calls the current per-test mock
-  nodeRequire('../http-request.utils');
+  const { readErrorBody }: typeof HttpRequestUtils = nodeRequire('../http-request.utils');
   const httpReqPath = nodeRequire.resolve('../http-request.utils');
   nodeRequire.cache[httpReqPath]!.exports = {
     __esModule: true,
@@ -345,6 +347,24 @@ describe('OianalyticsTransport (createTransport)', () => {
     await capturedCloseFn!();
 
     assert.ok(consoleSpy.mock.calls.some(c => String(c.arguments[0]).includes('Error when sending logs')));
+    mock.restoreAll();
+  });
+
+  it('should drop a full batch when the address of OIAnalytics is refused, instead of trying it again and again', async () => {
+    const consoleSpy = mock.method(console, 'error', () => undefined);
+    mockGetUrl = mock.fn(() => {
+      throw new Error('The endpoint leads to another host');
+    });
+
+    await createTransport({ ...defaultOpts, batchLimit: 2 });
+    await capturedSourceFn!(makeSource([makeLog('log1'), makeLog('log2'), makeLog('log3')]));
+    await drainMicrotasks(20);
+
+    assert.strictEqual(mockGetUrl.mock.calls.length, 1);
+    assert.deepStrictEqual(consoleSpy.mock.calls[0].arguments, [
+      'Error when sending logs to OIAnalytics. Error: The endpoint leads to another host'
+    ]);
+    await capturedCloseFn!();
     mock.restoreAll();
   });
 

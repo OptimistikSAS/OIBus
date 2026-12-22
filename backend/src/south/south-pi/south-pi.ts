@@ -69,6 +69,9 @@ export default class SouthPI
   private browseConnection: Promise<PiConnection> | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // Changed by each connection and disconnection, so that a connection which ends once the connector is stopped is neither kept
+  // nor retried
+  private connectionAttempt = 0;
   // The point names of the point sources PI cannot filter on (none, or with a wildcard), found when listing the point
   // sources: exploring them level after level does not find all the points again (see `findSourcePoints()`)
   private unfilteredSourcePoints: { expiry: number; names: Map<string, Array<string>> } | null = null;
@@ -96,7 +99,12 @@ export default class SouthPI
     const attempt = ++this.connectionAttempt;
     try {
       const connectStart = DateTime.now().toMillis();
-      this.connection = await this.openConnection();
+      const connection = await this.openConnection();
+      if (attempt !== this.connectionAttempt) {
+        await connection.disconnect();
+        return;
+      }
+      this.connection = connection;
       this.logger.info(`Connected to ${this.describe(this.connection)} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error: unknown) {
@@ -105,6 +113,7 @@ export default class SouthPI
       if (!this.connector.enabled) {
         throw error;
       }
+      if (attempt !== this.connectionAttempt) return;
       this.logger.error(
         `Error while connecting to the PI Data Archive. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );

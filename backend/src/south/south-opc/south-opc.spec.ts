@@ -11,7 +11,6 @@ import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/u
 import type * as OpcClassicLoaderType from './opc-classic-loader';
 import type { IOpcClassic, OpcConnection, OpcHdaReadOptions, OpcNode, OpcRawValue, OpcServerInfo } from './opc-classic-loader';
 import type SouthOpcClass from './south-opc';
-import { readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = require;
 
@@ -78,6 +77,17 @@ const configuration = buildConfiguration([
 ]);
 
 const rawValue = (nodeId: string, timestamp: string, value: string): OpcRawValue => ({ nodeId, timestamp, value, quality: '0xC0' });
+
+/** A promise settled by the test */
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+};
 
 describe('South OPC', () => {
   let SouthOpc: typeof SouthOpcClass;
@@ -189,6 +199,41 @@ describe('South OPC', () => {
     assert.strictEqual(disconnect.mock.calls.length, 0);
     mock.timers.tick(configuration.settings.retryInterval);
     assert.strictEqual(opcClassicExports.OpcConnection.connect.mock.calls.length, 1);
+  });
+
+  it('should not retry a connection which fails once the connector is stopped', async () => {
+    const opening = createDeferred<never>();
+    opcClassicExports.OpcConnection.connect.mock.mockImplementation(() => opening.promise);
+
+    const connection = south.connect();
+    await south.disconnect();
+    opening.reject(new Error('connection failed'));
+    await connection;
+
+    mock.timers.tick(configuration.settings.retryInterval);
+    assert.strictEqual(opcClassicExports.OpcConnection.connect.mock.calls.length, 1);
+    assert.strictEqual(logger.error.mock.calls.length, 0);
+  });
+
+  it('should close a connection opened once the connector is stopped', async () => {
+    const opening = createDeferred<ReturnType<typeof createConnection>>();
+    opcClassicExports.OpcConnection.connect.mock.mockImplementationOnce(() => opening.promise);
+    const connected = mock.fn();
+    south.connectedEvent.on('connected', connected);
+
+    const connection = south.connect();
+    await south.disconnect();
+    opening.resolve(createConnection());
+    await connection;
+
+    assert.strictEqual(connections[0].disconnect.mock.calls.length, 1);
+    assert.strictEqual(connected.mock.calls.length, 0);
+    mock.timers.tick(configuration.settings.retryInterval);
+    assert.strictEqual(opcClassicExports.OpcConnection.connect.mock.calls.length, 1);
+
+    await south.connect();
+    assert.strictEqual(connected.mock.calls.length, 1);
+    assert.strictEqual(connections[1].disconnect.mock.calls.length, 0);
   });
 
   it('should clear the reconnect timeout on disconnect when not connected', async () => {
@@ -435,6 +480,25 @@ describe('South OPC', () => {
     assert.strictEqual(disconnect.mock.calls.length, 1);
     assert.strictEqual(connect.mock.calls.length, 1);
     assert.ok(logger.error.mock.calls.some(c => c.arguments[1] === 'Error while querying the OPC server: OPC RPC broken'));
+  });
+
+  it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+    await south.connect();
+    latestConnection().read.mock.mockImplementation(async () => {
+      throw new Error('OPC RPC broken');
+    });
+    const disconnect = mock.method(south, 'disconnect', async () => undefined);
+    const connect = mock.method(south, 'connect', async () => undefined);
+
+    await assert.rejects(
+      south['runContext'].run({ items: configuration.items, cancelled: true, abandoned: true }, () =>
+        south.historyQuery(configuration.items, '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z')
+      ),
+      new Error('OPC RPC broken')
+    );
+
+    assert.strictEqual(disconnect.mock.calls.length, 0);
+    assert.strictEqual(connect.mock.calls.length, 0);
   });
 
   it('should not reconnect after a query error while disconnecting', async () => {

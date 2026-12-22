@@ -69,6 +69,8 @@ export default class SouthOLEDB
   private readonly unusableConnections = new WeakSet<OleDbConnection>();
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // Changed by each disconnection, so that a connection opened meanwhile is neither kept in the pool nor retried
+  private disconnectionCount = 0;
 
   constructor(
     connector: SouthConnectorEntity<SouthOLEDBSettings, SouthOLEDBItemSettings>,
@@ -101,6 +103,7 @@ export default class SouthOLEDB
       this.reconnectTimeout = null;
     }
 
+    const disconnectionCount = this.disconnectionCount;
     try {
       const connectStart = DateTime.now().toMillis();
       const connection = await this.acquireConnection();
@@ -113,6 +116,7 @@ export default class SouthOLEDB
       if (!this.connector.enabled) {
         throw error;
       }
+      if (disconnectionCount !== this.disconnectionCount) return;
       this.logger.error(
         `Error while connecting to the OLE DB data source. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
@@ -128,6 +132,7 @@ export default class SouthOLEDB
 
   override async disconnect(): Promise<void> {
     this.disconnecting = true;
+    this.disconnectionCount++;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -153,7 +158,12 @@ export default class SouthOLEDB
     if (idle) {
       return idle;
     }
+    const disconnectionCount = this.disconnectionCount;
     const connection = await this.openConnection();
+    if (disconnectionCount !== this.disconnectionCount) {
+      await this.closeConnection(connection);
+      throw new Error('The connector was disconnected while connecting to the OLE DB data source');
+    }
     this.connections.add(connection);
     return connection;
   }

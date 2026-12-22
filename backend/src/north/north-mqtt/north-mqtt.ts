@@ -20,6 +20,10 @@ import NorthConnector from '../north-connector';
 
 // An MQTT string (here a topic) is prefixed with its length in UTF-8 bytes on two bytes
 const MQTT_MAX_TOPIC_BYTES = 65_535;
+// The wildcards are reserved to the subscriptions, and a null character is not allowed in any MQTT string
+const INVALID_PUBLISH_TOPIC_CHARACTERS = ['#', '+', '\0'];
+// Values published without waiting for the acknowledgement of the previous ones. Brokers may limit it for each client
+const MAX_PUBLISH_IN_FLIGHT = 20;
 // How long a stop waits for the content being published: a broker may never acknowledge it
 const STOP_PUBLISH_TIMEOUT = 5_000;
 
@@ -233,11 +237,22 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusMQTTValue>;
     // Checked before publishing anything: a retry would publish again the values sent before the oversized one, and would
     // fail the same way, so the content is not retried nor the connection restarted
-    const oversizedTopics = values.filter(value => Buffer.byteLength(value.topic, 'utf8') > MQTT_MAX_TOPIC_BYTES);
+    const oversizedTopics = values.filter(value => Buffer.byteLength(value.topic ?? '', 'utf8') > MQTT_MAX_TOPIC_BYTES);
     if (oversizedTopics.length > 0) {
       throw new OIBusError(
         `${oversizedTopics.length} value(s) of the content have a topic longer than the ${MQTT_MAX_TOPIC_BYTES} bytes MQTT allows ` +
           `(first one starting with "${oversizedTopics[0].topic.slice(0, 100)}"): the content is not sent`,
+        false
+      );
+    }
+    // Same for the topics a client is not allowed to publish on: the broker closes the connection when it receives one
+    const invalidTopics = values.filter(
+      value => !value.topic || INVALID_PUBLISH_TOPIC_CHARACTERS.some(character => value.topic.includes(character))
+    );
+    if (invalidTopics.length > 0) {
+      throw new OIBusError(
+        `${invalidTopics.length} value(s) of the content have a topic that is empty or contains "#", "+" or a null character, which MQTT ` +
+          `does not allow when publishing (first one: ${JSON.stringify(invalidTopics[0].topic?.slice(0, 100))}): the content is not sent`,
         false
       );
     }
@@ -254,12 +269,28 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
     }
   }
 
+  /**
+   * Publish the values with at most MAX_PUBLISH_IN_FLIGHT of them waiting for their acknowledgement. They are all written
+   * on the same connection in the order of the content, so the broker receives the values of a topic in order. Nothing
+   * more is published once a value fails or the connection ends: the whole content is sent again.
+   */
   private async publishValues(client: mqtt.MqttClient, values: Array<OIBusMQTTValue>, signal: AbortSignal): Promise<void> {
     const qos = parseInt(this.connector.settings.qos) as QoS;
-    for (const value of values) {
-      signal.throwIfAborted();
-      await client.publishAsync(value.topic, value.payload, { qos });
-    }
+    let next = 0;
+    let failed = false;
+    const publishNextValues = async () => {
+      try {
+        while (!failed && next < values.length) {
+          signal.throwIfAborted();
+          const { topic, payload } = values[next++];
+          await client.publishAsync(topic, payload, { qos });
+        }
+      } catch (error: unknown) {
+        failed = true;
+        throw error;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(MAX_PUBLISH_IN_FLIGHT, values.length) }, publishNextValues));
   }
 
   private async triggerReconnect(): Promise<void> {

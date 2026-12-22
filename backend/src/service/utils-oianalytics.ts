@@ -7,6 +7,7 @@ import { usesTls } from '../../shared/model/domain/engine.model';
 import type { OIAnalyticsRegistration } from '../model/oianalytics-registration.model';
 import { BoundedCache } from './bounded-cache';
 import type { ReqAuthOptions, ReqOptions, ReqProxyOptions, ReqResponse } from './http-request.utils';
+import { getEndpointUrl, readErrorBody } from './http-request.utils';
 
 // Bounded well above any realistic number of distinct AAD credential configs in use at once, so
 // eviction only ever kicks in for genuinely stale entries left behind by connector reconfiguration.

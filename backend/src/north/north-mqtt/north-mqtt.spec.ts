@@ -369,7 +369,8 @@ describe('NorthMQTT', () => {
       await sending;
       mock.timers.tick(configuration.settings.reconnectPeriod);
 
-      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
+      // The values are published without waiting for each acknowledgement
+      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, values.length);
       assert.strictEqual(connect.mock.calls.length, 2);
     });
 
@@ -378,7 +379,7 @@ describe('NorthMQTT', () => {
       cacheService.isStillCached.mock.mockImplementation(() => true);
       const run = north.run({ id: 'scanModeId', name: 'scan' });
       await flushPromises();
-      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
+      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, values.length);
 
       let stopped = false;
       const stop = north.stop().then(() => (stopped = true));
@@ -561,6 +562,27 @@ describe('NorthMQTT', () => {
     assert.strictEqual(north['reconnectTimeout'], null);
   });
 
+  for (const topic of ['', 'site/#', 'site/+/value', 'a+b', 'a\0b', undefined]) {
+    it(`should refuse a content with the topic ${JSON.stringify(topic)}, without publishing or reconnecting`, async () => {
+      streamToString.mock.mockImplementation(async () => JSON.stringify([values[0], { topic, payload: '1' }]));
+      setClient();
+
+      await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.forceRetry, false);
+        assert.strictEqual(
+          error.message,
+          '1 value(s) of the content have a topic that is empty or contains "#", "+" or a null character, which MQTT ' +
+            `does not allow when publishing (first one: ${JSON.stringify(topic)}): the content is not sent`
+        );
+        return true;
+      });
+
+      assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 0);
+      assert.strictEqual(mqttClient.end.mock.calls.length, 0);
+      assert.strictEqual(north['reconnectTimeout'], null);
+    });
+  }
+
   it('should publish a topic of exactly the 65,535 bytes MQTT allows', async () => {
     streamToString.mock.mockImplementation(async () => JSON.stringify([{ topic: 'a'.repeat(65_535), payload: '1' }]));
     setClient();
@@ -568,6 +590,80 @@ describe('NorthMQTT', () => {
     await north.handleContent(readStream, metadata);
 
     assert.strictEqual(mqttClient.publishAsync.mock.calls.length, 1);
+  });
+
+  describe('with several values in flight', () => {
+    let pending: Array<{ payload: unknown; resolve: () => void; reject: (error: Error) => void }>;
+
+    beforeEach(async () => {
+      pending = [];
+      mqttClient.publishAsync.mock.mockImplementation(
+        (_topic: unknown, payload: unknown) =>
+          new Promise<undefined>((resolve, reject) => pending.push({ payload, resolve: () => resolve(undefined), reject }))
+      );
+      const manyValues = Array.from({ length: 50 }, (_, index) => ({ topic: `topic${index % 3}`, payload: String(index) }));
+      streamToString.mock.mockImplementation(async () => JSON.stringify(manyValues));
+      await north.connect();
+    });
+
+    it('should publish in the order of the content with at most 20 values waiting for their acknowledgement', async () => {
+      let sent = false;
+      const sending = north.handleContent(readStream, metadata).then(() => (sent = true));
+      await flushPromises();
+      assert.strictEqual(pending.length, 20);
+
+      // Acknowledged in another order: each acknowledgement lets one more value go
+      pending[5].resolve();
+      pending[0].resolve();
+      await flushPromises();
+      assert.strictEqual(pending.length, 22);
+
+      for (let i = 0; i < 50; i++) {
+        pending[i].resolve();
+        await flushPromises();
+        assert.strictEqual(sent, i === 49);
+      }
+      await sending;
+      assert.deepStrictEqual(
+        pending.map(value => value.payload),
+        Array.from({ length: 50 }, (_, index) => String(index))
+      );
+    });
+
+    it('should fail the content, stop publishing and reconnect once when several values fail', async () => {
+      const sending = assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.message, 'first failure');
+        assert.strictEqual(error.forceRetry, true);
+        return true;
+      });
+      await flushPromises();
+      pending[3].reject(new Error('first failure'));
+      pending[4].reject(new Error('second failure'));
+      pending[5].resolve();
+      await sending;
+      pending[0].resolve();
+      pending[1].reject(new Error('late failure'));
+      await flushPromises();
+
+      assert.strictEqual(pending.length, 20);
+      assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+      assert.strictEqual(logger.error.mock.calls.length, 1);
+      mock.timers.tick(configuration.settings.reconnectPeriod);
+      assert.strictEqual(connect.mock.calls.length, 2);
+    });
+
+    it('should not publish the next values once the connection is lost', async () => {
+      const sending = assert.rejects(north.handleContent(readStream, metadata), /Connection closed/);
+      await flushPromises();
+
+      mqttClient.close();
+      await sending;
+      pending[0].resolve();
+      await flushPromises();
+
+      assert.strictEqual(pending.length, 20);
+      assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+    });
   });
 
   it('should handle publish errors and trigger reconnect', async () => {

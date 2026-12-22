@@ -15,6 +15,7 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type OIAnalyticsRegistrationRepository from '../../repository/config/oianalytics-registration.repository';
 import type CertificateService from '../../service/certificate.service';
+import type * as HttpRequestUtils from '../../service/http-request.utils';
 import type { ReqOptions, ReqResponse, ReqURL } from '../../service/http-request.utils';
 import type * as Utils from '../../service/utils';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -100,7 +101,9 @@ describe('SouthOIAnalytics', () => {
   let certificateService: Mocked<CertificateService>;
   let HTTPRequest: Mock<(url: ReqURL, options?: ReqOptions) => Promise<ReqResponse>>;
 
-  const httpRequestExports: Record<string, unknown> = {};
+  const httpRequestExports: Record<string, unknown> = {
+    ...(nodeRequire('../../service/http-request.utils') as typeof HttpRequestUtils)
+  };
 
   // utils-oianalytics pulls the Azure SDK, which is mocked
   const createUtilsOianalyticsMocks = () => ({

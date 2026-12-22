@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import https from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import { version } from '../../package.json';
+import type { OIBusError } from '../model/engine.model';
 import { createMockResponse } from '../tests/__mocks__/undici.mock';
 import { encryptionService } from './encryption.service';
 import type { ReqOptions } from './http-request.utils';
-import { clearProxyAgentCache, HTTPRequest, resetDefaultAgents, retryableHttpStatusCodes } from './http-request.utils';
+import {
+  clearProxyAgentCache,
+  getEndpointUrl,
+  HTTPRequest,
+  readErrorBody,
+  resetDefaultAgents,
+  retryableHttpStatusCodes
+} from './http-request.utils';
 
 const nodeRequire = require;
 const undiciModule = nodeRequire('undici');
@@ -32,6 +42,57 @@ describe('retryableHttpStatusCodes', () => {
     assert.ok(retryableHttpStatusCodes.includes(503));
     assert.ok(retryableHttpStatusCodes.includes(504));
     assert.ok(retryableHttpStatusCodes.includes(511));
+  });
+});
+
+describe('getEndpointUrl', () => {
+  const host = 'https://api.example.com/';
+
+  for (const { endpoint, expected } of [
+    { endpoint: '/data?site=a', expected: 'https://api.example.com/data?site=a' },
+    { endpoint: 'data', expected: 'https://api.example.com/data' },
+    { endpoint: '', expected: 'https://api.example.com/' },
+    { endpoint: '/redirect?to=https://other.example.com/', expected: 'https://api.example.com/redirect?to=https://other.example.com/' },
+    { endpoint: 'https://api.example.com/data', expected: 'https://api.example.com/data' },
+    { endpoint: 'HTTPS://API.example.com:443/data', expected: 'https://api.example.com/data' },
+    { endpoint: '//api.example.com/data', expected: 'https://api.example.com/data' }
+  ]) {
+    it(`should accept the endpoint "${endpoint}"`, () => {
+      assert.strictEqual(getEndpointUrl(endpoint, host).toString(), expected);
+    });
+  }
+
+  for (const { endpoint, origin } of [
+    { endpoint: 'https://other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: '//other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: '\\\\other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: '/\\other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: ' https://other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: 'https://api.example.com@other.example.com/data', origin: 'https://other.example.com' },
+    { endpoint: 'https://api.example.com:8443/data', origin: 'https://api.example.com:8443' },
+    { endpoint: 'http://api.example.com/data', origin: 'http://api.example.com' }
+  ]) {
+    it(`should refuse the endpoint "${endpoint}"`, () => {
+      assert.throws(
+        () => getEndpointUrl(endpoint, host),
+        (error: OIBusError) => {
+          assert.strictEqual(
+            error.message,
+            `The endpoint leads to "${origin}" instead of the configured host "https://api.example.com": the request has not been sent`
+          );
+          // A north keeps its content until the endpoint is fixed
+          assert.strictEqual(error.forceRetry, true);
+          return true;
+        }
+      );
+    });
+  }
+
+  it('should not write the secrets of the endpoint in the error', () => {
+    assert.throws(
+      () => getEndpointUrl('https://user:secret@other.example.com/data?key=secret', host),
+      (error: Error) => !error.message.includes('secret')
+    );
   });
 });
 
@@ -594,7 +655,7 @@ describe('HTTPRequest with a local server', () => {
     let requestedUrl: string | undefined;
 
     beforeEach(() => {
-      mock.method(encryptionService, 'decryptText', async (text: string) => text);
+      mock.method(encryptionService, 'decryptText', (text: string) => text);
       requestedUrl = undefined;
       handler = (req, res) => {
         requestedUrl = req.url;
