@@ -20,16 +20,18 @@ import NorthConnector from '../north-connector';
 
 // An MQTT string (here a topic) is prefixed with its length in UTF-8 bytes on two bytes
 const MQTT_MAX_TOPIC_BYTES = 65_535;
+// How long a stop waits for the content being published: a broker may never acknowledge it
+const STOP_PUBLISH_TIMEOUT = 5_000;
 
 /**
  * Class NorthOPCUA - Write values in a MQTT broker
  */
 export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
+  // The only client, from the opening of its connection (it may not be connected yet) to its end
   private client: mqtt.MqttClient | null = null;
+  // Aborted when the connection of the client ends: whatever comes from this connection afterwards is ignored
+  private connection = new AbortController();
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  private disconnecting = false;
-  // Fails the publication in progress, if any
-  private abortPublish: ((error: Error) => void) | null = null;
 
   private readonly certificateService: CertificateService;
 
@@ -117,58 +119,116 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
   }
 
   override async connect(): Promise<void> {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
+    this.closeConnection();
+    this.connection = new AbortController();
+    const { signal } = this.connection;
     try {
       const options = this.connectionOptions();
       this.logger.info(`Connecting to "${this.connector.settings.url}"`);
 
-      this.client = await mqtt.connectAsync(this.connector.settings.url, options);
-
-      this.client.once('error', async error => {
-        this.logger.error(`MQTT Client error: ${error.message}`);
-        await this.triggerReconnect();
-      });
-      this.client.once('close', async () => {
-        if (this.disconnecting) {
-          this.logger.debug('MQTT Client intentionally disconnected');
-        } else {
-          this.logger.debug(`MQTT Client closed unintentionally`);
-          await this.triggerReconnect();
-        }
-      });
+      // Not `connectAsync`, which gives the client once connected only: it could not be ended before
+      this.client = mqtt.connect(this.connector.settings.url, options);
+      await this.untilClosed(this.waitForConnection(this.client, signal), signal);
+      if (signal.aborted) {
+        return;
+      }
 
       this.logger.info(`MQTT North connector "${this.connector.name}" connected`);
       await super.connect();
     } catch (error: unknown) {
-      this.logger.error(`Error while connecting to the MQTT broker: ${getErrorMessage(await this.toConnectionError(error))}`);
+      const connectionError = signal.aborted ? error : await this.toConnectionError(error);
+      // Disconnected while connecting: this connection did not fail, and must not start another one
+      if (signal.aborted) {
+        return;
+      }
+      this.logger.error(`Error while connecting to the MQTT broker: ${getErrorMessage(connectionError)}`);
       await this.triggerReconnect();
     }
   }
 
-  override async disconnect(): Promise<void> {
-    this.disconnecting = true;
+  /** Wait for the client to be connected, and reconnect when the connection is lost afterwards */
+  private waitForConnection(client: mqtt.MqttClient, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      client.once('error', reject);
+      // The broker may close the connection without an error
+      client.once('close', () => reject(new Error('Connection closed by the broker')));
+      client.once('connect', () => {
+        client.on('error', async error => {
+          if (!signal.aborted) {
+            this.logger.error(`MQTT Client error: ${error.message}`);
+            await this.triggerReconnect();
+          }
+        });
+        client.on('close', async () => {
+          if (!signal.aborted) {
+            this.logger.debug('MQTT Client closed unintentionally');
+            await this.triggerReconnect();
+          }
+        });
+        resolve();
+      });
+    });
+  }
+
+  /** The result of an operation of the client, failing as soon as its connection ends: the client may never settle it then */
+  private async untilClosed(operation: Promise<void>, signal: AbortSignal): Promise<void> {
+    let onAbort!: () => void;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        onAbort = () => reject(signal.reason);
+        signal.addEventListener('abort', onAbort);
+        operation.then(resolve, reject);
+      });
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  /**
+   * End the current client, connected or not, and cancel the next connection. Synchronous, so that a stop and a
+   * reconnection never interleave.
+   */
+  private closeConnection(): void {
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
     }
+    this.connection.abort(new Error('Connection closed'));
     if (this.client) {
-      this.client.removeAllListeners();
+      const wasConnected = this.client.connected;
+      // The listeners are kept: the client needs its own to release its timers, and the ones of the connector are ignored
       this.client.end(true);
-      this.logger.info(`Disconnected from ${this.connector.settings.url}`);
       this.client = null;
-      // With a persistent session, the MQTT client never settles the publications that were waiting for an acknowledgement
-      this.abortPublish?.(new Error('Connection closed'));
+      if (wasConnected) {
+        this.logger.info(`Disconnected from ${this.connector.settings.url}`);
+      }
     }
+  }
+
+  override async disconnect(): Promise<void> {
+    this.closeConnection();
     await super.disconnect();
-    this.disconnecting = false;
+  }
+
+  /** The content being published has some time to end, then its connection is closed: it is sent again at the next start */
+  override async stop(): Promise<void> {
+    const publishTimeout = setTimeout(() => this.closeConnection(), STOP_PUBLISH_TIMEOUT);
+    try {
+      await super.stop();
+    } finally {
+      clearTimeout(publishTimeout);
+    }
   }
 
   async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
+    }
+    const client = this.client;
+    const { signal } = this.connection;
+    if (!client?.connected) {
+      // The connection in progress is about to succeed, or to schedule the next one: starting another one would break it
+      throw new OIBusError('MQTT client not connected yet. The connector cannot write values', true);
     }
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusMQTTValue>;
     // Checked before publishing anything: a retry would publish again the values sent before the oversized one, and would
@@ -181,65 +241,32 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
         false
       );
     }
-    for (const value of values) {
-      try {
-        if (!this.client) {
-          throw new OIBusError('MQTT client not set. The connector cannot write values', true);
-        }
-        await this.client.publishAsync(value.topic, value.payload, { qos: parseInt(this.connector.settings.qos) as QoS });
-      } catch (error: unknown) {
-        const oibusError = new OIBusError((error as Error).message, true);
-        this.logger.error(`MQTT Publish error: ${oibusError.message}`);
-        await this.triggerReconnect();
-        throw oibusError;
-      }
-      await this.publishValues(client, values);
+    try {
+      await this.untilClosed(this.publishValues(client, values, signal), signal);
     } catch (error: unknown) {
       const oibusError = new OIBusError((error as Error).message, true);
       this.logger.error(`MQTT Publish error: ${oibusError.message}`);
-      // When the connection is lost, its 'close' event has already scheduled the reconnection
-      if (this.client === client) {
+      // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
+      if (!signal.aborted) {
         await this.triggerReconnect();
       }
       throw oibusError;
     }
   }
 
-  /**
-   * Publish the values with at most MAX_PUBLISH_IN_FLIGHT of them waiting for their acknowledgement. They are all written
-   * on the same connection in the order of the content, so the broker receives the values of a topic in order. Nothing
-   * more is published once a value fails: the whole content is sent again.
-   */
-  private async publishValues(client: mqtt.MqttClient, values: Array<OIBusMQTTValue>): Promise<void> {
+  private async publishValues(client: mqtt.MqttClient, values: Array<OIBusMQTTValue>, signal: AbortSignal): Promise<void> {
     const qos = parseInt(this.connector.settings.qos) as QoS;
-    let next = 0;
-    let ended = false;
-    const publishNextValues = async () => {
-      while (!ended && next < values.length) {
-        const { topic, payload } = values[next++];
-        await client.publishAsync(topic, payload, { qos });
-      }
-    };
-
-    try {
-      await new Promise<void>((resolve, reject) => {
-        this.abortPublish = reject;
-        Promise.all(Array.from({ length: Math.min(MAX_PUBLISH_IN_FLIGHT, values.length) }, publishNextValues)).then(
-          () => resolve(),
-          reject
-        );
-      });
-    } finally {
-      ended = true;
-      this.abortPublish = null;
+    for (const value of values) {
+      signal.throwIfAborted();
+      await client.publishAsync(value.topic, value.payload, { qos });
     }
   }
 
   private async triggerReconnect(): Promise<void> {
-    await this.disconnect();
-    // Only schedule if not already disconnecting, enabled, and no timer already active
-    if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
+    this.closeConnection();
+    if (this.connector.enabled) {
       this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.reconnectPeriod);
     }
+    await super.disconnect();
   }
 }
