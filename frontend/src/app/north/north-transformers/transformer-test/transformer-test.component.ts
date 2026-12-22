@@ -91,6 +91,8 @@ export class NorthTransformerTestComponent {
 
   readonly transformer = input<TransformerDTO | null>(null);
   readonly options = input<Record<string, unknown>>({});
+  /** The saved transformer whose secrets replace the secret options left empty */
+  readonly secretsSource = input<string | undefined>(undefined);
   readonly itemSource = input<TransformerTestItemSource>({ kind: 'none' });
   /**
    * The ids of the items of the source the transformer applies to (those listed, of its group, or not left out), the first
@@ -295,7 +297,8 @@ export class NorthTransformerTestComponent {
     if (this.inputSource() === 'paste') {
       return this.transformerService.testTransformer(transformer.id, {
         inputData: this.form.controls.inputData.value,
-        options: this.options()
+        options: this.options(),
+        retrieveSecretsFromTransformer: this.secretsSource()
       });
     }
 
@@ -308,7 +311,7 @@ export class NorthTransformerTestComponent {
 
     const testingSettings: SouthConnectorItemTestingSettings = {
       history: this.supportsHistory() ? this.currentRange() : undefined,
-      transformer: { transformerId: transformer.id, options: this.options() }
+      transformer: { transformerId: transformer.id, options: this.options(), retrieveSecretsFromTransformer: this.secretsSource() }
     };
 
     if (source.kind === 'south') {

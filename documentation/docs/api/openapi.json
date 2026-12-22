@@ -11645,6 +11645,11 @@
 						"example": {
 							"precision": "ms"
 						}
+					},
+					"retrieveSecretsFromTransformer": {
+						"type": "string",
+						"description": "For a transformer copied from the one of a North connector or a history query: the id of the copied one there. The\nsecret options left empty keep its secrets, as they are never returned.",
+						"example": "id"
 					}
 				},
 				"required": [
@@ -17956,6 +17961,11 @@
 							"precision": 2,
 							"defaultValue": 0
 						}
+					},
+					"retrieveSecretsFromTransformer": {
+						"type": "string",
+						"description": "Only to save a transformer copied from another North connector or history query: the id of the copied one there (the\n`id` it has with its options). The secret options left empty keep its secrets, as they are never returned.",
+						"example": "id"
 					}
 				},
 				"required": [
@@ -21480,6 +21490,11 @@
 							"precision": 2,
 							"defaultValue": 0
 						}
+					},
+					"retrieveSecretsFromTransformer": {
+						"type": "string",
+						"description": "Only to save a transformer copied from another North connector or history query: the id of the copied one there (the\n`id` it has with its options). The secret options left empty keep its secrets, as they are never returned.",
+						"example": "id"
 					}
 				},
 				"required": [
@@ -25025,6 +25040,11 @@
 							"precision": 2,
 							"defaultValue": 0
 						}
+					},
+					"retrieveSecretsFromTransformer": {
+						"type": "string",
+						"description": "Only to save a transformer copied from another North connector or history query: the id of the copied one there (the\n`id` it has with its options). The secret options left empty keep its secrets, as they are never returned.",
+						"example": "id"
 					}
 				},
 				"required": [
@@ -27522,6 +27542,11 @@
 							"precision": 2,
 							"defaultValue": 0
 						}
+					},
+					"retrieveSecretsFromTransformer": {
+						"type": "string",
+						"description": "Only to save a transformer copied from another North connector or history query: the id of the copied one there (the\n`id` it has with its options). The secret options left empty keep its secrets, as they are never returned.",
+						"example": "id"
 					}
 				},
 				"required": [

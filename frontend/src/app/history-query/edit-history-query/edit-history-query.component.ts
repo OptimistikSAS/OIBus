@@ -50,6 +50,7 @@ import { northSendsCredentialsInClear, southSendsCredentialsInClear } from '@oib
 import { southConnectionStringWeakensTls } from '@oibus/shared/domain/connection-string-tls.model';
 
 import { compareLists, summarizeCaching, transformerName } from '../../north/north-summary';
+import { secretsSource } from '../../north/north-transformers/transformer-routing';
 import { CertificateService } from '../../services/certificate.service';
 import { HistoryQueryService } from '../../services/history-query.service';
 import { NorthConnectorService } from '../../services/north-connector.service';
@@ -528,7 +529,8 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
                   id: this.duplicateId ? `temp_${item.id}` : item.id // use temp id that should match item id with temp from previous map loop
                 })),
                 transformer: element.transformer,
-                options: element.options
+                options: element.options,
+                retrieveSecretsFromTransformer: this.duplicateId ? secretsSource(element) : undefined
               }))
             );
           }
@@ -997,6 +999,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
         id: element.id,
         transformerId: element.transformer.id,
         options: element.options,
+        retrieveSecretsFromTransformer: element.retrieveSecretsFromTransformer,
         items: element.items.map(item => ({
           id: item.id,
           name: item.name,

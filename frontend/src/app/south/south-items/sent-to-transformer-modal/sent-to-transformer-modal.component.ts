@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -14,7 +14,7 @@ import {
 import { TransformerDTO } from '@oibus/shared/api/transformer.model';
 
 import { transformerName } from '../../../north/north-summary';
-import { findDefaultTransformer, resolveItemRouting } from '../../../north/north-transformers/transformer-routing';
+import { findDefaultTransformer, resolveItemRouting, secretsSource } from '../../../north/north-transformers/transformer-routing';
 import { addAttributeToForm, addEnablingConditions } from '../../../shared/form/dynamic-form.builder';
 import { OIBUS_FORM_MODE } from '../../../shared/form/oibus-form-mode.token';
 import { OIBusObjectFormControlComponent } from '../../../shared/form/oibus-object-form-control/oibus-object-form-control.component';
@@ -51,7 +51,14 @@ type AttachmentForm = FormGroup<{
   imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, OIBusObjectFormControlComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // the options of a transformer being attached are new ones, whether the item is new or edited
-  viewProviders: [{ provide: OIBUS_FORM_MODE, useValue: () => 'create' }]
+  viewProviders: [
+    {
+      provide: OIBUS_FORM_MODE,
+      // the secrets left empty of the transformer being changed are kept
+      useFactory: (component: SentToTransformerModalComponent) => () => (component.keptSecretsSource() ? 'edit' : 'create'),
+      deps: [forwardRef(() => SentToTransformerModalComponent)]
+    }
+  ]
 })
 export class SentToTransformerModalComponent {
   private readonly modal = inject(NgbActiveModal);
@@ -65,6 +72,18 @@ export class SentToTransformerModalComponent {
     const route = this.route();
     if (route?.attachment || route?.routing?.level === 'item') return 'south.items.sent-to.edit-label';
     return route?.routing ? 'south.items.sent-to.change-label' : 'south.items.sent-to.send-label';
+  });
+  /** The transformer being changed: the one attached along with the item, or the one attached to the item on the North */
+  private readonly current = computed(() => {
+    const route = this.route();
+    if (route?.attachment) return route.attachment;
+    if (route?.routing?.level !== 'item') return null;
+    const { transformer } = route.routing;
+    return {
+      transformerId: transformer.transformer.id,
+      options: transformer.options,
+      retrieveSecretsFromTransformer: secretsSource(transformer)
+    };
   });
   readonly suggestedTransformer = computed(() => {
     const context = this.context();
@@ -80,6 +99,12 @@ export class SentToTransformerModalComponent {
   readonly transformer = computed(() => {
     this.formEvents();
     return this.form.controls.transformer.value;
+  });
+
+  /** The saved transformer holding the secrets left empty, while the transformer is still the one being changed */
+  readonly keptSecretsSource = computed(() => {
+    const current = this.current();
+    return current && current.transformerId === this.transformer()?.id ? current.retrieveSecretsFromTransformer : undefined;
   });
 
   /**
@@ -111,12 +136,8 @@ export class SentToTransformerModalComponent {
    */
   prepare(context: SentToTransformerContext) {
     this.context.set(context);
-    const { attachment, routing } = context.route;
-    const current = attachment
-      ? { transformerId: attachment.transformerId, options: attachment.options }
-      : routing?.level === 'item'
-        ? { transformerId: routing.transformer.transformer.id, options: routing.transformer.options }
-        : null;
+    const { attachment } = context.route;
+    const current = this.current();
     this.form.reset({
       scope: attachment?.scope ?? context.route.scopes[0],
       transformer: current
@@ -146,11 +167,13 @@ export class SentToTransformerModalComponent {
       this.form.markAllAsTouched();
       return;
     }
+    const retrieveSecretsFromTransformer = this.keptSecretsSource();
     const attachment: SouthItemNorthTransformerCommandDTO = {
       northId: route.north.id,
       scope: this.form.controls.scope.value,
       transformerId: transformer.id,
-      options: this.form.controls.options.getRawValue()
+      options: this.form.controls.options.getRawValue(),
+      ...(retrieveSecretsFromTransformer && { retrieveSecretsFromTransformer })
     };
     this.modal.close(attachment);
   }

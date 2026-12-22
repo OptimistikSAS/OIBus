@@ -744,6 +744,7 @@ export class EditNorthComponent implements DismissibleEditor {
         id: element.id,
         transformerId: element.transformer.id,
         options: element.options,
+        retrieveSecretsFromTransformer: element.retrieveSecretsFromTransformer,
         source: toSourceCommand(element.source)
       })),
       serverTrust: this.serverTrust.command()

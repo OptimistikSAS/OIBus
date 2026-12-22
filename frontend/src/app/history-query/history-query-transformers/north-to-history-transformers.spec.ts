@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { ItemLightDTO, SouthConnectorItemDTO, SouthItemGroupDTO } from '@oibus/shared/api/south-connector.model';
 import { SourceOriginSouthDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 
+import { buildTransformerWithSecret } from '../../../test/builders';
 import testData from '../../../test/test-data';
 import { toHistoryTransformers, withoutRemovedItems } from './north-to-history-transformers';
 
@@ -78,6 +79,13 @@ describe('toHistoryTransformers', () => {
       },
       { id: 'temp_south', transformer: testData.transformers.customList[0], options: { option: 'south' }, items: [] }
     ]);
+  });
+
+  test('should keep the secrets of the transformers', () => {
+    const transformer = link('south', {});
+    const withSecret = { ...transformer, transformer: buildTransformerWithSecret(transformer.transformer) };
+
+    expect(toHistoryTransformers([withSecret], south)[0].retrieveSecretsFromTransformer).toBe('south');
   });
 
   test('should list the items of the group of a transformer', () => {

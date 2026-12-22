@@ -34,7 +34,7 @@ import { ChecklistItem, ItemChecklistComponent } from '../../../shared/transform
 import { SelectExistingTransformerComponent } from '../../../shared/transformer/select-existing-transformer/select-existing-transformer.component';
 import { getAssociatedInputType, isTransformerApplicable } from '../../../shared/utils/utils';
 import { formatTransformerSource, transformerName } from '../../north-summary';
-import { findDefaultTransformer, resolveItemRouting, RoutedTransformer } from '../transformer-routing';
+import { findDefaultTransformer, resolveItemRouting, RoutedTransformer, secretsSource } from '../transformer-routing';
 import { NorthTransformerTestComponent, TransformerTestItemSource } from '../transformer-test/transformer-test.component';
 
 /** The source (and, for a south, the scope) a transformer is created for */
@@ -167,7 +167,8 @@ interface TransformerSourceOption {
   viewProviders: [
     {
       provide: OIBUS_FORM_MODE,
-      useFactory: (component: NorthTransformerEditorComponent) => () => component.mode(),
+      // a copied transformer keeps the secrets left empty, as an edited one
+      useFactory: (component: NorthTransformerEditorComponent) => () => (component.copiedFrom() ? 'edit' : component.mode()),
       deps: [forwardRef(() => NorthTransformerEditorComponent)]
     }
   ]
@@ -189,6 +190,8 @@ export class NorthTransformerEditorComponent implements OnInit {
   readonly step = signal<TransformerModalStep>('transformer');
   /** Whether the transformer is configured from scratch or copied from an existing North/History attachment (create mode only). */
   readonly creationMode = signal<'new' | 'from-north' | 'from-history'>('new');
+  /** The saved transformer copied, whose secrets are kept (create mode only) */
+  readonly copiedFrom = signal<string | null>(null);
   /** Stable source descriptor for the embedded transformer-test panel (updated on source change). */
   readonly transformerTestSource = signal<TransformerTestItemSource>({ kind: 'none' });
   readonly form: FormGroup<{
@@ -522,6 +525,7 @@ export class NorthTransformerEditorComponent implements OnInit {
 
   setCreationMode(mode: 'new' | 'from-north' | 'from-history') {
     this.creationMode.set(mode);
+    this.copiedFrom.set(null);
     this.form.patchValue({ transformer: null, options: {} });
   }
 
@@ -541,9 +545,23 @@ export class NorthTransformerEditorComponent implements OnInit {
   }
 
   /** Called when the user picks an already-configured transformer attachment to copy as a starting point. */
-  applyExistingTransformer(selection: { transformer: TransformerDTO; options: Record<string, unknown> }) {
+  applyExistingTransformer(selection: { id: string; transformer: TransformerDTO; options: Record<string, unknown> }) {
+    this.copiedFrom.set(selection.id);
     this.createOptionsForm(selection.transformer);
     this.form.patchValue({ transformer: selection.transformer, options: selection.options }, { emitEvent: false });
+  }
+
+  /** The saved transformer holding the secrets left empty in the options: the one edited or copied */
+  secretsSource(): string | undefined {
+    const transformer = this.form.controls.transformer.value;
+    const edited = this.existingTransformerWithOptions;
+    return transformer
+      ? secretsSource({
+          id: edited?.id ?? '',
+          transformer,
+          retrieveSecretsFromTransformer: edited?.retrieveSecretsFromTransformer ?? this.copiedFrom() ?? undefined
+        })
+      : undefined;
   }
 
   /** Whether the transformer was changed since the editor opened */
@@ -606,11 +624,13 @@ export class NorthTransformerEditorComponent implements OnInit {
       this.applied.emit(edited);
       return true;
     }
+    const retrieveSecretsFromTransformer = this.secretsSource();
     this.applied.emit({
       id: edited ? edited.id : `temp_${Date.now()}`,
       source: this.source()!,
       transformer: this.form.controls.transformer.value!,
-      options: this.form.value.options
+      options: this.form.value.options,
+      ...(retrieveSecretsFromTransformer && { retrieveSecretsFromTransformer })
     });
     return true;
   }

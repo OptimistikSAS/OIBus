@@ -10,6 +10,7 @@ import { SourceOriginSouthDTO, TransformerDTO, TransformerDTOWithOptions } from 
 import { OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
+import { buildTransformerWithSecret } from '../../../../test/builders';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
 import { NorthConnectorService } from '../../../services/north-connector.service';
@@ -260,6 +261,28 @@ describe('SouthItemSentToComponent', () => {
         label: 'North 2 · my transformer 2',
         transformer: { transformer: testData.transformers.customList[1], options: { name: 'attached' } }
       }
+    ]);
+  });
+
+  test('should test the item with the secrets of the transformer it is sent with', async () => {
+    const withSecret = { ...north1.transformers[0], transformer: buildTransformerWithSecret(north1.transformers[0].transformer) };
+    norths = [{ ...north1, transformers: [withSecret] }, north2];
+    const tester = new SouthItemSentToComponentTester({
+      attachments: [
+        {
+          northId: 'northId2',
+          scope: 'item',
+          transformerId: 'transformerId2',
+          options: {},
+          retrieveSecretsFromTransformer: 'northTransformerId5'
+        }
+      ]
+    });
+    await expect.element(tester.rows).toHaveLength(2);
+
+    expect(tester.fixture.componentInstance.testTransformers().map(choice => choice.transformer.retrieveSecretsFromTransformer)).toEqual([
+      withSecret.id,
+      'northTransformerId5'
     ]);
   });
 

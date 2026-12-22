@@ -13,7 +13,7 @@ import {
 } from '@oibus/shared/api/transformer.model';
 
 import { provideI18nTesting } from '../../../../i18n/mock-i18n';
-import { buildSouthItemGroup } from '../../../../test/builders';
+import { buildSouthItemGroup, buildTransformerWithSecret } from '../../../../test/builders';
 import testData from '../../../../test/test-data';
 import { createMock, MockObject } from '../../../../test/vitest-create-mock';
 import { EngineService } from '../../../services/engine.service';
@@ -794,6 +794,33 @@ describe('NorthTransformerEditorComponent', () => {
         options: {}
       })
     );
+  });
+
+  test('should keep the secrets of the transformer copied, until choosing from the list again', async () => {
+    const north = testData.north.list[0];
+    const copied = {
+      ...north.transformers[1],
+      transformer: buildTransformerWithSecret(north.transformers[1].transformer),
+      options: { token: '' }
+    };
+    northConnectorService.findById.mockReturnValue(of({ ...north, transformers: [copied] }));
+    const tester = new NorthTransformerEditorComponentTester();
+    tester.prepareForCreation(['file']);
+    await tester.chooseSource('OIBus API data source');
+    await tester.copyExisting.click();
+    await tester.root.getByLabelText('Select a source').selectOptions('North 1');
+    await tester.root.getByLabelText('Transformer to copy').selectOptions('my transformer 2');
+    await expect.element(tester.testPanel).toBeInTheDocument();
+    // told as when editing the transformer: a secret left empty is kept
+    await expect.element(tester.root.getByCss('#token')).toHaveAttribute('placeholder');
+    expect(tester.component.secretsSource()).toBe(copied.id);
+
+    await tester.saveButton.click();
+    expect(tester.applied).toHaveBeenCalledWith(expect.objectContaining({ retrieveSecretsFromTransformer: copied.id }));
+
+    await tester.chooseFromList.click();
+    expect(tester.component.copiedFrom()).toBeNull();
+    expect(tester.component.secretsSource()).toBeUndefined();
   });
 
   test('should reset the copied transformer when choosing from the list again', async () => {

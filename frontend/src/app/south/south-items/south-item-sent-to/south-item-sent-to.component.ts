@@ -15,7 +15,7 @@ import { TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { SouthConnectorManifest } from '@oibus/shared/connector/south-manifest.model';
 
 import { transformerName } from '../../../north/north-summary';
-import { ItemRouting, resolveItemRouting, RoutingLevel } from '../../../north/north-transformers/transformer-routing';
+import { ItemRouting, resolveItemRouting, RoutingLevel, secretsSource } from '../../../north/north-transformers/transformer-routing';
 import { NorthConnectorService } from '../../../services/north-connector.service';
 import { TransformerService } from '../../../services/transformer.service';
 import { ModalService } from '../../../shared/modal.service';
@@ -124,7 +124,13 @@ export class SouthItemSentToComponent {
             north: route.north.name,
             transformer: this.transformerName(transformer)
           }),
-          transformer: { transformer, options }
+          transformer: {
+            transformer,
+            options,
+            retrieveSecretsFromTransformer: route.attachment
+              ? route.attachment.retrieveSecretsFromTransformer
+              : secretsSource(route.routing!.transformer)
+          }
         }
       ];
     })

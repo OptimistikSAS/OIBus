@@ -1956,6 +1956,27 @@ describe('South Service', () => {
       ]);
     });
 
+    it('should keep the secret options of the transformer it replaces, read before that one is removed', async () => {
+      const replaced = { id: 'northTransformerId1', transformer: SECRET_OPTION_TRANSFORMER, options: { token: 'encrypted' } };
+      transformerService.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+      transformerService.findSecretsSource.mock.mockImplementation(() =>
+        northConnectorRepository.removeTransformer.mock.calls.length === 0 ? replaced : null
+      );
+      encryptionService.encryptConnectorSecrets.mock.resetCalls();
+      const command = attach('item');
+      command.northTransformers![0].retrieveSecretsFromTransformer = replaced.id;
+
+      await service.updateItem(savedSouth.id, savedItem.id, command, 'userTest');
+
+      assert.deepStrictEqual(transformerService.findSecretsSource.mock.calls[0].arguments, [SECRET_OPTION_TRANSFORMER, replaced.id]);
+      assert.deepStrictEqual(encryptionService.encryptConnectorSecrets.mock.calls.at(-1)!.arguments as Array<unknown>, [
+        { a: 1 },
+        replaced.options,
+        SECRET_OPTION_MANIFEST
+      ]);
+      assert.strictEqual(northConnectorRepository.removeTransformer.mock.calls.length, 1);
+    });
+
     it('should take the item out of the transformer of the north attached to it alone, which is removed', async () => {
       // North 1 sends the item through a transformer attached to it alone
       await service.updateItem(savedSouth.id, savedItem.id, attach('item'), 'userTest');

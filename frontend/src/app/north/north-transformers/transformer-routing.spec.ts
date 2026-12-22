@@ -2,15 +2,19 @@ import { describe, expect, test } from 'vitest';
 
 import { ItemLightDTO } from '@oibus/shared/api/south-connector.model';
 import { TransformerDTO, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
+import { OIBusAttribute } from '@oibus/shared/connector/form.model';
 
+import { buildTransformerWithSecret } from '../../../test/builders';
 import testData from '../../../test/test-data';
 import {
   addOrMergeTransformer,
   applyTransformerChanges,
   findDefaultTransformer,
   groupLevelTransformers,
+  hasSecret,
   itemLevelTransformers,
   resolveItemRouting,
+  secretsSource,
   southCoverage,
   southLevelTransformers,
   transformerChanges,
@@ -200,6 +204,48 @@ describe('transformer routing', () => {
       expect(addOrMergeTransformer([listed], group)).toEqual([listed, group]);
       const otherSouthItems = link('temp_4', { south: otherSouth, items: [item('i4')] });
       expect(addOrMergeTransformer([listed], otherSouthItems)).toEqual([listed, otherSouthItems]);
+    });
+
+    test('should not merge transformers with a secret, which may differ', () => {
+      const withSecret = (id: string, itemId: string): TransformerDTOWithOptions => {
+        const transformer = link(id, { items: [item(itemId)] });
+        return { ...transformer, transformer: buildTransformerWithSecret(transformer.transformer), options: { token: '' } };
+      };
+      const [listed, added] = [withSecret('t1', 'i1'), withSecret('temp_1', 'i2')];
+
+      expect(addOrMergeTransformer([listed], added)).toEqual([listed, added]);
+    });
+  });
+
+  describe('secrets', () => {
+    const { manifest } = buildTransformerWithSecret(testData.transformers.customList[0]);
+    const without = { ...manifest, attributes: [] };
+
+    test('should tell whether an option is secret, at any level', () => {
+      const array: OIBusAttribute = {
+        type: 'array',
+        key: 'array',
+        translationKey: '',
+        paginate: false,
+        numberOfElementPerPage: 20,
+        validators: [],
+        rootAttribute: manifest
+      };
+      expect(hasSecret(manifest)).toBe(true);
+      expect(hasSecret({ ...without, attributes: [manifest] })).toBe(true);
+      expect(hasSecret({ ...without, attributes: [array] })).toBe(true);
+      expect(hasSecret({ ...without, attributes: [{ ...array, rootAttribute: without }] })).toBe(false);
+      expect(hasSecret(without)).toBe(false);
+    });
+
+    test('should give the saved transformer holding the secrets', () => {
+      const transformer = buildTransformerWithSecret(testData.transformers.customList[0]);
+
+      expect(secretsSource({ id: 't1', transformer })).toBe('t1');
+      expect(secretsSource({ id: 'temp_1', transformer, retrieveSecretsFromTransformer: 't1' })).toBe('t1');
+      expect(secretsSource({ id: 'temp_1', transformer })).toBeUndefined();
+      expect(secretsSource({ id: '', transformer })).toBeUndefined();
+      expect(secretsSource({ id: 't1', transformer: { ...transformer, manifest: without } })).toBeUndefined();
     });
   });
 });

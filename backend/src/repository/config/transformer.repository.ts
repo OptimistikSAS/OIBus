@@ -23,6 +23,8 @@ import RecordListToOIAnalyticsTransformer from '../../transformers/record-list/r
 import RecordListToOPCUATransformer from '../../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
 
 const TRANSFORMERS_TABLE = 'transformers';
+const NORTH_TRANSFORMERS_TABLE = 'north_transformers';
+const HISTORY_TRANSFORMERS_TABLE = 'history_query_transformers';
 const PAGE_SIZE = 10;
 
 export default class TransformerRepository {
@@ -147,6 +149,22 @@ export default class TransformerRepository {
     if (!result) return null;
 
     return toTransformer(result as Record<string, string>);
+  }
+
+  /** A transformer of a North connector or of a history query with its options, given the id it has there */
+  findConfiguredById(id: string): { id: string; transformer: Transformer; options: Record<string, unknown> } | null {
+    const result = this.database
+      .prepare(
+        `SELECT transformer_id, options FROM ${NORTH_TRANSFORMERS_TABLE} WHERE id = ?
+         UNION ALL SELECT transformer_id, options FROM ${HISTORY_TRANSFORMERS_TABLE} WHERE id = ?;`
+      )
+      .get(id, id) as { transformer_id: string; options: string } | undefined;
+    if (!result) return null;
+    return {
+      id,
+      transformer: this.findById(result.transformer_id)!,
+      options: JSON.parse(result.options) as Record<string, unknown>
+    };
   }
 
   findByFunctionName(functionName: string): StandardTransformer | null {

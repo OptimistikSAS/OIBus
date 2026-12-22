@@ -1,7 +1,7 @@
 import { ItemLightDTO, SouthConnectorItemDTO } from '@oibus/shared/api/south-connector.model';
 import { HistoryTransformerDTOWithOptions, TransformerDTOWithOptions } from '@oibus/shared/api/transformer.model';
 
-import { isSouthLevel, resolveItemRouting, southTransformers } from '../../north/north-transformers/transformer-routing';
+import { isSouthLevel, resolveItemRouting, secretsSource, southTransformers } from '../../north/north-transformers/transformer-routing';
 
 /** The id of an element copied from a connector, until the history query is saved: its transformers and items refer to it */
 const temporaryId = (id: string) => `temp_${id}`;
@@ -32,7 +32,12 @@ export function toHistoryTransformers(
 
   for (const element of southTransformers(transformers, south.id)) {
     const { source } = element;
-    const copy = { id: temporaryId(element.id), transformer: element.transformer, options: element.options };
+    const copy = {
+      id: temporaryId(element.id),
+      transformer: element.transformer,
+      options: element.options,
+      retrieveSecretsFromTransformer: secretsSource(element)
+    };
     if (source.items.length > 0) {
       ofItems.push({ ...copy, items: source.items.map(toTemporaryItem) });
     } else if (isSouthLevel(element) && !source.excludedItems?.length) {

@@ -52,7 +52,12 @@ import { transformerSchema } from '../web-server/controllers/validators/oibus-va
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import { sandboxService } from './sandbox.service';
 import Semaphore from './semaphore';
-import { decryptTransformerOptions, encryptTransformerOptions } from './transformer-options.utils';
+import {
+  type ConfiguredTransformer,
+  decryptTransformerOptions,
+  encryptTransformerOptions,
+  hasSecretOptions
+} from './transformer-options.utils';
 import { generateRandomId } from './utils';
 
 interface TransformerReloadEngine {
@@ -155,6 +160,19 @@ export default class TransformerService {
       throw new NotFoundError(`Transformer "${transformerId}" not found`);
     }
     return transformer;
+  }
+
+  /**
+   * The configured transformer (of a North connector or of a history query) whose secrets replace the secret options left
+   * empty of a transformer copied from it, or tested: `null` when none is given, or when the options have no secret.
+   */
+  findSecretsSource(transformer: Transformer, configuredId: string | null | undefined): ConfiguredTransformer | null {
+    if (!configuredId || !hasSecretOptions(transformer)) return null;
+    const configured = this.transformerRepository.findConfiguredById(configuredId);
+    if (!configured) {
+      throw new NotFoundError(`The transformer "${configuredId}" to retrieve the secret options from was not found`);
+    }
+    return configured;
   }
 
   async create(command: CustomTransformerCommandDTO, createdBy: string): Promise<CustomTransformer> {
@@ -286,14 +304,16 @@ export default class TransformerService {
     options: Record<string, unknown>,
     content: OIBusContent,
     // The origin of the content, which the transformers use in their filename variables (@ItemName, @ConnectorName, …)
-    source: CacheMetadataSource = { source: 'test' }
+    source: CacheMetadataSource = { source: 'test' },
+    // The transformer of a north or a history query being tested, whose secrets are not in the form
+    retrieveSecretsFromTransformer?: string
   ): Promise<OIBusContent> {
     const transformer = this.findById(transformerId);
     const transformerToRun: NorthTransformerWithOptions = {
       id: 'test',
       transformer,
       // Entered in a form: encrypted as the saved ones, which running the transformer decrypts
-      options: encryptTransformerOptions(transformer, options, null),
+      options: encryptTransformerOptions(transformer, options, this.findSecretsSource(transformer, retrieveSecretsFromTransformer)),
       // `source` drives north-side routing only; it is unused when the transformer is run directly.
       source: { type: 'oianalytics-setpoint' }
     };
@@ -312,11 +332,16 @@ export default class TransformerService {
    * Returns both the wrapped input (`raw`) and the produced output (`transformed`) so the UI can show
    * the same Raw → transformer → output pipeline as the south/history item test.
    */
-  async testTransformer(transformerId: string, options: Record<string, unknown>, inputData: string): Promise<SouthConnectorItemTestResult> {
+  async testTransformer(
+    transformerId: string,
+    options: Record<string, unknown>,
+    inputData: string,
+    retrieveSecretsFromTransformer?: string
+  ): Promise<SouthConnectorItemTestResult> {
     const raw = buildContentFromInput(this.findById(transformerId).inputType, inputData);
     return {
       raw,
-      transformed: await this.runTransformer(transformerId, options, raw),
+      transformed: await this.runTransformer(transformerId, options, raw, { source: 'test' }, retrieveSecretsFromTransformer),
       // Pasted input, not a south connector query — there's no connection or query to time.
       connectionDuration: 0,
       queryDuration: 0
