@@ -20,9 +20,11 @@ import NorthConnector from '../north-connector';
  */
 export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
   private socket: net.Socket | null = null;
+  // Set once the socket is connected
   private modbusClient: ModbusTCPClient | null = null;
+  // Aborted when the connection ends, established or not: whatever comes from this connection afterwards is ignored
+  private connection = new AbortController();
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  private disconnecting = false;
 
   constructor(configuration: NorthConnectorEntity<NorthModbusSettings>, cacheService: CacheService) {
     super(configuration, cacheService);
@@ -53,56 +55,82 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
   }
 
   override async connect(): Promise<void> {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
+    this.closeConnection();
+    this.connection = new AbortController();
+    const { signal } = this.connection;
     try {
       this.logger.debug(`Connecting Modbus socket into ${this.connector.settings.host}:${this.connector.settings.port}`);
-      this.socket = new net.Socket();
-      this.modbusClient = new client.TCP(this.socket, this.connector.settings.slaveId);
-      await connectSocket(this.socket, this.connector.settings);
+      const socket = new net.Socket();
+      this.socket = socket;
+      // Created before the connection, whose events it needs
+      const modbusClient = new client.TCP(socket, this.connector.settings.slaveId);
+      await connectSocket(socket, this.connector.settings);
+      if (signal.aborted) {
+        return;
+      }
+      this.modbusClient = modbusClient;
       this.logger.info(`Modbus socket connected to ${this.connector.settings.host}:${this.connector.settings.port}`);
       await super.connect();
     } catch (error: unknown) {
-      this.logger.error(`Modbus socket error: ${(error as Error).message}`);
-      await this.disconnect();
-      if (!this.disconnecting && this.connector.enabled) {
-        this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
+      // Disconnected while connecting: this connection did not fail, and must not start another one
+      if (signal.aborted) {
+        return;
       }
+      this.logger.error(`Modbus socket error: ${(error as Error).message}`);
+      await this.triggerReconnect();
     }
   }
 
-  async disconnect(): Promise<void> {
-    this.disconnecting = true;
+  /**
+   * End the current connection, established or not, and cancel the next one. Synchronous, so that a stop and a reconnection
+   * never interleave.
+   */
+  private closeConnection(): void {
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
     }
+    this.connection.abort();
     if (this.socket) {
-      this.socket.removeAllListeners();
-      this.socket.destroy();
+      if (this.modbusClient) {
+        this.socket.removeAllListeners();
+        this.socket.destroy();
+      } else {
+        // Still connecting: the error settles connectSocket, which would otherwise wait for its timeout. It is thrown when
+        // nothing listens to it, as when the connection could not even start
+        this.socket.on('error', () => undefined);
+        this.socket.destroy(new Error('Connection closed'));
+      }
       this.socket = null;
     }
     this.modbusClient = null;
+  }
+
+  async disconnect(): Promise<void> {
+    this.closeConnection();
     await super.disconnect();
-    this.disconnecting = false;
   }
 
   async handleContent(contentStream: Readable, _cacheMetadata: CacheMetadata): Promise<void> {
     if (this.reconnectTimeout) {
       throw new OIBusError('Connector is reconnecting...', true);
     }
+    const modbusClient = this.modbusClient;
+    const { signal } = this.connection;
+    if (!modbusClient) {
+      // The connection in progress is about to succeed, or to schedule the next one: starting another one would break it
+      throw new OIBusError('Modbus client not connected yet. The connector cannot write values', true);
+    }
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusModbusValue>;
     try {
-      if (!this.modbusClient) {
-        throw new OIBusError('Modbus client not set. The connector cannot write values', true);
-      }
       for (const value of values) {
-        await this.modbusFunction(this.modbusClient, value);
+        await this.modbusFunction(modbusClient, value);
       }
     } catch (error: unknown) {
-      await this.triggerReconnect();
+      // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
+      if (!signal.aborted) {
+        await this.triggerReconnect();
+      }
       if (typeof error === 'object' && error !== null && 'err' in error && 'message' in error) {
         throw new OIBusError(`${error.err} - ${error.message}`, true);
       }
@@ -111,11 +139,11 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
   }
 
   private async triggerReconnect(): Promise<void> {
-    await this.disconnect();
-    // Only schedule if not already disconnecting, enabled, and no timer already active
-    if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
+    this.closeConnection();
+    if (this.connector.enabled) {
       this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);
     }
+    await super.disconnect();
   }
 
   async modbusFunction(modbusClient: ModbusTCPClient, modbusValue: OIBusModbusValue): Promise<void> {
