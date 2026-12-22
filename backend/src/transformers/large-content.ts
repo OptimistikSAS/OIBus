@@ -12,6 +12,13 @@ export const CSV_CHUNK_SIZE = 1024 * 1024;
 export const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 /**
+ * With its dynamicTyping option, PapaParse converts the ISO dates which have an offset into Date objects, and leaves the ones
+ * without offset as they are. Give them all as text when this is the type of date the user has chosen.
+ */
+export const toCsvDate = (value: string | number | Date, type: string): string | number | Date =>
+  type === 'iso-string' && value instanceof Date ? value.toISOString() : value;
+
+/**
  * Parse a CSV content and hand its rows over to `onRows`, chunk by chunk for a large content. The rows are the same as with
  * a single call of `Papa.parse`, but they are never all in memory and OIBus stays responsive between two chunks. The
  * parsing errors, if any, are given once to `onErrors`, even if `onRows` fails.
