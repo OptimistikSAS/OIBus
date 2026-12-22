@@ -705,11 +705,13 @@ describe('SouthSFTP', () => {
 
     it('should not take a file for a folder or a link when the server gives another format than "ls -l"', async () => {
       // The type is the first character of the long name, whatever its format
-      const listed = ['data.csv', 'line.csv'].map(name => ({ ...createFile(name, 1000), type: name[0], longname: name }) as FileInfo);
+      const listed = ['data.csv', 'line.csv', 'dr-2026-12-22.csv'].map(
+        name => ({ ...createFile(name, 1000), type: name[0], longname: name }) as FileInfo
+      );
       mockSftpClient.list = mock.fn(async (_folder?: string, filter?: (fileInfo: FileInfo) => boolean) => listed.filter(filter!));
       mockSftpClient.stat = mock.fn(async (_path: string) => listed[0]);
       await south.directQuery([item]);
-      assert.strictEqual(addContentCallback.mock.calls.length, 2);
+      assert.strictEqual(addContentCallback.mock.calls.length, 3);
     });
 
     it('should not count the files to remove in the limits of a scan', async () => {
