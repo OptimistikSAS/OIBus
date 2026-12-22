@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
-import v8 from 'node:v8';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { EngineLoggerCommandDTO, EngineSettingsCommandDTO } from '../../shared/model/api/engine.model';
@@ -99,6 +98,8 @@ const utilsCertificateExports = {
   isSelfSignedCertificate: mock.fn((_pem: string) => false)
 };
 const encryptionExports = { __esModule: true, encryptionService: new EncryptionServiceMock() };
+const writeSnapshotFile = () => mock.fn(async (filePath: string) => fs.writeFileSync(filePath, 'last'));
+const heapSnapshotExports = { __esModule: true, writeRedactedHeapSnapshot: writeSnapshotFile() };
 // Applies the transformation settings to the transformations: not loaded, it would load every transformer and the sandbox
 const transformerServiceExports = { __esModule: true, applyTransformationSettings: mock.fn() };
 const loggerExports: { __esModule: true; loggerService: Mocked<LoggerService> } = {
@@ -122,6 +123,7 @@ before(() => {
   mockModule(nodeRequire, './utils-certificate', utilsCertificateExports);
   mockModule(nodeRequire, '../web-server/proxy-server', proxyServerExports);
   mockModule(nodeRequire, './encryption.service', encryptionExports);
+  mockModule(nodeRequire, './heap-snapshot', heapSnapshotExports);
   mockModule(nodeRequire, './logger/logger.service', loggerExports);
   mockModule(nodeRequire, './logger/loki-connection', lokiConnectionExports);
   mockModule(nodeRequire, './logger/syslog-connection', syslogConnectionExports);
@@ -1818,25 +1820,20 @@ describe('OIBus Service', () => {
     beforeEach(() => {
       dataFolder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-memory-dump-')));
       mock.method(process, 'cwd', () => dataFolder);
+      Object.assign(heapSnapshotExports, { writeRedactedHeapSnapshot: writeSnapshotFile() });
     });
 
     afterEach(() => {
       fs.rmSync(dataFolder, { recursive: true, force: true });
     });
 
-    const mockSnapshot = () =>
-      mock.method(v8, 'writeHeapSnapshot', (filePath: string) => {
-        fs.writeFileSync(filePath, 'last');
-        return filePath;
-      });
     const create = (...names: Array<string>) => names.forEach(name => fs.writeFileSync(path.join(dataFolder, name), 'old'));
     const dumpOf = (date: string) => `oibus-memory-dump-${date}.heapsnapshot`;
 
-    it('should write the dump in the data folder', () => {
-      const writeHeapSnapshotSpy = mockSnapshot();
-      assert.deepStrictEqual(service.dumpMemory(), { filename: lastFilename });
+    it('should write the dump in the data folder', async () => {
+      assert.deepStrictEqual(await service.dumpMemory(), { filename: lastFilename });
       assert.deepStrictEqual(
-        writeHeapSnapshotSpy.mock.calls.map(call => call.arguments),
+        heapSnapshotExports.writeRedactedHeapSnapshot.mock.calls.map(call => call.arguments),
         [[path.join(dataFolder, lastFilename)]]
       );
       assert.deepStrictEqual(fs.readdirSync(dataFolder), [lastFilename]);
@@ -1844,16 +1841,54 @@ describe('OIBus Service', () => {
       assert.strictEqual(logger.info.mock.calls.length, 1);
     });
 
-    it('should write a dump that only the OIBus user can access', { skip: process.platform === 'win32' }, () => {
-      // Without the mock: these permissions come from Node.js
-      service.dumpMemory();
-      const { mode, size } = fs.statSync(path.join(dataFolder, lastFilename));
-      assert.ok(size > 0);
-      assert.strictEqual(mode & 0o777, 0o600);
+    it('should write one dump at a time', async () => {
+      const dumps = await Promise.all([service.dumpMemory(), service.dumpMemory()]);
+      assert.deepStrictEqual(dumps, [{ filename: lastFilename }, { filename: lastFilename }]);
+      assert.strictEqual(heapSnapshotExports.writeRedactedHeapSnapshot.mock.calls.length, 1);
+
+      await service.dumpMemory();
+      assert.strictEqual(heapSnapshotExports.writeRedactedHeapSnapshot.mock.calls.length, 2);
     });
 
-    it('should keep the last three dumps, and never remove another file', () => {
-      mockSnapshot();
+    it('should keep the old dumps when a dump fails, and be able to write another one', async () => {
+      const old = [dumpOf('2020-12-28_10-00-00'), dumpOf('2020-12-29_10-00-00'), dumpOf('2020-12-30_10-00-00')];
+      create(...old);
+      heapSnapshotExports.writeRedactedHeapSnapshot.mock.mockImplementationOnce(async () => {
+        throw new Error('no space left');
+      });
+      await assert.rejects(service.dumpMemory(), { message: 'no space left' });
+      assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), old);
+      assert.deepStrictEqual(await service.dumpMemory(), { filename: lastFilename });
+    });
+
+    it('should remove at startup the dumps which are not complete, and never another file', async () => {
+      const partial = dumpOf('2020-12-31_10-00-00').replace('.heapsnapshot', '.partial.heapsnapshot');
+      const kept = [dumpOf('2020-12-30_10-00-00'), 'user.partial.heapsnapshot'];
+      create(...kept, partial);
+
+      await service.start();
+
+      assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), kept);
+      assert.ok(logger.info.mock.calls.some(call => call.arguments[0] === `Incomplete memory dump "${partial}" removed`));
+      await service.stop();
+    });
+
+    it('should start even when the dumps which are not complete cannot be removed', async () => {
+      create(dumpOf('2020-12-31_10-00-00').replace('.heapsnapshot', '.partial.heapsnapshot'));
+      const rmSync = mock.method(fs, 'rmSync', () => {
+        throw new Error('file in use');
+      });
+      try {
+        await service.start();
+      } finally {
+        rmSync.mock.restore();
+      }
+      assert.ok(logger.error.mock.calls.some(call => call.arguments[0] === 'Could not remove the incomplete memory dumps: file in use'));
+      assert.strictEqual(engine.start.mock.calls.length, 1);
+      await service.stop();
+    });
+
+    it('should keep the last three dumps, and never remove another file', async () => {
       const kept = [
         dumpOf('2020-12-30_10-00-00'),
         dumpOf('2020-12-31_10-00-00'),
@@ -1866,15 +1901,14 @@ describe('OIBus Service', () => {
       create(...kept, dumpOf('2020-12-29_10-00-00'), dumpOf('2020-01-01_10-00-00'));
       fs.mkdirSync(path.join(dataFolder, dumpOf('2018-01-01_10-00-00')));
 
-      service.dumpMemory();
+      await service.dumpMemory();
 
       assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), [...kept, lastFilename, dumpOf('2018-01-01_10-00-00')].sort());
     });
 
-    it('should keep the dump just written when the clock was set back', () => {
-      mockSnapshot();
+    it('should keep the dump just written when the clock was set back', async () => {
       create(dumpOf('2030-01-01_10-00-00'), dumpOf('2030-01-02_10-00-00'), dumpOf('2030-01-03_10-00-00'));
-      service.dumpMemory();
+      await service.dumpMemory();
       assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), [
         lastFilename,
         dumpOf('2030-01-02_10-00-00'),
@@ -1882,14 +1916,13 @@ describe('OIBus Service', () => {
       ]);
     });
 
-    it('should return the dump even when the old ones cannot be removed', () => {
-      mockSnapshot();
+    it('should return the dump even when the old ones cannot be removed', async () => {
       create(dumpOf('2020-12-29_10-00-00'), dumpOf('2020-12-30_10-00-00'), dumpOf('2020-12-31_10-00-00'));
       const rmSync = mock.method(fs, 'rmSync', () => {
         throw new Error('file in use');
       });
       try {
-        assert.deepStrictEqual(service.dumpMemory(), { filename: lastFilename });
+        assert.deepStrictEqual(await service.dumpMemory(), { filename: lastFilename });
       } finally {
         rmSync.mock.restore();
       }

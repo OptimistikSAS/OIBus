@@ -2335,7 +2335,7 @@
     "memory-dump": "Capturer la mémoire",
     "memory-dump-complete": "Capture mémoire écrite dans le dossier de données : {{ filename }}",
     "confirm-memory-dump-title": "Capturer la mémoire d'OIBus",
-    "confirm-memory-dump": "Un instantané du tas (heap snapshot) de la mémoire d'OIBus va être écrit dans le dossier de données. OIBus est figé pendant l'écriture, ce qui peut perturber les flux de données (cela peut prendre de quelques secondes à plusieurs minutes), et le fichier peut être aussi volumineux que la mémoire utilisée. Voulez-vous vraiment continuer ?",
+    "confirm-memory-dump": "Un instantané du tas (heap snapshot) de la mémoire d'OIBus va être écrit dans le dossier de données. OIBus est figé pendant la prise de l'instantané, ce qui peut perturber les flux de données (cela peut prendre de quelques secondes à plusieurs minutes), et le fichier peut être aussi volumineux que la mémoire utilisée. Les textes présents en mémoire, comme les mots de passe et les données, sont retirés du fichier, mais certains noms peuvent y rester : vérifiez à qui vous le transmettez. Voulez-vous vraiment continuer ?",
     "updated": "Paramètres du moteur mis à jour",
     "port-changed": {
       "title": "Serveur web modifié",

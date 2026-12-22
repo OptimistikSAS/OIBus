@@ -141,6 +141,8 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
 - [**扫描模式**](./engine/scan-modes.mdx)可以按固定间隔运行，并且只在激活时间窗口内运行。
 - 新的 OIBus 在首次启动时由[**初始化文件**](./installation/init-file.mdx)进行配置：其引擎设置、管理员账户、要创建的扫描模式和连接器，以及到 OIAnalytics 的注册，注册信息会重复发送，直到 OIAnalytics 应答。安装程序通过 `-i` 接收该文件，[**自动化安装**](./installation/disk-image.mdx)也不再调用 API。
 - 通过 OIAnalytics，OIBus 还可以导入配置或证书，启动或停止南向或北向连接器，并上传其日志数据库或内存转储。
+- [**内存转储**](./advanced/oibus-security.md#memory-dumps)不再包含 OIBus 内存中的文本，例如机密信息和数据。先前版本写入数据文件夹的转储会在升级时删除。
+- 在 Linux 上，OIBus 崩溃时服务不会写入[**核心转储**](./advanced/oibus-security.md#memory-dumps)。通过 OIAnalytics 进行的更新不会修改服务：请在现有实例上重新运行 `oibus-setup.sh`。
 - [**授予 OIAnalytics 的权限**](./installation/oianalytics.mdx#command-permissions)数量更少，并按其风险分组（数据流、证书、连接数据源、缓存、诊断、设定值……），而不是每个命令一个权限。升级时，只有当某个权限所包含的所有旧权限都已授予时，该权限才会被授予。
 - 从 OIAnalytics 发送的更新会经过[**验证**](./advanced/oibus-security.md#software-integrity)：OIAnalytics 检查发布归档的构建来源证明并发送其 SHA-256 摘要，OIBus 只有在摘要一致、且更新来自通过 `https://` 主机访问并验证了证书的 OIAnalytics 时才会安装该归档。
 - 新安装的 OIBus 在[**专属账户**](./advanced/oibus-security.md#service-account)下运行：Linux 上每个实例一个系统用户，

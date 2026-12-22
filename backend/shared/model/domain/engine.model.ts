@@ -403,7 +403,7 @@ export interface RegistrationCommandPermissions {
   manageCache: boolean;
 
   /**
-   * Retrieve a memory dump or the logs database. A memory dump may contain secrets in clear text.
+   * Retrieve a memory dump, without the texts held in memory (secrets, data), or the logs database.
    * @example false
    */
   diagnostics: boolean;

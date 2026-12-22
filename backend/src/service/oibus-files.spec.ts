@@ -44,6 +44,7 @@ describe('OIBusFiles', () => {
       INIT_FILE_NAME,
       FAILED_INIT_FILE_NAME,
       'oibus-memory-dump-2026-12-22_10-00-00.heapsnapshot',
+      'oibus-memory-dump-2026-12-22_10-00-00.partial.heapsnapshot',
       'logs/logs.db',
       'logs/metrics.db-shm',
       'cache/cache.db',

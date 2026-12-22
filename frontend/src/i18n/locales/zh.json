@@ -2335,7 +2335,7 @@
     "memory-dump": "转储内存",
     "memory-dump-complete": "内存转储已写入数据文件夹：{{ filename }}",
     "confirm-memory-dump-title": "转储 OIBus 内存",
-    "confirm-memory-dump": "OIBus 内存的堆快照将写入数据文件夹。写入期间 OIBus 会被冻结，这可能会中断数据流（耗时从几秒到几分钟不等），且文件大小可能与已用内存相当。您确定要继续吗？",
+    "confirm-memory-dump": "OIBus 内存的堆快照将写入数据文件夹。生成快照期间 OIBus 会被冻结，这可能会中断数据流（耗时从几秒到几分钟不等），且文件大小可能与已用内存相当。内存中的文本（如密码和数据）会从文件中移除，但可能仍保留部分名称：请注意分享对象。您确定要继续吗？",
     "updated": "引擎设置已更新",
     "port-changed": {
       "title": "Web 服务器已更改",

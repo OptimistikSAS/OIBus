@@ -226,6 +226,11 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   l'[**installation automatisée**](./installation/disk-image.mdx) n'appelle plus l'API.
 - Depuis OIAnalytics, OIBus peut aussi importer une configuration ou un certificat, démarrer ou arrêter un connecteur South
   ou North, et envoyer sa base de logs ou un dump mémoire.
+- Les [**dumps mémoire**](./advanced/oibus-security.md#memory-dumps) ne contiennent plus les textes qu'OIBus a en mémoire,
+  comme les secrets et les données. Les dumps écrits dans le dossier de données par les versions précédentes sont supprimés
+  lors de la mise à jour.
+- Sous Linux, le service n'écrit pas de [**core dump**](./advanced/oibus-security.md#memory-dumps) quand OIBus plante. Une mise
+  à jour depuis OIAnalytics ne modifie pas le service : relancez `oibus-setup.sh` sur une instance existante.
 - Les [**permissions accordées à OIAnalytics**](./installation/oianalytics.mdx#command-permissions) sont moins nombreuses
   et regroupées selon ce qu'elles mettent en jeu (flux de données, certificats, connexion aux sources de données, cache, diagnostic,
   consignes…) au lieu d'une par commande. Lors de la mise à jour, une permission n'est accordée que si toutes les

@@ -53,6 +53,23 @@ Si `crypto.db` est supprimé ou perdu, OIBus ne peut plus déchiffrer aucun secr
 être ressaisis après le redémarrage d'OIBus. Traitez `crypto.db` avec la même précaution qu'un fichier de clé privée.
 :::
 
+### Dumps mémoire {#memory-dumps}
+
+Pour se connecter à ses serveurs, OIBus déchiffre des secrets dans sa mémoire. Les dumps mémoire qu'il écrit, depuis sa page
+**Moteur** ou pour [OIAnalytics](../installation/oianalytics.mdx#command-permissions), aident à trouver une fuite mémoire
+sans eux :
+
+- Les textes présents en mémoire (secrets, paramètres, données) sont remplacés par `[redacted]` avant l'écriture du fichier.
+- La structure de la mémoire est conservée : les objets, leur taille, ce qui les retient, et les noms des classes, des
+  fonctions et des propriétés. Un texte servant de clé à un objet, comme un identifiant, fait partie de ces noms : vérifiez
+  à qui vous transmettez un dump.
+
+Un dump fait par le système d'exploitation contient toute la mémoire, secrets compris. Sous Linux, l'unité systemd écrite par
+`oibus-setup.sh` définit `LimitCORE=0` : aucun core dump n'est écrit quand OIBus plante. Ajoutez cette ligne à la section
+`[Service]` d'une unité qui ne l'a pas (`systemctl cat oibus` l'affiche), ou `--ulimit core=0` à la commande Docker. Un dump
+demandé par un administrateur (`gcore`, ou le Gestionnaire des tâches de Windows) ne peut pas être empêché : traitez-le comme
+`crypto.db`.
+
 ### Organisation des bases de données {#database-layout}
 
 OIBus utilise cinq bases de données SQLite :

@@ -179,15 +179,15 @@ export class EngineInternalController extends Controller {
   }
 
   /**
-   * Writes a heap snapshot of the OIBus process memory in the data folder.
-   * The whole process is blocked while the snapshot is written, which may disrupt data flows
+   * Writes a heap snapshot of the OIBus process memory in the data folder, without the values it holds (secrets, data).
+   * The whole process is blocked while the snapshot is taken, which may disrupt data flows
    * @summary Dump OIBus memory
    * @returns {EngineMemoryDumpDTO} The name of the heap snapshot file written in the data folder
    */
   @Post('/engine/memory-dump')
   @SuccessResponse(200, 'Memory dump written successfully')
-  dumpMemory(@Request() request: CustomExpressRequest): EngineMemoryDumpDTO {
+  async dumpMemory(@Request() request: CustomExpressRequest): Promise<EngineMemoryDumpDTO> {
     const oIBusService = request.services.oIBusService;
-    return oIBusService.dumpMemory();
+    return await oIBusService.dumpMemory();
   }
 }

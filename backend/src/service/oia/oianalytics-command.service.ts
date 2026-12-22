@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import v8 from 'node:v8';
 
 import Database from 'better-sqlite3';
 import { DateTime } from 'luxon';
@@ -92,6 +91,7 @@ import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError } from '../config-transfer/config-import.service';
 import { encryptionService } from '../encryption.service';
+import { writeRedactedHeapSnapshot } from '../heap-snapshot';
 import type HistoryQueryService from '../history-query.service';
 import { toHistoryQueryItemDTO } from '../history-query-item-dto.utils';
 import type NorthService from '../north.service';
@@ -126,6 +126,9 @@ const UPDATE_SETTINGS_FILE = 'update.json';
 // system, not by OIBus. Without a deadline here, a hung connection keeps
 // `isExecutingCommand` true forever, blocking every subsequent command.
 const TEST_COMMAND_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
+// The commands uploading a file, which they write in a temporary folder named after their type (see uploadZippedFile)
+const UPLOAD_COMMAND_TYPES: ReadonlyArray<OIBusCommand['type']> = ['dump-memory', 'retrieve-logs-database'];
 
 export default class OIAnalyticsCommandService {
   private isRetrievingCommands = false;
@@ -262,12 +265,34 @@ export default class OIAnalyticsCommandService {
       await this.refreshCommands();
     });
 
+    // Before any command is executed
+    await this.removeInterruptedUploads();
+
     this.commandEvent.on('next', async () => {
       await this.processNextCommand();
     });
     this.commandEvent.emit('next');
 
     await this.refreshCommands();
+  }
+
+  /**
+   * Removes the temporary folders of the commands uploading a file (see `uploadZippedFile`) OIBus was executing when it stopped
+   */
+  private async removeInterruptedUploads(): Promise<void> {
+    try {
+      const folders = (await fs.readdir(this.tmpFolder, { withFileTypes: true })).filter(
+        entry => entry.isDirectory() && UPLOAD_COMMAND_TYPES.some(type => entry.name.startsWith(`${type}-`))
+      );
+      for (const folder of folders) {
+        await fs.rm(path.join(this.tmpFolder, folder.name), { recursive: true, force: true });
+      }
+    } catch (error: unknown) {
+      // The folder is created by the first command which needs it
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.logger.error(`Could not remove the temporary files of the interrupted commands: ${getErrorMessage(error)}`);
+      }
+    }
   }
 
   search(searchParams: CommandSearchParam): Page<OIBusCommand> {
@@ -864,14 +889,14 @@ export default class OIAnalyticsCommandService {
   }
 
   /**
-   * Writes a V8 heap snapshot and uploads it (zipped) to OIAnalytics. The snapshot is synchronous: every data flow is
-   * paused until it is written.
+   * Writes a V8 heap snapshot, without the values held in memory, and uploads it (zipped) to OIAnalytics. Every data flow is
+   * paused until the snapshot is taken.
    */
   private async executeDumpMemoryCommand(command: OIBusDumpMemoryCommand) {
     const basename = this.commandFileBasename('heapdump');
-    await this.uploadZippedFile(command, basename, `${basename}.heapsnapshot`, filePath => {
-      this.logger.warn(`Writing memory dump for command ${command.id}. Data flows are paused until the dump completes`);
-      v8.writeHeapSnapshot(filePath);
+    await this.uploadZippedFile(command, basename, `${basename}.heapsnapshot`, async filePath => {
+      this.logger.warn(`Writing memory dump for command ${command.id}. Data flows are paused until the snapshot is taken`);
+      await writeRedactedHeapSnapshot(filePath);
     });
   }
 

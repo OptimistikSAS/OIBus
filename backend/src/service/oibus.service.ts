@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
-import v8 from 'node:v8';
 
 import argon2 from 'argon2';
 import { DateTime } from 'luxon';
@@ -80,6 +79,7 @@ import {
   toEngineTransformationCommand,
   toEngineWebServerCommand
 } from './engine-command.utils';
+import { writeRedactedHeapSnapshot } from './heap-snapshot';
 import type HistoryQueryService from './history-query.service';
 import { loggerService } from './logger/logger.service';
 import { testLokiConnection, toLokiTrust } from './logger/loki-connection';
@@ -112,6 +112,8 @@ const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // Finding a memory leak takes the comparison of a few dumps
 const MAX_MEMORY_DUMPS = 3;
 const MEMORY_DUMP_FILENAME = /^oibus-memory-dump-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.heapsnapshot$/;
+// A dump being written, see writeRedactedHeapSnapshot
+const PARTIAL_MEMORY_DUMP_FILENAME = /^oibus-memory-dump-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.partial\.heapsnapshot$/;
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
 export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';
@@ -149,6 +151,8 @@ const toUpstreamProxyTrustSettings = (forward: NonNullable<EngineProxyCommandDTO
 export default class OIBusService {
   private healthSignalInterval: NodeJS.Timeout | null = null;
   private updateEngineMetricsInterval: NodeJS.Timeout | null = null;
+  /** The memory dump being written */
+  private memoryDump: Promise<EngineMemoryDumpDTO> | null = null;
   private metrics: EngineMetrics;
   // The persisted metrics row is initialised with all-zero min/max gauges. Math.min(0, x)
   // would otherwise pin every min* at 0 forever, so the first sample of each run seeds
@@ -226,6 +230,7 @@ export default class OIBusService {
     const start = DateTime.now().toMillis();
     this.logger.info('Starting OIBus...');
 
+    this.removePartialMemoryDumps();
     await this.createWebServerCertificateIfMissing();
     applyTransformationSettings(this.getEngineSettings().transformation);
     await this.engine.start(this.northService.list(), this.southService.list(), this.historyQueryService.list());
@@ -845,21 +850,46 @@ export default class OIBusService {
   }
 
   /**
-   * Write a V8 heap snapshot at the root of the data folder (the process working directory).
-   * The snapshot is synchronous: the whole process (and therefore every data flow) is blocked until the file is written,
-   * and it may temporarily require as much memory as the current heap size.
-   * A dump can contain secrets: Node.js makes it readable by the OIBus user only (on Windows, it has the permissions of the
-   * data folder), and only the last ones are kept.
+   * Write a V8 heap snapshot at the root of the data folder (the process working directory), without the values held in memory
+   * (see `writeRedactedHeapSnapshot`). Asked again while a dump is being written, it returns the same one.
+   * The whole process (and therefore every data flow) is blocked until the snapshot is taken, and it may temporarily require
+   * several times as much memory as the current heap size.
+   * Only the last dumps are kept.
    */
-  dumpMemory(): EngineMemoryDumpDTO {
+  async dumpMemory(): Promise<EngineMemoryDumpDTO> {
+    this.memoryDump ??= this.writeMemoryDump().finally(() => {
+      this.memoryDump = null;
+    });
+    return await this.memoryDump;
+  }
+
+  private async writeMemoryDump(): Promise<EngineMemoryDumpDTO> {
     const filename = `oibus-memory-dump-${DateTime.now().toUTC().toFormat('yyyy-MM-dd_HH-mm-ss')}.heapsnapshot`;
     const filePath = path.resolve(process.cwd(), filename);
-    this.logger.warn(`Writing memory dump to "${filePath}". Data flows are paused until the dump completes`);
+    this.logger.warn(`Writing memory dump to "${filePath}". Data flows are paused until the snapshot is taken`);
     const start = DateTime.now().toMillis();
-    v8.writeHeapSnapshot(filePath);
+    await writeRedactedHeapSnapshot(filePath);
     this.logger.info(`Memory dump "${filename}" written in ${DateTime.now().toMillis() - start} ms`);
     this.removeOldMemoryDumps(filename);
     return { filename };
+  }
+
+  /**
+   * Removes the dumps OIBus was writing when it stopped
+   */
+  private removePartialMemoryDumps(): void {
+    try {
+      const partialFilenames = fs
+        .readdirSync(process.cwd(), { withFileTypes: true })
+        .filter(entry => entry.isFile() && PARTIAL_MEMORY_DUMP_FILENAME.test(entry.name))
+        .map(entry => entry.name);
+      for (const partialFilename of partialFilenames) {
+        fs.rmSync(path.resolve(process.cwd(), partialFilename), { force: true });
+        this.logger.info(`Incomplete memory dump "${partialFilename}" removed`);
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Could not remove the incomplete memory dumps: ${(error as Error).message}`);
+    }
   }
 
   /**
