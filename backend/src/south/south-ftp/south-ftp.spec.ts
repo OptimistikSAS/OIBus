@@ -788,6 +788,118 @@ describe('SouthFTP', () => {
       assert.deepStrictEqual(files, [fileInfo1]);
     });
 
+    describe('when the listing does not tell the modification time', () => {
+      const modifiedAt = new Date('2020-01-01T00:00:00.000Z');
+      const createUndatedFile = (name: string, isDirectory = false) =>
+        ({ name, size: 100, isDirectory, isFile: !isDirectory, modifiedAt: undefined }) as FileInfo;
+      const withSettings = (settings: Partial<SouthFTPItemSettings>) => ({
+        ...configuration.items[0], // regex: '.*.csv', minAge: 1000
+        settings: { ...configuration.items[0].settings, ...settings }
+      });
+      const askedFiles = () => mockFtpClient.lastMod.mock.calls.map(call => call.arguments[0]);
+
+      beforeEach(() => {
+        logger.warn.mock.resetCalls();
+        logger.debug.mock.resetCalls();
+        mockFtpClient.lastMod = mock.fn(async (_path: string) => modifiedAt);
+        // The real condition on the age
+        utilsExports.checkAge.mock.mockImplementation(
+          ((item: { settings: { minAge: number } }, _filename: string, modifiedTime: number) =>
+            modifiedTime + item.settings.minAge <= Date.now()) as () => boolean
+        );
+      });
+
+      it('should ask it to the server for the files matching the regex', async () => {
+        const undated = createUndatedFile('test.csv');
+        const dated = createMockFileInfo('other.csv', new Date(1000));
+        mockFtpClient.list.mock.mockImplementation(async () => [
+          undated,
+          dated,
+          createUndatedFile('test.xml'),
+          createUndatedFile('folder.csv', true)
+        ]);
+
+        const files = await south.listFiles(withSettings({}), new PreservedFiles());
+
+        assert.deepStrictEqual(askedFiles(), ['input/test.csv']);
+        assert.deepStrictEqual(files, [undated, dated]);
+        assert.strictEqual(undated.modifiedAt, modifiedAt);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+      });
+
+      it('should ask it to the server for the files of the sub-folders', async () => {
+        mockFtpClient.list.mock.mockImplementation(async (folder?: string) =>
+          folder === 'input' ? [createUndatedFile('subdir', true)] : [createUndatedFile('file.csv')]
+        );
+
+        const files = await south.listFiles(withSettings({ recursive: true }), new PreservedFiles());
+
+        assert.deepStrictEqual(askedFiles(), ['input/subdir/file.csv']);
+        assert.deepStrictEqual(
+          files.map(file => [file.name, file.modifiedAt]),
+          [['subdir/file.csv', modifiedAt]]
+        );
+      });
+
+      it('should not retrieve a file which has not reached the minimum age', async () => {
+        mockFtpClient.lastMod = mock.fn(async (_path: string) => new Date(Date.now() - 500));
+        mockFtpClient.list.mock.mockImplementation(async () => [createUndatedFile('test.csv')]);
+        assert.deepStrictEqual(await south.listFiles(withSettings({}), new PreservedFiles()), []);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+      });
+
+      for (const { reason, lastMod } of [
+        {
+          reason: '502 Command not implemented',
+          lastMod: async (): Promise<Date> => {
+            throw new Error('502 Command not implemented');
+          }
+        },
+        { reason: 'invalid date', lastMod: async () => new Date(NaN) }
+      ]) {
+        it(`should warn once by scan that the files are not retrieved when the server does not give it (${reason})`, async () => {
+          mockFtpClient.lastMod = mock.fn(lastMod);
+          for (const recursive of [false, true]) {
+            logger.warn.mock.resetCalls();
+            const undatedFiles = [createUndatedFile('a.csv'), createUndatedFile('b.csv')];
+            mockFtpClient.list.mock.mockImplementation(async () => undatedFiles);
+
+            assert.deepStrictEqual(await south.listFiles(withSettings({ recursive }), new PreservedFiles()), []);
+
+            assert.strictEqual(undatedFiles[0].modifiedAt, undefined);
+            assert.ok(logIncludes(logger.debug, `Modification time of "input/a.csv" unknown: ${reason}`));
+            assert.strictEqual(logger.warn.mock.calls.length, 1);
+            assert.ok(logIncludes(logger.warn, '2 files of "input" are not retrieved'));
+            assert.ok(logIncludes(logger.warn, 'Set the minimum age to 0'));
+          }
+          // They would be sent again by each scan
+          await south.listFiles(withSettings({ preserveFiles: true }), new PreservedFiles());
+          assert.strictEqual(logger.warn.mock.calls.length, 2);
+          assert.ok(!(logger.warn.mock.calls[1].arguments as Array<unknown>).some(arg => String(arg).includes('Set the minimum age')));
+        });
+      }
+
+      it('should retrieve the files without minimum age when the server does not give it', async () => {
+        mockFtpClient.lastMod = mock.fn(async (): Promise<Date> => {
+          throw new Error('502 Command not implemented');
+        });
+        const undated = createUndatedFile('test.csv');
+        mockFtpClient.list.mock.mockImplementation(async () => [undated]);
+        assert.deepStrictEqual(await south.listFiles(withSettings({ minAge: 0 }), new PreservedFiles()), [undated]);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+      });
+
+      it('should fail the listing when the connection is lost', async () => {
+        mockFtpClient.lastMod = mock.fn(async (): Promise<Date> => {
+          mockFtpClient.closed = true;
+          throw new Error('connection reset');
+        });
+        mockFtpClient.list.mock.mockImplementation(async () => [createUndatedFile('test.csv')]);
+        await assert.rejects(south.listFiles(withSettings({}), new PreservedFiles()), /connection reset/);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+      });
+    });
+
     it('should get file', async () => {
       const fileInfo = createMockFileInfo('test.csv', new Date(DateTime.now().minus({ minutes: 2 }).toMillis()));
 
