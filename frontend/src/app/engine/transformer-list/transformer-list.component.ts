@@ -2,7 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder } from '@angular/forms';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom, map, switchMap, tap } from 'rxjs';
 
@@ -18,8 +25,9 @@ import { AuditHistoryModalComponent } from '../../shared/audit-history-modal/aud
 import { AuditInfoComponent } from '../../shared/audit-info/audit-info.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { FilterGroup, ListFiltersComponent, translatedChips } from '../../shared/list-filters/list-filters.component';
-import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
+import { MenuFocusDirective } from '../../shared/menu-focus.directive';
 import { Modal, ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { OiHelpComponent } from '../../shared/oi-help/oi-help.component';
@@ -28,6 +36,7 @@ import { OibusOutputDataTypeEnumPipe } from '../../shared/oibus-output-data-type
 import { OIBusTransformerLanguageEnumPipe } from '../../shared/oibus-transformer-language-enum.pipe';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../shared/resizable-columns.directive';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import {
   listParam,
   nextSort,
@@ -80,6 +89,7 @@ function toUsage(usage: TransformerUsage): Usage {
 @Component({
   selector: 'oi-transformer-list',
   imports: [
+    MenuFocusDirective,
     ResizableColumnsDirective,
     TranslateDirective,
     OiHelpComponent,
@@ -89,10 +99,16 @@ function toUsage(usage: TransformerUsage): Usage {
     AuditInfoComponent,
     ListFiltersComponent,
     UsageSummaryComponent,
-    LoadingSpinnerComponent,
+    SkeletonComponent,
     OibusInputDataTypeEnumPipe,
     OibusOutputDataTypeEnumPipe,
-    OIBusTransformerLanguageEnumPipe
+    OIBusTransformerLanguageEnumPipe,
+    EmptyStateComponent,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem
   ],
   templateUrl: './transformer-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

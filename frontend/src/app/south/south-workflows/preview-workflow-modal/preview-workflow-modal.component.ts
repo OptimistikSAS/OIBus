@@ -7,8 +7,8 @@ import { WorkflowRunDetailDTO } from '@oibus/shared/internal/workflow-run.model'
 
 import { ConfigurationWorkflowService } from '../../../services/configuration-workflow.service';
 import { extractErrorMessage } from '../../../shared/extract-error-message';
-import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../shared/notification.service';
+import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { WorkflowPreviewComponent } from '../workflow-preview/workflow-preview.component';
 
 /**
@@ -19,7 +19,7 @@ import { WorkflowPreviewComponent } from '../workflow-preview/workflow-preview.c
   selector: 'oi-preview-workflow-modal',
   templateUrl: './preview-workflow-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, LoadingSpinnerComponent, WorkflowPreviewComponent]
+  imports: [TranslatePipe, TranslateDirective, SkeletonComponent, WorkflowPreviewComponent]
 })
 export default class PreviewWorkflowModalComponent {
   private modal = inject(NgbActiveModal);

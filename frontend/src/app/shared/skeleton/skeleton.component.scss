@@ -1,0 +1,18 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 0;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: var(--oib-radius-sm);
+  background: linear-gradient(90deg, var(--oib-color-skeleton), var(--oib-color-skeleton-sheen), var(--oib-color-skeleton));
+
+  // uneven, as text is
+  &:nth-of-type(3n) {
+    width: 70%;
+  }
+}

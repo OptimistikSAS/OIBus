@@ -259,7 +259,7 @@
                   </oi-multi-select>
                 </div>
                 <div class="ms-auto flex-shrink-0">
-                  <button type="submit" class="btn btn-primary" id="search-button">
+                  <button type="submit" class="btn btn-action" id="search-button">
                     <span class="fa-solid fa-search me-1" aria-hidden="true"></span>
                     <span translate="common.search"></span>
                   </button>
@@ -267,11 +267,7 @@
               </div>
             </form>
             @if (commandPage.totalElements !== 0) {
-              @if (commandPage.totalPages > 1) {
-                <div class="d-flex justify-content-end mb-2">
-                  <oi-pagination [page]="commandPage" [navigate]="true" />
-                </div>
-              }
+              <oi-pagination [page]="commandPage" [navigate]="true" />
               <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="oia-commands">
                 <thead>
                   <tr>
@@ -285,7 +281,7 @@
                 <tbody>
                   @for (command of commandPage.content; track command.id) {
                     <tr>
-                      <td class="text-nowrap">{{ command.retrievedDate! | datetime: 'ff' }}</td>
+                      <td class="text-nowrap oi-mono">{{ command.retrievedDate! | datetime: 'ff' }}</td>
                       <td>
                         {{ command.type | oibusCommandTypeEnum }}
                         <div class="small text-muted">{{ command.id }}</div>
@@ -336,7 +332,7 @@
                 </tbody>
               </table>
             } @else {
-              <div class="oi-grey-container empty" id="no-command" translate="oia-module.commands.none"></div>
+              <oi-empty-state id="no-command" heading="oia-module.commands.none" [compact]="true" />
             }
           </section>
         }

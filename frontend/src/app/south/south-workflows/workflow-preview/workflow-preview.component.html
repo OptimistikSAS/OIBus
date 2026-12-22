@@ -25,7 +25,8 @@
     class="btn btn-secondary btn-sm"
     [class.ms-auto]="!hasEntries()"
     id="export-csv-button"
-    [disabled]="!hasExportableRows()"
+    [oiUnavailable]="!hasExportableRows()"
+    [ngbTooltip]="!hasExportableRows() ? ('south.workflows.preview-export-none' | translate) : null"
     (click)="exportCsv()"
     translate="south.workflows.preview-export"
   ></button>
@@ -45,12 +46,13 @@
   </div>
 }
 @if (hasEntries() && !paginatedEntries()) {
-  <div class="oi-grey-container" id="preview-no-match" translate="south.workflows.preview-no-match"></div>
+  <oi-empty-state id="preview-no-match" kind="no-results" heading="south.workflows.preview-no-match" [compact]="true" />
 } @else if (paginatedEntries(); as entries) {
   <!-- Local (item-creating) workflow: each entry classified against the previous run. Status and
        identity key lead (leftmost) since they're what every row is scanned for, followed by one column
        per discovered field. A "missing" entry shows the previous run's snapshot, dimmed; a "changed"
        one highlights the cells that differ from it, with the previous value as a tooltip. -->
+  <oi-pagination [page]="entries" (pageChanged)="changeEntriesPage($event)" />
   <div class="table-responsive preview-table-container">
     <table class="table table-sm table-hover oi-table preview-table" id="preview-entries-table" oiResizableColumns>
       <thead class="light">
@@ -98,10 +100,9 @@
       </tbody>
     </table>
   </div>
-  <oi-pagination class="d-flex justify-content-end" [page]="entries" (pageChanged)="changeEntriesPage($event)" />
 } @else if (records().length > 0) {
   <!-- Remote (push-to-OIAnalytics) workflow: no diffing at all - just the raw records that would be sent. -->
   <oi-workflow-records-preview id="preview-records" [records]="records()" [pageSize]="pageSize" />
 } @else {
-  <div class="oi-grey-container" id="preview-none" [translate]="'south.workflows.' + context() + '-none'"></div>
+  <oi-empty-state id="preview-none" [heading]="'south.workflows.' + context() + '-none'" [compact]="true" />
 }

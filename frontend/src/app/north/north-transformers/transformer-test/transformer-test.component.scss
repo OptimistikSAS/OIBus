@@ -4,7 +4,7 @@
 }
 
 .test-result {
-  transition: opacity 0.15s ease-in-out;
+  transition: opacity var(--oib-duration-fast) var(--oib-ease-out);
 }
 
 .test-result-outdated {

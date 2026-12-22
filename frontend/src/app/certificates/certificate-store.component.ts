@@ -2,7 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { rxResource } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder } from '@angular/forms';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom, switchMap } from 'rxjs';
 
@@ -21,13 +28,16 @@ import { AuditInfoComponent } from '../shared/audit-info/audit-info.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { DatetimePipe } from '../shared/datetime.pipe';
 import { DocsUrlService } from '../shared/docs-url.service';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { FilterChip, FilterGroup, ListFiltersComponent, translatedChips } from '../shared/list-filters/list-filters.component';
-import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
+import { MenuFocusDirective } from '../shared/menu-focus.directive';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
 import { OiHelpComponent } from '../shared/oi-help/oi-help.component';
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
+import { SkeletonComponent } from '../shared/skeleton/skeleton.component';
+import { UnavailableDirective } from '../shared/unavailable.directive';
 import {
   listParam,
   nextSort,
@@ -91,6 +101,7 @@ const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'vali
 @Component({
   selector: 'oi-certificate-store',
   imports: [
+    MenuFocusDirective,
     ResizableColumnsDirective,
     TranslateDirective,
     TranslatePipe,
@@ -99,11 +110,18 @@ const FILTERS: ReadonlyArray<FilterName> = ['purpose', 'format', 'status', 'vali
     NgbTooltip,
     PaginationComponent,
     CertificateKeyPipe,
-    LoadingSpinnerComponent,
+    SkeletonComponent,
     ListFiltersComponent,
     UsageSummaryComponent,
     AuditInfoComponent,
-    CertificateAuthoritiesComponent
+    CertificateAuthoritiesComponent,
+    EmptyStateComponent,
+    UnavailableDirective,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem
   ],
   templateUrl: './certificate-store.component.html',
   styleUrl: './certificate-store.component.scss',

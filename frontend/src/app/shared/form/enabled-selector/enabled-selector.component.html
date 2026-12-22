@@ -1,4 +1,4 @@
-<div class="btn-group oi-enabled-selector" role="radiogroup" [attr.aria-labelledby]="labelledBy()">
+<div class="oi-segmented oi-enabled-selector" role="radiogroup" [attr.aria-labelledby]="labelledBy()">
   <input
     type="radio"
     class="btn-check"
@@ -10,7 +10,7 @@
     (change)="select(true)"
     (blur)="touch()"
   />
-  <label class="btn btn-outline-primary" [for]="inputId()" translate="common.enabled"></label>
+  <label class="oi-segment" [for]="inputId()" translate="common.enabled"></label>
   <input
     type="radio"
     class="btn-check"
@@ -22,5 +22,5 @@
     (change)="select(false)"
     (blur)="touch()"
   />
-  <label class="btn btn-outline-secondary" [for]="inputId() + '-disabled'" translate="common.disabled"></label>
+  <label class="oi-segment" [for]="inputId() + '-disabled'" translate="common.disabled"></label>
 </div>

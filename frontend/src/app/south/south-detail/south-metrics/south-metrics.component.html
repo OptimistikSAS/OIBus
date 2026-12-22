@@ -31,19 +31,19 @@
     @if (metrics.lastConnection !== null) {
       <div class="oi-summary-entry">
         <dt translate="south.monitoring.last-connection"></dt>
-        <dd>{{ metrics.lastConnection | datetime: 'mediumWithSeconds' }}</dd>
+        <dd class="oi-mono">{{ metrics.lastConnection | datetime: 'mediumWithSeconds' }}</dd>
       </div>
     }
     @if (metrics.lastRunStart !== null) {
       <div class="oi-summary-entry">
         <dt translate="south.monitoring.last-run-start"></dt>
-        <dd>{{ metrics.lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
+        <dd class="oi-mono">{{ metrics.lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
       </div>
     }
     @if (metrics.lastRunDuration !== null) {
       <div class="oi-summary-entry">
         <dt translate="south.monitoring.last-run-duration"></dt>
-        <dd>{{ metrics.lastRunDuration | duration: 'short' }}</dd>
+        <dd class="oi-mono">{{ metrics.lastRunDuration | duration: 'short' }}</dd>
       </div>
     }
     @if (metrics.lastFileRetrieved !== null) {

@@ -20,6 +20,7 @@
   --oib-color-accent-press: #115e80;
   --oib-color-accent-tint: #e7f1f6;
   --oib-color-accent-ink: #12698f;
+  --oib-color-accent-tint-hover: #d4e7f0;
   --oib-color-on-accent: #ffffff;
   --oib-color-action: #e7f1f6;
   --oib-color-action-hover: #d4e7f0;
@@ -52,6 +53,9 @@
   --oib-color-border-input: #858d95;
   --oib-color-toggle-off: #858d95;
   --oib-color-tooltip: #283539;
+  // the lines standing for what is loading, lighter in their middle
+  --oib-color-skeleton: #edeff1;
+  --oib-color-skeleton-sheen: #f4f5f6;
   --oib-color-table-zebra: #f1f4f8;
   --oib-color-table-row-hover: #e2e9f2;
   --oib-color-table-sorted: var(--oib-color-accent-ink);
@@ -100,6 +104,7 @@
   --oib-text-lg: 15px;
   --oib-text-xl: 17px;
   --oib-text-2xl: 19px;
+  --oib-text-3xl: 26px;
   --oib-tracking-meta: 0.1em;
 
   // spacing and layout
@@ -139,6 +144,7 @@
   --oib-color-accent-press: #0c4e68;
   --oib-color-accent-tint: #14323d;
   --oib-color-accent-ink: #4daed5;
+  --oib-color-accent-tint-hover: #1b4150;
   --oib-color-action: #14323d;
   --oib-color-action-hover: #1b4150;
   --oib-color-action-press: #1e4856;
@@ -169,6 +175,8 @@
   --oib-color-border-input: #6e838c;
   --oib-color-toggle-off: #6e838c;
   --oib-color-tooltip: #3b4b52;
+  --oib-color-skeleton: #232e33;
+  --oib-color-skeleton-sheen: #2a363c;
   --oib-color-table-zebra: #202a2f;
   --oib-color-table-row-hover: #2a363c;
   --oib-color-table-sorted: #4daed5;

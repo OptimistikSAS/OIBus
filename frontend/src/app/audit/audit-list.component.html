@@ -36,7 +36,7 @@
         </div>
 
         <div class="ms-auto flex-shrink-0">
-          <button type="submit" class="btn btn-primary" id="search-button" [disabled]="loading()">
+          <button type="submit" class="btn btn-action" id="search-button" [disabled]="loading()">
             @if (loading()) {
               <span class="fa-solid fa-spin fa-spinner me-1" aria-hidden="true"></span>
             } @else {
@@ -50,11 +50,7 @@
 
     @let page = entries();
     @if (page.totalElements !== 0) {
-      @if (page.totalPages > 1) {
-        <div class="d-flex justify-content-end mb-2">
-          <oi-pagination [page]="page" [navigate]="true" />
-        </div>
-      }
+      <oi-pagination [page]="page" [navigate]="true" />
       <table class="table table-sm table-hover oi-table mb-0" oiResizableColumns="audit-list">
         <thead>
           <tr>
@@ -72,7 +68,7 @@
                   <span [class]="actionIcon(entry.action)" aria-hidden="true"></span>
                   <span [translate]="'audit.actions.' + entry.action"></span>
                 </span>
-                <span>{{ entry.createdAt | datetime: 'ff' }}</span>
+                <span class="oi-mono">{{ entry.createdAt | datetime: 'ff' }}</span>
               </td>
               <td>{{ entry.user | auditUser: entry.apiTokenName }}</td>
               <td class="text-truncate">
@@ -115,7 +111,7 @@
         </tbody>
       </table>
     } @else {
-      <div class="oi-grey-container empty" id="no-audit-log" translate="audit.none"></div>
+      <oi-empty-state id="no-audit-log" kind="no-data" heading="audit.none" description="audit.none-hint" />
     }
   </section>
 </div>

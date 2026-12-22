@@ -9,7 +9,7 @@
     .ngb-tp-input-container {
       .form-control {
         height: 38px; // Match Bootstrap form-control height
-        font-size: 0.875rem;
+        font-size: var(--oib-text-sm);
       }
     }
   }

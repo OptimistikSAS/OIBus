@@ -52,15 +52,15 @@
                   <span class="badge text-bg-primary ms-2" translate="user-settings.sessions.current"></span>
                 }
               </td>
-              <td class="text-wrap">{{ session.createdAt | datetime: 'ff' }}</td>
+              <td class="text-wrap oi-mono">{{ session.createdAt | datetime: 'ff' }}</td>
               <td class="text-wrap">
                 <div>{{ session.lastUsedAt ?? session.createdAt | datetime: 'ff' }}</div>
                 @if (session.lastUsedAddress) {
                   <div class="small text-muted">{{ session.lastUsedAddress }}</div>
                 }
               </td>
-              <td class="text-wrap">{{ session.expiresAt | datetime: 'ff' }}</td>
-              <td>
+              <td class="text-wrap oi-mono">{{ session.expiresAt | datetime: 'ff' }}</td>
+              <td class="oi-actions">
                 <button
                   type="button"
                   class="btn btn-link"
@@ -77,6 +77,6 @@
       </table>
     }
   } @else {
-    <oi-loading-spinner />
+    <oi-skeleton />
   }
 </section>

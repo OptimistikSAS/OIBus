@@ -108,6 +108,7 @@
                     <div class="preview-content">
                       @if (south.settings.items.length > 0) {
                         @let southPage = southItemsPage(southKey + ':items', south);
+                        <oi-pagination [page]="southPage" (pageChanged)="changePage(southKey + ':items', $event)" />
                         <div class="preview-items">
                           @for (item of southPage.content; track $index) {
                             <ng-container
@@ -123,7 +124,6 @@
                             />
                           }
                         </div>
-                        <oi-pagination [page]="southPage" (pageChanged)="changePage(southKey + ':items', $event)" />
                       } @else {
                         <ng-container *ngTemplateOutlet="empty" />
                       }
@@ -392,6 +392,7 @@
                     <div class="preview-content">
                       @if (history.settings.items.length > 0) {
                         @let historyPage = historyItemsPage(historyKey + ':items', history);
+                        <oi-pagination [page]="historyPage" (pageChanged)="changePage(historyKey + ':items', $event)" />
                         <div class="preview-items">
                           @for (item of historyPage.content; track $index) {
                             <ng-container
@@ -407,7 +408,6 @@
                             />
                           }
                         </div>
-                        <oi-pagination [page]="historyPage" (pageChanged)="changePage(historyKey + ':items', $event)" />
                       } @else {
                         <ng-container *ngTemplateOutlet="empty" />
                       }

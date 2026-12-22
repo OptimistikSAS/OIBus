@@ -28,6 +28,7 @@ import { Group, Item, LOG_LEVELS, LogLevel, LogSearchParam, Scope, SCOPE_TYPES, 
 import { LogService } from '../services/log.service';
 import { DatetimePipe } from '../shared/datetime.pipe';
 import { DatetimepickerComponent } from '../shared/datetimepicker/datetimepicker.component';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../shared/form/form-validation-directives';
 import { TYPEAHEAD_DEBOUNCE_TIME } from '../shared/form/typeahead';
 import { ascendingDates } from '../shared/form/validators';
@@ -57,7 +58,8 @@ import { emptyPage } from '../shared/utils/page.utils';
     NgbTypeahead,
     NgbAccordionModule,
     OI_FORM_VALIDATION_DIRECTIVES,
-    NgbTooltip
+    NgbTooltip,
+    EmptyStateComponent
   ],
   templateUrl: './logs.component.html',
   styleUrl: './logs.component.scss',

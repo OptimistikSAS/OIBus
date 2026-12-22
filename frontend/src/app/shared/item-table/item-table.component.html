@@ -15,7 +15,13 @@
     <option value="enabled" [translate]="label('enabled-label')"></option>
     <option value="disabled" [translate]="label('disabled-label')"></option>
   </select>
-  <oi-filter-summary [shown]="filteredItems().length" [total]="items().length" [filtered]="filtered()" (resetFilters)="resetFilters()" />
+  <oi-filter-summary
+    [shown]="filteredItems().length"
+    [total]="items().length"
+    [filtered]="filtered()"
+    [emptyState]="true"
+    (resetFilters)="resetFilters()"
+  />
 </div>
 
 @let itemsPage = page();
@@ -45,6 +51,7 @@
   </div>
 }
 @if (itemsPage.content.length > 0) {
+  <oi-pagination [page]="itemsPage" (pageChanged)="changePage($event)" />
   <table class="mb-2 table table-sm table-hover oi-table" [oiResizableColumns]="translationPrefix()">
     <thead class="light">
       <tr>
@@ -84,7 +91,7 @@
           </th>
         }
         <!-- sized for the buttons of a row: view (when an item can be viewed), edit and the menu -->
-        <th [class]="viewable() ? 'oi-actions-column-3' : 'oi-actions-column-2'"></th>
+        <th class="oi-actions-column-2"></th>
       </tr>
     </thead>
     <tbody>
@@ -130,17 +137,6 @@
             </td>
           }
           <td class="oi-actions">
-            @if (viewable()) {
-              <button
-                type="button"
-                class="btn btn-link view-item"
-                [attr.aria-label]="label('view-item') | translate: { name: item.name }"
-                [ngbTooltip]="label('view') | translate"
-                (click)="view.emit(item)"
-              >
-                <span class="fa-solid fa-search" aria-hidden="true"></span>
-              </button>
-            }
             <button
               type="button"
               class="btn btn-link edit-item"
@@ -155,11 +151,18 @@
                   type="button"
                   class="btn btn-link oi-menu-toggle item-menu"
                   ngbDropdownToggle
+                  #menuToggle
                   [attr.aria-label]="label('item-actions') | translate: { name: item.name }"
                 >
                   <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
                 </button>
-                <div ngbDropdownMenu>
+                <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                  @if (viewable()) {
+                    <button type="button" ngbDropdownItem class="view-item" (click)="view.emit(item)">
+                      <span class="fa-solid fa-search fa-fw me-2" aria-hidden="true"></span>
+                      <span [translate]="label('view')"></span>
+                    </button>
+                  }
                   <ng-container *ngTemplateOutlet="menu; context: { $implicit: item }" />
                 </div>
               </div>
@@ -169,22 +172,16 @@
       }
     </tbody>
   </table>
+} @else if (items().length > 0) {
+  <oi-empty-state kind="no-results" [heading]="label('none-match')" [compact]="true">
+    <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+  </oi-empty-state>
 } @else {
-  <div class="oi-grey-container">
-    <span [translate]="label(items().length !== 0 ? 'none-match' : 'none')"></span>
-    @let empty = emptyTemplate();
-    @if (items().length === 0 && empty) {
-      <div class="d-flex flex-wrap gap-2 mt-2" id="item-table-empty-actions">
+  <oi-empty-state [heading]="label('none')" [compact]="true">
+    @if (emptyTemplate(); as empty) {
+      <div class="d-flex flex-wrap justify-content-center gap-2" id="item-table-empty-actions">
         <ng-container *ngTemplateOutlet="empty" />
       </div>
     }
-  </div>
-}
-
-@if (itemsPage.totalElements) {
-  <div class="d-flex flex-row-reverse">
-    <div [class]="itemsPage.totalPages > 1 ? 'ms-2' : ''">
-      <oi-pagination [page]="itemsPage" (pageChanged)="changePage($event)" />
-    </div>
-  </div>
+  </oi-empty-state>
 }

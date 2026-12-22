@@ -27,6 +27,7 @@
           [shown]="filteredNorths().length"
           [total]="allNorths()?.length ?? 0"
           [filtered]="filtered()"
+          [emptyState]="true"
           (resetFilters)="resetFilters()"
         />
       </div>
@@ -83,21 +84,15 @@
       }
     </form>
 
-    <div class="justify-content-end d-flex">
-      <!-- only display it if there is more than 1 page -->
-      @if (displayedNorths().totalPages > 1) {
-        <oi-pagination class="d-flex justify-content-end" [page]="displayedNorths()" (pageChanged)="changePage($event)" />
-      }
-    </div>
-
-    <!-- the loading spinner when north are not yet loaded -->
+    <!-- the shape of the list while it is loading -->
     @if (!allNorths()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       <!-- the list of north or a caption if empty -->
       @if (displayedNorths().content.length !== 0) {
+        <oi-pagination [page]="displayedNorths()" (pageChanged)="changePage($event)" />
         <div>
-          <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="north-list">
+          <table class="table table-sm table-hover oi-table" oiResizableColumns="north-list">
             <thead>
               <tr>
                 <th class="status-column"></th>
@@ -120,7 +115,7 @@
                     <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                   </button>
                 </th>
-                <th class="oi-actions-column-6"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -151,82 +146,74 @@
                   <td class="oi-actions">
                     <button
                       type="button"
-                      class="btn btn-link"
-                      id="north-enable"
-                      [ngbTooltip]="(north.enabled ? 'north.tooltips.stop' : 'north.tooltips.start') | translate"
-                      [attr.aria-label]="(north.enabled ? 'north.tooltips.stop' : 'north.tooltips.start') | translate"
-                      (click)="toggleConnector(north.id, north.name, !north.enabled)"
-                      [disabled]="states.get(north.id)?.isPending | async"
-                    >
-                      @if (states.get(north.id)?.isPending | async) {
-                        <span class="fa-solid fa-spinner fa-spin" role="status"></span>
-                      }
-                      @if (north.enabled && (states.get(north.id)?.isPending | async) === false) {
-                        <span class="fa-solid fa-pause" aria-hidden="true"></span>
-                      }
-                      @if (!north.enabled && (states.get(north.id)?.isPending | async) === false) {
-                        <span class="fa-solid fa-play" aria-hidden="true"></span>
-                      }
-                    </button>
-                    <!-- Display button -->
-                    <a
-                      class="btn btn-link display-north"
-                      id="display-link"
-                      [ngbTooltip]="'north.tooltips.view' | translate"
-                      [attr.aria-label]="'north.tooltips.view' | translate"
-                      [routerLink]="[north.id]"
-                    >
-                      <span class="fa-solid fa-search" aria-hidden="true"></span>
-                    </a>
-                    <!-- Edit button -->
-                    <button
-                      type="button"
                       class="btn btn-link edit-north"
-                      id="edit-link"
-                      [ngbTooltip]="'north.tooltips.edit' | translate"
-                      [attr.aria-label]="'north.tooltips.edit' | translate"
+                      [ngbTooltip]="'common.edit' | translate"
+                      [attr.aria-label]="'common.row-actions.edit' | translate: { name: north.name }"
                       (click)="editNorth(north)"
                     >
                       <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                     </button>
-                    <!-- Duplicate button -->
-                    <button
-                      type="button"
-                      class="btn btn-link duplicate-north"
-                      [ngbTooltip]="'north.tooltips.duplicate' | translate"
-                      [attr.aria-label]="'north.tooltips.duplicate' | translate"
-                      (click)="duplicateNorth(north)"
-                    >
-                      <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                    </button>
-                    <!-- Delete button -->
-                    <button
-                      type="button"
-                      class="btn btn-link delete-north"
-                      [ngbTooltip]="'north.tooltips.delete' | translate"
-                      [attr.aria-label]="'north.tooltips.delete' | translate"
-                      (click)="deleteNorth(north)"
-                    >
-                      <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                    </button>
-                    <!-- Audit history button -->
-                    <button
-                      type="button"
-                      class="btn btn-link show-audit-north"
-                      [ngbTooltip]="'north.tooltips.audit' | translate"
-                      [attr.aria-label]="'north.tooltips.audit' | translate"
-                      (click)="showAudit(north)"
-                    >
-                      <span class="fa-solid fa-history" aria-hidden="true"></span>
-                    </button>
+                    <!-- The other actions; only the start and the stop wait for the connector to be started or stopped -->
+                    <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
+                      <button
+                        type="button"
+                        class="btn btn-link oi-menu-toggle north-menu"
+                        ngbDropdownToggle
+                        #menuToggle
+                        [attr.aria-label]="'common.row-actions.menu' | translate: { name: north.name }"
+                      >
+                        <span
+                          [class]="
+                            (states.get(north.id)?.isPending | async) === true ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-ellipsis'
+                          "
+                          aria-hidden="true"
+                        ></span>
+                      </button>
+                      <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                        <button
+                          type="button"
+                          ngbDropdownItem
+                          class="toggle-connector"
+                          [disabled]="(states.get(north.id)?.isPending | async) === true"
+                          (click)="toggleConnector(north.id, north.name, !north.enabled)"
+                        >
+                          <span
+                            class="fa-solid fa-fw me-2"
+                            [class.fa-pause]="north.enabled"
+                            [class.fa-play]="!north.enabled"
+                            aria-hidden="true"
+                          ></span>
+                          <span [translate]="north.enabled ? 'common.stop' : 'common.start'"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="duplicate-north" (click)="duplicateNorth(north)">
+                          <span class="fa-solid fa-copy fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.duplicate"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="show-audit-north" (click)="showAudit(north)">
+                          <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.audit"></span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" ngbDropdownItem class="delete-north text-danger" (click)="deleteNorth(north)">
+                          <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.delete"></span>
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+      } @else if (filtered()) {
+        <oi-empty-state kind="no-results" heading="north.none-match">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" translate="north.none"></div>
+        <oi-empty-state heading="north.none" description="north.none-hint">
+          <button type="button" class="btn btn-primary" (click)="createNorth()" translate="common.create"></button>
+        </oi-empty-state>
       }
     }
   </section>

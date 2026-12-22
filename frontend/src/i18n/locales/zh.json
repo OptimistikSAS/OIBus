@@ -15,7 +15,8 @@
           "copy": "复制元素",
           "delete": "删除元素"
         },
-        "more-actions": "更多元素操作"
+        "more-actions": "更多元素操作",
+        "nothing-to-import": "该文件没有可导入的有效元素"
       },
       "manifest": {
         "proxy": {
@@ -331,6 +332,7 @@
           "add": "添加转换器",
           "list": "自定义转换器",
           "none": "无自定义转换器",
+          "none-hint": "自定义转换器在发送数据之前使用您自己的代码转换数据。添加一个以编写代码。",
           "created": "转换器 {{ name }} 已创建",
           "updated": "转换器 {{ name }} 已更新",
           "edited": "转换器 {{ name }} 已编辑",
@@ -396,10 +398,7 @@
             "select-language": "请先选择一种编程语言。",
             "test": "测试",
             "tooltips": {
-              "add": "添加自定义转换器",
-              "edit": "编辑此自定义转换器",
-              "delete": "删除此自定义转换器",
-              "audit": "查看此自定义转换器的审计历史"
+              "add": "添加自定义转换器"
             }
           },
           "test-transformer-modal": {
@@ -1602,7 +1601,9 @@
     "deleted": "South 连接器 {{ name }} 已删除",
     "search-by-name": "名称",
     "edit": "编辑",
-    "none": "没有与搜索匹配的 south 连接器",
+    "none": "暂无 South 连接器",
+    "none-hint": "South 连接器从数据源采集数据。创建一个以开始采集。",
+    "none-match": "没有与搜索或筛选条件匹配的 South 连接器",
     "name": "名称",
     "description": "描述",
     "copy-cache-path": "复制缓存路径（{{ id }}）",
@@ -1668,6 +1669,7 @@
       "check-children": "选择 {{name}} 的所有子节点",
       "uncheck-children": "取消选择 {{name}} 的所有子节点",
       "checked-count": "已选择 {{count}} 个",
+      "check-first": "请先勾选至少一个节点",
       "keep-in-sync": "保持同步…",
       "add-as-items": "添加为项",
       "in-sync": "已同步：",
@@ -1794,6 +1796,7 @@
       },
       "import": {
         "button": "导入",
+        "nothing-to-import": "请选择至少包含一个有效项的文件以导入",
         "imported": "项已导入",
         "title": "导入验证",
         "error-title": "这些项存在错误，将不会被导入",
@@ -1823,7 +1826,6 @@
       "updated": "South 连接器项已成功更新",
       "created": "South 连接器项已成功创建",
       "deleted": "South 连接器项已删除",
-      "view-item": "查看和测试 {{name}}",
       "last-value-error": "获取最新值时出错：{{ error }}",
       "last-value-not-available-in-create-mode": "创建模式下无法查看最新值",
       "view-item-modal": {
@@ -2117,6 +2119,7 @@
       "preview-discovered": "已发现 {{discovered}} 条，符合条件 {{eligible}} 条",
       "preview-none": "没有新增、变更、重新激活或缺失的内容 - 下次运行将无事可做",
       "preview-export": "导出 CSV",
+      "preview-export-none": "没有可导出的内容",
       "preview-search": "按键或值搜索",
       "preview-shown": "显示：{{count}} / {{total}}",
       "preview-no-match": "没有条目符合搜索条件",
@@ -2215,10 +2218,7 @@
       "add": "创建新的 south 连接器",
       "start": "启动 south 连接器",
       "stop": "停止 south 连接器",
-      "view": "查看 south 连接器详情",
       "edit": "编辑 south 连接器",
-      "duplicate": "复制 south 连接器",
-      "delete": "删除 south 连接器",
       "copy-cache-path": "将缓存路径复制到剪贴板",
       "audit": "查看 south 连接器审计历史"
     },
@@ -2592,6 +2592,7 @@
       "create-new": "创建新扫描模式……",
       "deleted": "扫描模式 {{ name }} 已删除",
       "none": "无扫描模式",
+      "none-hint": "扫描模式指定连接器的运行时间。添加一个以选择其计划。",
       "name": "名称",
       "description": "描述",
       "cron": "Cron",
@@ -2647,10 +2648,7 @@
       "cron-next-occurrences": "接下来的执行时间：",
       "tooltips": {
         "add": "添加新的扫描模式",
-        "edit": "编辑扫描模式",
-        "delete": "删除扫描模式",
-        "overnight": "结束时间在次日",
-        "audit": "查看扫描模式审计历史"
+        "overnight": "结束时间在次日"
       },
       "search": "按名称、描述或 cron 搜索",
       "none-matching": "没有与搜索或筛选条件匹配的扫描模式",
@@ -2688,6 +2686,7 @@
       "imported": "证书 {{ name }} 已成功导入",
       "deleted": "证书 {{ name }} 已删除",
       "none": "无证书",
+      "none-hint": "添加一个以标识 OIBus，或信任连接器的服务器。",
       "name": "名称",
       "description": "描述",
       "expiry": "过期时间",
@@ -2712,14 +2711,16 @@
       "days-before-expiry": "距过期天数",
       "tooltips": {
         "export": "导出证书",
-        "edit": "编辑证书",
-        "delete": "删除证书",
         "copy-certificate": "复制证书到剪贴板",
-        "audit": "查看证书审计历史",
         "detail": "显示 {{ name }} 的详细信息",
         "revoke": "吊销证书",
         "reinstate": "恢复证书",
         "copy-fingerprint": "将指纹复制到剪贴板"
+      },
+      "menu": {
+        "export": "导出",
+        "revoke": "吊销…",
+        "reinstate": "恢复"
       },
       "import": {
         "title": "导入证书",
@@ -3308,7 +3309,9 @@
     "general-settings": "常规设置",
     "add": "添加",
     "edit": "编辑",
-    "none": "无历史查询",
+    "none": "暂无历史查询",
+    "none-hint": "历史查询检索数据源的历史数据并一次性发送。创建一个以选择时间范围。",
+    "none-match": "没有与搜索或筛选条件匹配的历史查询",
     "name": "名称",
     "description": "描述",
     "status": "状态",
@@ -3472,10 +3475,7 @@
       "pause": "暂停历史查询",
       "resume": "恢复历史查询",
       "restart": "重启历史查询",
-      "view": "查看历史查询详情",
       "edit": "编辑历史查询",
-      "duplicate": "复制历史查询",
-      "delete": "删除历史查询",
       "copy-cache-path": "复制缓存路径到剪贴板",
       "audit": "查看历史查询审计历史"
     },
@@ -3573,9 +3573,9 @@
   },
   "audit": {
     "none": "未找到审计追踪",
+    "none-hint": "扩大时间范围或放宽筛选条件以查看更多",
     "history-modal": {
       "title": "审计跟踪",
-      "loading": "正在加载审计跟踪……",
       "none": "未找到历史记录",
       "tooltips": {
         "expand": "显示详情",
@@ -3640,6 +3640,7 @@
     "group": "分组",
     "message": "消息",
     "none": "未找到日志",
+    "none-hint": "扩大时间范围或放宽筛选条件以查看更多",
     "tooltips": {
       "pause-auto-reload": "暂停自动刷新",
       "resume-auto-reload": "恢复自动刷新"
@@ -3663,7 +3664,9 @@
     "updated": "North 连接器 {{ name }} 更新成功",
     "created": "North 连接器 {{ name }} 创建成功",
     "deleted": "North 连接器 {{ name }} 已删除",
-    "none": "没有匹配搜索条件的 North 连接器",
+    "none": "暂无 North 连接器",
+    "none-hint": "North 连接器将 OIBus 采集的数据发送到应用程序。创建一个以发送数据。",
+    "none-match": "没有与搜索或筛选条件匹配的 North 连接器",
     "name": "名称",
     "description": "描述",
     "copy-cache-path": "复制缓存路径（{{ id }}）",
@@ -3742,6 +3745,7 @@
       "test": {
         "title": "测试转换器",
         "run": "运行测试",
+        "run-no-item": "请选择一个项以运行测试",
         "input": "输入",
         "source-paste": "粘贴数据",
         "source-item": "来自源项",
@@ -3903,10 +3907,7 @@
       "add": "创建新的 North 连接器",
       "start": "启动 North 连接器",
       "stop": "停止 North 连接器",
-      "view": "查看 North 连接器详情",
       "edit": "编辑 North 连接器",
-      "duplicate": "复制 North 连接器",
-      "delete": "删除 North 连接器",
       "copy-cache-path": "复制缓存路径到剪贴板",
       "audit": "查看 North 连接器审计历史"
     },
@@ -4368,6 +4369,18 @@
     "create": "创建",
     "add": "添加",
     "edit": "编辑",
+    "duplicate": "复制",
+    "loading": "加载中",
+    "pagination": {
+      "range": "第 {{ from }}–{{ to }} 条，共 {{ total }} 条",
+      "total": "共 {{ total }} 条"
+    },
+    "row-actions": {
+      "edit": "编辑 {{ name }}",
+      "menu": "操作 — {{ name }}",
+      "delete": "删除…",
+      "audit": "审计跟踪"
+    },
     "copy-name": "{{ name }} 副本",
     "copy-name-numbered": "{{ name }} 副本 {{ number }}",
     "cache": "缓存",
@@ -4391,7 +4404,8 @@
     "reset-filters": "重置筛选",
     "section-link": "此部分的链接",
     "section-link-copied": "此部分的链接已复制到剪贴板",
-    "general": "常规"
+    "general": "常规",
+    "choose-valid-file": "请先选择没有错误的文件"
   },
   "duration-pipe": {
     "long": {

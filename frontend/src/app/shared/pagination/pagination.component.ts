@@ -1,15 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Page } from '@oibus/shared/common/types';
 
+/**
+ * The strip above a list: which of its elements are shown out of all of them, and its pages when there are several
+ */
 @Component({
   selector: 'oi-pagination',
   templateUrl: './pagination.component.html',
+  styleUrl: './pagination.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgbPaginationModule]
+  imports: [NgbPaginationModule, TranslatePipe, DecimalPipe],
+  host: { '[class.compact]': 'compact()' }
 })
 export class PaginationComponent {
   private readonly router = inject(Router, { optional: true });
@@ -23,6 +30,15 @@ export class PaginationComponent {
   readonly pageParam = input('page');
   /** Only the previous and next links around the current page out of the total, where there is little room */
   readonly compact = input(false);
+
+  readonly firstElement = computed(() => {
+    const page = this.page();
+    return page ? page.number * page.size + 1 : 0;
+  });
+  readonly lastElement = computed(() => {
+    const page = this.page();
+    return page ? Math.min((page.number + 1) * page.size, page.totalElements) : 0;
+  });
 
   onPageChanged($event: number) {
     const newPage = $event - 1;

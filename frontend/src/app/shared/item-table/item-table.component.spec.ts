@@ -164,13 +164,14 @@ describe('ItemTableComponent', () => {
     expect(tester.host.edit).toHaveBeenCalledTimes(2);
   });
 
-  test('should view an item from its name or its view button, before the edit one', async () => {
+  test('should view an item from its name or its menu, its row only showing the edit button', async () => {
     tester.host.viewable.set(true);
     const actions = tester.row('item c').getByCss('.oi-actions').getByRole('button');
 
-    await expect.element(actions.nth(0)).toHaveAccessibleName('View and test item c');
-    await expect.element(actions.nth(1)).toHaveAccessibleName('Edit item c');
-    await actions.nth(0).click();
+    await expect.element(actions).toHaveLength(2);
+    await expect.element(actions.nth(0)).toHaveAccessibleName('Edit item c');
+    await actions.nth(1).click();
+    await tester.menu.getByRole('button', { name: 'View and test' }).click();
     expect(tester.host.view).toHaveBeenCalledExactlyOnceWith(tester.host.items()[2]);
 
     await tester.row('item b').getByRole('button', { name: 'item b', exact: true }).click();

@@ -1,5 +1,5 @@
 @if (loading()) {
-  <oi-loading-spinner />
+  <oi-skeleton />
 } @else {
   <div class="routing-row routing-indent-1">
     <input
@@ -103,7 +103,7 @@
           @if (row.group) {
             <button
               type="button"
-              class="btn btn-sm btn-outline-primary"
+              class="btn btn-sm btn-action"
               (click)="add.emit({ dataSourceType: 'south', south: south(), group: row.group })"
               translate="north.transformers.list.add"
             ></button>
@@ -188,7 +188,7 @@
             } @else {
               <button
                 type="button"
-                class="btn btn-sm btn-outline-primary"
+                class="btn btn-sm btn-action"
                 (click)="add.emit({ dataSourceType: 'south', south: south(), items: [itemRow.item] })"
                 translate="north.transformers.list.add"
               ></button>

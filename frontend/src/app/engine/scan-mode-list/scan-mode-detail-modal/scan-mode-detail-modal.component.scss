@@ -10,7 +10,7 @@
   li {
     padding: 0.125rem 0.5rem;
     border: 1px solid var(--oib-color-border);
-    border-radius: 0.5rem;
+    border-radius: var(--oib-radius-sm);
     background-color: var(--oib-color-table-zebra);
     font-variant-numeric: tabular-nums;
   }

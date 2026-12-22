@@ -79,12 +79,12 @@ describe('ConfirmationModalComponent and ConfirmationService', () => {
     await expect.element(modalWindow).not.toBeInTheDocument();
   });
 
-  test('should make "No" the main action of a confirmation', async () => {
+  test('should make "Yes" the main action of a confirmation, on the right', async () => {
     confirmationService.confirm({ message: 'Really?' });
-    await expect.element(yesButton).toHaveClass('btn-cancel');
-    await expect.element(noButton).toHaveClass('btn-primary');
+    await expect.element(yesButton).toHaveClass('btn-primary');
+    await expect.element(noButton).toHaveClass('btn-cancel');
     // the quiet action comes first
-    expect(yesButton.element().compareDocumentPosition(noButton.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(noButton.element().compareDocumentPosition(yesButton.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('should show the confirmation of what destroys something in red, "No" being the quiet action', async () => {

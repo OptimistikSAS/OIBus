@@ -33,6 +33,7 @@
           [shown]="filteredHistoryQueries().length"
           [total]="allHistoryQueries()?.length ?? 0"
           [filtered]="filtered()"
+          [emptyState]="true"
           (resetFilters)="resetFilters()"
         />
       </div>
@@ -105,21 +106,15 @@
       }
     </form>
 
-    <div class="justify-content-end d-flex">
-      <!-- only display it if there is more than 1 page -->
-      @if (displayedHistoryQueries().totalPages > 1) {
-        <oi-pagination class="d-flex justify-content-end" [page]="displayedHistoryQueries()" (pageChanged)="changePage($event)" />
-      }
-    </div>
-
-    <!-- the loading spinner when queries are not yet loaded -->
+    <!-- the shape of the list while it is loading -->
     @if (!allHistoryQueries()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       <!-- the list of queries or a caption if empty -->
       @if (displayedHistoryQueries().content.length !== 0) {
+        <oi-pagination [page]="displayedHistoryQueries()" (pageChanged)="changePage($event)" />
         <div>
-          <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="history-query-list">
+          <table class="table table-sm table-hover oi-table" oiResizableColumns="history-query-list">
             <thead>
               <tr>
                 <th class="status-column"></th>
@@ -148,14 +143,14 @@
                   </button>
                 </th>
                 <th translate="history-query.description"></th>
-                <th class="item-count-column" translate="history-query.item-count"></th>
+                <th class="item-count-column oi-number-column" translate="history-query.item-count"></th>
                 <th>
                   <button type="button" class="sort-button" (click)="toggleSort('updatedAt')">
                     <span translate="history-query.updated-at" class="me-2"></span>
                     <span class="fa-solid {{ getSortIcon('updatedAt') }}"></span>
                   </button>
                 </th>
-                <th class="oi-actions-column-6"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -170,7 +165,7 @@
                     ></span>
                     @if (query.numberOfItems) {
                       <span
-                        class="ms-1 text-muted"
+                        class="ms-1 text-muted oi-mono"
                         [ngbTooltip]="
                           'history-query.item-progress' | translate: { current: query.currentItemNumber, total: query.numberOfItems }
                         "
@@ -182,7 +177,7 @@
                     <a class="oi-name-link" [routerLink]="[query.id]" [ngbTooltip]="query.name" placement="top-start">{{ query.name }}</a>
                   </td>
                   <td>
-                    <div>
+                    <div class="oi-mono">
                       {{ query.startTime | datetime: 'ff' }}
                       <div class="fa-solid fa-arrow-right oi-fa-arrow" aria-hidden="true"></div>
                       {{ query.endTime | datetime: 'ff' }}
@@ -191,9 +186,9 @@
                   <td>{{ query.southType | oIBusSouthTypeEnum }}</td>
                   <td>{{ query.northType | oIBusNorthTypeEnum }}</td>
                   <td>{{ query.description }}</td>
-                  <td>
+                  <td class="oi-number-column">
                     <span
-                      class="item-count"
+                      class="item-count oi-mono"
                       [ngbTooltip]="
                         'history-query.item-count-tooltip' | translate: { enabled: query.enabledItemCount, total: query.itemCount }
                       "
@@ -209,137 +204,70 @@
                     />
                   </td>
                   <td class="oi-actions">
-                    @if (query.status === 'PENDING') {
-                      <button
-                        type="button"
-                        class="btn btn-link"
-                        id="history-query-start"
-                        [ngbTooltip]="'history-query.tooltips.start' | translate"
-                        [attr.aria-label]="'history-query.tooltips.start' | translate"
-                        (click)="toggleHistoryQuery(query, 'RUNNING')"
-                        [disabled]="state(query.id).isPending | async"
-                      >
-                        @if (state(query.id).isPending | async) {
-                          <span class="fa-solid fa-spinner fa-spin" role="status" aria-hidden="true"></span>
-                        }
-                        @if ((state(query.id).isPending | async) === false) {
-                          <span class="fa-solid fa-play" role="status" aria-hidden="true"></span>
-                        }
-                      </button>
-                    }
-                    @if (query.status === 'RUNNING') {
-                      <button
-                        type="button"
-                        class="btn btn-link"
-                        id="history-query-pause"
-                        [ngbTooltip]="'history-query.tooltips.pause' | translate"
-                        [attr.aria-label]="'history-query.tooltips.pause' | translate"
-                        (click)="toggleHistoryQuery(query, 'PAUSED')"
-                        [disabled]="state(query.id).isPending | async"
-                      >
-                        @if (state(query.id).isPending | async) {
-                          <span class="fa-solid fa-spinner fa-spin" role="status" aria-hidden="true"></span>
-                        }
-                        @if ((state(query.id).isPending | async) === false) {
-                          <span class="fa-solid fa-pause" role="status" aria-hidden="true"></span>
-                        }
-                      </button>
-                    }
-                    @if (query.status === 'PAUSED') {
-                      <button
-                        type="button"
-                        class="btn btn-link"
-                        id="history-query-unpause"
-                        [ngbTooltip]="'history-query.tooltips.resume' | translate"
-                        [attr.aria-label]="'history-query.tooltips.resume' | translate"
-                        (click)="toggleHistoryQuery(query, 'RUNNING')"
-                        [disabled]="state(query.id).isPending | async"
-                      >
-                        @if (state(query.id).isPending | async) {
-                          <span class="fa-solid fa-spinner fa-spin" role="status" aria-hidden="true"></span>
-                        }
-                        @if ((state(query.id).isPending | async) === false) {
-                          <span class="fa-solid fa-play" role="status" aria-hidden="true"></span>
-                        }
-                      </button>
-                    }
-                    @if (query.status === 'FINISHED' || query.status === 'ERRORED') {
-                      <button
-                        type="button"
-                        class="btn btn-link"
-                        id="history-query-restart"
-                        [ngbTooltip]="'history-query.tooltips.restart' | translate"
-                        [attr.aria-label]="'history-query.tooltips.restart' | translate"
-                        (click)="toggleHistoryQuery(query, 'RUNNING')"
-                        [disabled]="state(query.id).isPending | async"
-                      >
-                        @if (state(query.id).isPending | async) {
-                          <span class="fa-solid fa-spinner fa-spin" role="status" aria-hidden="true"></span>
-                        }
-                        @if ((state(query.id).isPending | async) === false) {
-                          <span class="fa-solid fa-arrow-rotate-right" role="status" aria-hidden="true"></span>
-                        }
-                      </button>
-                    }
-                    <!-- Display button -->
-                    <a
-                      class="btn btn-link display-history-query"
-                      id="display-link"
-                      [ngbTooltip]="'history-query.tooltips.view' | translate"
-                      [attr.aria-label]="'history-query.tooltips.view' | translate"
-                      [routerLink]="[query.id]"
-                    >
-                      <span class="fa-solid fa-search" aria-hidden="true"></span>
-                    </a>
-                    <!-- Edit button -->
                     <button
                       type="button"
                       class="btn btn-link edit-history-query"
-                      id="edit-link"
-                      [ngbTooltip]="'history-query.tooltips.edit' | translate"
-                      [attr.aria-label]="'history-query.tooltips.edit' | translate"
+                      [ngbTooltip]="'common.edit' | translate"
+                      [attr.aria-label]="'common.row-actions.edit' | translate: { name: query.name }"
                       (click)="editHistoryQuery(query)"
                     >
                       <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                     </button>
-                    <!-- Duplicate button -->
-                    <button
-                      type="button"
-                      class="btn btn-link duplicate-history-query"
-                      [ngbTooltip]="'history-query.tooltips.duplicate' | translate"
-                      [attr.aria-label]="'history-query.tooltips.duplicate' | translate"
-                      (click)="duplicateHistoryQuery(query)"
-                    >
-                      <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                    </button>
-                    <!-- Delete button -->
-                    <button
-                      type="button"
-                      class="btn btn-link delete-history-query"
-                      [ngbTooltip]="'history-query.tooltips.delete' | translate"
-                      [attr.aria-label]="'history-query.tooltips.delete' | translate"
-                      (click)="delete(query)"
-                    >
-                      <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                    </button>
-                    <!-- Audit history button -->
-                    <button
-                      type="button"
-                      class="btn btn-link show-audit-history-query"
-                      [ngbTooltip]="'history-query.tooltips.audit' | translate"
-                      [attr.aria-label]="'history-query.tooltips.audit' | translate"
-                      (click)="showAudit(query)"
-                    >
-                      <span class="fa-solid fa-history" aria-hidden="true"></span>
-                    </button>
+                    <!-- The other actions; only the start and the pause wait for the query to be started or paused -->
+                    <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
+                      <button
+                        type="button"
+                        class="btn btn-link oi-menu-toggle history-query-menu"
+                        ngbDropdownToggle
+                        #menuToggle
+                        [attr.aria-label]="'common.row-actions.menu' | translate: { name: query.name }"
+                      >
+                        <span
+                          [class]="(state(query.id).isPending | async) === true ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-ellipsis'"
+                          aria-hidden="true"
+                        ></span>
+                      </button>
+                      <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                        @let toggle = toggleOf(query);
+                        <button
+                          type="button"
+                          ngbDropdownItem
+                          class="toggle-history-query"
+                          [disabled]="(state(query.id).isPending | async) === true"
+                          (click)="toggleHistoryQuery(query, toggle.status)"
+                        >
+                          <span class="fa-solid {{ toggle.icon }} fa-fw me-2" aria-hidden="true"></span>
+                          <span [translate]="toggle.label"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="duplicate-history-query" (click)="duplicateHistoryQuery(query)">
+                          <span class="fa-solid fa-copy fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.duplicate"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="show-audit-history-query" (click)="showAudit(query)">
+                          <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.audit"></span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" ngbDropdownItem class="delete-history-query text-danger" (click)="delete(query)">
+                          <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.delete"></span>
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+      } @else if (filtered()) {
+        <oi-empty-state kind="no-results" heading="history-query.none-match">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" translate="history-query.none"></div>
+        <oi-empty-state heading="history-query.none" description="history-query.none-hint">
+          <button type="button" class="btn btn-primary" (click)="createHistoryQuery()" translate="common.create"></button>
+        </oi-empty-state>
       }
     }
   </section>

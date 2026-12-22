@@ -38,7 +38,7 @@
 }
 
 .explore-node {
-  border-radius: 0.25rem;
+  border-radius: var(--oib-radius-sm);
 }
 
 // The whole row is the click target, highlighted on hover; the selected one, whose details are shown, a shade darker
@@ -93,12 +93,12 @@
   padding-right: 0.5rem;
   flex-shrink: 0;
   max-width: 40%;
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   color: var(--bs-secondary-color);
 }
 
 .explore-details-name {
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 0.5rem;
 }
 
@@ -108,7 +108,7 @@
   column-gap: 1rem;
   row-gap: 0.25rem;
   margin-bottom: 0;
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
 
   dt {
     font-weight: 400;
@@ -132,7 +132,7 @@
 
 // Only shown on the hovered/focused field, to keep the list readable
 .explore-copy {
-  font-size: 0.75rem;
+  font-size: var(--oib-text-xs);
   line-height: 1.5;
   opacity: 0;
 
@@ -144,7 +144,7 @@
 
 .explore-details-empty {
   color: var(--bs-secondary-color);
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
 }
 
 // one per level of depth, to indent the node
@@ -156,5 +156,5 @@
 .explore-check-children {
   flex: 0 0 1.5rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
 }

@@ -17,7 +17,7 @@
 .oi-sent-to-status {
   flex-shrink: 0;
   padding: 0.0625rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--oib-text-xs);
   font-weight: 500;
   border-radius: var(--oib-radius-pill);
 }
@@ -47,13 +47,13 @@
 
 .oi-sent-to-tested-badge {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: var(--oib-text-xs);
   font-weight: 500;
   color: var(--oib-color-accent-ink);
 }
 
 // The type of the North, after its name
 .oi-sent-to-type {
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   color: var(--bs-secondary-color);
 }

@@ -202,7 +202,7 @@ describe('OIARegistrationComponent', () => {
       await expect.element(tester.commandRows.nth(0).getByRole('button', { name: 'Command details' })).toBeInTheDocument();
       await expect.element(tester.commandRows.nth(1).getByRole('button', { name: 'Command details' })).not.toBeInTheDocument();
       // a single page of commands
-      await expect.element(tester.pagination).not.toBeInTheDocument();
+      await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
       expect(oibusCommandService.search).toHaveBeenCalledWith({
         page: 0,
         types: ['restart-engine'],

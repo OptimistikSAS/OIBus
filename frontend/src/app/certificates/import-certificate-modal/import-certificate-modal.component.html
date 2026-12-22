@@ -110,7 +110,7 @@
             [for]="source(field) === 'text' ? id + '-text' : id + '-file'"
             [translate]="label"
           ></label>
-          <div class="btn-group btn-group-sm oi-content-source" role="radiogroup" [attr.aria-labelledby]="id + '-label'">
+          <div class="oi-segmented" role="radiogroup" [attr.aria-labelledby]="id + '-label'">
             <input
               type="radio"
               class="btn-check"
@@ -120,7 +120,7 @@
               [name]="field + 'Source'"
               [formControlName]="field + 'Source'"
             />
-            <label class="btn btn-outline-secondary" [for]="id + '-source-file'" translate="engine.certificate.import.source.file"></label>
+            <label class="oi-segment" [for]="id + '-source-file'" translate="engine.certificate.import.source.file"></label>
             <input
               type="radio"
               class="btn-check"
@@ -130,7 +130,7 @@
               [name]="field + 'Source'"
               [formControlName]="field + 'Source'"
             />
-            <label class="btn btn-outline-secondary" [for]="id + '-source-text'" translate="engine.certificate.import.source.text"></label>
+            <label class="oi-segment" [for]="id + '-source-text'" translate="engine.certificate.import.source.text"></label>
           </div>
         </div>
         @if (source(field) === 'text') {

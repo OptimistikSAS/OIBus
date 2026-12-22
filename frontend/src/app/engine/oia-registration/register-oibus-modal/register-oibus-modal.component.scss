@@ -33,8 +33,8 @@
   // above the labels of the permissions (1rem, medium): larger and bolder
   label.oi-group-title {
     margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
+    font-size: var(--oib-text-lg);
+    font-weight: 700;
     color: var(--oib-color-secondary-ink-strong);
     cursor: pointer;
   }

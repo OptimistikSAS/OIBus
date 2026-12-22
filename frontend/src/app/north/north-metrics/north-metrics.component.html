@@ -17,19 +17,19 @@
     @if (metrics.lastConnection; as lastConnection) {
       <div class="oi-summary-entry">
         <dt translate="north.monitoring.last-connection"></dt>
-        <dd>{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
+        <dd class="oi-mono">{{ lastConnection | datetime: 'mediumWithSeconds' }}</dd>
       </div>
     }
     @if (metrics.lastRunStart; as lastRunStart) {
       <div class="oi-summary-entry">
         <dt translate="north.monitoring.last-run"></dt>
-        <dd>{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
+        <dd class="oi-mono">{{ lastRunStart | datetime: 'mediumWithSeconds' }}</dd>
       </div>
     }
     @if (metrics.lastRunDuration !== null) {
       <div class="oi-summary-entry">
         <dt translate="north.monitoring.last-run-duration"></dt>
-        <dd>{{ metrics.lastRunDuration | duration: 'short' }}</dd>
+        <dd class="oi-mono">{{ metrics.lastRunDuration | duration: 'short' }}</dd>
       </div>
     }
     <!-- the sizes of the cache, the errors and the archive now, and what went through them since the metrics started -->

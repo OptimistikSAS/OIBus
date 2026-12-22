@@ -99,6 +99,7 @@
         <i class="fa-solid fa-times me-2 status-red" aria-hidden="true"></i>
         <span translate="south.items.import.error-title"></span>
       </h6>
+      <oi-pagination [page]="itemsError" (pageChanged)="changePageError($event)" />
       <table class="mb-2 table table-sm table-hover oi-simple-table" oiResizableColumns>
         <thead class="light">
           <tr>
@@ -120,11 +121,6 @@
         </tbody>
       </table>
     </div>
-    <div class="d-flex flex-row-reverse">
-      <div [class]="itemsError.totalPages > 1 ? 'ms-2' : ''">
-        <oi-pagination [page]="itemsError" (pageChanged)="changePageError($event)" />
-      </div>
-    </div>
   }
   @let itemsNew = displayedItemsNew();
   @if (itemsNew.totalElements > 0) {
@@ -133,6 +129,7 @@
         <i class="fa-solid fa-check me-2 status-green" aria-hidden="true"></i>
         <span translate="south.items.import.valid-title"></span>
       </h6>
+      <oi-pagination [page]="itemsNew" (pageChanged)="changePageNew($event)" />
       <div class="table-responsive oi-import-preview">
         <table class="table table-sm table-hover oi-simple-table" oiResizableColumns>
           <thead class="light">
@@ -168,11 +165,6 @@
         </table>
       </div>
     </div>
-    <div class="d-flex flex-row-reverse">
-      <div [class]="itemsNew.totalPages > 1 ? 'ms-2' : ''">
-        <oi-pagination [page]="itemsNew" (pageChanged)="changePageNew($event)" />
-      </div>
-    </div>
   }
 </div>
 <div class="modal-footer">
@@ -181,7 +173,8 @@
     <button
       type="button"
       class="btn btn-primary"
-      [disabled]="!canImport()"
+      [oiUnavailable]="!canImport()"
+      [ngbTooltip]="!canImport() ? ('south.items.import.nothing-to-import' | translate) : null"
       (click)="submit()"
       translate="south.items.import.button"
       id="save-button"

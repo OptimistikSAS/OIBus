@@ -1,6 +1,6 @@
 // Since when the metrics are counted, above them
 .oi-section-note {
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   font-weight: 400;
   color: var(--oib-color-ink-500);
 }
@@ -15,6 +15,6 @@
 }
 
 .oi-summary-group-title .form-check-label {
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   font-weight: 400;
 }

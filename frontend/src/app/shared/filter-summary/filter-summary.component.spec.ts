@@ -8,12 +8,20 @@ import { provideI18nTesting } from '../../../i18n/mock-i18n';
 import { FilterSummaryComponent } from './filter-summary.component';
 
 @Component({
-  template: `<oi-filter-summary [shown]="2" [total]="5" [filtered]="filtered()" (resetFilters)="reset()" />`,
+  template: `<oi-filter-summary
+    [shown]="shown()"
+    [total]="5"
+    [filtered]="filtered()"
+    [emptyState]="emptyState()"
+    (resetFilters)="reset()"
+  />`,
   imports: [FilterSummaryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 class HostComponent {
+  readonly shown = signal(2);
   readonly filtered = signal(true);
+  readonly emptyState = signal(false);
   readonly reset = vi.fn();
 }
 
@@ -37,5 +45,15 @@ describe('FilterSummaryComponent', () => {
 
     await expect.element(root.getByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
     await expect.element(root.getByText('2 of 5')).not.toBeInTheDocument();
+  });
+
+  test('should leave the reset to the empty state of the list when there is one', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.shown.set(0);
+    const reset = page.elementLocator(fixture.nativeElement).getByRole('button', { name: 'Reset filters' });
+
+    await expect.element(reset).toBeInTheDocument();
+    fixture.componentInstance.emptyState.set(true);
+    await expect.element(reset).not.toBeInTheDocument();
   });
 });

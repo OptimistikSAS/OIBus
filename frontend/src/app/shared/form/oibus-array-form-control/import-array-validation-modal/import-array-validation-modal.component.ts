@@ -8,6 +8,7 @@ import { OIBusArrayAttribute } from '@oibus/shared/connector/form.model';
 
 import { PaginationComponent } from '../../../pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../resizable-columns.directive';
+import { UnavailableDirective } from '../../../unavailable.directive';
 import { getElementName } from '../../../utils/csv.utils';
 import { emptyPage } from '../../../utils/page.utils';
 const PAGE_SIZE = 20;
@@ -17,7 +18,7 @@ const PAGE_SIZE = 20;
   templateUrl: './import-array-validation-modal.component.html',
   styleUrl: './import-array-validation-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ResizableColumnsDirective, TranslateDirective, PaginationComponent, NgbTooltip]
+  imports: [TranslatePipe, ResizableColumnsDirective, TranslateDirective, PaginationComponent, NgbTooltip, UnavailableDirective]
 })
 export class ImportArrayValidationModalComponent {
   private readonly modal = inject(NgbActiveModal);

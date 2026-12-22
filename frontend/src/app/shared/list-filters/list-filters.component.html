@@ -5,7 +5,13 @@
       <span class="input-group-text"><i class="fa-solid fa-search" aria-hidden="true"></i></span>
       <input type="text" class="form-control" id="search" [formControl]="searchControl()" [placeholder]="searchPlaceholder() | translate" />
     </div>
-    <oi-filter-summary [shown]="shown()" [total]="total()" [filtered]="filtered()" (resetFilters)="resetFilters.emit()" />
+    <oi-filter-summary
+      [shown]="shown()"
+      [total]="total()"
+      [filtered]="filtered()"
+      [emptyState]="true"
+      (resetFilters)="resetFilters.emit()"
+    />
   </div>
 
   @if (total() > 0 && groups().length > 0) {

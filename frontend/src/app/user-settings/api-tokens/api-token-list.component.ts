@@ -11,9 +11,9 @@ import { ApiTokenService } from '../../services/api-token.service';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
-import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { CreateApiTokenModalComponent } from './create-api-token-modal.component';
 
 /**
@@ -24,7 +24,7 @@ import { CreateApiTokenModalComponent } from './create-api-token-modal.component
   selector: 'oi-api-token-list',
   templateUrl: './api-token-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, LoadingSpinnerComponent]
+  imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, SkeletonComponent]
 })
 export class ApiTokenListComponent {
   private readonly modalService = inject(ModalService);

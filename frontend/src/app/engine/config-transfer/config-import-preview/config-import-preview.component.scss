@@ -23,12 +23,12 @@
   }
 
   &[aria-expanded='true'] > .preview-title {
-    font-weight: 600;
+    font-weight: 700;
   }
 }
 
 .toggle-icon {
-  font-size: 0.75rem;
+  font-size: var(--oib-text-xs);
   color: var(--bs-secondary-color);
 }
 
@@ -37,7 +37,7 @@
 }
 
 .preview-subtitle {
-  font-size: 0.875rem;
+  font-size: var(--oib-text-sm);
 }
 
 .preview-count {
@@ -69,7 +69,7 @@
   max-height: 20rem;
   overflow: auto;
   padding: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--oib-text-xs);
   background-color: var(--bs-tertiary-bg);
   border-radius: var(--bs-border-radius-sm);
 }

@@ -37,6 +37,7 @@ import {
 import { DEFAULT_METRICS_RANGE, isMetricsRangePreset, MetricsRange, resolveMetricsRange } from '../shared/chart/metrics-range';
 import { MetricsRangeComponent } from '../shared/chart/metrics-range.component';
 import { TimeSeriesChartComponent } from '../shared/chart/time-series-chart.component';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { emptyPage } from '../shared/utils/page.utils';
 
 interface Entity {
@@ -77,7 +78,7 @@ function entitiesOf<T>(periods: Array<T>, idOf: (period: T) => string, names: Ma
   selector: 'oi-monitoring',
   templateUrl: './monitoring.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, MetricsRangeComponent, TimeSeriesChartComponent]
+  imports: [TranslateDirective, MetricsRangeComponent, TimeSeriesChartComponent, EmptyStateComponent]
 })
 export class MonitoringComponent {
   private readonly route = inject(ActivatedRoute);

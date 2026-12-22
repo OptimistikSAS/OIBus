@@ -13,6 +13,11 @@
   --oib-focus-ring: var(--oib-color-brand-yellow);
 }
 
+// the ring of the dark theme shows on the navy too
+:host-context([data-bs-theme='dark']) .oi-rail {
+  --oib-focus-ring: #4daed5;
+}
+
 .oi-rail-logo {
   display: flex;
   align-items: center;
@@ -64,8 +69,7 @@
   transition: background-color var(--oib-duration-fast) var(--oib-ease-out);
 
   .fa-solid {
-    font-size: 17px;
-    opacity: 0.8;
+    font-size: var(--oib-text-xl);
   }
 
   &:hover,
@@ -73,10 +77,6 @@
     background-color: rgba(255, 255, 255, 0.14);
     color: #ffffff;
     text-decoration: none;
-
-    .fa-solid {
-      opacity: 1;
-    }
   }
 
   &:focus-visible {
@@ -87,10 +87,6 @@
   &.active {
     background-color: var(--oib-color-brand-yellow);
     color: var(--oib-on-yellow);
-
-    .fa-solid {
-      opacity: 1;
-    }
   }
 
   // the dropdown caret is not shown: the glyph says it opens a menu

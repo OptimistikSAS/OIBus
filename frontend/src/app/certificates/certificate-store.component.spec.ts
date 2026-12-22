@@ -8,6 +8,7 @@ import { page } from 'vitest/browser';
 import { CertificateDTO } from '@oibus/shared/api/certificate.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
+import { clickRowAction, expectRowActionUnavailable, openRowAction } from '../../test/row-menu';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { CertificateService } from '../services/certificate.service';
@@ -190,7 +191,7 @@ describe('CertificateStoreComponent', () => {
     certificateService.list.mockReturnValue(new Subject<Array<CertificateDTO>>());
     const tester = await createTester();
 
-    await expect.element(tester.root.getByCss('oi-loading-spinner')).toBeInTheDocument();
+    await expect.element(tester.root.getByCss('oi-skeleton')).toBeInTheDocument();
   });
 
   test('should sort by update date, and show who updated each certificate', async () => {
@@ -356,7 +357,10 @@ describe('CertificateStoreComponent', () => {
       modalService.mockClosedModal(edit, { ...https, name: 'Renamed' });
       const tester = await createTester();
 
-      await tester.row(https).getByRole('button', { name: 'Edit certificate' }).click();
+      await tester
+        .row(https)
+        .getByRole('button', { name: /^Edit / })
+        .click();
 
       expect(edit.prepareForEdition).toHaveBeenCalledWith(https);
       expect(notificationService.success).toHaveBeenCalledWith('engine.certificate.updated', { name: 'Renamed' });
@@ -367,7 +371,7 @@ describe('CertificateStoreComponent', () => {
       modalService.mockClosedModal(exportModal);
       const tester = await createTester();
 
-      await tester.row(sftpServer).getByRole('button', { name: 'Export certificate' }).click();
+      await clickRowAction(tester.row(sftpServer), 'Export');
 
       expect(exportModal.prepare).toHaveBeenCalledWith(sftpServer);
     });
@@ -377,7 +381,7 @@ describe('CertificateStoreComponent', () => {
       modalService.mockClosedModal(revoke);
       const tester = await createTester();
 
-      await tester.row(certificate1).getByRole('button', { name: 'Revoke certificate' }).click();
+      await clickRowAction(tester.row(certificate1), 'Revoke…');
 
       expect(revoke.prepare).toHaveBeenCalledWith(certificate1);
       expect(notificationService.success).toHaveBeenCalledWith('engine.certificate.revoked', { name: 'Certificate 1' });
@@ -386,9 +390,9 @@ describe('CertificateStoreComponent', () => {
     test('should not revoke the certificate of the web server or of the registration', async () => {
       const tester = await createTester();
 
-      await expect.element(tester.row(https).getByRole('button', { name: 'Revoke certificate' })).toBeDisabled();
-      await expect.element(tester.row(plantCa).getByRole('button', { name: 'Revoke certificate' })).toBeDisabled();
-      await expect.element(tester.row(oldServer).getByRole('button', { name: 'Revoke certificate' })).not.toBeInTheDocument();
+      await expectRowActionUnavailable(tester.row(https), 'Revoke…');
+      await expectRowActionUnavailable(tester.row(plantCa), 'Revoke…');
+      await expect.element(await openRowAction(tester.row(oldServer), 'Revoke…')).not.toBeInTheDocument();
     });
 
     test('should reinstate a revoked certificate after confirmation', async () => {
@@ -396,7 +400,7 @@ describe('CertificateStoreComponent', () => {
       certificateService.reinstate.mockReturnValue(of(undefined));
       const tester = await createTester();
 
-      await tester.row(oldServer).getByRole('button', { name: 'Reinstate certificate' }).click();
+      await clickRowAction(tester.row(oldServer), 'Reinstate');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         titleKey: 'engine.certificate.reinstate.title',
@@ -413,7 +417,7 @@ describe('CertificateStoreComponent', () => {
       certificateService.delete.mockReturnValue(of(undefined));
       const tester = await createTester();
 
-      await tester.row(sftpServer).getByRole('button', { name: 'Delete certificate' }).click();
+      await clickRowAction(tester.row(sftpServer), 'Delete…');
 
       expect(confirmationService.confirm).toHaveBeenCalledWith({
         messageKey: 'engine.certificate.confirm-deletion',
@@ -428,7 +432,7 @@ describe('CertificateStoreComponent', () => {
       confirmationService.confirm.mockReturnValue(EMPTY);
       const tester = await createTester();
 
-      await tester.row(certificate1).getByRole('button', { name: 'Delete certificate' }).click();
+      await clickRowAction(tester.row(certificate1), 'Delete…');
 
       expect(certificateService.delete).not.toHaveBeenCalled();
     });
@@ -436,8 +440,8 @@ describe('CertificateStoreComponent', () => {
     test('should not delete a certificate in use, or revoked and not expired', async () => {
       const tester = await createTester();
 
-      await expect.element(tester.row(plantCa).getByRole('button', { name: 'Delete certificate' })).toBeDisabled();
-      await expect.element(tester.row(oldServer).getByRole('button', { name: 'Delete certificate' })).toBeDisabled();
+      await expectRowActionUnavailable(tester.row(plantCa), 'Delete…');
+      await expectRowActionUnavailable(tester.row(oldServer), 'Delete…');
     });
 
     test('should show the audit history of a certificate', async () => {
@@ -445,7 +449,7 @@ describe('CertificateStoreComponent', () => {
       modalService.mockClosedModal(audit);
       const tester = await createTester();
 
-      await tester.row(plantCa).getByRole('button', { name: 'View certificate audit history' }).click();
+      await clickRowAction(tester.row(plantCa), 'Audit trail');
 
       expect(audit.prepare).toHaveBeenCalledWith('certificate', 'ca');
     });
