@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -107,6 +108,9 @@ import { getOPCUASecurityWarnings } from './utils-opcua';
 /** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
 const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb', 'mongodb', 'odbc', 'oledb'];
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
+// Finding a memory leak takes the comparison of a few dumps
+const MAX_MEMORY_DUMPS = 3;
+const MEMORY_DUMP_FILENAME = /^oibus-memory-dump-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.heapsnapshot$/;
 // The pace the web UI reads them at: sampling faster only costs process.memoryUsage() calls and SQLite writes
 const UPDATE_ENGINE_METRICS_INTERVAL = 5000;
 export const WEB_SERVER_CERTIFICATE_NAME = 'OIBus web server';

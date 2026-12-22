@@ -257,7 +257,7 @@ describe('SandboxService', () => {
       }
       const customCode = `export default function transform(content: string): unknown { return { data: content }; }`;
       const transformer = { language: 'typescript', customCode, timeout: 5000 } as CustomTransformer;
-      await sandboxService.execute('content', defaultSource, 'f.txt', transformer, {}, logger);
+      await sandboxService.execute('content', source, 'f.txt', transformer, {}, logger);
 
       assert.strictEqual(tsCache.map.size, 100);
       assert.ok(tsCache.map.has(customCode));

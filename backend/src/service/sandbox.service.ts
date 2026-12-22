@@ -9,6 +9,7 @@ import { DEFAULT_TRANSFORMATION_SETTINGS } from '../../shared/model/domain/engin
 import type { CacheMetadataSource } from '../model/engine.model';
 import type { ILogger } from '../model/logger.model';
 import type { CustomTransformer } from '../model/transformer.model';
+import { BoundedCache } from './bounded-cache';
 import Semaphore from './semaphore';
 import { resolveBypassingExports } from './utils';
 
@@ -129,7 +130,7 @@ export default class SandboxService {
   private readonly snapshot: ivm.ExternalCopy<ArrayBuffer> | null = null;
   private readonly initMessage: { level: 'info' | 'error'; text: string };
   private initLogged = false;
-  private readonly tsCache = new Map<string, string>();
+  private readonly tsCache = new BoundedCache<string, string>(MAX_TRANSPILED_TRANSFORMERS);
   // The custom transformers running at once, and the memory of the isolate of each one, in MB: see `setLimits`
   private readonly runSlots = new Semaphore(DEFAULT_TRANSFORMATION_SETTINGS.maxConcurrentCustomTransformers);
   private _memoryLimit = DEFAULT_TRANSFORMATION_SETTINGS.customTransformerMemory;
