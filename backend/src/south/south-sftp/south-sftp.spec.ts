@@ -784,6 +784,27 @@ describe('SouthSFTP', () => {
       assert.deepStrictEqual(result, [fileInfo]);
     });
 
+    it('should skip a preserved file of a sub-folder when listing files recursively', async () => {
+      const configRecursive = {
+        ...configuration,
+        items: configuration.items.map(item => ({ ...item, settings: { ...item.settings, preserveFiles: true, recursive: true } }))
+      };
+      const southRecursive = new SouthSftp(configRecursive, addContentCallback, southCacheRepository, 'cacheFolder');
+      await southRecursive.start();
+      const dirEntry = { type: 'd', name: 'subdir' } as FileInfo;
+      const preservedFile = { type: '-', name: 'file.csv', size: 100, modifyTime: 1000 } as FileInfo;
+      mockSftpClient.list.mock.mockImplementation(async (folder?: string) => (folder === 'input' ? [dirEntry] : [preservedFile]));
+      // Like the real checkAge: a file already sent and unchanged is filtered out
+      utilsExports.checkAge.mock.mockImplementation(
+        ((_item: unknown, filename: string, modifiedTime: number, filesPreserved: Array<{ filename: string; modifiedTime: number }>) =>
+          !filesPreserved.some(file => file.filename === filename && file.modifiedTime === modifiedTime)) as () => boolean
+      );
+
+      // The preserved files are stored by their path from the remote folder
+      const filesPreserved = [{ filename: 'subdir/file.csv', modifiedTime: 1000 }];
+      assert.deepStrictEqual(await southRecursive.listFiles(configRecursive.items[0], filesPreserved), []);
+    });
+
     it('should list files recursively when recursive is true', async () => {
       const configRecursive: SouthConnectorEntity<SouthSFTPSettings, SouthSFTPItemSettings> = {
         ...configuration,
