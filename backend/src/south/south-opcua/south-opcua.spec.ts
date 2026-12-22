@@ -26,7 +26,7 @@ import type SouthCacheRepository from '../../repository/cache/south-cache.reposi
 import type CertificateService from '../../service/certificate.service';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { createMock, flushPromises, type Mocked, mockModule, reloadModule, seq } from '../../tests/utils/test-utils';
+import { createMock, flushPromises, type Mocked, mockModule, type MockOverrides, reloadModule, seq } from '../../tests/utils/test-utils';
 import manifest from './manifest';
 import type SouthOPCUAClass from './south-opcua';
 
@@ -402,18 +402,7 @@ describe('SouthOPCUA', () => {
     assert.strictEqual(utilsOpcuaExports.logOPCUASecurityWarnings.mock.calls.length, 0);
   });
 
-  it('should not reconnect if disconnecting', async () => {
-    mock.method(south, 'createSession', () => {
-      throw new Error('get session error');
-    });
-    const disconnect = mock.method(south, 'disconnect', async () => undefined);
-    south['disconnecting'] = true;
-    await south.connect();
-    assert.strictEqual(loggedErrors('Error while connecting to the OPC UA server: get session error'), 1);
-    assert.strictEqual(disconnect.mock.calls.length, 1);
-  });
-
-  it('should properly reconnect if not disconnecting', async () => {
+  it('should properly reconnect after a failed connect', async () => {
     mock.method(south, 'createSession', () => {
       throw new Error('get session error');
     });
@@ -1856,6 +1845,162 @@ describe('SouthOPCUA', () => {
     assert.ok(logger.error.mock.calls.some(c => c.arguments[0].includes('Error during reconnect after subscription issue')));
   });
 
+  describe('single session', () => {
+    let attempts: Array<{ open: (overrides?: MockOverrides<ClientSession>) => Mocked<ClientSession>; fail: (error: Error) => void }>;
+    let sessions: Array<Mocked<ClientSession>>;
+
+    beforeEach(() => {
+      // Each connection waits for the test: the sessions are created once the test opens them
+      attempts = [];
+      sessions = [];
+      utilsOpcuaExports.createOPCUASession.mock.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            attempts.push({
+              open: overrides => {
+                const session = createMock<ClientSession>({
+                  browse: async () => ({ references: [], continuationPoint: null }),
+                  close: async () => undefined,
+                  ...overrides
+                });
+                sessions.push(session);
+                resolve(session);
+                return session;
+              },
+              fail: reject
+            });
+          })
+      );
+    });
+
+    const liveSessions = () => sessions.filter(session => session.close.mock.calls.length === 0);
+    const waitRetryInterval = async () => {
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flushPromises();
+    };
+
+    it('should close the session created after a stop, without reconnecting', async () => {
+      const connection = south.connect();
+      await flushPromises();
+
+      await south.stop();
+      attempts[0].open();
+      await connection;
+      await waitRetryInterval();
+
+      assert.strictEqual(liveSessions().length, 0);
+      assert.strictEqual(attempts.length, 1);
+      assert.strictEqual(south['session'], null);
+      assert.strictEqual(south['reconnectTimeout'], null);
+    });
+
+    it('should not reconnect when the connection fails after a stop', async () => {
+      const connection = south.connect();
+      await flushPromises();
+
+      await south.stop();
+      attempts[0].fail(new Error('Connection timeout'));
+      await connection;
+
+      assert.strictEqual(south['reconnectTimeout'], null);
+      assert.strictEqual(loggedErrors('Error while connecting to the OPC UA server: Connection timeout'), 0);
+    });
+
+    it('should share the session being opened with an exploration', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      const explorations = [south.explore(null), south.explore(null)];
+      await flushPromises();
+      assert.strictEqual(attempts.length, 1);
+
+      const session = attempts[0].open();
+      await connection;
+      await Promise.all(explorations);
+
+      assert.strictEqual(session.browse.mock.calls.length, 2);
+      assert.strictEqual(south['session'], session);
+      assert.strictEqual(liveSessions().length, 1);
+    });
+
+    it('should use the session an exploration opened, instead of replacing it', async () => {
+      const exploration = south.explore(null);
+      await flushPromises();
+      const session = attempts[0].open();
+      await exploration;
+
+      await south.connect();
+
+      assert.strictEqual(attempts.length, 1);
+      assert.strictEqual(south['session'], session);
+    });
+
+    it('should give the failure of the connection to the exploration sharing it, and reconnect', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      const exploration = assert.rejects(south.explore(null), { message: 'connection refused' });
+
+      attempts[0].fail(new Error('connection refused'));
+      await exploration;
+      await connection;
+      await waitRetryInterval();
+
+      assert.strictEqual(attempts.length, 2);
+    });
+
+    it('should close the session an exploration opens after a stop', async () => {
+      const exploration = assert.rejects(south.explore(null), /disconnected while connecting/);
+      await flushPromises();
+
+      await south.stop();
+      attempts[0].open();
+      await exploration;
+
+      assert.strictEqual(liveSessions().length, 0);
+      assert.strictEqual(south['session'], null);
+    });
+
+    it('should not reconnect when stopped while closing the lost session', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      let closed!: () => void;
+      const session = attempts[0].open({ close: () => new Promise<void>(resolve => (closed = resolve)) });
+      await connection;
+      south['triggerReconnect']();
+      await flushPromises();
+
+      const stop = south.stop();
+      closed();
+      await stop;
+      await waitRetryInterval();
+
+      assert.strictEqual(session.close.mock.calls.length, 1);
+      assert.strictEqual(attempts.length, 1);
+      assert.strictEqual(south['reconnectTimeout'], null);
+    });
+
+    it('should still close the session and reconnect when the subscription cannot be terminated', async () => {
+      const connection = south.connect();
+      await flushPromises();
+      const subscription = Object.assign(new EventEmitter(), {
+        monitor: async () => new CustomStream(),
+        terminate: async () => {
+          throw new Error('BadSessionClosed');
+        }
+      });
+      const session = attempts[0].open({ createSubscription2: async () => subscription });
+      await connection;
+      await south.subscribe([configuration.items[2]]);
+
+      south['triggerReconnect']();
+      await flushPromises();
+      await waitRetryInterval();
+
+      assert.strictEqual(loggedErrors('Error terminating OPC UA subscription: BadSessionClosed'), 1);
+      assert.strictEqual(session.close.mock.calls.length, 1);
+      assert.strictEqual(attempts.length, 2);
+    });
+  });
+
   it('explore should lazily create a session when not connected', async () => {
     const session = createMock<ClientSession>({ browse: async () => ({ references: [], continuationPoint: null }) });
     const createSession = mock.method(south, 'createSession', async () => session);
@@ -2664,6 +2809,7 @@ describe('SouthOPCUA', () => {
         [1000, 1000, 1000, 600, 1000, 200]
       );
       assert.strictEqual(browse.mock.calls.filter(call => Array.isArray(call.arguments[0])).length, 1);
+      await south.disconnect();
     }
   });
 });
