@@ -179,6 +179,13 @@ describe('S7 protocol', () => {
       assert.deepStrictEqual(decoder.push(bytes('0300000702f080')), []);
     });
 
+    it('should reject data units adding up to more than a PDU', () => {
+      const decoder = new S7FrameDecoder();
+      const fragment = encodeFragment(Buffer.alloc(0x8000), false);
+      assert.deepStrictEqual(decoder.push(fragment), []);
+      assert.throws(() => decoder.push(fragment), new Error('S7 PDU larger than 65535 bytes'));
+    });
+
     it('should reject invalid frames', () => {
       assert.throws(() => new S7FrameDecoder().push(bytes('0400000702f080')), new Error('Invalid TPKT version 0x04'));
       assert.throws(() => new S7FrameDecoder().push(bytes('03000005')), new Error('Invalid TPKT length 5'));
