@@ -1570,7 +1570,7 @@ describe('SouthOPCUA', () => {
 
     it('should not register the items of a subscription closed in the meantime', async () => {
       const subscribing = south.subscribe(items);
-      const rejection = assert.rejects(subscribing, /OPC-UA subscription closed while creating the monitored items/);
+      const rejection = assert.rejects(subscribing, /OPC UA South connector disconnected/);
       south['session'] = null;
       await south.disconnect();
       await answer();

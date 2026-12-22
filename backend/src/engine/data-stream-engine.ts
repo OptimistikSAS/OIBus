@@ -788,6 +788,7 @@ export default class DataStreamEngine {
   async deleteSouth(southEntity: SouthConnectorEntity<SouthSettings, SouthItemSettings>): Promise<void> {
     const southConnector = this.getSouth(southEntity.id);
     await this.stopSouth(southEntity.id);
+    southConnector.south.markAsDeleted();
     // What the South did during the current period is still written to the metrics history
     const counters = southConnector.metrics.takePeriodCounters();
     if (southPeriodHasActivity(counters)) {

@@ -330,6 +330,24 @@ describe('South EtherNet/IP', () => {
       assert.strictEqual(ethernetIpExports.PLC.mock.calls.length, 2);
     });
 
+    it('should neither disconnect nor reconnect when the connector was stopped during the query', async () => {
+      await south.connect();
+      const plc = latestPlc;
+      plc.read.mock.mockImplementation(async () => {
+        throw new TimeoutError('Request timed out', 10000);
+      });
+
+      await assert.rejects(
+        south['runContext'].run({ items: configuration.items, cancelled: true, abandoned: true }, () =>
+          south.directQuery(configuration.items)
+        ),
+        /Request timed out/
+      );
+
+      assert.strictEqual(plc.disconnect.mock.calls.length, 0);
+      assert.strictEqual(south['reconnectTimeout'], null);
+    });
+
     it('should stop reading the tags one by one on a session error', async () => {
       await south.connect();
       latestPlc.read.mock.mockImplementation(async (tags: string | Array<string>) => {

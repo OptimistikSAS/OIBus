@@ -871,7 +871,7 @@ export default class SouthBACnet
           );
           continue;
         }
-        this.triggerReconnect();
+        if (!this.isRunAbandoned()) this.triggerReconnect();
         throw error;
       }
       for (const item of deviceItems) {
@@ -933,7 +933,7 @@ export default class SouthBACnet
           );
           continue;
         }
-        this.triggerReconnect();
+        if (!this.isRunAbandoned()) this.triggerReconnect();
         throw error;
       }
       for (const record of records) {

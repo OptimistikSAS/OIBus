@@ -804,6 +804,18 @@ describe('SouthBACnet', () => {
       assert.strictEqual(client.close.mock.calls.length, 1);
     });
 
+    it('should not reconnect when the connector was stopped during the query', async () => {
+      const client = await connectSouth();
+      client.readPropertyMultiple.mock.mockImplementation(async () => {
+        throw new Error('ERR_CLOSED');
+      });
+
+      await assert.rejects(south['runContext'].run({ items: [item1], cancelled: true, abandoned: true }, () => south.directQuery([item1])));
+      await flushPromises();
+
+      assert.strictEqual(client.close.mock.calls.length, 0);
+    });
+
     it('should read routed devices through their router, each device on its own', async () => {
       const hexItem = buildItem({
         id: 'routed3',

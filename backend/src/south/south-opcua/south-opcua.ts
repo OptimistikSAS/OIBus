@@ -1302,7 +1302,7 @@ export default class SouthOPCUA
                   startRequest.toUTC().toISO(),
                   Array.from(itemsToCacheSet)
                 );
-                this.southCacheRepository.saveItemsLastValues(this.connector.id, cachedEntries);
+                this.saveLastCachedValues(cachedEntries);
               } catch (addError: unknown) {
                 // Except a stopping history query: going on would discard the rest of the interval and save its progress
                 if (addError instanceof HistoryQueryStoppedError) {
@@ -1508,7 +1508,7 @@ export default class SouthOPCUA
     const { signal } = this.connection;
     const { subscription: subscriptionSettings } = this.connector.settings;
     if (!this.subscription) {
-      this.subscription = await this.session!.createSubscription2({
+      const newSubscription = await this.session!.createSubscription2({
         requestedPublishingInterval: subscriptionSettings.publishingInterval,
         // The server drops the subscription after this many publishing intervals without a publish request, and requires at
         // least 3 times the keep alive count: 10 times it gives the connection time to recover from a short network issue
@@ -1519,6 +1519,9 @@ export default class SouthOPCUA
         publishingEnabled: true,
         priority: 10
       });
+      // Disconnected in the meantime: the subscription was closed with its session
+      signal.throwIfAborted();
+      this.subscription = newSubscription;
       this.subscription.on('terminated', () => {
         if (!this.disconnecting) {
           this.logger.error('OPC UA subscription terminated by server. Triggering reconnect');
@@ -1542,6 +1545,7 @@ export default class SouthOPCUA
     let i = 0;
     while (i < items.length) {
       // The caller must know that these items are not subscribed, to subscribe to them again at the next connection
+      signal.throwIfAborted();
       if (this.disconnecting || this.subscription !== subscription) {
         throw new Error('OPC-UA subscription closed while creating the monitored items');
       }
@@ -1559,54 +1563,6 @@ export default class SouthOPCUA
       } else {
         throw failure.reason;
       }
-      const monitoredItem = await this.subscription.monitor(
-        {
-          nodeId,
-          attributeId: AttributeIds.Value
-        },
-        {
-          samplingInterval: -1,
-          discardOldest: true,
-          queueSize: 10
-        },
-        TimestampsToReturn.Neither
-      );
-      // Not kept as monitored when disconnected meanwhile: it has to be monitored again on the next session
-      signal.throwIfAborted();
-      monitoredItem.on('changed', (dataValue: DataValue) => {
-        this.resetSubscriptionWatchdog();
-        const parsedValue = parseOPCUAValue(item.name, dataValue.value, this.logger);
-        if (parsedValue) {
-          const timestamp = DateTime.now().toUTC().toISO();
-          const previous = this.lastCachedValuesByItem.get(item.id) ?? null;
-          const shouldCache = shouldCacheValue({
-            ...getItemCachingSettings(item),
-            previousCachedValue: previous?.value ?? null,
-            previousCachedInstant: previous?.instant ?? null,
-            newValue: parsedValue,
-            newQueryTime: timestamp
-          });
-          if (!shouldCache) {
-            return;
-          }
-          this.lastCachedValuesByItem.set(item.id, { value: parsedValue, instant: timestamp });
-          this.bufferedValues.push({
-            item: item,
-            timestamp,
-            value: parsedValue,
-            quality: dataValue.statusCode.name
-          });
-          if (this.bufferedValues.length >= this.connector.settings.subscription.numberOfMessageBeforeFlush) {
-            // flushMessages() is async; keep the event handler synchronous so any
-            // rejection from flush is handled inside flushMessages itself rather than
-            // becoming an unhandled rejection from an async event handler.
-            this.flushMessages().catch((err: unknown) => {
-              this.logger.error(`Error flushing messages from subscription: ${getErrorMessage(err)}`);
-            });
-          }
-        }
-      });
-      this.monitoredItems.set(item.id, monitoredItem);
     }
   }
 
@@ -1641,13 +1597,26 @@ export default class SouthOPCUA
       this.resetSubscriptionWatchdog();
       const parsedValue = parseOPCUAValue(item.name, dataValue.value, this.logger);
       if (parsedValue) {
+        const timestamp = DateTime.now().toUTC().toISO();
+        const previous = this.lastCachedValuesByItem.get(item.id) ?? null;
+        const shouldCache = shouldCacheValue({
+          ...getItemCachingSettings(item),
+          previousCachedValue: previous?.value ?? null,
+          previousCachedInstant: previous?.instant ?? null,
+          newValue: parsedValue,
+          newQueryTime: timestamp
+        });
+        if (!shouldCache) {
+          return;
+        }
+        this.lastCachedValuesByItem.set(item.id, { value: parsedValue, instant: timestamp });
         this.bufferedValues.push({
           item: item,
-          timestamp: DateTime.now().toUTC().toISO(),
+          timestamp,
           value: parsedValue,
           quality: dataValue.statusCode.name
         });
-        if (this.bufferedValues.length >= this.connector.settings.maxNumberOfMessages) {
+        if (this.bufferedValues.length >= this.connector.settings.subscription.numberOfMessageBeforeFlush) {
           // flushMessages() is async; keep the event handler synchronous so any
           // rejection from flush is handled inside flushMessages itself rather than
           // becoming an unhandled rejection from an async event handler.
@@ -1692,7 +1661,7 @@ export default class SouthOPCUA
         await this.addContent({ type: 'record-list', content }, DateTime.now().toUTC().toISO(), Array.from(uniqueItems));
         // Subscription mode never wrote to south_item_cache before this feature: this is the first
         // path that persists the per-item "last cached" row for push-based items.
-        this.southCacheRepository.saveItemsLastValues(this.connector.id, Array.from(cachedEntriesByItem.values()));
+        this.saveLastCachedValues(Array.from(cachedEntriesByItem.values()));
       } catch (error: unknown) {
         this.logger.error(`Error when flushing messages: ${getErrorMessage(error)}`);
       }
@@ -1732,7 +1701,7 @@ export default class SouthOPCUA
   }
 
   private triggerReconnect(): void {
-    if (this.disconnecting) return;
+    if (this.disconnecting || this.isRunAbandoned()) return;
     const disconnected = this.disconnect();
     const { signal } = this.connection;
     disconnected

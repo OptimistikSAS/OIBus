@@ -186,11 +186,8 @@ describe('SouthConnector', () => {
       assert.strictEqual(runTaskMock.mock.calls.length, 1);
       const items = testData.south.list[0].items.filter(element => element.scanMode?.id === testData.scanMode.list[0].id);
       assert.deepStrictEqual(runTaskMock.mock.calls[0].arguments, [
-        {
-          kind: 'items',
-          scanModeId: testData.scanMode.list[0].id,
-          items: testData.south.list[0].items.filter(element => element.scanMode?.id === testData.scanMode.list[0].id)
-        }
+        { kind: 'items', scanModeId: testData.scanMode.list[0].id, items },
+        { items, cancelled: false, abandoned: false }
       ]);
 
       // Same scan mode again while the first task is still in flight (runTask hasn't resolved yet): backpressure
@@ -1176,7 +1173,7 @@ describe('SouthConnector', () => {
       let releaseQuery!: () => void;
       const historyQueryMock = mock.fn(async () => {
         await new Promise<void>(resolve => (releaseQuery = resolve));
-        return { trackedInstant: null, value: null };
+        return { trackedInstant: '2020-01-15T00:00:00.000Z', value: null };
       });
       south.historyQuery = historyQueryMock;
       const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
@@ -1189,12 +1186,108 @@ describe('SouthConnector', () => {
       mock.timers.tick(10_000);
       await stop;
       assert.ok(
-        logger.warn.mock.calls.some(c => String(c.arguments[0]).startsWith('1 history query(ies) still waiting for the source after 10 s'))
+        logger.warn.mock.calls.some(c =>
+          String(c.arguments[0]).startsWith(
+            `1 task(s) still running after 10 s: stopping without waiting for them. Items: "${items[0].name}"`
+          )
+        )
       );
+      assert.strictEqual(south.historyIsRunning, false);
 
-      // Once stop() returned, the run still does not go on with the next interval
+      // Once stop() returned, the run saves its progress but does not go on with the next interval
       releaseQuery();
       await run;
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+      assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 1);
+      assert.strictEqual(south.historyIsRunning, false);
+    });
+
+    it('should tag the late content of a hung history query with its own interval, and wait for it before querying again', async () => {
+      const intervals = [
+        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
+        { start: '2021-01-01T00:00:00.000Z', end: '2021-02-01T00:00:00.000Z' }
+      ];
+      const releaseQueries: Array<() => void> = [];
+      const historyQueryMock = mock.fn(async (queriedItems: Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>) => {
+        await new Promise<void>(resolve => releaseQueries.push(resolve));
+        await south.addContent({ type: 'file', content: 'x' }, testData.constants.dates.FAKE_NOW, queriedItems);
+        return { trackedInstant: null, value: null };
+      });
+      south.historyQuery = historyQueryMock;
+      const [item1, item2] = testData.south.list[1].items as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const query = (item: SouthConnectorItemEntity<SouthMSSQLItemSettings>, interval: { start: Instant; end: Instant }) => {
+        utilsExports.generateIntervals = mock.fn(() => [interval]);
+        return south.historyQueryHandler([item], interval.start, interval.end);
+      };
+      const lateRun = query(item1, intervals[0]);
+      await flushPromises();
+      const stop = south.stop();
+      await flushPromises();
+      mock.timers.tick(10_000);
+      await stop;
+
+      // Another item is queried at once by the connector started again, but not the one still being queried
+      const otherRun = query(item2, intervals[1]);
+      await flushPromises();
+      assert.strictEqual(historyQueryMock.mock.calls.length, 2);
+      const sameRun = query(item1, intervals[1]);
+      await flushPromises();
+      mock.timers.tick(1000);
+      await flushPromises();
+      assert.strictEqual(historyQueryMock.mock.calls.length, 2);
+
+      addContentCallback.mock.resetCalls();
+      releaseQueries[0]();
+      await lateRun;
+      assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments.slice(-2), [intervals[0].start, intervals[0].end]);
+      releaseQueries[1]();
+      await otherRun;
+      assert.deepStrictEqual(addContentCallback.mock.calls[1].arguments.slice(-2), [intervals[1].start, intervals[1].end]);
+
+      await flushPromises();
+      assert.strictEqual(historyQueryMock.mock.calls.length, 3);
+      releaseQueries[2]();
+      await sameRun;
+    });
+
+    it('should not query an item still queried by a previous run when stopped again', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [{ start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' }]);
+      const historyQueryMock = mock.fn(() => new Promise<{ trackedInstant: null; value: null }>(() => undefined));
+      south.historyQuery = historyQueryMock;
+      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-02-01T00:00:00.000Z');
+      await flushPromises();
+      const stop = south.stop();
+      await flushPromises();
+      mock.timers.tick(10_000);
+      await stop;
+
+      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-02-01T00:00:00.000Z');
+      await flushPromises();
+      const secondStop = south.stop();
+      mock.timers.tick(1000);
+      await secondStop;
+      await run;
+      assert.strictEqual(historyQueryMock.mock.calls.length, 1);
+    });
+
+    it('should not query the next interval when stopped during the read delay', async () => {
+      utilsExports.generateIntervals = mock.fn(() => [
+        { start: '2020-01-01T00:00:00.000Z', end: '2020-02-01T00:00:00.000Z' },
+        { start: '2020-02-01T00:00:00.000Z', end: '2020-03-01T00:00:00.000Z' }
+      ]);
+      utilsExports.getSqlQueryTimeVariablesUsage = mock.fn(() => ({ usesStartTime: true, usesEndTime: true, hasInlineOffset: false }));
+      let endDelay!: () => void;
+      utilsExports.delay = mock.fn(() => new Promise<undefined>(resolve => (endDelay = () => resolve(undefined))));
+      const historyQueryMock = mock.fn(async () => ({ trackedInstant: null, value: null }));
+      south.historyQuery = historyQueryMock;
+      const items = [testData.south.list[1].items[0]] as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const run = south.historyQueryHandler(items, '2020-01-01T00:00:00.000Z', '2020-03-01T00:00:00.000Z');
+      await flushPromises();
+      const stop = south.stop();
+      endDelay();
+      await run;
+      await stop;
       assert.strictEqual(historyQueryMock.mock.calls.length, 1);
     });
 
@@ -1450,7 +1543,8 @@ describe('SouthConnector', () => {
           .minus(3600 * 1000)
           .toUTC()
           .toISO()!,
-        testData.constants.dates.FAKE_NOW
+        testData.constants.dates.FAKE_NOW,
+        { items, cancelled: false, abandoned: false }
       ]);
     });
 
@@ -1718,7 +1812,7 @@ describe('SouthConnector', () => {
     it('should forward the current history query interval bounds when adding values', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
       const values = [{}] as Array<OIBusPointRecord>;
-      await south['historyQueryInterval'].run(interval, () =>
+      await south['runContext'].run({ items: [], cancelled: false, abandoned: false, interval }, () =>
         south.addContent({ type: 'record-list', content: values }, testData.constants.dates.DATE_1, testData.south.list[2].items)
       );
 
@@ -1735,7 +1829,7 @@ describe('SouthConnector', () => {
     it('should forward the current history query interval bounds when adding records', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
       const records = [{ col: 1 }] as Array<OIBusRecord>;
-      await south['historyQueryInterval'].run(interval, () =>
+      await south['runContext'].run({ items: [], cancelled: false, abandoned: false, interval }, () =>
         south.addContent({ type: 'record-list', content: records }, testData.constants.dates.DATE_1, testData.south.list[2].items)
       );
 
@@ -1812,7 +1906,7 @@ describe('SouthConnector', () => {
 
     it('should forward the current history query interval bounds when adding a file', async () => {
       const interval = { start: '2020-01-01T00:00:00.000Z', end: '2020-01-02T00:00:00.000Z' };
-      await south['historyQueryInterval'].run(interval, () =>
+      await south['runContext'].run({ items: [], cancelled: false, abandoned: false, interval }, () =>
         south.addContent({ type: 'file', filePath: 'file.csv' }, testData.constants.dates.DATE_1, testData.south.list[2].items)
       );
 
@@ -1852,28 +1946,24 @@ describe('SouthConnector', () => {
     });
 
     describe('with tasks which do not end', () => {
-      type AnyMock = Mock<(...args: Array<unknown>) => unknown>;
       const nbSaved = () =>
-        (southCacheRepository.saveItemLastValue as AnyMock).mock.calls.length +
-        (southCacheRepository.saveGroupLastValue as AnyMock).mock.calls.length;
+        southCacheRepository.saveItemLastValue.mock.calls.length + southCacheRepository.saveGroupLastValue.mock.calls.length;
       const stillRunningWarnings = () =>
-        (logger.warn as AnyMock).mock.calls
-          .map(c => String(c.arguments[0]))
-          .filter(message => message.includes('task(s) still running after'));
-      const content: OIBusContent = { type: 'time-values', content: [{ pointId: 'p', timestamp: '', data: { value: 1 } }] };
+        logger.warn.mock.calls.map(c => String(c.arguments[0])).filter(message => message.includes('task(s) still running after'));
+      const content: OIBusContent = { type: 'record-list', content: [{ pointId: 'p', timestamp: '', value: 1 }] };
       let endQueries: Array<(value: unknown) => void>;
       let stopped: boolean;
+      let historyQuery: Mock<SouthOPCUAClass['historyQuery']>;
+      let disconnect: Mock<SouthOPCUAClass['disconnect']>;
 
       beforeEach(() => {
-        (southCacheRepository.saveItemLastValue as AnyMock).mock.resetCalls();
-        (southCacheRepository.saveGroupLastValue as AnyMock).mock.resetCalls();
-        (logger.warn as AnyMock).mock.resetCalls();
-        (logger.error as AnyMock).mock.resetCalls();
+        // Not one of the types which save the last cached value of each item instead of the last value of the query
+        south['connector'] = { ...south['connector'], type: 'oianalytics' };
         endQueries = [];
         stopped = false;
         south.directQuery = mock.fn(() => new Promise<null>(resolve => endQueries.push(resolve as (value: unknown) => void)));
-        south.historyQuery = mock.fn(async () => ({ trackedInstant: null, value: null }));
-        south.disconnect = mock.fn(async () => undefined);
+        historyQuery = mock.method(south, 'historyQuery', async () => ({ trackedInstant: null, value: null }));
+        disconnect = mock.method(south, 'disconnect', async () => undefined);
         south.filterDirectItems = items => items;
       });
 
@@ -1890,6 +1980,7 @@ describe('SouthConnector', () => {
         await wait(10);
         await stopping;
       };
+      const useRealDisconnect = () => Reflect.deleteProperty(south, 'disconnect');
       // disconnect() is mocked: it is the one which clears the status of the items
       const restart = async () => {
         south['itemStatus'].clear();
@@ -1912,7 +2003,7 @@ describe('SouthConnector', () => {
 
         // Started again: the same data must not be retrieved by two tasks at the same time
         await restart();
-        const nbDisconnections = (south.disconnect as unknown as AnyMock).mock.calls.length;
+        const nbDisconnections = disconnect.mock.calls.length;
         south.trigger(testData.scanMode.list[0]);
         await flushPromises();
         assert.strictEqual(endQueries.length, 1);
@@ -1922,7 +2013,7 @@ describe('SouthConnector', () => {
         await flushPromises();
         assert.strictEqual(nbSaved(), 1);
         assert.strictEqual(runEnd.mock.calls.length, 0);
-        assert.strictEqual((south.disconnect as unknown as AnyMock).mock.calls.length, nbDisconnections);
+        assert.strictEqual(disconnect.mock.calls.length, nbDisconnections);
 
         south.trigger(testData.scanMode.list[0]);
         await flushPromises();
@@ -1944,7 +2035,7 @@ describe('SouthConnector', () => {
         south.trigger(testData.scanMode.list[0]);
         await flushPromises();
         assert.strictEqual(endQueries.length, 2);
-        assert.ok((logger.warn as AnyMock).mock.calls.some(c => String(c.arguments[1]).includes('has not ended 5 minutes after')));
+        assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[1]).includes('has not ended 5 minutes after')));
 
         endQueries[0]({ value: 'late' });
         await flushPromises();
@@ -1959,7 +2050,7 @@ describe('SouthConnector', () => {
         south.directQuery = mock.fn(async queriedItems => {
           await new Promise(resolve => endQueries.push(resolve));
           await south.addContent(content, testData.constants.dates.FAKE_NOW, queriedItems);
-          return { pointId: 'p', timestamp: '', data: { value: 1 } };
+          return { pointId: 'p', timestamp: '', value: 1 };
         });
         await triggerAndStop();
         south.markAsDeleted();
@@ -1978,11 +2069,33 @@ describe('SouthConnector', () => {
         assert.strictEqual(nbSaved(), 0);
       });
 
+      it('should save the last cached values of the items, until the cache is reset', async () => {
+        const savedValues = southCacheRepository.saveItemsLastValues.mock;
+        southCacheRepository.getItemsLastValues.mock.mockImplementation(() => new Map());
+        south.directQuery = mock.fn(async queriedItems => {
+          await new Promise(resolve => endQueries.push(resolve));
+          const extract = (item: SouthConnectorItemEntity<SouthOPCUAItemSettings>) => ({ item, value: 1, timestamp: '' });
+          assert.deepStrictEqual(south['applyCachingStrategy'](queriedItems, extract), queriedItems);
+          return null;
+        });
+        await triggerAndStop();
+        endQueries[0](null);
+        await flushPromises();
+        assert.strictEqual(savedValues.calls.length, 1);
+
+        await restart();
+        await triggerAndStop();
+        await south.resetCache();
+        endQueries[1](null);
+        await flushPromises();
+        assert.strictEqual(savedValues.calls.length, 1);
+      });
+
       it('should always wait for an operation which must not be interrupted', async () => {
         let endOperation!: () => void;
-        const query = async (): Promise<OIBusTimeValue> => {
+        const query = async (): Promise<OIBusPointRecord> => {
           await south['finishBeforeStop'](() => new Promise<void>(resolve => (endOperation = resolve)));
-          return { pointId: 'p', timestamp: '', data: { value: 1 } };
+          return { pointId: 'p', timestamp: '', value: 1 };
         };
         south.directQuery = mock.fn(query);
         south.trigger(testData.scanMode.list[0]);
@@ -2004,7 +2117,9 @@ describe('SouthConnector', () => {
         await direct;
       });
 
-      it('should not log the failure of an abandoned task as an error', async () => {
+      it('should not log the failure of an abandoned task as an error, nor count it in the metrics', async () => {
+        const runComplete = mock.fn();
+        south.metricsEvent.on('run-complete', runComplete);
         let fail!: (error: Error) => void;
         south.directQuery = mock.fn(() => new Promise<null>((_resolve, reject) => (fail = reject)));
         south.trigger(testData.scanMode.list[0]);
@@ -2013,7 +2128,8 @@ describe('SouthConnector', () => {
         await stopping;
         fail(new Error('connection closed'));
         await flushPromises();
-        assert.strictEqual((logger.error as AnyMock).mock.calls.length, 0);
+        assert.strictEqual(logger.error.mock.calls.length, 0);
+        assert.strictEqual(runComplete.mock.calls.length, 0);
       });
 
       it('should close again a stopped connector, whose task may have connected again when failing', async () => {
@@ -2028,7 +2144,70 @@ describe('SouthConnector', () => {
         endQueries[0](null);
         await flushPromises();
         assert.strictEqual(disconnectMock.mock.calls.length, 1);
-        assert.strictEqual((logger.error as AnyMock).mock.calls.length, 0);
+        assert.strictEqual(logger.error.mock.calls.length, 0);
+      });
+
+      it('should not report the disconnection of a stopped connector as a lost connection', async () => {
+        useRealDisconnect();
+        const disconnectListener = mock.fn();
+        south.metricsEvent.on('disconnect', disconnectListener);
+        await triggerAndStop();
+        endQueries[0](null);
+        await flushPromises();
+        assert.deepStrictEqual(
+          disconnectListener.mock.calls.map(c => c.arguments[0]),
+          [{ expected: true }, { expected: true }]
+        );
+      });
+
+      it('should stop without a workflow, and not run it again until it has ended', async () => {
+        useRealDisconnect();
+        let endWorkflow!: () => void;
+        let abandoned: boolean | undefined;
+        const firstRun = south.enqueueWorkflowRun('workflowId1', async () => {
+          await new Promise<void>(resolve => (endWorkflow = resolve));
+          abandoned = south['isRunAbandoned']();
+          return 'late';
+        });
+        const stopping = stop();
+        await wait(10);
+        await stopping;
+        assert.match(stillRunningWarnings()[0], /Items: workflow "workflowId1"$/);
+
+        await restart();
+        const run = async () => 'new';
+        assert.strictEqual(south.enqueueWorkflowRun('workflowId1', run), null);
+        // The other tasks do not wait for it
+        assert.strictEqual(await south.enqueueWorkflowRun('workflowId2', run), 'new');
+
+        endWorkflow();
+        assert.strictEqual(await firstRun, 'late');
+        assert.strictEqual(abandoned, true);
+        await flushPromises();
+        assert.strictEqual(await south.enqueueWorkflowRun('workflowId1', run), 'new');
+      });
+
+      it('should run a workflow again without waiting for the previous one after 5 minutes', async () => {
+        useRealDisconnect();
+        south.enqueueWorkflowRun('workflowId1', () => new Promise<void>(() => undefined));
+        const stopping = stop();
+        await wait(10);
+        await stopping;
+        await wait(300);
+        assert.strictEqual(await south.enqueueWorkflowRun('workflowId1', async () => 'new'), 'new');
+        assert.ok(logger.warn.mock.calls.some(c => String(c.arguments[1]).includes('its workflow can run again without waiting for it')));
+      });
+
+      it('should keep the connection of a workflow running on a stopped connector when a previous task ends', async () => {
+        await triggerAndStop();
+        let endWorkflow!: () => void;
+        south.enqueueWorkflowRun('workflowId1', () => new Promise<void>(resolve => (endWorkflow = resolve)));
+        const nbDisconnections = disconnect.mock.calls.length;
+        endQueries[0](null);
+        await flushPromises();
+        assert.strictEqual(disconnect.mock.calls.length, nbDisconnections);
+        endWorkflow();
+        await flushPromises();
       });
 
       it('should warn once when stopped twice at the same time', async () => {
@@ -2047,7 +2226,7 @@ describe('SouthConnector', () => {
         await stopping;
         assert.strictEqual(nbSaved(), 1);
         assert.strictEqual(stillRunningWarnings().length, 0);
-        assert.strictEqual((south.historyQuery as unknown as AnyMock).mock.calls.length, 0);
+        assert.strictEqual(historyQuery.mock.calls.length, 0);
       });
 
       it('should give more time to a task which still adds contents, up to a limit', async () => {
@@ -2057,7 +2236,7 @@ describe('SouthConnector', () => {
             await new Promise<void>(resolve => (addNext = resolve));
             await south.addContent(content, testData.constants.dates.FAKE_NOW, queriedItems);
           }
-          return { pointId: 'p', timestamp: '', data: { value: 1 } };
+          return { pointId: 'p', timestamp: '', value: 1 };
         });
         south.trigger(testData.scanMode.list[0]);
         await flushPromises();

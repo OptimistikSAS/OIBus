@@ -324,6 +324,18 @@ describe('South S7', () => {
         mock.timers.tick(configuration.settings.retryInterval);
         assert.strictEqual(clientExports.default.mock.calls.length, 0);
       });
+
+      it('should neither disconnect nor reconnect when the connector was stopped during the query', async () => {
+        await assert.rejects(
+          south['runContext'].run({ items: configuration.items, cancelled: true, abandoned: true }, () =>
+            south.directQuery(configuration.items)
+          ),
+          new Error('Request timeout after 15000 ms')
+        );
+
+        assert.strictEqual(disconnect.mock.calls.length, 0);
+        assert.strictEqual(south['reconnectTimeout'], null);
+      });
     });
   });
 

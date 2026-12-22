@@ -249,6 +249,7 @@ export default class SouthEtherNetIP
     try {
       readEntries = await this.readTags(this.plc, items);
     } catch (error: unknown) {
+      if (this.isRunAbandoned()) throw error;
       await this.disconnect();
       this.scheduleReconnect();
       throw error;

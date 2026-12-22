@@ -514,7 +514,7 @@ export default class HistoryQuery {
     if (this.maxIntervalEndReached === null || data.currentIntervalEnd > this.maxIntervalEndReached) {
       this.maxIntervalEndReached = data.currentIntervalEnd;
     }
-    const currentIntervalNumber = this.intervals.filter(interval => interval.end <= this.maxIntervalEndReached!).length;
+    const currentIntervalNumber = this.countIntervalsEndingBefore(this.maxIntervalEndReached);
 
     return {
       running: true,

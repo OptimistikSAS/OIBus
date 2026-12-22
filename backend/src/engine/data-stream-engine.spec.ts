@@ -676,6 +676,7 @@ describe('DataStreamEngine', () => {
       await engine.deleteSouth(testData.south.list[0]);
 
       assert.strictEqual(spyStop.mock.calls.length, 1);
+      assert.strictEqual(markAsDeleted.mock.calls.length, 1);
       assert.strictEqual(mocks.south.deleteSouthCache.mock.calls.length, 1);
       assert.strictEqual(southConnectorMetricsService.destroy.mock.calls.length, 1);
       assert.throws(() => engine.getSouth(testData.south.list[0].id));

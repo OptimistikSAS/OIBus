@@ -201,6 +201,7 @@ export default class SouthS7 extends SouthConnector<SouthS7Settings, SouthS7Item
     try {
       results = await this.client.read(toRead.map(entry => entry.address));
     } catch (error: unknown) {
+      if (this.isRunAbandoned()) throw error;
       await this.disconnect();
       if (!this.disconnecting && this.connector.enabled && !this.reconnectTimeout) {
         this.reconnectTimeout = setTimeout(this.connect.bind(this), this.connector.settings.retryInterval);

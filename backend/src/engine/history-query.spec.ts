@@ -493,6 +493,26 @@ describe('HistoryQuery enabled', () => {
     });
   });
 
+  it('should count the intervals covered whatever their number and the position of the current one', async () => {
+    for (const numberOfIntervals of [0, 1, 2, 7, 24]) {
+      const instant = (index: number) => new Date(Date.UTC(2020, 2, 15) + index * 1_800_000).toISOString();
+      // One-hour slots: instant(2 * i) is a bound and instant(2 * i + 1) is in the middle of a slot
+      const intervals = Array.from({ length: numberOfIntervals }, (_, i) => ({ start: instant(2 * i), end: instant(2 * i + 2) }));
+      utilsExports.generateIntervals.mock.mockImplementation(() => intervals);
+      const progressHistoryQuery = new HistoryQuery(configuration, north, south);
+
+      for (let i = -1; i < 2 * numberOfIntervals + 2; i++) {
+        const progress = progressHistoryQuery['computeCurrentProgress']({
+          currentIntervalStart: instant(-1),
+          currentIntervalEnd: instant(i)
+        });
+        const expected = intervals.filter(interval => interval.end <= instant(i)).length;
+        assert.strictEqual(progress.currentIntervalNumber, expected);
+        assert.strictEqual(progress.intervalProgress, expected / (numberOfIntervals || 1));
+      }
+    }
+  });
+
   it('should never let intervalProgress regress when a later item reports an earlier currentIntervalEnd (sawtooth regression)', async () => {
     utilsExports.generateIntervals.mock.mockImplementation(() => fixedIntervals);
     historyQuery = new HistoryQuery(configuration, north, south);

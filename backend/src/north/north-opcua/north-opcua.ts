@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 
-import type { ClientSession } from 'node-opcua';
+import type { ClientSession, DataValue, NodeId } from 'node-opcua';
 import { AttributeIds, DataType, MessageSecurityMode, OPCUAClient, resolveNodeId, StatusCodes, UserTokenType } from 'node-opcua';
 
 import type { NorthOPCUASettings } from '../../../shared/model/connector/north-settings.model';
@@ -49,7 +49,8 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
   // Settled once the previous session is closed: the next one is opened afterwards, so that there is a single session
   private sessionClosed: Promise<void> = Promise.resolve();
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  private maxNodesPerRead: number | null = null;
+  // Number of nodes accepted in a read request, read once per session
+  private maxNodesPerRead = new WeakMap<ClientSession, number>();
   // False after a read of the data types without answer: the next attempt reads them one by one, in case the server could not
   // process a large request in time
   private batchReads = true;
@@ -274,86 +275,62 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
       throw new OIBusError('OPC UA client not connected yet. The connector cannot write values', true);
     }
     const values = JSON.parse(await streamToString(contentStream)) as Array<OIBusOPCUAValue>;
+    if (values.length === 0) {
+      return;
+    }
+    try {
+      await this.writeValues(client, values);
+    } catch (error: unknown) {
+      const oibusError = new OIBusError((error as Error).message, true);
+      this.logger.error(`Unexpected OPC UA error: ${oibusError.message}`);
+      // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
+      if (!signal.aborted) {
+        await this.triggerReconnect();
+      }
+      throw oibusError;
+    }
+  }
+
+  /**
+   * The data types of all the nodes are read first, in batches. The values are then written one by one, in their original
+   * order: OPC UA does not say in which order a server processes the values of a request, and the order can matter (a
+   * setpoint, then the command which applies it).
+   *
+   * A value which cannot be written is logged and does not prevent the others from being written.
+   */
+  private async writeValues(client: ClientSession, values: Array<OIBusOPCUAValue>): Promise<void> {
+    const resolvedValues: Array<ResolvedValue> = [];
     for (const value of values) {
       try {
-        try {
-          nodeId = resolveNodeId(value.nodeId);
-        } catch (error: unknown) {
-          this.logger.error(`Error when parsing node ID ${value.nodeId}: ${(error as Error).message}`);
-          continue;
-        }
-
-        // Read DataType
-        const dataValue = await client.read({
-          nodeId,
-          attributeId: AttributeIds.DataType
-        });
-
-        // Extract and Validate Type
-        if (!dataValue.value || !dataValue.value.value) {
-          this.logger.error(`Could not read DataType for node ID "${nodeId}"`);
-          continue;
-        }
-
-        // Handling Variant/DataType complexities might need casting, simplified here
-        const dataType = dataValue.value.value.value as DataType;
-
-        // Basic check if it's a valid enum value (might need stricter check depending on node-opcua version)
-        if (!Object.values(DataType).includes(dataType)) {
-          this.logger.error(`Invalid data type for node ID "${nodeId}"`);
-          continue;
-        }
-
-        // Write the value to the node
-        const writeResult = await client.write({
-          nodeId,
-          attributeId: AttributeIds.Value,
-          value: {
-            value: {
-              dataType,
-              value: value.value
-            }
-          }
-        });
-
-        if (writeResult.isGood()) {
-          this.logger.trace(`Value "${value.value}" written successfully on node ID "${value.nodeId}"`);
-        } else {
-          this.logger.error(`Failed to write value "${value.value}" for node ID "${value.nodeId}": ${writeResult.name}`);
-        }
+        const nodeId = resolveNodeId(value.nodeId);
+        resolvedValues.push({ nodeId, nodeKey: nodeId.toString(), source: value });
       } catch (error: unknown) {
-        const message = (error as Error).message;
-
-        // Check for specific write errors
-        if (message.includes('BadNodeId') || message.includes('BadAttributeId')) {
-          this.logger.error(`Write error on node ID "${nodeId}": ${message}`);
-          continue;
-        }
-
-        const oibusError = new OIBusError((error as Error).message, true);
-        this.logger.error(`Unexpected OPC UA error: ${oibusError.message}`);
-        // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
-        if (!signal.aborted) {
-          await this.triggerReconnect();
-        }
-        throw oibusError;
+        this.logger.error(`Error when parsing node ID ${value.nodeId}: ${(error as Error).message}`);
       }
     }
 
-    const dataTypes = await this.readDataTypes(resolvedValues);
+    const dataTypes = await this.readDataTypes(client, resolvedValues);
     for (const value of resolvedValues) {
       const { dataType, error } = dataTypes.get(value.nodeKey)!;
       if (dataType === undefined) {
         this.logger.error(error);
       } else {
-        await this.writeValue(value, dataType);
+        await this.writeValue(client, value, dataType);
       }
     }
   }
 
-  private async writeValue({ nodeId, source }: ResolvedValue, dataType: DataType): Promise<void> {
+  /** The session given to a write ends with its connection, which may be replaced while the values are written */
+  private checkConnected(client: ClientSession): void {
+    if (this.client !== client) {
+      throw new Error('OPC UA client disconnected. The connector cannot write the remaining values');
+    }
+  }
+
+  private async writeValue(client: ClientSession, { nodeId, source }: ResolvedValue, dataType: DataType): Promise<void> {
+    this.checkConnected(client);
     try {
-      const writeResult = await this.getClient().write({
+      const writeResult = await client.write({
         nodeId,
         attributeId: AttributeIds.Value,
         value: { value: { dataType, value: source.value } }
@@ -375,13 +352,13 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
    * Read the data type of each node once, even when the content has several values for it. A node whose data type can not be
    * used is associated with the error to log for each of its values.
    */
-  private async readDataTypes(values: Array<ResolvedValue>): Promise<Map<string, DataTypeResult>> {
+  private async readDataTypes(client: ClientSession, values: Array<ResolvedValue>): Promise<Map<string, DataTypeResult>> {
     const dataTypes = new Map<string, DataTypeResult>();
     const nodes = Array.from(new Map(values.map(value => [value.nodeKey, value])).values());
     try {
-      const batchSize = this.batchReads && nodes.length > 1 ? await this.getMaxNodesPerRead() : 1;
+      const batchSize = this.batchReads && nodes.length > 1 ? await this.getMaxNodesPerRead(client) : 1;
       for (let i = 0; i < nodes.length; i += batchSize) {
-        await this.readDataTypeBatch(nodes.slice(i, i + batchSize), dataTypes);
+        await this.readDataTypeBatch(client, nodes.slice(i, i + batchSize), dataTypes);
       }
       this.batchReads = true;
     } catch (error: unknown) {
@@ -396,15 +373,20 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
    * that a node only fails because of itself. Without answer from the server, the error is thrown at once: sending other
    * requests would only delay the reconnection.
    */
-  private async readDataTypeBatch(batch: Array<ResolvedValue>, dataTypes: Map<string, DataTypeResult>): Promise<void> {
+  private async readDataTypeBatch(
+    client: ClientSession,
+    batch: Array<ResolvedValue>,
+    dataTypes: Map<string, DataTypeResult>
+  ): Promise<void> {
+    this.checkConnected(client);
     let dataValues: Array<DataValue>;
     try {
-      dataValues = await this.getClient().read(batch.map(({ nodeId }) => ({ nodeId, attributeId: AttributeIds.DataType })));
+      dataValues = await client.read(batch.map(({ nodeId }) => ({ nodeId, attributeId: AttributeIds.DataType })));
     } catch (error: unknown) {
       if (batch.length > 1 && isRefusedByServer(error)) {
         this.logger.debug(`Read request on ${batch.length} nodes refused, sending one request per node: ${(error as Error).message}`);
         for (const value of batch) {
-          await this.readDataTypeBatch([value], dataTypes);
+          await this.readDataTypeBatch(client, [value], dataTypes);
         }
         return;
       }
@@ -436,23 +418,23 @@ export default class NorthOPCUA extends NorthConnector<NorthOPCUASettings> {
    * Number of nodes accepted by the server in a read request, read once per session. A server which has no limit (0), or does
    * not give it, gets batches of MAX_NODES_PER_READ nodes.
    */
-  private async getMaxNodesPerRead(): Promise<number> {
-    if (this.maxNodesPerRead === null) {
+  private async getMaxNodesPerRead(client: ClientSession): Promise<number> {
+    let maxNodesPerRead = this.maxNodesPerRead.get(client);
+    if (maxNodesPerRead === undefined) {
       let limit: unknown;
       try {
-        const [dataValue] = await this.getClient().read([
-          { nodeId: resolveNodeId(MAX_NODES_PER_READ_NODE_ID), attributeId: AttributeIds.Value }
-        ]);
+        const [dataValue] = await client.read([{ nodeId: resolveNodeId(MAX_NODES_PER_READ_NODE_ID), attributeId: AttributeIds.Value }]);
         limit = dataValue?.value?.value;
       } catch (error: unknown) {
         if (!isRefusedByServer(error)) {
           throw error;
         }
-        this.logger.debug(`Could not read the operation limits of the OPCUA server: ${(error as Error).message}`);
+        this.logger.debug(`Could not read the operation limits of the OPC UA server: ${(error as Error).message}`);
       }
-      this.maxNodesPerRead = typeof limit === 'number' && limit > 0 ? Math.min(limit, MAX_NODES_PER_READ) : MAX_NODES_PER_READ;
+      maxNodesPerRead = typeof limit === 'number' && limit > 0 ? Math.min(limit, MAX_NODES_PER_READ) : MAX_NODES_PER_READ;
+      this.maxNodesPerRead.set(client, maxNodesPerRead);
     }
-    return this.maxNodesPerRead;
+    return maxNodesPerRead;
   }
 
   private async triggerReconnect(): Promise<void> {
