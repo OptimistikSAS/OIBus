@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { OUTPUT_VARIABLE, TOKEN_VARIABLE, URL_VARIABLE } from './harness/oibus-client';
+import { COMMAND_VARIABLE, OUTPUT_VARIABLE, RUN_FOLDER_VARIABLE, TOKEN_VARIABLE, URL_VARIABLE } from './harness/oibus-client';
 import OIBusProcess, { COMPILED_BACKEND } from './harness/oibus-process';
 import { COMPOSE_FILE } from './harness/servers';
 
@@ -77,10 +77,16 @@ const main = async (): Promise<boolean> => {
     const outputFolder = path.join(RUN_FOLDER, 'output');
     const command = binary ? [binary] : COMPILED_BACKEND;
     console.info(`Testing ${command.at(-1)}`);
-    const oibus = await OIBusProcess.start(command, path.join(RUN_FOLDER, 'data'), path.join(RUN_FOLDER, 'oibus.log'));
+    const { oibus, token } = await OIBusProcess.startNew(command, path.join(RUN_FOLDER, 'data'), path.join(RUN_FOLDER, 'oibus.log'));
     let stopFailure: string | null = null;
     try {
-      passed = await runTests(files, { [URL_VARIABLE]: oibus.url, [TOKEN_VARIABLE]: oibus.token, [OUTPUT_VARIABLE]: outputFolder });
+      passed = await runTests(files, {
+        [URL_VARIABLE]: oibus.url,
+        [TOKEN_VARIABLE]: token,
+        [OUTPUT_VARIABLE]: outputFolder,
+        [COMMAND_VARIABLE]: JSON.stringify(command),
+        [RUN_FOLDER_VARIABLE]: RUN_FOLDER
+      });
     } finally {
       stopFailure = await oibus.stop();
     }

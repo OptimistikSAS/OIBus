@@ -11,9 +11,10 @@ import type { OIBusInitFileDTO } from '../../shared/model/api/init-file.model';
 import type { ApiTokenScope } from '../../shared/model/domain/api-token.model';
 import type { ApiTokenCommandDTO, CreatedApiTokenDTO } from '../../shared/model/internal/api-token.model';
 
+import Api, { basicAuthorization } from './api';
 import { waitFor } from './wait';
 
-const ADMIN_USERNAME = 'admin';
+export const ADMIN_USERNAME = 'admin';
 /** What the tests do through the API: configure the data flow, run it, push contents and read the result */
 const SCOPES: Array<ApiTokenScope> = ['read:config', 'read:metrics', 'read:data', 'operate:oibus', 'write:data-flow', 'push:content'];
 const START_TIMEOUT = 60_000;
@@ -41,7 +42,7 @@ const prepareInitFile = async (command: Array<string>, dataFolder: string, port:
   await fs.writeFile(file, JSON.stringify(init));
 };
 
-const findFreePort = async (): Promise<number> => {
+export const findFreePort = async (): Promise<number> => {
   const server = net.createServer().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address() as net.AddressInfo;
@@ -50,23 +51,13 @@ const findFreePort = async (): Promise<number> => {
   return port;
 };
 
-const requestJson = async <T>(url: string, authorization: string, init: RequestInit = {}): Promise<T> => {
-  const response = await fetch(url, { ...init, headers: { authorization, 'content-type': 'application/json' } });
-  if (!response.ok) {
-    throw new Error(`${init.method ?? 'GET'} ${url} answered ${response.status}: ${await response.text()}`);
-  }
-  return (await response.json()) as T;
-};
-
 /** An OIBus running in its own process and data folder: the packaged binary, or the compiled backend */
 export default class OIBusProcess {
   readonly url: string;
-  readonly token: string;
   private readonly child: ChildProcess;
 
-  private constructor(url: string, token: string, child: ChildProcess) {
+  private constructor(url: string, child: ChildProcess) {
     this.url = url;
-    this.token = token;
     this.child = child;
   }
 
@@ -76,13 +67,37 @@ export default class OIBusProcess {
    * @param dataFolder created, and must be empty for OIBus to be a new one
    * @param logFile receives what OIBus writes in its console
    */
-  static async start(command: Array<string>, dataFolder: string, logFile: string): Promise<OIBusProcess> {
+  static async startNew(command: Array<string>, dataFolder: string, logFile: string): Promise<{ oibus: OIBusProcess; token: string }> {
     await fs.mkdir(dataFolder, { recursive: true });
     const port = await findFreePort();
     const password = randomBytes(16).toString('hex');
-    const [executable, ...args] = command;
     await prepareInitFile(command, dataFolder, port, password);
-    const child = spawn(executable, [...args, '--config', dataFolder], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const oibus = await OIBusProcess.start(command, dataFolder, port, logFile);
+    try {
+      return { oibus, token: await oibus.createToken(password, SCOPES) };
+    } catch (error: unknown) {
+      oibus.kill();
+      throw error;
+    }
+  }
+
+  /**
+   * Starts OIBus on a data folder, and waits until it answers.
+   * @param port the one of its configuration
+   * @param environment added to the one of this process
+   */
+  static async start(
+    command: Array<string>,
+    dataFolder: string,
+    port: number,
+    logFile: string,
+    environment: Record<string, string> = {}
+  ): Promise<OIBusProcess> {
+    const [executable, ...args] = command;
+    const child = spawn(executable, [...args, '--config', dataFolder], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...environment }
+    });
     const log = createWriteStream(logFile);
     child.stdout.pipe(log, { end: false });
     child.stderr.pipe(log, { end: false });
@@ -104,7 +119,7 @@ export default class OIBusProcess {
       if (started.failure) {
         throw new Error(`OIBus did not start: ${started.failure}, see ${logFile}`);
       }
-      return new OIBusProcess(url, await OIBusProcess.createToken(url, password), child);
+      return new OIBusProcess(url, child);
     } catch (error: unknown) {
       child.kill('SIGKILL');
       throw error;
@@ -112,31 +127,34 @@ export default class OIBusProcess {
   }
 
   /** The public API only takes an API token, which a user creates once signed in to the web UI */
-  private static async createToken(url: string, password: string): Promise<string> {
-    const basic = `Basic ${Buffer.from(`${ADMIN_USERNAME}:${password}`).toString('base64')}`;
+  async createToken(password: string, scopes: Array<ApiTokenScope>): Promise<string> {
+    const signIn = new Api(this.url, basicAuthorization(ADMIN_USERNAME, password));
     const session = await waitFor(
-      () => requestJson<{ access_token: string }>(`${url}/internal/api/users/authentication`, basic),
+      () => signIn.request<{ access_token: string }>('GET', '/internal/api/users/authentication'),
       () => 'a session of the admin account',
       5_000
     );
-    const command: ApiTokenCommandDTO = { name: 'Integration tests', scopes: SCOPES, expiresAt: null };
-    const created = await requestJson<CreatedApiTokenDTO>(`${url}/internal/api/api-tokens`, `Bearer ${session.access_token}`, {
-      method: 'POST',
-      body: JSON.stringify(command)
-    });
-    return created.secret;
+    const command: ApiTokenCommandDTO = { name: 'Integration tests', scopes, expiresAt: null };
+    const webUI = new Api(this.url, `Bearer ${session.access_token}`);
+    return (await webUI.request<CreatedApiTokenDTO>('POST', '/internal/api/api-tokens', command)).secret;
+  }
+
+  /** Makes sure that OIBus is no longer running, whatever happened to the test */
+  kill(): void {
+    this.child.kill('SIGKILL');
   }
 
   /**
    * Stops OIBus as a service manager does.
+   * @param stopSignal the versions before 4.0 only stop properly with SIGINT, which their launcher sends them
    * @returns why it did not stop properly, or `null` when it did: crashed before, or still running after the timeout
    */
-  async stop(): Promise<string | null> {
+  async stop(stopSignal: NodeJS.Signals = 'SIGTERM'): Promise<string | null> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) {
       return `OIBus stopped by itself during the tests, with the code ${this.child.exitCode ?? this.child.signalCode}`;
     }
     const exited = once(this.child, 'exit');
-    this.child.kill('SIGTERM');
+    this.child.kill(stopSignal);
     const timer = setTimeout(() => this.child.kill('SIGKILL'), STOP_TIMEOUT);
     const [code, signal] = (await exited) as [number | null, NodeJS.Signals | null];
     clearTimeout(timer);

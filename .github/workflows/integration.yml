@@ -3,6 +3,7 @@ name: Integration tests
 # Runs the integration tests (backend/integration) against the packaged Linux binary, connected to real servers in Docker:
 # - before a release is published, on the archive about to be published (called by build.yml),
 # - by hand, on the binary built from the selected branch (Use workflow from).
+# One of them upgrades the previous release, downloaded from GitHub (backend/integration/harness/previous-release.ts).
 # They do not run on the pushes nor on the pull requests: run them locally with "pnpm run test:integration" in backend.
 on:
   workflow_dispatch:
@@ -74,6 +75,8 @@ jobs:
             backend/integration/.run/*.log
             backend/integration/.run/output
             backend/integration/.run/data/logs
+            backend/integration/.run/upgrade/data/logs
+            backend/integration/.run/upgrade/values
           # .run is a hidden folder
           include-hidden-files: true
           if-no-files-found: ignore

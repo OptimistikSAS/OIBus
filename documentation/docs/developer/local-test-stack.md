@@ -821,6 +821,12 @@ The integration tests check a whole OIBus against real servers: they create conn
 API, make the data of the servers change, and compare what OIBus sends with what was written. They cover the
 OPC UA, Modbus, MQTT, PostgreSQL and SFTP South connectors, and the MQTT and File Writer North connectors.
 
+One of them, `upgrade`, checks the upgrade from the previous version: it configures a published 3.9 release, stops it with
+contents waiting in the caches of its North connectors, starts the tested OIBus on the same data folder, and checks that the
+configuration, the secrets and the certificates are kept, that the collection goes on where it stopped, and that the
+contents are delivered. The release is downloaded from GitHub on the first run and kept in `backend/integration/.cache`.
+Its version and the digests of its archives are in `backend/integration/harness/previous-release.ts`.
+
 They have their own servers, separate from the stack above: `backend/integration/docker-compose.yml`, with
 pinned versions and other ports, so both can run at the same time. With Docker running, from the `backend/`
 directory:
@@ -831,6 +837,7 @@ pnpm run test:integration
 
 # Only some of the test files
 pnpm run test:integration mqtt opcua
+pnpm run test:integration upgrade
 
 # Test a packaged binary instead, as before a release
 pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus

@@ -15,14 +15,18 @@ import type {
   TransformerRecordListToFileSettings
 } from '../../shared/model/connector/transformer-settings.model';
 
+import Api from './api';
 import FileOutput from './file-output';
 
 /** The environment variables `run.ts` gives the test files, about the OIBus it started */
 export const URL_VARIABLE = 'OIBUS_INTEGRATION_URL';
 export const TOKEN_VARIABLE = 'OIBUS_INTEGRATION_TOKEN';
 export const OUTPUT_VARIABLE = 'OIBUS_INTEGRATION_OUTPUT';
+/** For the tests starting another OIBus: the command of the one under test (in JSON), and the folder of the run */
+export const COMMAND_VARIABLE = 'OIBUS_INTEGRATION_COMMAND';
+export const RUN_FOLDER_VARIABLE = 'OIBUS_INTEGRATION_RUN_FOLDER';
 
-const readVariable = (name: string): string => {
+export const readVariable = (name: string): string => {
   const value = process.env[name];
   if (!value) {
     throw new Error(`${name} is not set: run the integration tests with "pnpm run test:integration"`);
@@ -62,9 +66,6 @@ export const southItem = <S>(name: string, settings: S, scanModeName = EVERY_SEC
   maxCachingInterval: null
 });
 
-/** A connector which cannot be stopped fails its test, instead of blocking it */
-const REQUEST_TIMEOUT = 15_000;
-
 /** The records as OIBus holds them, in a JSON file per content */
 const RECORDS_AS_JSON: TransformerRecordListToFileSettings = {
   output: { fileType: 'json', encoding: 'UTF_8', compression: false },
@@ -84,28 +85,13 @@ const FILES_AS_THEY_ARE: TransformerFileToFileSettings = {
  * Configures the OIBus started by `run.ts`, only through its public API. What a test creates is named after the test and
  * deleted at its end, so that the test files, running at the same time, do not see each other.
  */
-export default class OIBusClient {
-  private readonly url = readVariable(URL_VARIABLE);
-  private readonly token = readVariable(TOKEN_VARIABLE);
+export default class OIBusClient extends Api {
   private readonly outputFolder = readVariable(OUTPUT_VARIABLE);
   private readonly test: TestContext;
 
   constructor(test: TestContext) {
+    super(readVariable(URL_VARIABLE), `Bearer ${readVariable(TOKEN_VARIABLE)}`);
     this.test = test;
-  }
-
-  async request<T = void>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', route: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.url}${route}`, {
-      method,
-      headers: { authorization: `Bearer ${this.token}`, ...(body !== undefined && { 'content-type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT)
-    });
-    const text = await response.text();
-    if (!response.ok) {
-      throw new Error(`${method} ${route} answered ${response.status}: ${text}`);
-    }
-    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   /** Creates a South connector, stopped: start it once the North connectors taking its data are created */

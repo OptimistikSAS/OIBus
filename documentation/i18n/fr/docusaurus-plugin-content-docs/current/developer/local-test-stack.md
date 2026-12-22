@@ -845,6 +845,13 @@ l'API publique, font changer les données des serveurs, et comparent ce qu'OIBus
 Ils couvrent les connecteurs South OPC UA, Modbus, MQTT, PostgreSQL et SFTP, et les connecteurs North MQTT et
 File Writer.
 
+L'un d'eux, `upgrade`, vérifie la mise à niveau depuis la version précédente : il configure une version 3.9 publiée,
+l'arrête avec des contenus en attente dans les caches de ses connecteurs North, démarre l'OIBus testé sur le même
+répertoire de données, et vérifie que la configuration, les secrets et les certificats sont conservés, que la collecte
+reprend où elle s'était arrêtée, et que les contenus sont envoyés. Cette version est téléchargée depuis GitHub à la
+première exécution et conservée dans `backend/integration/.cache`. Son numéro et les empreintes de ses archives sont dans
+`backend/integration/harness/previous-release.ts`.
+
 Ils ont leurs propres serveurs, séparés de la stack ci-dessus : `backend/integration/docker-compose.yml`, avec
 des versions figées et d'autres ports, de sorte que les deux peuvent tourner en même temps. Avec Docker
 démarré, depuis le répertoire `backend/` :
@@ -855,6 +862,7 @@ pnpm run test:integration
 
 # Only some of the test files
 pnpm run test:integration mqtt opcua
+pnpm run test:integration upgrade
 
 # Test a packaged binary instead, as before a release
 pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus

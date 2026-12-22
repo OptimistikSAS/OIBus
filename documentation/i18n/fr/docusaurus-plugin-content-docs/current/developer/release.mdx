@@ -154,8 +154,8 @@ autres) :
 
 Lance les [tests d'intégration](./local-test-stack.md#integration-tests) sur l'archive Linux x64 du job
 `build`, le fichier même que le job `publish` téléverse : OIBus est démarré depuis cette archive et échange
-des données avec de vrais serveurs (OPC UA, Modbus, MQTT, PostgreSQL et SFTP). Quand un test échoue,
-`publish` ne s'exécute pas : rien n'est publié, mais le tag et la GitHub Release existent déjà, sans fichiers.
+des données avec de vrais serveurs (OPC UA, Modbus, MQTT, PostgreSQL et SFTP), et met à niveau le répertoire de
+données de la version précédente. Quand un test échoue, `publish` ne s'exécute pas : rien n'est publié, mais le tag et la GitHub Release existent déjà, sans fichiers.
 
 Pour trouver un échec avant que le tag n'existe, lancez d'abord les tests à la main, sur `stable` avant de
 fusionner la PR de release, ou sur la branche de la pré-version : **Actions →
