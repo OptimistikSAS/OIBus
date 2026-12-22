@@ -944,6 +944,91 @@ describe('EditHistoryQueryComponent', () => {
       );
     });
 
+    test('should limit the transformer of a group to the items of the group', async () => {
+      configure({ southId: 'southId1', northId: 'northId1' });
+      const south = structuredClone(testData.south.list[0]);
+      const north = structuredClone(testData.north.list[0]);
+      const group = { id: 'groupId1', name: 'Group 1' };
+      south.items[0].group = {
+        id: group.id,
+        standardSettings: { name: group.name, scanMode: testData.scanMode.list[0] },
+        historySettings: {
+          startTimeOffset: null,
+          endTimeOffset: null,
+          maxReadInterval: null,
+          readDelay: null,
+          recoveryStrategy: null,
+          emptyIntervalStrategy: null,
+          cachingStrategy: null,
+          thresholdType: null,
+          threshold: null,
+          rangeLow: null,
+          rangeHigh: null,
+          maxCachingInterval: null
+        },
+        createdBy: south.createdBy,
+        updatedBy: south.updatedBy,
+        createdAt: '',
+        updatedAt: ''
+      };
+      north.transformers = [{ ...north.transformers[0], source: { type: 'south', south: testData.south.listLight[0], group, items: [] } }];
+      southConnectorService.findById.mockReturnValue(of(south));
+      northConnectorService.findById.mockReturnValue(of(north));
+      const tester = await createTester();
+      await tester.name.fill('new query');
+      await tester.goTo('review');
+      await tester.saveButton.click();
+
+      const { name, enabled } = south.items[0];
+      expect(historyQueryService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          northTransformers: [expect.objectContaining({ items: [{ id: `temp_${south.items[0].id}`, name, enabled }] })]
+        }),
+        'southId1',
+        'northId1',
+        ''
+      );
+    });
+
+    test('should remove a deleted item from the transformers', async () => {
+      configure({ southId: 'southId1', northId: 'northId1' });
+      const south = testData.south.list[0];
+      const north = structuredClone(testData.north.list[0]);
+      const items = south.items.map(({ id, name, enabled, createdBy, updatedBy, createdAt, updatedAt }) => ({
+        id,
+        name,
+        enabled,
+        createdBy,
+        updatedBy,
+        createdAt,
+        updatedAt
+      }));
+      const source = { type: 'south' as const, south: testData.south.listLight[0] };
+      north.transformers = [
+        { ...north.transformers[0], id: 'both', source: { ...source, items } },
+        { ...north.transformers[0], id: 'deleted', source: { ...source, items: [items[0]] } }
+      ];
+      southConnectorService.findById.mockReturnValue(of(south));
+      northConnectorService.findById.mockReturnValue(of(north));
+      const tester = await createTester('items');
+      await tester.itemAction(0, 'Delete…');
+      await tester.expectItemNames(items[1].name);
+      await tester.goTo('general');
+      await tester.name.fill('new query');
+      await tester.goTo('review');
+      await tester.saveButton.click();
+
+      const { name, enabled } = items[1];
+      expect(historyQueryService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          northTransformers: [expect.objectContaining({ id: 'temp_both', items: [{ id: `temp_${items[1].id}`, name, enabled }] })]
+        }),
+        'southId1',
+        'northId1',
+        ''
+      );
+    });
+
     test('should duplicate a history query', async () => {
       configure({ duplicateId: savedQuery.id });
       const tester = await createTester();

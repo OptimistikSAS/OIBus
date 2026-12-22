@@ -40,7 +40,7 @@ import {
 import { NorthConnectorCommandDTO, NorthConnectorDTO } from '@oibus/shared/api/north-connector.model';
 import { ScanModeDTO } from '@oibus/shared/api/scan-mode.model';
 import { SouthConnectorCommandDTO, SouthConnectorDTO } from '@oibus/shared/api/south-connector.model';
-import { HistoryTransformerDTOWithOptions, SourceOriginSouthDTO, TransformerDTO } from '@oibus/shared/api/transformer.model';
+import { HistoryTransformerDTOWithOptions, TransformerDTO } from '@oibus/shared/api/transformer.model';
 import { OIBusObjectAttribute, OIBusScanModeAttribute } from '@oibus/shared/connector/form.model';
 import { NorthConnectorManifest, OIBusNorthType } from '@oibus/shared/connector/north-manifest.model';
 import { NorthSettings } from '@oibus/shared/connector/north-settings.model';
@@ -102,6 +102,7 @@ import { EditHistoryQueryItemModalComponent } from '../history-query-items/edit-
 import { toHistoryQueryItemCommand } from '../history-query-items/history-query-item-command';
 import { ImportHistoryQueryItemsModalComponent } from '../history-query-items/import-history-query-items-modal/import-history-query-items-modal.component';
 import { HistoryQueryTransformersComponent } from '../history-query-transformers/history-query-transformers.component';
+import { toHistoryTransformers, withoutRemovedItems } from '../history-query-transformers/north-to-history-transformers';
 import { ResetCacheHistoryQueryModalComponent } from '../reset-cache-history-query-modal/reset-cache-history-query-modal.component';
 
 /**
@@ -558,19 +559,9 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
             if (northConnector) {
               this.northType.set(northConnector.type);
               this.fromNorthId = northConnector.id;
+              // only keep transformers attached to the south used to create the history query. Otherwise, the transformers are not useful for this history
               this.inMemoryTransformersWithOptions.set(
-                northConnector.transformers
-                  // only keep transformers attached to the south used to create the history query. Otherwise, the transformers are not useful for this history
-                  .filter(element => element.source.type === 'south' && element.source.south.id === this.fromSouthId)
-                  .map(element => ({
-                    id: `temp_${element.id}`,
-                    transformer: element.transformer,
-                    options: element.options,
-                    items: (element.source as SourceOriginSouthDTO).items.map(item => ({
-                      ...item,
-                      id: `temp_${item.id}` // use temp id that should match item id with temp from previous map loop
-                    }))
-                  }))
+                southConnector ? toHistoryTransformers(northConnector.transformers, southConnector) : []
               );
             }
           }
@@ -1234,14 +1225,21 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
   deleteItem(item: HistoryQueryItemCommandDTO) {
     this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-deletion', danger: true }).subscribe(() => {
       this.inMemoryItems.update(items => items.filter(i => i.name !== item.name));
+      this.removeItemsFromTransformers();
     });
   }
 
   deleteAllItems() {
     this.confirmationService.confirm({ messageKey: 'history-query.items.confirm-delete-all', danger: true }).subscribe(() => {
       this.inMemoryItems.set([]);
+      this.removeItemsFromTransformers();
       this.itemTable()?.goToFirstPage();
     });
+  }
+
+  /** The transformers cannot refer to items which are no longer in the history query: it could not be saved */
+  private removeItemsFromTransformers() {
+    this.inMemoryTransformersWithOptions.update(transformers => withoutRemovedItems(transformers, this.inMemoryItems()));
   }
 
   exportItems() {
@@ -1282,6 +1280,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     modalRef.result.subscribe((response: { items: Array<HistoryQueryItemCommandDTO>; eraseExisting: boolean } | undefined) => {
       if (!response) return;
       this.inMemoryItems.update(items => (response.eraseExisting ? [...response.items] : [...items, ...response.items]));
+      this.removeItemsFromTransformers();
       this.itemTable()?.goToFirstPage();
     });
   }
@@ -1315,6 +1314,7 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
       })
       .subscribe(() => {
         this.inMemoryItems.update(items => items.filter(item => !selectedItems.has(item.name)));
+        this.removeItemsFromTransformers();
         this.unselectAll();
       });
   }
