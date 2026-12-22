@@ -28,6 +28,8 @@
 // RFC 1006 TPKT: version 3, reserved, 16-bit length of the whole frame
 const TPKT_VERSION = 0x03;
 const TPKT_HEADER_LENGTH = 4;
+// The PDU size is negotiated on 16 bits: data units adding up to more are not the ones of a PLC
+const MAX_PDU_LENGTH = 0xffff;
 
 // ISO 8073 COTP TPDU codes (high nibble of the second byte)
 const COTP_CONNECTION_REQUEST = 0xe0;
@@ -292,6 +294,7 @@ export type S7Frame = { type: 'connection-confirm' } | { type: 'disconnect-reque
 export class S7FrameDecoder {
   private pending: Buffer = Buffer.alloc(0);
   private fragments: Array<Buffer> = [];
+  private fragmentsLength = 0;
 
   push(chunk: Buffer): Array<S7Frame> {
     this.pending = this.pending.length === 0 ? chunk : Buffer.concat([this.pending, chunk]);
@@ -331,12 +334,21 @@ export class S7FrameDecoder {
         if (headerLength < 3) {
           throw new Error('Invalid COTP header');
         }
-        this.fragments.push(cotp.subarray(headerLength));
+        const fragment = cotp.subarray(headerLength);
+        // Fast acknowledges carry nothing to keep
+        if (fragment.length > 0) {
+          this.fragments.push(fragment);
+          this.fragmentsLength += fragment.length;
+        }
+        if (this.fragmentsLength > MAX_PDU_LENGTH) {
+          throw new Error(`S7 PDU larger than ${MAX_PDU_LENGTH} bytes`);
+        }
         if ((cotp[2] & COTP_LAST_DATA_UNIT) === 0) {
           return null;
         }
         const payload = Buffer.concat(this.fragments);
         this.fragments = [];
+        this.fragmentsLength = 0;
         return payload.length > 0 ? { type: 'data', payload } : null;
       }
       default:
