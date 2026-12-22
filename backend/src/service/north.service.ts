@@ -56,6 +56,7 @@ import {
 import { toSouthConnectorLightDTO, toSouthItemLightDTO } from './south.service';
 import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
+import { encryptTransformerOptions, filterTransformerOptions, findSavedTransformer } from './transformer-options.utils';
 import { checkScanMode } from './utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
 
@@ -145,12 +146,8 @@ export default class NorthService {
     }
 
     const northEntity = {} as NorthConnectorEntity<NorthSettings>;
-    copyNorthConnectorCommandToNorthEntity(
-      northEntity,
-      command,
-      this.retrieveSecretsFromNorth(retrieveSecretsFromNorth, manifest),
-      this.scanModeRepository.findAll()
-    );
+    const sourceNorth = this.retrieveSecretsFromNorth(retrieveSecretsFromNorth, manifest);
+    copyNorthConnectorCommandToNorthEntity(northEntity, command, sourceNorth, this.scanModeRepository.findAll());
     assertCacheQueueLimits(northEntity);
     northEntity.createdBy = createdBy;
     northEntity.updatedBy = createdBy;
@@ -163,7 +160,11 @@ export default class NorthService {
       return {
         id: '',
         transformer: foundTransformer,
-        options: transformerWithOptions.options,
+        options: encryptTransformerOptions(
+          foundTransformer,
+          transformerWithOptions.options,
+          findSavedTransformer(sourceNorth?.transformers, transformerWithOptions.id)
+        ),
         source: this.transformerSourceFromCommand(transformerWithOptions.source)
       };
     });
@@ -208,7 +209,11 @@ export default class NorthService {
       return {
         id: transformerWithOptions.id,
         transformer: foundTransformer,
-        options: transformerWithOptions.options,
+        options: encryptTransformerOptions(
+          foundTransformer,
+          transformerWithOptions.options,
+          findSavedTransformer(previousSettings.transformers, transformerWithOptions.id)
+        ),
         source: this.transformerSourceFromCommand(transformerWithOptions.source)
       };
     });
@@ -439,7 +444,13 @@ export default class NorthService {
 
   addOrEditTransformer(northId: string, transformerWithOptions: NorthTransformerWithOptions, userId: string): void {
     const northConnector = this.findById(northId);
-    this.northConnectorRepository.addOrEditTransformer(northConnector.id, transformerWithOptions, userId);
+    const transformer = this.transformerService.findById(transformerWithOptions.transformer.id);
+    const options = encryptTransformerOptions(
+      transformer,
+      transformerWithOptions.options,
+      findSavedTransformer(northConnector.transformers, transformerWithOptions.id)
+    );
+    this.northConnectorRepository.addOrEditTransformer(northConnector.id, { ...transformerWithOptions, transformer, options }, userId);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     this.engine.updateNorthConfiguration(northConnector.id);
   }
@@ -615,7 +626,7 @@ export const toNorthConnectorDTO = (
     transformers: northEntity.transformers.map(transformerWithOptions => ({
       id: transformerWithOptions.id,
       transformer: toTransformerDTO(transformerWithOptions.transformer, getUserInfo),
-      options: transformerWithOptions.options,
+      options: filterTransformerOptions(transformerWithOptions.transformer, transformerWithOptions.options),
       source: toTransformerSourceDTO(transformerWithOptions.source, getUserInfo)
     })),
     createdBy: getUserInfo(northEntity.createdBy),

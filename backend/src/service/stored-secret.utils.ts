@@ -1,4 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import { withProxyAsObject } from '../../shared/model/connector/proxy.model';
 
 import { OIBusValidationError } from '../model/types';
 
@@ -163,3 +166,100 @@ export const keepSavedSecretOfUrl = (
   savedUrl: string | null | undefined,
   used = true
 ): string | null => keepSavedSecret(name, saved, namesAnotherServer('url', url, savedUrl), used);
+
+/**
+ * A secret as the text to encrypt, empty when there is none. The options of a transformer are not validated against its
+ * manifest: one may be a number or a boolean.
+ * @throws OIBusValidationError when it is an object or an array
+ */
+export const toSecretText = (name: string, value: unknown): string => {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object') {
+    throw new OIBusValidationError(`"${name}" must be a text`);
+  }
+  return String(value);
+};
+
+/** The name of a secret used by a row, left empty, which a saved row has: null when there is none */
+const findMissingSecret = (row: Settings, savedRow: Settings, manifest: OIBusObjectAttribute): string | null => {
+  for (const attribute of manifest.attributes.map(withProxyAsObject)) {
+    const value = row[attribute.key];
+    const saved = savedRow[attribute.key];
+    if (attribute.type === 'secret') {
+      if (!value && saved && isSecretUsed(attribute.key, row, manifest)) return attribute.key;
+    } else if (attribute.type === 'object' && value && saved) {
+      const missing = findMissingSecret(value as Settings, saved as Settings, attribute);
+      if (missing) return missing;
+    } else if (attribute.type === 'array' && Array.isArray(value) && Array.isArray(saved)) {
+      for (const element of value as Array<Settings>) {
+        for (const savedElement of saved as Array<Settings>) {
+          const missing = findMissingSecret(element, savedElement, attribute.rootAttribute);
+          if (missing) return missing;
+        }
+      }
+    }
+  }
+  return null;
+};
+
+/**
+ * The saved row each row of an array comes from, whose secrets it keeps, `null` for a new one. A row has no id, and its
+ * position changes when another one is removed: it comes from the saved row with the same values, secrets apart. One with
+ * other values comes from the only saved row it can be an edition of, the rows keeping their order and the new ones being
+ * added at the end.
+ * @param withoutSecrets a row without its secrets, to compare it
+ * @throws OIBusValidationError when a secret left empty may be the one of several saved rows: it must be entered again
+ */
+export const matchSavedRows = (
+  rows: Array<Settings>,
+  savedRows: Array<Settings>,
+  manifest: OIBusObjectAttribute,
+  withoutSecrets: (row: Settings) => Settings
+): Array<Settings | null> => {
+  if (savedRows.length === 0) return rows.map(() => null);
+
+  const values = rows.map(withoutSecrets);
+  const savedValues = savedRows.map(withoutSecrets);
+  const indexesOf = (list: Array<Settings>, value: Settings) => [...list.keys()].filter(index => isDeepStrictEqual(list[index], value));
+  // The index of the saved row of each row, null for a new one, undefined when it is not known (yet)
+  const matches = values.map((value, index): number | null | undefined => {
+    const saved = indexesOf(savedValues, value);
+    const same = indexesOf(values, value);
+    // One of several identical rows was removed: which one is not known
+    if (saved.length > same.length) return undefined;
+    return saved.length === 0 ? undefined : (saved[same.indexOf(index)] ?? null);
+  });
+  const known = matches.filter(match => typeof match === 'number');
+  const free = [...savedRows.keys()].filter(index => !known.includes(index));
+  const inOrder = known.every((match, index) => index === 0 || known[index - 1] < match);
+  /** The saved rows a row can come from: between the ones of the rows around it, and not before its own position */
+  const candidatesOf = (index: number) => {
+    if (!inOrder) return free;
+    const previous =
+      matches
+        .slice(0, index)
+        .filter(match => typeof match === 'number')
+        .at(-1) ?? -1;
+    const next = matches.slice(index + 1).find(match => typeof match === 'number') ?? savedRows.length;
+    return free.filter(candidate => candidate > previous && candidate < next && candidate >= index);
+  };
+  const candidates = matches.map((match, index) => (match === undefined ? candidatesOf(index) : []));
+
+  return matches.map((match, index) => {
+    if (match === null) return null;
+    if (match !== undefined) return savedRows[match];
+    const [candidate, ...others] = candidates[index];
+    if (candidate === undefined) return null;
+    const isOnlyRow = candidates.every((element, other) => other === index || !element.includes(candidate));
+    if (others.length === 0 && isOnlyRow) return savedRows[candidate];
+    for (const savedIndex of candidates[index]) {
+      const missing = findMissingSecret(rows[index], savedRows[savedIndex], manifest);
+      if (missing) {
+        throw new OIBusValidationError(
+          `Enter "${missing}" again in row ${index + 1}: several rows changed, and the one it was saved for is not known`
+        );
+      }
+    }
+    return null;
+  });
+};

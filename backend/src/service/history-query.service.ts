@@ -54,6 +54,7 @@ import type SouthService from './south.service';
 import { southManifestList } from './south-manifests';
 import type TransformerService from './transformer.service';
 import { toTransformerDTO } from './transformer.service';
+import { encryptTransformerOptions, filterTransformerOptions, findSavedTransformer } from './transformer-options.utils';
 import { checkScanMode, parseCsvImport, stringToBoolean } from './utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
 
@@ -142,18 +143,14 @@ export default class HistoryQueryService {
     }
 
     const historyQuery = {} as HistoryQueryEntity<SouthSettings, NorthSettings, SouthItemSettings>;
-    copyHistoryQueryCommandToHistoryQueryEntity(
-      historyQuery,
-      command,
-      this.retrieveSecrets(
-        retrieveSecretsFromSouth,
-        retrieveSecretsFromNorth,
-        retrieveSecretsFromHistoryQuery,
-        southManifest,
-        northManifest
-      ),
-      this.scanModeRepository.findAll()
+    const source = this.retrieveSecrets(
+      retrieveSecretsFromSouth,
+      retrieveSecretsFromNorth,
+      retrieveSecretsFromHistoryQuery,
+      southManifest,
+      northManifest
     );
+    copyHistoryQueryCommandToHistoryQueryEntity(historyQuery, command, source, this.scanModeRepository.findAll());
     historyQuery.createdBy = createdBy;
     historyQuery.updatedBy = createdBy;
     for (const item of historyQuery.items) {
@@ -197,7 +194,11 @@ export default class HistoryQueryService {
       return {
         id: '',
         transformer: foundTransformer,
-        options: transformerWithOptions.options,
+        options: encryptTransformerOptions(
+          foundTransformer,
+          transformerWithOptions.options,
+          findSavedTransformer(source?.northTransformers, transformerWithOptions.id)
+        ),
         items: items
       };
     });
@@ -293,7 +294,11 @@ export default class HistoryQueryService {
       return {
         id: transformerWithOptions.id,
         transformer: foundTransformer,
-        options: transformerWithOptions.options,
+        options: encryptTransformerOptions(
+          foundTransformer,
+          transformerWithOptions.options,
+          findSavedTransformer(previousSettings.northTransformers, transformerWithOptions.id)
+        ),
         items
       };
     });
@@ -856,7 +861,13 @@ export default class HistoryQueryService {
 
   async addOrEditTransformer(historyId: string, transformerWithOptions: HistoryTransformerWithOptions, userId: string): Promise<void> {
     const historyQuery = this.findById(historyId);
-    this.historyQueryRepository.addOrEditTransformer(historyQuery.id, transformerWithOptions, userId);
+    const transformer = this.transformerService.findById(transformerWithOptions.transformer.id);
+    const options = encryptTransformerOptions(
+      transformer,
+      transformerWithOptions.options,
+      findSavedTransformer(historyQuery.northTransformers, transformerWithOptions.id)
+    );
+    this.historyQueryRepository.addOrEditTransformer(historyQuery.id, { ...transformerWithOptions, transformer, options }, userId);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.stopHistoryQuery(historyQuery.id);
   }
@@ -915,6 +926,7 @@ export default class HistoryQueryService {
         }
         source.northType = north.type;
         source.northSettings = north.settings;
+        source.northTransformers = north.transformers.map(({ id, transformer, options }) => ({ id, transformer, options, items: [] }));
       }
       return source;
     }
@@ -1099,7 +1111,7 @@ export const toHistoryQueryDTO = (
     northTransformers: historyQuery.northTransformers.map(transformerWithOptions => ({
       id: transformerWithOptions.id,
       transformer: toTransformerDTO(transformerWithOptions.transformer, getUserInfo),
-      options: transformerWithOptions.options,
+      options: filterTransformerOptions(transformerWithOptions.transformer, transformerWithOptions.options),
       items: transformerWithOptions.items.map(item => ({
         id: item.id,
         name: item.name,

@@ -20,6 +20,7 @@ import { encryptionService } from '../../service/encryption.service';
 import { northManifestList } from '../../service/north-manifests';
 import { toTrustSettingsUpdate } from '../../service/server-trust.utils';
 import { southManifestList } from '../../service/south-manifests';
+import { withoutSecretOptions } from '../../service/transformer-options.utils';
 import { generateRandomId } from '../../service/utils';
 import { scanModeColumns, toScanMode } from './scan-mode.repository';
 import { toTransformer } from './transformer.repository';
@@ -349,7 +350,7 @@ export default class HistoryQueryRepository {
           'history_query_transformer',
           removedId,
           'DELETE',
-          beforeHistory!.northTransformers.find(t => t.id === removedId) as unknown as Record<string, unknown>,
+          withoutSecretOptions(beforeHistory!.northTransformers.find(t => t.id === removedId)!) as unknown as Record<string, unknown>,
           null,
           history.updatedBy
         );
@@ -472,7 +473,7 @@ export default class HistoryQueryRepository {
             'history_query_transformer',
             transformer.id,
             'DELETE',
-            transformer as unknown as Record<string, unknown>,
+            withoutSecretOptions(transformer) as unknown as Record<string, unknown>,
             null,
             deletedBy
           );
@@ -522,8 +523,7 @@ export default class HistoryQueryRepository {
       'history_query_transformer',
       transformerWithOptions.id,
       wasNew ? 'CREATE' : 'UPDATE',
-      before as unknown as Record<string, unknown> | null,
-      after as unknown as Record<string, unknown> | null,
+      ...redactAuditSnapshots(before, after, element => withoutSecretOptions(element) as unknown as Record<string, unknown>),
       updatedBy
     );
   }
@@ -536,7 +536,14 @@ export default class HistoryQueryRepository {
       this.database.prepare(`DELETE FROM ${HISTORY_QUERY_TRANSFORMERS_ITEMS_TABLE} WHERE id = ?;`).run(id);
       this.database.prepare(`DELETE FROM ${HISTORY_TRANSFORMERS_TABLE} WHERE id = ?;`).run(id);
       if (before) {
-        this.auditService.record('history_query_transformer', id, 'DELETE', before as unknown as Record<string, unknown>, null, deletedBy);
+        this.auditService.record(
+          'history_query_transformer',
+          id,
+          'DELETE',
+          withoutSecretOptions(before) as unknown as Record<string, unknown>,
+          null,
+          deletedBy
+        );
       }
     });
     transaction();
@@ -563,7 +570,7 @@ export default class HistoryQueryRepository {
             'history_query_transformer',
             row.id,
             'DELETE',
-            before as unknown as Record<string, unknown>,
+            withoutSecretOptions(before) as unknown as Record<string, unknown>,
             null,
             deletedBy
           );
@@ -810,7 +817,8 @@ export default class HistoryQueryRepository {
     return {
       ...entity,
       southSettings: southManifest ? encryptionService.filterSecrets(entity.southSettings, southManifest.settings) : entity.southSettings,
-      northSettings: northManifest ? encryptionService.filterSecrets(entity.northSettings, northManifest.settings) : entity.northSettings
+      northSettings: northManifest ? encryptionService.filterSecrets(entity.northSettings, northManifest.settings) : entity.northSettings,
+      northTransformers: entity.northTransformers.map(withoutSecretOptions)
     };
   }
 

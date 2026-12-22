@@ -29,7 +29,6 @@ import type {
   HistoryTransformerWithOptions,
   NorthTransformerWithOptions,
   SourceOriginSouth,
-  Transformer,
   TransformerSource
 } from '../../model/transformer.model';
 import type { User, UserCommand } from '../../model/user.model';
@@ -46,6 +45,7 @@ import type JoiValidator from '../../web-server/controllers/validators/joi.valid
 import { toEngineSettingsCommand } from '../engine-command.utils';
 import { northManifestList } from '../north-manifests';
 import { southManifestList } from '../south-manifests';
+import { encryptTransformerOptions } from '../transformer-options.utils';
 import { AddressAllowList } from '../utils';
 import { CONFIG_SCHEMA, EXPORT_FILE_SCHEMA, RESERVED_SCAN_MODE_ID } from './config-schema';
 import type { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
@@ -1182,10 +1182,12 @@ export default class ConfigImportService {
         warnings
       );
       if (!localTransformerId) continue;
+      const transformer = this.transformerRepository!.findById(localTransformerId)!;
       transformers.push({
         id: transformerWithOptions.id,
-        transformer: { id: localTransformerId } as Transformer,
-        options: transformerWithOptions.options,
+        transformer,
+        // Exported without their secrets, but by the versions which did not know them
+        options: encryptTransformerOptions(transformer, transformerWithOptions.options, null),
         source: this.buildTransformerSource(transformerWithOptions.source)
       });
     }
@@ -1332,10 +1334,12 @@ export default class ConfigImportService {
         warnings
       );
       if (!localTransformerId) continue;
+      const transformer = this.transformerRepository!.findById(localTransformerId)!;
       northTransformers.push({
         id: transformerWithOptions.id,
-        transformer: { id: localTransformerId } as Transformer,
-        options: transformerWithOptions.options,
+        transformer,
+        // Exported without their secrets, but by the versions which did not know them
+        options: encryptTransformerOptions(transformer, transformerWithOptions.options, null),
         items: transformerWithOptions.items.map(item => ({
           id: item.id,
           name: item.name,

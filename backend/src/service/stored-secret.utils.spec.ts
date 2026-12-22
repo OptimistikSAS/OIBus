@@ -6,7 +6,15 @@ import type { OIBusAttribute, OIBusEnablingCondition, OIBusObjectAttribute } fro
 import { OIBusValidationError } from '../model/types';
 import { northManifestList } from './north-manifests';
 import { southManifestList } from './south-manifests';
-import { isApplicable, isSecretUsed, keepSavedSecret, keepSavedSecretOfUrl, sendsSecretsElsewhere } from './stored-secret.utils';
+import {
+  isApplicable,
+  isSecretUsed,
+  keepSavedSecret,
+  keepSavedSecretOfUrl,
+  matchSavedRows,
+  sendsSecretsElsewhere,
+  toSecretText
+} from './stored-secret.utils';
 
 const manifestOf = (attributes: Array<Partial<OIBusAttribute>>, enablingConditions: Array<OIBusEnablingCondition> = []) =>
   ({ type: 'object', key: 'settings', attributes, enablingConditions }) as OIBusObjectAttribute;
@@ -171,6 +179,72 @@ describe('Stored secrets', () => {
     assert.strictEqual(keepSavedSecretOfUrl('password', 'saved', null, 'http://a'), 'saved');
     assert.strictEqual(keepSavedSecretOfUrl('password', null, 'http://b', 'http://a'), null);
     assert.throws(() => keepSavedSecretOfUrl('password', 'saved', 'http://b', 'http://a'), error);
+  });
+
+  describe('rows of an array', () => {
+    const manifest = manifestOf([
+      { type: 'string', key: 'name' },
+      { type: 'secret', key: 'token' },
+      { ...manifestOf([{ type: 'secret', key: 'password' }]), key: 'account' },
+      { type: 'array', key: 'keys', rootAttribute: manifestOf([{ type: 'secret', key: 'value' }]) } as Partial<OIBusAttribute>
+    ]);
+    const saved = (name: string, id = name) => ({ name, token: `saved ${id}` });
+    const row = (name: string, token = '') => ({ name, token });
+    const match = (rows: Array<Record<string, unknown>>, savedRows: Array<Record<string, unknown>>) =>
+      matchSavedRows(rows, savedRows, manifest, ({ name }) => ({ name })).map(found => found?.token ?? null);
+
+    it('should find the saved row of each one, whatever its position', () => {
+      const cases: Array<[string, Array<string>, Array<string>, Array<string | null>]> = [
+        ['unchanged', ['a', 'b'], ['a', 'b'], ['saved a', 'saved b']],
+        ['removed', ['a', 'b', 'c'], ['b', 'c'], ['saved b', 'saved c']],
+        ['moved', ['a', 'b'], ['b', 'a'], ['saved b', 'saved a']],
+        ['edited', ['a', 'b', 'c'], ['a', 'new', 'c'], ['saved a', 'saved b', 'saved c']],
+        ['added', ['a'], ['a', 'new'], ['saved a', null]],
+        ['edited and added', ['a'], ['new', 'other'], ['saved a', null]],
+        ['removed and added', ['a', 'b'], ['b', 'new'], ['saved b', null]],
+        ['duplicated', ['a'], ['a', 'a'], ['saved a', null]],
+        ['first ones', [], ['a'], [null]]
+      ];
+      for (const [name, savedNames, names, expected] of cases) {
+        assert.deepStrictEqual(
+          match(
+            names.map(element => row(element)),
+            savedNames.map(element => saved(element))
+          ),
+          expected,
+          name
+        );
+      }
+      assert.deepStrictEqual(match([row('a'), row('a')], [saved('a', '1'), saved('a', '2')]), ['saved 1', 'saved 2']);
+    });
+
+    it('should ask for the secret again when several saved rows may be the one of a row', () => {
+      const error = (name: string) =>
+        new OIBusValidationError(`Enter "${name}" again in row 1: several rows changed, and the one it was saved for is not known`);
+      // one removed and the other edited, two edited, one of two identical ones removed
+      assert.throws(() => match([row('new')], [saved('a'), saved('b')]), error('token'));
+      assert.throws(() => match([row('new'), row('other')], [saved('a'), saved('b')]), error('token'));
+      assert.throws(() => match([row('a')], [saved('a', '1'), saved('a', '2')]), error('token'));
+      assert.throws(
+        () => match([{ name: 'new', account: { password: '' } }], [{ name: 'a', account: { password: 'saved' } }, saved('b')]),
+        error('password')
+      );
+      assert.throws(
+        () => match([{ name: 'new', token: 'entered', keys: [{ value: '' }] }], [{ name: 'a', keys: [{ value: 'saved' }] }, saved('b')]),
+        error('value')
+      );
+      // nothing is lost when it is entered again, or when none was saved
+      assert.deepStrictEqual(match([row('new', 'entered')], [saved('a'), saved('b')]), [null]);
+      assert.deepStrictEqual(match([row('new')], [row('a'), row('b')]), [null]);
+    });
+
+    it('should tell a secret which is not a text', () => {
+      assert.deepStrictEqual(
+        [null, undefined, '', 'text', 0, 12, false].map(value => toSecretText('token', value)),
+        ['', '', '', 'text', '0', '12', 'false']
+      );
+      assert.throws(() => toSecretText('token', ['a']), new OIBusValidationError('"token" must be a text'));
+    });
   });
 
   it('should know which setting names the server of the secrets of every connector', () => {

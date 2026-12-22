@@ -31,6 +31,7 @@ import { northManifestList } from '../north-manifests';
 import { getPartialCommandPermissions, toCommandPermissions } from '../oia/command-permissions.utils';
 import { southManifestList } from '../south-manifests';
 import { getStandardManifest } from '../transformer.service';
+import { filterTransformerOptions } from '../transformer-options.utils';
 import { getOIBusInfo } from '../utils';
 import { describeCertificate, describeSshPublicKey } from '../utils-certificate';
 
@@ -154,7 +155,7 @@ export default class ConfigTransferBuilderService {
             northTransformers: historyQuery.northTransformers.map(transformerWithOptions => ({
               id: transformerWithOptions.id,
               transformerId: transformerWithOptions.transformer.id,
-              options: transformerWithOptions.options,
+              options: filterTransformerOptions(transformerWithOptions.transformer, transformerWithOptions.options),
               items: transformerWithOptions.items
             }))
           }
@@ -529,7 +530,7 @@ export default class ConfigTransferBuilderService {
                   : undefined,
               dataSourceId: transformerWithOptions.source.type === 'oibus-api' ? transformerWithOptions.source.dataSourceId : undefined
             },
-            options: transformerWithOptions.options
+            options: filterTransformerOptions(transformerWithOptions.transformer, transformerWithOptions.options)
           }))
         }
       };

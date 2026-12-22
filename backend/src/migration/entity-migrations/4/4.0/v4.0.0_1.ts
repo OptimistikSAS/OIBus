@@ -445,7 +445,7 @@ const fingerprintOf = (pem: string): string | null => {
  * The key the secrets are encrypted with, in crypto.db next to oibus.db (whether its crypto migration of 4.0.0 ran or not):
  * `null` when it is missing (an in-memory database, or no crypto.db yet)
  */
-async function readSecurityKey(knex: Knex): Promise<Buffer | null> {
+export async function readSecurityKey(knex: Knex): Promise<Buffer | null> {
   const filename: unknown = (knex.client.config.connection as { filename?: unknown } | undefined)?.filename;
   if (typeof filename !== 'string' || filename === ':memory:') return null;
   const cryptoDatabasePath = path.resolve(path.dirname(filename), 'crypto.db');
@@ -465,7 +465,7 @@ async function readSecurityKey(knex: Knex): Promise<Buffer | null> {
  * Encrypts a text with AES-256-GCM, as EncryptionService does (it is not initialized while the migrations run): the base64
  * of a random nonce, the ciphertext and the authentication tag, with a key derived from the stored one
  */
-const encryptWithAesGcm = (securityKey: Buffer, plainText: string): string => {
+export const encryptWithAesGcm = (securityKey: Buffer, plainText: string): string => {
   const key = Buffer.from(crypto.hkdfSync('sha256', securityKey, Buffer.alloc(0), 'oibus-secret-encryption-aes-256-gcm', 32));
   const nonce = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });

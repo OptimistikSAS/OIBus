@@ -43,6 +43,7 @@ import { createTestCertificate } from '../tests/utils/certificate-utils';
 import testData from '../tests/utils/test-data';
 import type { Mocked } from '../tests/utils/test-utils';
 import { createMock, mockModule, reloadModule, seq } from '../tests/utils/test-utils';
+import { SECRET_OPTION_MANIFEST, SECRET_OPTION_TRANSFORMER } from '../tests/utils/transformer-utils';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import type CertificateService from './certificate.service';
 import type SouthConnectorMetricsService from './metrics/south-connector-metrics.service';
@@ -229,6 +230,7 @@ let toSouthItemGroupDTO: typeof toSouthItemGroupDTOType;
 let copySouthItemCommandToSouthItemEntity: typeof copySouthItemCommandToSouthItemEntityType;
 
 describe('South Service', () => {
+  const encryptionService = new EncryptionServiceMock();
   let service: SouthServiceType;
   let validator: Mocked<JoiValidator>;
   let southConnectorRepository: Mocked<SouthConnectorRepository>;
@@ -255,7 +257,7 @@ describe('South Service', () => {
   before(() => {
     mockModule(nodeRequire, './utils', utilsExports);
     mockModule(nodeRequire, '../south/south-connector-factory', southConnectorFactory);
-    mockModule(nodeRequire, './encryption.service', { encryptionService: new EncryptionServiceMock() });
+    mockModule(nodeRequire, './encryption.service', { encryptionService });
 
     const mod = reloadModule<{
       default: typeof SouthServiceType;
@@ -1939,6 +1941,19 @@ describe('South Service', () => {
         'userTest'
       ]);
       assert.deepStrictEqual(engine.updateNorthConfiguration.mock.calls[0].arguments, [testData.north.list[0].id]);
+    });
+
+    it('should encrypt the secret options of the transformer', async () => {
+      transformerService.findById.mock.mockImplementation(() => SECRET_OPTION_TRANSFORMER);
+      encryptionService.encryptConnectorSecrets.mock.resetCalls();
+
+      await service.createItem(savedSouth.id, attach('item'), 'userTest');
+
+      assert.deepStrictEqual(encryptionService.encryptConnectorSecrets.mock.calls.at(-1)!.arguments as Array<unknown>, [
+        { a: 1 },
+        null,
+        SECRET_OPTION_MANIFEST
+      ]);
     });
 
     it('should take the item out of the transformer of the north attached to it alone, which is removed', async () => {
