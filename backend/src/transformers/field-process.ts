@@ -59,6 +59,19 @@ const SANDBOX_GLOBALS: Record<string, unknown> = Object.freeze({
  */
 const scriptCache = new Map<string, vm.Script>();
 
+const SANDBOX_KEYS = Object.keys(SANDBOX_GLOBALS);
+/**
+ * Context of the previous evaluation. Creating one takes about a millisecond, which adds up to minutes on a content with
+ * many rows, so it is used again as long as the expressions leave it as they found it (see isUnchanged).
+ */
+let reusableContext: vm.Context | null = null;
+
+const createContext = (): vm.Context => vm.createContext({ ...SANDBOX_GLOBALS, value: undefined });
+
+/** Whether the context only has the original globals: an expression must not see what a previous one has assigned */
+const isUnchanged = (context: vm.Context): boolean =>
+  Reflect.ownKeys(context).length === SANDBOX_KEYS.length + 1 && SANDBOX_KEYS.every(key => Object.is(context[key], SANDBOX_GLOBALS[key]));
+
 /**
  * Evaluates an optional field-process expression against a field value inside a
  * restricted vm.Context that contains only standard JavaScript built-ins.
@@ -83,8 +96,16 @@ export function applyFieldProcess(value: unknown, expression: string | null | un
       script = new vm.Script(`(${expression})`);
       scriptCache.set(expression, script);
     }
-    const context = vm.createContext({ ...SANDBOX_GLOBALS, value });
-    return script.runInContext(context, { timeout: 500 });
+    const context = reusableContext ?? createContext();
+    // Not used again if the evaluation fails
+    reusableContext = null;
+    context.value = value;
+    const result = script.runInContext(context, { timeout: 500 });
+    // Also releases the value. Refused if the expression has locked it
+    if (Reflect.set(context, 'value', undefined) && isUnchanged(context)) {
+      reusableContext = context;
+    }
+    return result;
   } catch (e) {
     throw new Error(`Field process evaluation failed for expression "${expression}": ${(e as Error).message}`);
   }

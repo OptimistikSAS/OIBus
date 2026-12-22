@@ -144,6 +144,18 @@ describe('JSONToOIAnalyticsTransformer', () => {
     assert.strictEqual(result.metadata.numberOfElement, 3);
   });
 
+  it('should give the same result for a stream with more rows than a batch', async () => {
+    const transformer = new JSONToOIAnalyticsTransformer(logger, testData.transformers.list[0], options);
+    const inputData = Array.from({ length: 1001 }, (_, i) => ({ id: `point-${i}`, ts: '2020-01-01T00:00:00.000Z', val: i }));
+    const expected = await transformer.transformInMemory(inputData, { source: 'test' }, null);
+
+    for (const text of [JSON.stringify(inputData), JSON.stringify(JSON.stringify(inputData))]) {
+      const result = await transformer.transform(Readable.from([text]), { source: 'test' }, null);
+      assert.strictEqual(result.output.toString(), expected.output.toString());
+      assert.strictEqual(result.metadata.numberOfElement, 1001);
+    }
+  });
+
   it('should fall back to the current date when no timestamp can be resolved', async () => {
     const transformer = new JSONToOIAnalyticsTransformer(logger, testData.transformers.list[0], { ...options, timestamp: '$[*].missing' });
     const inputData = [{ id: 'point-1', ts: '2020-01-01T00:00:00.000Z', val: 1 }];

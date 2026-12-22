@@ -5,7 +5,7 @@ import { CacheMetadata, CacheMetadataSource } from '../../../../shared/model/eng
 import { promisify } from 'node:util';
 import { convertDateTime, convertDelimiter, generateRandomId, stringToBoolean } from '../../../service/utils';
 import { OIBusMQTTValue } from '../../connector-types.model';
-import Papa from 'papaparse';
+import { JsonArrayBuilder, parseCsv } from '../../large-content';
 import {
   TransformerCsvToMqttSettings,
   TransformerCsvToMqttSettingsDatetimeSettings
@@ -34,24 +34,40 @@ export default class CSVToMQTTTransformer extends OIBusTransformer {
     );
     const stringContent = Buffer.concat(chunks).toString('utf-8');
 
-    // 2. Parse CSV Content
-    const parseResult = Papa.parse(stringContent, {
-      header: this.options.hasHeader,
-      delimiter: convertDelimiter(this.options.delimiter),
-      skipEmptyLines: true,
-      dynamicTyping: true
-    });
+    // 2. Parse CSV Content and extract the messages of its rows
+    const output = new JsonArrayBuilder();
+    await parseCsv<Record<string, string | number>>(
+      stringContent,
+      {
+        header: this.options.hasHeader,
+        delimiter: convertDelimiter(this.options.delimiter),
+        skipEmptyLines: true,
+        dynamicTyping: true
+      },
+      rows => output.add(this.toMqttMessages(rows)),
+      errors => {
+        this.logger.warn(
+          `[CSVToMQTT] Encountered ${errors.length} errors while parsing data from "${JSON.stringify(source)}". First error: ${errors[0].message}`
+        );
+      }
+    );
 
-    if (parseResult.errors.length > 0) {
-      this.logger.warn(
-        `[CSVToMQTT] Encountered ${parseResult.errors.length} errors while parsing data from "${JSON.stringify(source)}". First error: ${parseResult.errors[0].message}`
-      );
-    }
+    const metadata: CacheMetadata = {
+      contentFile: `${generateRandomId(10)}.json`,
+      contentSize: 0,
+      createdAt: '',
+      numberOfElement: output.length,
+      contentType: 'mqtt'
+    };
 
-    const rows = parseResult.data as Array<Record<string, string | number>>;
+    return {
+      output: output.toBuffer(),
+      metadata
+    };
+  }
+
+  private toMqttMessages(rows: Array<Record<string, string | number>>): Array<OIBusMQTTValue> {
     const mqttMessages: Array<OIBusMQTTValue> = [];
-
-    // 3. Iterate Rows & Extract Data
     for (const row of rows) {
       // Extract Topic
       const topic = this.extractValue(row, this.options.topicColumn, this.options.hasHeader);
@@ -60,7 +76,7 @@ export default class CSVToMQTTTransformer extends OIBusTransformer {
 
       let payload: string | null = null;
 
-      // 4. Construct Payload based on Type
+      // Construct Payload based on Type
       if (this.options.payloadType === 'object' && this.options.objectFields) {
         // --- CASE A: OBJECT ---
         const payloadObj: Record<string, unknown> = {};
@@ -84,7 +100,7 @@ export default class CSVToMQTTTransformer extends OIBusTransformer {
         }
       }
 
-      // 5. Add to output if valid
+      // Add to output if valid
       if (payload !== null) {
         mqttMessages.push({
           topic: String(topic),
@@ -93,18 +109,7 @@ export default class CSVToMQTTTransformer extends OIBusTransformer {
       }
     }
 
-    const metadata: CacheMetadata = {
-      contentFile: `${generateRandomId(10)}.json`,
-      contentSize: 0,
-      createdAt: '',
-      numberOfElement: mqttMessages.length,
-      contentType: 'mqtt'
-    };
-
-    return {
-      output: Buffer.from(JSON.stringify(mqttMessages)),
-      metadata
-    };
+    return mqttMessages;
   }
 
   /**

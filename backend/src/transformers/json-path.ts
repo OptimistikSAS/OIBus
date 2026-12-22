@@ -1,4 +1,107 @@
 import { JSONPath } from 'jsonpath-plus';
+import { injectIndices } from '../service/utils';
+
+// A path made only of property names, array indices and [*], which can be followed without jsonpath-plus. A name starting
+// with a digit is left to the library, which handles it as an index.
+const SIMPLE_PATH_REGEX = /^\$(?:\.[\p{L}_][\p{L}\p{N}_-]*|\[\d+\]|\[\*\])+$/u;
+const SIMPLE_PATH_KEY_REGEX = /\.([^.[\]]+)|\[([^\]]+)\]/g;
+const WILDCARD = '*';
+
+/**
+ * Keys of a simple path ("$[*].data.value" -> ["*", "data", "value"]), or null for any other path. Following the keys
+ * directly gives the same result as jsonpath-plus for a fraction of its cost, on contents with many rows. The library
+ * also keeps every path it has parsed forever, that is to say one or several per row and per field.
+ */
+function getSimplePathKeys(path: string): Array<string> | null {
+  if (!SIMPLE_PATH_REGEX.test(path)) return null;
+  return Array.from(path.matchAll(SIMPLE_PATH_KEY_REGEX), match => match[1] ?? match[2]);
+}
+
+/** Value of `key` in `value`, or undefined, with the rules of jsonpath-plus: own properties only, of strings as well */
+function getOwnValue(value: unknown, key: string): unknown {
+  return value && Object.hasOwn(value as object, key) ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+/** Same as resolveJsonPath, for the keys of a simple path without wildcard */
+function resolveKeys(keys: Array<string>, json: unknown): unknown {
+  if (typeof json === 'string') {
+    try {
+      json = JSON.parse(json);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!json) return undefined;
+
+  let value: unknown = json;
+  // Intermediate strings found on the way, with the number of keys which lead to them
+  let strings: Array<{ value: string; depth: number }> | null = null;
+  for (let i = 0; i < keys.length; i++) {
+    value = getOwnValue(value, keys[i]);
+    if (typeof value === 'string' && i < keys.length - 1) {
+      (strings ??= []).push({ value, depth: i + 1 });
+    }
+  }
+  if (strings) {
+    for (let i = strings.length - 1; i >= 0; i--) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(strings[i].value);
+      } catch {
+        continue;
+      }
+      const resolved = resolveKeys(keys.slice(strings[i].depth), parsed);
+      if (resolved !== undefined && resolved !== null) return resolved;
+    }
+  }
+  return value;
+}
+
+/**
+ * Prepare the resolution of the path of a field for many rows. For each row, the result is the one of
+ * `resolveJsonPath(injectIndices(path, indices), json)`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function createRowPathResolver(path: string): (indices: Array<number>, json: unknown) => any {
+  const keys = getSimplePathKeys(path);
+  const wildcards = keys?.filter(key => key === WILDCARD).length ?? 0;
+  return (indices, json) => {
+    // Without enough indices, some wildcards remain in the path
+    if (!keys || indices.length < wildcards) {
+      return resolveJsonPath(injectIndices(path, indices), json);
+    }
+    let position = 0;
+    const rowKeys = wildcards === 0 ? keys : keys.map(key => (key === WILDCARD ? String(indices[position++]) : key));
+    return resolveKeys(rowKeys, json);
+  };
+}
+
+/**
+ * Indices of the rows matched by a simple path when all its wildcards iterate over arrays, as resolveJsonPathRows gives
+ * them. Returns null when a wildcard is on an object: jsonpath-plus then has its own rules.
+ */
+function findRows(keys: Array<string>, json: unknown): Array<{ indices: Array<number> }> | null {
+  let nodes: Array<{ value: unknown; indices: Array<number> }> = [{ value: json, indices: [] }];
+  for (const key of keys) {
+    const next: Array<{ value: unknown; indices: Array<number> }> = [];
+    for (const { value, indices } of nodes) {
+      if (key === WILDCARD) {
+        if (Array.isArray(value)) {
+          for (let i = 0; i < value.length; i++) {
+            next.push({ value: value[i], indices: [...indices, i] });
+          }
+        } else if (value && typeof value === 'object') {
+          return null;
+        }
+      } else if (value && Object.hasOwn(value as object, key)) {
+        // The indices written in the path itself are part of the indices of the row
+        next.push({ value: (value as Record<string, unknown>)[key], indices: /^\d/.test(key) ? [...indices, Number(key)] : indices });
+      }
+    }
+    nodes = next;
+  }
+  return nodes.map(({ indices }) => ({ indices }));
+}
 
 /**
  * Splits a JSONPath expression into its individual navigation segments.
@@ -32,6 +135,11 @@ function extractIndices(path: string): Array<number> {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function resolveJsonPath(path: string, json: unknown): any {
+  const keys = getSimplePathKeys(path);
+  if (keys && !keys.includes(WILDCARD)) {
+    return resolveKeys(keys, json);
+  }
+
   if (typeof json === 'string') {
     try {
       json = JSON.parse(json);
@@ -86,6 +194,10 @@ export function resolveJsonPathRows(path: string, json: unknown): Array<{ indice
     }
   }
   if (json === null || json === undefined) return [];
+
+  const keys = getSimplePathKeys(path);
+  const rows = keys && findRows(keys, json);
+  if (rows && rows.length > 0) return rows;
 
   const direct = JSONPath({ path, json: json as object, resultType: 'all' }) as Array<{ path: string }>;
   if (direct.length > 0) {
