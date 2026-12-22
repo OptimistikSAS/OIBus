@@ -1,12 +1,12 @@
 import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 
-import type { CryptoSettings } from '../../../shared/model/domain/engine.model';
 import type { ScopeType } from '../../../shared/model/domain/logs.model';
 
 import type { PinoLog } from '../../model/logs.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import type { Instant } from '../../model/types';
+import type { EncryptionKeys } from '../encryption.service';
 import { encryptionService } from '../encryption.service';
 import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { buildHttpOptions, getUrl } from '../utils-oianalytics';
@@ -56,7 +56,8 @@ interface OIAnalyticsOptions {
   configDatabasePath: string;
   interval: number;
   batchLimit?: number;
-  cryptoSettings: CryptoSettings;
+  /** They decrypt the access token */
+  encryptionKeys: EncryptionKeys;
 }
 
 /**
@@ -233,7 +234,7 @@ class OianalyticsTransport {
 const createTransport = (opts: OIAnalyticsOptions) => {
   applyLogCertificateAuthorities(opts.configDatabasePath);
   const oianalyticsTransport = new OianalyticsTransport(opts);
-  encryptionService.init(opts.cryptoSettings);
+  encryptionService.initWithKeys(opts.encryptionKeys);
   return build(
     async source => {
       for await (const log of source) {

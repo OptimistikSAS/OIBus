@@ -3,6 +3,8 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import os from 'node:os';
+import { inspect } from 'node:util';
+import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import * as x509 from '@peculiar/x509';
@@ -18,7 +20,7 @@ import type {
 
 import { OIBusValidationError } from '../model/types';
 import testData from '../tests/utils/test-data';
-import EncryptionService from './encryption.service';
+import EncryptionService, { type EncryptionKeys } from './encryption.service';
 import { northManifestList } from './north-manifests';
 import { southManifestList } from './south-manifests';
 
@@ -142,9 +144,35 @@ describe('Encryption Service', () => {
     mock.restoreAll();
   });
 
-  it('should keep the settings read in crypto.db, and give the secret signing the tokens', () => {
-    assert.deepStrictEqual(encryptionService.storedSettings, cryptoSettings);
-    assert.deepStrictEqual(encryptionService.getTokenSecret(), tokenSecret);
+  it('should give the secret signing the tokens', () => {
+    assert.ok(encryptionService.getTokenSecret().equals(crypto.createSecretKey(tokenSecret)));
+  });
+
+  it('should not keep the settings read in crypto.db as they are, nor write its keys in a log or a JSON', () => {
+    const texts = [inspect(encryptionService, { depth: null, showHidden: true }), JSON.stringify(encryptionService)];
+    for (const secret of [
+      cryptoSettings.securityKey,
+      cryptoSettings.tokenSecret,
+      securityKey.toString('hex'),
+      tokenSecret.toString('hex')
+    ]) {
+      assert.ok(texts.every(text => !text.includes(secret)));
+    }
+  });
+
+  it('should give its keys to the service of another thread', async () => {
+    const encryptedText = encryptionService.encryptText('text to encrypt');
+    const { port1, port2 } = new MessageChannel();
+    try {
+      port1.postMessage(encryptionService.keys);
+      const { message } = receiveMessageOnPort(port2) as { message: EncryptionKeys };
+      const otherService = new EncryptionService();
+      otherService.initWithKeys(message);
+      assert.strictEqual(otherService.decryptText(encryptedText), 'text to encrypt');
+      assert.ok(otherService.getTokenSecret().equals(crypto.createSecretKey(tokenSecret)));
+    } finally {
+      port1.close();
+    }
   });
 
   it('should not give the secret signing the tokens when not initialized', () => {

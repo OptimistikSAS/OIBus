@@ -5,10 +5,11 @@ import Database from 'better-sqlite3';
 import build from 'pino-abstract-transport';
 import socketTransport from 'pino-socket';
 
-import type { CryptoSettings, SyslogProtocol } from '../../../shared/model/domain/engine.model';
+import type { SyslogProtocol } from '../../../shared/model/domain/engine.model';
 import type { ServerCertificateValidation } from '../../../shared/model/domain/server-identity.model';
 
 import type { PinoLog } from '../../model/logs.model';
+import type { EncryptionKeys } from '../encryption.service';
 import { encryptionService } from '../encryption.service';
 import { getTrustedCertificate, REFUSE_EVERY_CERTIFICATE, resolveTlsTrust, type TlsTrust, type TrustStore } from '../utils-tls';
 import { applyLogCertificateAuthorities, toConfigClientCertificates, toConfigTrustStore } from './config-trust-store';
@@ -31,8 +32,8 @@ export interface SyslogTransportOptions {
   trustedCertificateId?: string | null;
   /** With TLS: the certificate of the store presented to the syslog server, `null` for none */
   clientCertificateId?: string | null;
-  /** With a client certificate: decrypts its private key */
-  cryptoSettings?: CryptoSettings;
+  /** With a client certificate: they decrypt its private key */
+  encryptionKeys?: EncryptionKeys;
 }
 
 /**
@@ -116,8 +117,8 @@ class SyslogTransport {
       this.configDatabase = new Database(this.options.configDatabasePath!, { readonly: true, fileMustExist: true });
       const store = toConfigTrustStore(this.configDatabase);
       const getClientCertificate = toConfigClientCertificates(this.configDatabase);
-      if (this.options.clientCertificateId && this.options.cryptoSettings) {
-        encryptionService.init(this.options.cryptoSettings);
+      if (this.options.clientCertificateId && this.options.encryptionKeys) {
+        encryptionService.initWithKeys(this.options.encryptionKeys);
       }
       getTlsOptions = () => ({
         trust: toSyslogTlsTrust(this.options, store),
