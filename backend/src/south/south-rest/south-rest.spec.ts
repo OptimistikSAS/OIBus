@@ -15,7 +15,7 @@ import type { ReqOptions } from '../../service/http-request.utils';
 import type { SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import type { OIBusFileContent } from '../../../shared/model/engine.model';
 import type SouthRestClass from './south-rest';
-import { readErrorBody } from '../../service/http-request.utils';
+import { getEndpointUrl, readErrorBody } from '../../service/http-request.utils';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -60,6 +60,7 @@ describe('SouthRestAPI connector', () => {
   };
 
   const httpRequestExports = {
+    getEndpointUrl,
     readErrorBody,
     HTTPRequest: mock.fn(async (_url: URL, _options?: unknown) => createMockResponse(200))
   };
@@ -194,6 +195,27 @@ describe('SouthRestAPI connector', () => {
       throw new Error('http error');
     });
     await assert.rejects(south.testConnection(), new Error('Fetch error: http error'));
+  });
+
+  it('should not send the connection test to another host', async () => {
+    const config = createConfiguration();
+    config.settings.test.endpoint = 'https://other.example.com/health';
+    south = new SouthRest(config, addContentCallback, southCacheRepository, 'cacheFolder');
+
+    await assert.rejects(south.testConnection(), /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/);
+    assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 0);
+  });
+
+  it('should not send the request of an item to another host', async () => {
+    await assert.rejects(
+      south.queryData(
+        createItem({ endpoint: '//other.example.com/data' }),
+        testData.constants.dates.DATE_1,
+        testData.constants.dates.DATE_2
+      ),
+      /The endpoint leads to "https:\/\/other.example.com" instead of the configured host/
+    );
+    assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 0);
   });
 
   it('should handle API Key authentication in query params', async () => {

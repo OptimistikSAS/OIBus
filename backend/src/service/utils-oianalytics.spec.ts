@@ -262,6 +262,32 @@ describe('utils-oianalytics', () => {
       const result = getUrl('/my/endpoint', 'http://host:4200', { useApiGateway: true, apiGatewayBaseEndpoint: '/oianalytics' });
       assert.deepStrictEqual(result, new URL('/oianalytics/my/endpoint', 'http://host:4200'));
     });
+
+    it('should accept an API Gateway on its own host', () => {
+      const result = getUrl('/my/endpoint', 'http://host:4200', {
+        useApiGateway: true,
+        apiGatewayBaseEndpoint: 'https://gateway/oianalytics'
+      });
+      assert.deepStrictEqual(result, new URL('https://gateway/oianalytics/my/endpoint'));
+    });
+
+    it('should refuse an endpoint on another host', () => {
+      assert.throws(
+        () => getUrl('https://other/my/endpoint', 'http://host:4200', { useApiGateway: false, apiGatewayBaseEndpoint: null }),
+        /The endpoint leads to "https:\/\/other" instead of the configured host "http:\/\/host:4200"/
+      );
+    });
+
+    it('should refuse an endpoint that changes the host of the API Gateway', () => {
+      assert.throws(
+        () => getUrl('.other/my/endpoint', 'http://host:4200', { useApiGateway: true, apiGatewayBaseEndpoint: 'https://gateway' }),
+        /The endpoint leads to "https:\/\/gateway.other" instead of the configured host "https:\/\/gateway"/
+      );
+      assert.throws(
+        () => getUrl('/other/my/endpoint', 'http://host:4200', { useApiGateway: true, apiGatewayBaseEndpoint: '/' }),
+        /The endpoint leads to "http:\/\/other" instead of the configured host "http:\/\/host:4200"/
+      );
+    });
   });
 
   describe('parseData', () => {
