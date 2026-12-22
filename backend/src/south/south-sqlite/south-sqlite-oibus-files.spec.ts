@@ -11,7 +11,7 @@ import SouthCacheRepositoryMock from '../../tests/__mocks__/repository/cache/sou
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type SouthSQLiteClass from './south-sqlite';
-import { removeIgnoredWindowsCharacters } from './oibus-files';
+import { removeIgnoredWindowsCharacters } from '../../service/oibus-files';
 import type { SouthSQLiteItemSettings, SouthSQLiteSettings } from '../../../shared/model/south-settings.model';
 
 const nodeRequire = createRequire(import.meta.url);

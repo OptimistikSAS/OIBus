@@ -8,6 +8,7 @@ import { encryptionService } from '../../service/encryption.service';
 
 const execFile = promisify(execFileCb);
 import { checkAge, compress, getErrorMessage, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
+import { OIBusFiles } from '../../service/oibus-files';
 import { SouthDirectQuery } from '../south-interface';
 import { SouthFolderScannerItemSettings, SouthFolderScannerSettings, SouthItemSettings } from '../../../shared/model/south-settings.model';
 import { OIBusConnectionTestResult, OIBusContent, OIBusTimeValue } from '../../../shared/model/engine.model';
@@ -120,6 +121,7 @@ export default class SouthFolderScanner
     // nothing to clean up here.
     await this.mountNetworkShare(this.connector.settings.inputFolder);
     const inputFolder = path.resolve(this.connector.settings.inputFolder);
+    await this.checkInputFolder(inputFolder, new OIBusFiles());
 
     try {
       await fs.access(inputFolder, fs.constants.F_OK);
@@ -150,6 +152,27 @@ export default class SouthFolderScanner
     return { items };
   }
 
+  /**
+   * Refuse the folders where OIBus keeps its encryption and cache files
+   */
+  private async checkInputFolder(inputFolder: string, oibusFiles: OIBusFiles): Promise<void> {
+    if (await oibusFiles.isPrivateFolder(inputFolder)) {
+      throw new OIBusTestingError(`Folder "${inputFolder}" is used by OIBus itself and cannot be scanned`);
+    }
+  }
+
+  /**
+   * The files OIBus uses must not be sent or deleted. Its log files can be sent, but only OIBus can delete them.
+   */
+  private async isRefusedFile(
+    filePath: string,
+    item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
+    oibusFiles: OIBusFiles
+  ): Promise<boolean> {
+    const usage = await oibusFiles.getUsage(filePath);
+    return usage === 'private' || (usage === 'log' && !item.settings.preserveFiles);
+  }
+
   override async testItem(
     item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
     _testingSettings: SouthConnectorItemTestingSettings
@@ -162,9 +185,11 @@ export default class SouthFolderScanner
     const filesInFolder = await fs.readdir(inputFolder);
     const filteredFiles = filesInFolder.filter(file => file.match(item.settings.regex));
     const matchedFiles: Array<{ name: string; modifyTime: Instant }> = [];
+    const oibusFiles = new OIBusFiles();
     for (const file of filteredFiles) {
-      const stats = await fs.stat(path.join(inputFolder, file));
-      if (checkAge(item, file, stats.mtimeMs, [], this.logger)) {
+      const filePath = path.join(inputFolder, file);
+      const stats = await fs.stat(filePath);
+      if (checkAge(item, file, stats.mtimeMs, [], this.logger) && !(await this.isRefusedFile(filePath, item, oibusFiles))) {
         matchedFiles.push({ name: file, modifyTime: DateTime.fromMillis(stats.mtimeMs).toUTC().toISO()! });
       }
     }
@@ -190,11 +215,13 @@ export default class SouthFolderScanner
    * exact basename that `fs.readdir` would have produced (matching the pre-recursive behaviour),
    * and nested files just get their relative subdir path prepended.
    *
+   * The private folders of OIBus are not walked into.
    */
   private async listFilesRecursively(
     dirPath: string,
     relativePrefix: string,
-    item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>
+    item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
+    oibusFiles: OIBusFiles
   ): Promise<Array<string>> {
     const files: Array<string> = [];
     const entries = await fs.readdir(dirPath, { withFileTypes: true });
@@ -202,7 +229,12 @@ export default class SouthFolderScanner
     for (const entry of entries) {
       const entryRelative = relativePrefix ? path.join(relativePrefix, entry.name) : entry.name;
       if (entry.isDirectory() && item.settings.recursive) {
-        const subFiles = await this.listFilesRecursively(path.join(dirPath, entry.name), entryRelative, item);
+        const subFolder = path.join(dirPath, entry.name);
+        if (await oibusFiles.isPrivateFolder(subFolder)) {
+          this.logger.debug(`Ignoring folder "${subFolder}", used by OIBus itself`);
+          continue;
+        }
+        const subFiles = await this.listFilesRecursively(subFolder, entryRelative, item, oibusFiles);
         files.push(...subFiles);
       } else if (entry.isFile()) {
         files.push(entryRelative);
@@ -231,6 +263,8 @@ export default class SouthFolderScanner
     }
 
     const inputFolder = path.resolve(this.connector.settings.inputFolder);
+    const oibusFiles = new OIBusFiles();
+    await this.checkInputFolder(inputFolder, oibusFiles);
     this.logger.debug(logCtx, `Reading "${inputFolder}" directory with regex "${item.settings.regex}" and minAge ${item.settings.minAge}`);
 
     let fileCount = 0;
@@ -240,7 +274,7 @@ export default class SouthFolderScanner
 
     // List files in the inputFolder
     const startRequest = DateTime.now();
-    const files = await this.listFilesRecursively(inputFolder, '', item);
+    const files = await this.listFilesRecursively(inputFolder, '', item, oibusFiles);
     const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
     this.logger.debug(logCtx, `Found ${files.length} files in ${inputFolder} read in ${requestDuration} ms`);
 
@@ -254,6 +288,7 @@ export default class SouthFolderScanner
       }
     }
 
+    const refusedFiles: Array<string> = [];
     for (const file of matchedFiles) {
       // Check the file count limit (applies across all items in this scan)
       if (maxFiles > 0 && fileCount >= maxFiles) {
@@ -261,8 +296,13 @@ export default class SouthFolderScanner
         break;
       }
 
-      // Check size limit (applies across all items in this scan)
       const filePath = path.resolve(inputFolder, file.filename);
+      if (await this.isRefusedFile(filePath, item, oibusFiles)) {
+        refusedFiles.push(file.filename);
+        continue;
+      }
+
+      // Check size limit (applies across all items in this scan)
       if (maxSize > 0 && sizeRetrieved + file.stats.size > maxSize) {
         this.logger.debug(logCtx, `Max size limit (${item.settings.maxSize} MB) reached for item ${item.name}, skipping remaining files`);
         break;
@@ -288,6 +328,9 @@ export default class SouthFolderScanner
           filesPreserved.push({ filename: file.filename, modifiedTime: file.stats.mtimeMs });
         }
       }
+    }
+    if (refusedFiles.length > 0) {
+      this.logger.warn(logCtx, `Files used by OIBus itself are neither sent nor deleted: ${refusedFiles.join(', ')}`);
     }
     return filesPreserved;
   }
