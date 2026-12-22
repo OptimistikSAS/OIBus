@@ -150,8 +150,9 @@ Each matrix row (`fail-fast: false`, so one platform failing doesn't cancel the 
 
 Runs the [integration tests](./local-test-stack.md#integration-tests) on the Linux x64 archive of the
 `build` job, the very file the `publish` job uploads: OIBus is started from it and exchanges data with real
-servers (OPC UA, Modbus, MQTT, PostgreSQL and SFTP). When a test fails, `publish` does not run: nothing is
-published, but the tag and the GitHub Release already exist, without files.
+servers (OPC UA, Modbus, MQTT, PostgreSQL and SFTP), and upgrades the data folder of the previous release.
+When a test fails, `publish` does not run: nothing is published, but the tag and the GitHub Release already
+exist, without files.
 
 To find a failure before the tag exists, run the tests by hand first, on `stable` before merging the
 release PR, or on the branch of the pre-release: **Actions → [Integration tests](https://github.com/OptimistikSAS/OIBus/actions/workflows/integration.yml) → Run workflow**, with

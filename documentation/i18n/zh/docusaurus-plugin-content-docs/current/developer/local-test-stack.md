@@ -807,6 +807,11 @@ DOMAIN=oibus.example.com
 发送的内容与写入的内容进行比较。它们覆盖 OPC UA、Modbus、MQTT、PostgreSQL 和 SFTP 南向连接器，以及 MQTT 和
 File Writer 北向连接器。
 
+其中的 `upgrade` 测试检查从上一版本的升级：它配置一个已发布的 3.9 版本，在其北向连接器的缓存中仍有待发送内容时将其停止，
+然后在同一数据文件夹上启动被测试的 OIBus，并检查配置、密钥和证书得以保留，数据采集从中断处继续，且这些内容已发送。
+该版本在首次运行时从 GitHub 下载，并保留在 `backend/integration/.cache` 中。其版本号和归档文件的摘要位于
+`backend/integration/harness/previous-release.ts`。
+
 它们使用独立于上述测试环境的服务器：`backend/integration/docker-compose.yml`，版本固定且端口不同，因此两者可以
 同时运行。在 Docker 运行的情况下，于 `backend/` 目录中执行：
 
@@ -816,6 +821,7 @@ pnpm run test:integration
 
 # Only some of the test files
 pnpm run test:integration mqtt opcua
+pnpm run test:integration upgrade
 
 # Test a packaged binary instead, as before a release
 pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus

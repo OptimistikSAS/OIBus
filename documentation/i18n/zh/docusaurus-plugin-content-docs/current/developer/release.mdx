@@ -150,7 +150,7 @@ release PR 被合并、且 GitHub Release 对象被创建之后。**（也可以
 
 对 `build` job 生成的 Linux x64 归档文件（即 `publish` job 上传的同一个文件）运行
 [集成测试](./local-test-stack.md#integration-tests)：从该归档启动 OIBus，并与真实的服务器
-（OPC UA、Modbus、MQTT、PostgreSQL 和 SFTP）交换数据。如果某个测试失败，`publish` 不会运行：
+（OPC UA、Modbus、MQTT、PostgreSQL 和 SFTP）交换数据，并升级上一版本的数据文件夹。如果某个测试失败，`publish` 不会运行：
 不会发布任何内容，但 tag 和 GitHub Release 已经存在，只是没有文件。
 
 要在 tag 存在之前发现失败，请先手动运行这些测试：在合并发布 PR 之前对 `stable` 运行，或对预发布版本的
