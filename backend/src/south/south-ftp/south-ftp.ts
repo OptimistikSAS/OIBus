@@ -327,7 +327,17 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     }
     const fileList = await client.list(item.settings.remoteFolder);
     fileList.forEach(fileInfo => filesPreserved.markAsListed(fileInfo.name));
-    return fileList.filter(fileInfo => this.checkCondition(item, fileInfo, filesPreserved));
+    return fileList.filter(fileInfo => {
+      if (!this.checkCondition(item, fileInfo, filesPreserved)) {
+        return false;
+      }
+      // The server refuses to send a folder: the scan would fail, and the files listed after it would not be sent
+      if (fileInfo.isDirectory) {
+        this.logger.debug(workUnitLogCtx([item]), `Skipping "${fileInfo.name}": folders are not retrieved`);
+        return false;
+      }
+      return true;
+    });
   }
 
   /**
