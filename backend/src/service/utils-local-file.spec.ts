@@ -1,6 +1,7 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { describe, it } from 'node:test';
+
 import { resolveLocalFile } from './utils-local-file';
 
 describe('Service utils local file', () => {

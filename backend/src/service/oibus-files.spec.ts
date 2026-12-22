@@ -1,8 +1,10 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { FAILED_INIT_FILE_NAME, INIT_FILE_NAME } from './init-file';
 import { OIBusFiles } from './oibus-files';
 
 const isCaseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
@@ -19,7 +21,7 @@ describe('OIBusFiles', () => {
   beforeEach(() => {
     testFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-files-'));
     dataFolder = path.join(testFolder, 'data');
-    for (const folder of ['cache/south-1', 'certs', 'logs', 'user']) {
+    for (const folder of ['cache/south-1', 'certs', 'helpers', 'logs', 'user']) {
       fs.mkdirSync(path.join(dataFolder, folder), { recursive: true });
     }
     for (const file of ['oibus.db', 'crypto.db', 'logs/logs.db', 'logs/journal.1.log', 'cache/cache.db', 'user/test.csv']) {
@@ -39,11 +41,15 @@ describe('OIBusFiles', () => {
       'crypto.db',
       'crypto.db-wal',
       'oibus.db-journal',
-      'oibus.init.json',
+      INIT_FILE_NAME,
+      FAILED_INIT_FILE_NAME,
+      'oibus-memory-dump-2026-12-22_10-00-00.heapsnapshot',
       'logs/logs.db',
       'logs/metrics.db-shm',
       'cache/cache.db',
       'cache/south-1/new/file.csv',
+      'cache/north-1/metadata.db',
+      'helpers/helper.exe',
       'certs/private.pem',
       'user/../crypto.db'
     ]) {
@@ -62,6 +68,7 @@ describe('OIBusFiles', () => {
       'test.csv',
       'user/test.csv',
       'user/crypto.db',
+      'user/oibus-memory-dump-2026-12-22_10-00-00.heapsnapshot',
       'user/journal.log',
       'logs/user.log',
       'logs/journal.csv',
@@ -74,7 +81,7 @@ describe('OIBusFiles', () => {
   });
 
   it('should recognize the private folders', async () => {
-    for (const folder of ['cache', 'certs', 'cache/south-1', 'cache/missing/folder']) {
+    for (const folder of ['cache', 'certs', 'helpers', 'cache/south-1', 'cache/missing/folder']) {
       assert.strictEqual(await isPrivateFolder(folder), true, folder);
     }
     for (const folder of ['.', '..', 'logs', 'user', 'user/cache', 'missing', '/']) {

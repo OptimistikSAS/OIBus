@@ -16,8 +16,11 @@ import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { PreservedFiles } from '../../service/preserved-files';
 import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
+import { resolveLocalFile } from '../../service/utils-local-file';
 import { connectSftp, SshServerTrust } from '../../service/utils-sftp';
+import { endSftpClient, SftpTimeoutError, withSftpTimeout } from '../../service/utils-sftp-timeout';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
 
@@ -75,7 +78,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
         close: () => this.handleUnexpectedDisconnect('SFTP client closed unexpectedly')
       });
       const connectStart = DateTime.now().toMillis();
-      await connectSftp(client, connectionOptions);
+      await withSftpTimeout(client, 'connection', connectSftp(client, connectionOptions));
       const connectDuration = DateTime.now().toMillis() - connectStart;
       this.client = client;
       this.logger.info(`Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectDuration} ms`);
@@ -175,7 +178,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await connectSftp(client, connectionOptions);
+      await withSftpTimeout(client, 'connection', connectSftp(client, connectionOptions));
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${DateTime.now().toMillis() - connectStart} ms`
       );
@@ -206,14 +209,14 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       const connectionOptions = await this.createConnectionOptions();
       this.logger.debug(`Connecting to SFTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await connectSftp(client, connectionOptions);
+      await withSftpTimeout(client, 'connection', connectSftp(client, connectionOptions));
       const connectionDuration = DateTime.now().toMillis() - connectStart;
       this.logger.info(
         `Connected to SFTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectionDuration} ms`
       );
 
       const queryStart = DateTime.now().toMillis();
-      const filesInFolder = await this.listFilesWithClient(client, item, []);
+      const filesInFolder = await this.listFilesWithClient(client, item, new PreservedFiles());
 
       // A transformer runs on the files the connector sends: give it the most recent matching file
       if (testingSettings.transformer) {
@@ -225,9 +228,11 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
           throw new OIBusTestingError(`No file matching "${item.settings.regex}" in "${item.settings.remoteFolder}" to transform`);
         }
         // Only the start of a large file is read: the stream is then destroyed
-        const { content, truncated } = await readDisplayedFile(
-          client.createReadStream(`${item.settings.remoteFolder}/${lastFile.name}`),
-          lastFile.size
+        const remoteFile = `${item.settings.remoteFolder}/${lastFile.name}`;
+        const { content, truncated } = await withSftpTimeout(
+          client,
+          `download of "${remoteFile}"`,
+          readDisplayedFile(client.createReadStream(remoteFile), lastFile.size)
         );
         return {
           result: { type: 'file', filePath: lastFile.name, filename: lastFile.name, content },
@@ -276,9 +281,12 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
       if (fileInfo.type === 'd' && item.settings.recursive) {
         const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
         files.push(...subFiles);
-      } else if (fileInfo.type === '-' && this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
-        fileInfo.name = entryRelative;
-        files.push(fileInfo);
+      } else if (fileInfo.type === '-') {
+        filesPreserved.markAsListed(entryRelative);
+        if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
+          fileInfo.name = entryRelative;
+          files.push(fileInfo);
+        }
       }
     }
     return files;
@@ -366,7 +374,7 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
   checkCondition(
     item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
     fileInfo: FileInfo,
-    filesPreserved: Array<{ filename: string; modifiedTime: number }>,
+    filesPreserved: PreservedFiles,
     relativePath = fileInfo.name
   ): boolean {
     if (!fileInfo.name.match(item.settings.regex)) {
@@ -453,7 +461,17 @@ export default class SouthSFTP extends SouthConnector<SouthSFTPSettings, SouthSF
     await this.finishBeforeStop(() => this.sendFile(client, file, item, filesPreserved, resultingFile, startRequest.toUTC().toISO()));
   }
 
-    await this.addContent({ type: 'file', filePath: resultingFile }, startRequest.toUTC().toISO(), [item]);
+  /** Send a downloaded file to the Engine, then remove it from the server or remember it */
+  private async sendFile(
+    client: sftpClient,
+    file: FileInfo,
+    item: SouthConnectorItemEntity<SouthSFTPItemSettings>,
+    filesPreserved: PreservedFiles,
+    resultingFile: string,
+    queryTime: Instant
+  ): Promise<void> {
+    const logCtx = workUnitLogCtx([item]);
+    await this.addContent({ type: 'file', filePath: resultingFile }, queryTime, [item]);
     try {
       await fs.unlink(resultingFile);
     } catch (unlinkError: unknown) {

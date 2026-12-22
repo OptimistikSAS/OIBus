@@ -1,19 +1,23 @@
-import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it, type Mock, mock } from 'node:test';
+
 import type sftpClient from 'ssh2-sftp-client';
+
+import { createMock } from '../tests/utils/test-utils';
 import { endSftpClient, SFTP_END_TIMEOUT, SFTP_INACTIVITY_TIMEOUT, SftpTimeoutError, withSftpTimeout } from './utils-sftp-timeout';
 
 describe('Service utils SFTP timeout', () => {
   const never = new Promise<never>(() => undefined);
   let destroy: ReturnType<typeof mock.fn>;
-  let end: ReturnType<typeof mock.fn>;
+  let end: Mock<() => Promise<boolean>>;
   let client: sftpClient;
 
   beforeEach(() => {
     mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
     destroy = mock.fn();
     end = mock.fn(async () => true);
-    client = { end, client: { _sock: { destroy } } } as unknown as sftpClient;
+    // The SSH connection is not in the types of the client
+    client = Object.assign(createMock<sftpClient>({ end }), { client: { _sock: { destroy } } });
   });
 
   afterEach(() => {

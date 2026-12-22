@@ -23,6 +23,7 @@ import type { OIBusValidationError as OIBusValidationErrorType } from '../model/
 import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
 import testData from '../tests/utils/test-data';
 import { mockModule, reloadModule } from '../tests/utils/test-utils';
+import { PreservedFiles } from './preserved-files';
 
 const nodeRequire = require;
 // the real papaparse, to parse the imported files
@@ -1137,7 +1138,7 @@ describe('Service utils', () => {
       const expected = DateTime.fromISO(value);
       assert.strictEqual(utils.convertDateTimeToInstant(value, { type: 'iso-string' }), expected.toUTC().toISO(), value);
       if (expected.isValid) {
-        assert.strictEqual(utils.convertDateTimeToInstant(value, {}), value);
+        assert.strictEqual(utils.convertDateTimeToInstant(value, {}), expected.toUTC().toISO(), value);
       } else {
         assert.throws(() => utils.convertDateTimeToInstant(value, {}), /The value must be a valid ISO string/, value);
       }
@@ -2482,13 +2483,13 @@ describe('Service utils', () => {
 
     it('should return false when the file is not old enough', () => {
       const item = makeItem({ minAge: 100_000 });
-      const result = utils.checkAge(item, 'file.txt', Date.now(), [], logger);
+      const result = utils.checkAge(item, 'file.txt', Date.now(), new PreservedFiles(), logger);
       assert.strictEqual(result, false);
     });
 
     it('should return true when preserveFiles is false and the file is old enough', () => {
       const item = makeItem({ minAge: 0, preserveFiles: false });
-      const result = utils.checkAge(item, 'file.txt', Date.now() - 1_000, [], logger);
+      const result = utils.checkAge(item, 'file.txt', Date.now() - 1_000, new PreservedFiles(), logger);
       assert.strictEqual(result, true);
     });
 
@@ -2498,7 +2499,7 @@ describe('Service utils', () => {
         item,
         'file.txt',
         Date.now() - 1_000,
-        [{ filename: 'file.txt', modifiedTime: 999_999_999_999 }],
+        new PreservedFiles([{ filename: 'file.txt', modifiedTime: 999_999_999_999 }]),
         logger
       );
       assert.strictEqual(result, true);
@@ -2507,14 +2508,20 @@ describe('Service utils', () => {
     it('should return true when preserveFiles is true and the file was not seen before', () => {
       const item = makeItem({ minAge: 0, preserveFiles: true, ignoreModifiedDate: false });
       const mtimeMs = Date.now() - 1_000;
-      const result = utils.checkAge(item, 'file.txt', mtimeMs, [], logger);
+      const result = utils.checkAge(item, 'file.txt', mtimeMs, new PreservedFiles(), logger);
       assert.strictEqual(result, true);
     });
 
     it('should return false when preserveFiles is true and the file was already sent with a newer or equal mtime', () => {
       const item = makeItem({ minAge: 0, preserveFiles: true, ignoreModifiedDate: false });
       const mtimeMs = Date.now() - 1_000;
-      const result = utils.checkAge(item, 'file.txt', mtimeMs, [{ filename: 'file.txt', modifiedTime: mtimeMs }], logger);
+      const result = utils.checkAge(
+        item,
+        'file.txt',
+        mtimeMs,
+        new PreservedFiles([{ filename: 'file.txt', modifiedTime: mtimeMs }]),
+        logger
+      );
       assert.strictEqual(result, false);
     });
   });

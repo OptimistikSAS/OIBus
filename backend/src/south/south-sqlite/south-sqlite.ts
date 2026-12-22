@@ -16,6 +16,7 @@ import type {
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { assertNotOIBusFile, isReadOnlyOIBusFile } from '../../service/oibus-files';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
@@ -145,8 +146,7 @@ export default class SouthSQLite
   // implementation, rather than throwing synchronously out of the call and breaking callers' `await`.
   // eslint-disable-next-line require-await
   async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
-    const dbPath = path.resolve(this.connector.settings.databasePath);
-    const database = db(dbPath, { readonly: true, fileMustExist: true });
+    const database = db(this.getDatabasePath(), { readonly: true, fileMustExist: true });
     try {
       if (parentId === null) {
         const tables = database
@@ -260,13 +260,24 @@ export default class SouthSQLite
   }
 
   /**
+   * Get the path of the target SQLite database, and refuse the files used by OIBus itself.
+   * The path is trimmed because better-sqlite3 does it when it opens the file: the path checked must be the one opened.
+   */
+  private getDatabasePath(): string {
+    const dbPath = path.resolve(this.connector.settings.databasePath).trim();
+    assertNotOIBusFile(dbPath);
+    return dbPath;
+  }
+
+  /**
    * Apply the SQL query to the target SQLite database. Rows are returned as-is (no datetime
    * parsing/formatting) — only `@StartTime`/`@EndTime` query parameters are formatted, using the
    * tracking field's `dateTimeInput` config so they match the source column's native representation.
    */
   queryData(item: SouthConnectorItemEntity<SouthSQLiteItemSettings>, startTime: Instant, endTime: Instant): Array<OIBusRecord> {
-    this.logger.debug(`Opening ${path.resolve(this.connector.settings.databasePath)} SQLite database`);
-    const database = db(path.resolve(this.connector.settings.databasePath));
+    const dbPath = this.getDatabasePath();
+    this.logger.debug(`Opening ${dbPath} SQLite database`);
+    const database = db(dbPath, { readonly: isReadOnlyOIBusFile(dbPath) });
 
     const dateTimeInput = item.settings.trackingInstant?.trackInstant ? item.settings.trackingInstant.dateTimeInput : null;
     const sqliteStartTime = dateTimeInput == null ? startTime : formatInstant(startTime, dateTimeInput);
@@ -308,7 +319,8 @@ export default class SouthSQLite
       return discoverTables(parentId => this.explore(parentId), nodeIds, SQLITE_DIALECT, extractCombine(scope));
     }
     const query = extractDiscoveryQuery(scope);
-    const database = db(path.resolve(this.connector.settings.databasePath));
+    const dbPath = this.getDatabasePath();
+    const database = db(dbPath, { readonly: isReadOnlyOIBusFile(dbPath) });
     try {
       const data = database.prepare(query).all();
       database.close();

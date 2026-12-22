@@ -16,6 +16,7 @@ import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { getErrorMessage } from '../../service/utils';
 import { connectSftp, SshServerTrust } from '../../service/utils-sftp';
+import { endSftpClient, withSftpTimeout } from '../../service/utils-sftp-timeout';
 import NorthConnector from '../north-connector';
 
 /**
@@ -56,8 +57,8 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     const connectionOptions = await this.createConnectionOptions();
     const client = new sftpClient();
     try {
-      await connectSftp(client, connectionOptions);
-      folderExists = await client.exists(this.connector.settings.remoteFolder);
+      await withSftpTimeout(client, 'connection', connectSftp(client, connectionOptions));
+      folderExists = await withSftpTimeout(client, 'check of the remote folder', client.exists(this.connector.settings.remoteFolder));
     } catch (error: unknown) {
       throw new Error(
         `Access error on "${this.connector.settings.remoteFolder}" on "${this.connector.settings.host}:${this.connector.settings.port}": ${(error as Error).message}`
@@ -97,7 +98,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
     const client = new sftpClient();
     try {
       try {
-        await connectSftp(client, connectionOptions);
+        await withSftpTimeout(client, 'connection', connectSftp(client, connectionOptions));
       } catch (error: unknown) {
         if (this.isServerNotTrusted()) {
           // Kept in the cache, not moved to the error folder: trusting the identity of the server restarts the connector
@@ -105,7 +106,11 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
         }
         throw error;
       }
-      await client.put(contentStream, target);
+      const upload = client.put(contentStream, target);
+      // Added once the upload has piped the stream: it only observes the chunks, at the pace of the upload
+      let uploadedBytes = 0;
+      contentStream.on('data', (chunk: Buffer | string) => (uploadedBytes += chunk.length));
+      await withSftpTimeout(client, `upload of "${target}"`, upload, () => uploadedBytes);
     } finally {
       // Also after a failed upload: each file of the cache is sent again, and every connection left open keeps a session on the server
       await this.endClient(client, 'connection');
@@ -115,7 +120,7 @@ export default class NorthSFTP extends NorthConnector<NorthSFTPSettings> {
   /** Ends the connection (without one, `end()` does nothing), logging an error rather than hiding the one of the operation */
   private async endClient(client: sftpClient, connection: string): Promise<void> {
     try {
-      await client.end();
+      await endSftpClient(client);
     } catch (error: unknown) {
       this.logger.error(`Error while closing SFTP ${connection}: ${getErrorMessage(error)}`);
     }

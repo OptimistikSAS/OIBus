@@ -14,6 +14,12 @@ Se connecter à des fichiers de base de données SQLite™ et les interroger ave
 | ---------------------------- | -------------------------------------------------------- | -------------------------------- |
 | Chemin de la base de données | Chemin complet vers le fichier de base de données SQLite | `C:\databases\production.sqlite` |
 
+:::info Bases de données d'OIBus
+Les bases de données qu'OIBus utilise pour sa configuration, son chiffrement et son cache (`oibus.db`, `crypto.db`, et tout
+le contenu des dossiers `cache`, `certs` et `helpers` du dossier de données) ne peuvent pas être ouvertes par ce
+connecteur. Les bases de données `logs.db` et `metrics.db` peuvent être interrogées, mais pas modifiées.
+:::
+
 ### Bonnes pratiques {#best-practices}
 
 - Placez la base de données sur un support de stockage rapide (SSD recommandé)

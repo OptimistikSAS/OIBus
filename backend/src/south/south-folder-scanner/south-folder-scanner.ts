@@ -29,6 +29,8 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { OIBusFiles } from '../../service/oibus-files';
+import { PreservedFiles } from '../../service/preserved-files';
 import { checkAge, getErrorMessage, readDisplayedFile, sanitizeCommandError, workUnitLogCtx } from '../../service/utils';
 import type { SouthDirectQuery, SouthExplore } from '../south-interface';
 
@@ -198,9 +200,14 @@ export default class SouthFolderScanner
     const filesInFolder = await fs.readdir(inputFolder);
     const filteredFiles = filesInFolder.filter(file => file.match(item.settings.regex));
     const matchedFiles: Array<{ name: string; modifyTime: number; size: number }> = [];
+    const oibusFiles = new OIBusFiles();
     for (const file of filteredFiles) {
-      const stats = await fs.stat(path.join(inputFolder, file));
-      if (checkAge(item, file, stats.mtimeMs, [], this.logger)) {
+      const filePath = path.join(inputFolder, file);
+      const stats = await fs.stat(filePath);
+      if (
+        checkAge(item, file, stats.mtimeMs, new PreservedFiles(), this.logger) &&
+        !(await this.isRefusedFile(filePath, item, oibusFiles))
+      ) {
         matchedFiles.push({ name: file, modifyTime: stats.mtimeMs, size: stats.size });
       }
     }
@@ -257,6 +264,8 @@ export default class SouthFolderScanner
       throw new Error(`Cannot explore "${parentId}": path is outside of the input folder`);
     }
 
+    await this.checkInputFolder(target, new OIBusFiles());
+
     const entries = await fs.readdir(target, { withFileTypes: true });
     return Promise.all(
       entries
@@ -305,6 +314,17 @@ export default class SouthFolderScanner
     );
   }
 
+  /**
+   * List files under {@link dirPath}, walking into subdirectories when `item.settings.recursive`
+   * is enabled. Returns paths **relative to the original input folder** — i.e. a bare basename
+   * for files at the top level, `subdir/name` for files nested one level down, and so on.
+   *
+   * The input folder itself is never included in the returned strings: top-level files keep the
+   * exact basename that `fs.readdir` would have produced (matching the pre-recursive behaviour),
+   * and nested files just get their relative subdir path prepended.
+   *
+   * The private folders of OIBus are not walked into.
+   */
   private async listFilesRecursively(
     dirPath: string,
     relativePrefix: string,
@@ -392,9 +412,14 @@ export default class SouthFolderScanner
         break;
       }
 
+      const filePath = path.resolve(inputFolder, file.filename);
+      if (await this.isRefusedFile(filePath, item, oibusFiles)) {
+        refusedFiles.push(file.filename);
+        continue;
+      }
+
       // Check size limit (applies across all items in this scan). The first file is always retrieved, even when it
       // exceeds the limit on its own: otherwise it would block the item on every scan
-      const filePath = path.resolve(inputFolder, file.filename);
       if (maxSize > 0 && fileCount > 0 && sizeRetrieved + file.stats.size > maxSize) {
         this.logger.debug(logCtx, `Max size limit (${item.settings.maxSize} MB) reached for item ${item.name}, skipping remaining files`);
         break;

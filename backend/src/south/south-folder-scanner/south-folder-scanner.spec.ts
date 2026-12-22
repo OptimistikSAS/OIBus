@@ -15,6 +15,7 @@ import type {
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { OIBusFiles } from '../../service/oibus-files';
 import type * as Utils from '../../service/utils';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
@@ -276,7 +277,7 @@ describe('SouthFolderScanner', () => {
         mock.fn(async () => [fileDirent('file1.csv'), folderDirent('subfolder')])
       );
 
-      const files = await south['listFilesRecursively']('/base', '', configuration.items[0]);
+      const files = await south['listFilesRecursively']('/base', '', configuration.items[0], new OIBusFiles());
       assert.deepStrictEqual(files, ['file1.csv']);
     });
 
@@ -293,7 +294,7 @@ describe('SouthFolderScanner', () => {
         )
       );
 
-      const files = await south['listFilesRecursively']('/base', '', configuration.items[0]);
+      const files = await south['listFilesRecursively']('/base', '', configuration.items[0], new OIBusFiles());
       assert.strictEqual(files.length, 2);
       assert.ok(files.includes('file1.csv'));
       assert.ok(files.includes(path.join('subfolder', 'file2.csv')));
@@ -325,14 +326,14 @@ describe('SouthFolderScanner', () => {
 
     it('should skip the remaining files when the connector stops', async () => {
       const run = { items: configuration.items, cancelled: false, abandoned: false };
-      sendFileMock.mock.mockImplementation(async () => {
+      sendFile.mock.mockImplementation(async () => {
         run.cancelled = true;
       });
       await south['runContext'].run(run, () => south.directQuery(configuration.items));
 
-      assert.strictEqual(sendFileMock.mock.calls.length, 1);
+      assert.strictEqual(sendFile.mock.calls.length, 1);
       // The file which is sent is removed, so that it is not sent again at the next start
-      assert.strictEqual((fs.unlink as unknown as { mock: { calls: Array<unknown> } }).mock.calls.length, 1);
+      assert.strictEqual(unlink.mock.calls.length, 1);
     });
 
     it('should preserve files and return their updated modify times if preserveFiles is true', async () => {
@@ -355,7 +356,7 @@ describe('SouthFolderScanner', () => {
 
     describe('with preserved files', () => {
       const setStoredFiles = (...filenames: Array<string>) => {
-        southCacheRepository.getItemLastValue = mock.fn(() => ({
+        southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
           itemId: 'id1',
           groupId: null,
           queryTime: null,
@@ -389,7 +390,7 @@ describe('SouthFolderScanner', () => {
 
       it('should not forget the files when the folder is empty or cannot be listed', async () => {
         const listFiles = mock.fn(async (): Promise<Array<string>> => []);
-        (south as unknown as Record<string, unknown>)['listFilesRecursively'] = listFiles;
+        south['listFilesRecursively'] = listFiles;
         assert.strictEqual((await south.directQuery(configuration.items)).length, 4);
 
         listFiles.mock.mockImplementation(async () => {

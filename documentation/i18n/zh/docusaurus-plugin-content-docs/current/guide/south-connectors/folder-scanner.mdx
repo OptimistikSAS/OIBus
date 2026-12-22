@@ -25,6 +25,18 @@ import RegexTester from '../../../../../../src/components/RegexTester/index';
 
 :::
 
+:::info OIBus 自身的文件
+
+OIBus 用于其配置、加密和缓存的文件从不会被发送或删除：`oibus.db`、`crypto.db`、[初始化文件](../installation/init-file.mdx)
+（`oibus.init.json` 或 `oibus.init.failed.json`）、内存转储（`oibus-memory-dump-*.heapsnapshot`），以及数据文件夹的 `cache`、
+`certs` 和 `helpers` 文件夹和安装文件夹的 `binaries` 和 `update` 文件夹中的所有内容。这五个文件夹不能用作输入文件夹，也不能浏览。
+安装文件夹中启动器的文件（`oibus-launcher`、`update.json` 以及更新期间创建的备份）同样不会被发送或删除。数据文件夹中的其他文件夹
+可以扫描。
+
+在 `logs` 文件夹中，`logs.db` 和 `metrics.db` 数据库会被忽略，日志文件（`journal.log`）仅在启用**保留文件**时发送。
+
+:::
+
 ### 网络共享认证（仅限 Windows） {#network-share-authentication-windows-only}
 
 要扫描 Windows 网络共享，请将**输入文件夹**设置为 UNC 路径（`\\server\share\...`）并为其提供凭据：

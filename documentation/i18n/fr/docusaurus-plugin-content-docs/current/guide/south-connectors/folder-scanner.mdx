@@ -28,6 +28,21 @@ supprimer les fichiers.
 
 :::
 
+:::info Fichiers d'OIBus
+
+Les fichiers qu'OIBus utilise pour sa configuration, son chiffrement et son cache ne sont jamais envoyés ni supprimés :
+`oibus.db`, `crypto.db`, le [fichier d'initialisation](../installation/init-file.mdx) (`oibus.init.json` ou
+`oibus.init.failed.json`), ses vidages mémoire (`oibus-memory-dump-*.heapsnapshot`), et tout le contenu des dossiers
+`cache`, `certs` et `helpers` du dossier de données et des dossiers `binaries` et `update` du dossier d'installation. Ces
+cinq dossiers ne peuvent être ni utilisés comme dossier d'entrée, ni explorés. Les fichiers du launcher dans le dossier
+d'installation (`oibus-launcher`, `update.json` et les sauvegardes faites pendant une mise à jour) ne sont pas non plus
+envoyés ni supprimés. Les autres dossiers du dossier de données peuvent être scannés.
+
+Dans le dossier `logs`, les bases de données `logs.db` et `metrics.db` sont ignorées, et les fichiers de logs
+(`journal.log`) ne sont envoyés que si **Conserver les fichiers** est activé.
+
+:::
+
 ### Authentification sur partage réseau (Windows uniquement) {#network-share-authentication-windows-only}
 
 Pour scanner un partage réseau Windows, définissez **Dossier d'entrée** sur un chemin UNC (`\\server\share\...`) et

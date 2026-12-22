@@ -15,6 +15,7 @@ import type { ServerIdentity } from '../../../shared/model/domain/server-identit
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
+import { PreservedFiles } from '../../service/preserved-files';
 import type * as Utils from '../../service/utils';
 import type { TlsTrust } from '../../service/utils-tls';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -101,6 +102,9 @@ const createFileInfo = (name: string, overrides: Partial<Pick<FileInfo, 'type' |
     ...overrides
   });
 
+// The answer of the server to a successful command
+const DONE = { code: 250, message: 'done' };
+
 // Some log calls are `logger.debug/error(logCtx, message)` (structured context first) and others
 // are plain `logger.debug/error(message)` — this checks either shape without caring which.
 const logIncludes = (mockFn: { mock: { calls: Array<{ arguments: Array<unknown> }> } }, text: string): boolean =>
@@ -150,7 +154,7 @@ describe('SouthFTP', () => {
     addContentCallback = mock.fn(async () => undefined);
     southCacheRepository = createMock<SouthCacheRepository>();
     certificateService = createMock<CertificateService>({ getRevocationList: () => [] });
-    ftpClient = createMock<FTPClient>({ list: async () => [], closed: false });
+    ftpClient = createMock<FTPClient>({ list: async () => [], size: async () => 100, lastMod: async () => new Date(1000), closed: false });
     ftpClientConstructor = mock.fn(function () {
       return ftpClient;
     });
@@ -325,20 +329,19 @@ describe('SouthFTP', () => {
     });
 
     it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
-      const disconnectMock = mock.fn(async (): Promise<void> => undefined);
-      south.disconnect = disconnectMock;
+      const disconnect = mock.method(south, 'disconnect', async () => undefined);
       await assert.rejects(
         south['runContext'].run({ items: [configuration.items[0]], cancelled: true, abandoned: true }, () =>
           south.directQuery([configuration.items[0]])
         )
       );
-      assert.strictEqual(disconnectMock.mock.calls.length, 0);
-      assert.strictEqual((south as unknown as Record<string, unknown>)['reconnectTimeout'], null);
+      assert.strictEqual(disconnect.mock.calls.length, 0);
+      assert.strictEqual(south['reconnectTimeout'], null);
     });
 
     it('should throw from listFiles when the client is not connected', async () => {
       // No connect() call — this.client stays null.
-      await assert.rejects(south.listFiles(configuration.items[0], []), new Error('FTP client is not connected'));
+      await assert.rejects(south.listFiles(configuration.items[0], new PreservedFiles()), new Error('FTP client is not connected'));
       assert.strictEqual(ftpClient.list.mock.calls.length, 0);
     });
 
@@ -346,13 +349,13 @@ describe('SouthFTP', () => {
       await south.connect();
       setClientClosed(true);
 
-      await assert.rejects(south.listFiles(configuration.items[0], []), new Error('FTP client is not connected'));
+      await assert.rejects(south.listFiles(configuration.items[0], new PreservedFiles()), new Error('FTP client is not connected'));
       assert.strictEqual(ftpClient.list.mock.calls.length, 0);
     });
 
     it('should throw from getFile when the client is not connected', async () => {
       const fileInfo = createFileInfo('test.csv', { modifiedAt: new Date() });
-      await assert.rejects(south.getFile(fileInfo, configuration.items[0], []), new Error('FTP client is not connected'));
+      await assert.rejects(south.getFile(fileInfo, configuration.items[0], new PreservedFiles()), new Error('FTP client is not connected'));
       assert.strictEqual(ftpClient.downloadTo.mock.calls.length, 0);
     });
   });
@@ -533,31 +536,31 @@ describe('SouthFTP', () => {
   describe('when the connector stops during a query', () => {
     // An item which preserves the files
     const item = { ...configuration.items[1], settings: { ...configuration.items[1].settings, regex: '.*' } };
-    let run: { items: typeof configuration.items; cancelled: boolean; abandoned: boolean };
+    let run: { items: typeof configuration.items; cancelled: boolean; abandoned: boolean; uninterruptible?: number };
 
     beforeEach(async () => {
       run = { items: [item], cancelled: false, abandoned: false };
       await south.connect();
       mock.method(south, 'listFiles', async () => [
-        createMockFileInfo('a.csv', new Date(1000)),
-        createMockFileInfo('b.csv', new Date(2000))
+        createFileInfo('a.csv', { modifiedAt: new Date(1000) }),
+        createFileInfo('b.csv', { modifiedAt: new Date(2000) })
       ]);
       mock.method(south, 'addContent', async () => undefined);
     });
 
     it('should skip the remaining files and return the ones already sent', async () => {
-      const getFileMock = mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
+      const getFile = mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
         filesPreserved.setModifiedTime(file.name, 1000);
         run.cancelled = true;
       });
       assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
         { filename: 'a.csv', modifiedTime: 1000 }
       ]);
-      assert.strictEqual(getFileMock.mock.calls.length, 1);
+      assert.strictEqual(getFile.mock.calls.length, 1);
     });
 
     it('should return the files already sent when the stop has closed the connection', async () => {
-      const disconnectMock = mock.method(south, 'disconnect', async () => undefined);
+      const disconnect = mock.method(south, 'disconnect', async () => undefined);
       mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
         if (file.name === 'b.csv') {
           run.abandoned = true;
@@ -568,31 +571,37 @@ describe('SouthFTP', () => {
       assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
         { filename: 'a.csv', modifiedTime: 1000 }
       ]);
-      assert.strictEqual(disconnectMock.mock.calls.length, 0);
+      assert.strictEqual(disconnect.mock.calls.length, 0);
     });
 
     it('should not be interrupted between the addition of a file and its removal', async () => {
       const uninterruptible: Array<[string, number | undefined]> = [];
-      const record = (step: string) => async () => {
-        uninterruptible.push([step, (run as { uninterruptible?: number }).uninterruptible]);
+      const record = (step: string) => {
+        uninterruptible.push([step, run.uninterruptible]);
       };
-      mockFtpClient.downloadTo = mock.fn(record('download')) as unknown as typeof mockFtpClient.downloadTo;
-      mockFtpClient.remove = mock.fn(record('remove')) as unknown as typeof mockFtpClient.remove;
-      mock.method(south, 'addContent', record('add'));
-      const file = { name: 'a.csv', size: 1 } as FileInfo;
+      ftpClient.downloadTo.mock.mockImplementation(async () => {
+        record('download');
+        return DONE;
+      });
+      ftpClient.remove.mock.mockImplementation(async () => {
+        record('remove');
+        return DONE;
+      });
+      mock.method(south, 'addContent', async () => record('add'));
+      const file = createFileInfo('a.csv');
       await south['runContext'].run(run, () => south.getFile(file, configuration.items[0], new PreservedFiles()));
       assert.deepStrictEqual(uninterruptible, [
         ['download', undefined],
         ['add', 1],
         ['remove', 1]
       ]);
-      assert.strictEqual((run as { uninterruptible?: number }).uninterruptible, 0);
+      assert.strictEqual(run.uninterruptible, 0);
     });
   });
 
   describe('when the files are removed from the server', () => {
     const item = configuration.items[0]; // preserveFiles: false
-    const createFile = (name: string, modifiedTime: number) => createMockFileInfo(name, new Date(modifiedTime));
+    const createFile = (name: string, modifiedTime: number) => createFileInfo(name, { modifiedAt: new Date(modifiedTime) });
     let storedValue: unknown;
 
     // Same as a scan of the connector, which stores the returned value if the query does not fail
@@ -605,15 +614,21 @@ describe('SouthFTP', () => {
       return storedValue;
     };
     const failRemoval = () => {
-      mockFtpClient.remove = mock.fn(async () => {
+      ftpClient.remove.mock.mockImplementation(async () => {
         throw new Error('permission denied');
       });
     };
 
     beforeEach(async () => {
       storedValue = null;
-      mock.method(southCacheRepository, 'getItemLastValue', () => ({ value: storedValue }));
-      mock.method(southCacheRepository, 'saveItemLastValue', (_connectorId: string, command: { value: unknown }) => {
+      southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
+        itemId: item.id,
+        groupId: null,
+        queryTime: null,
+        trackedInstant: null,
+        value: storedValue
+      }));
+      southCacheRepository.saveItemLastValue.mock.mockImplementation((_connectorId, command) => {
         storedValue = JSON.parse(JSON.stringify(command.value));
       });
       await south.connect();
@@ -624,23 +639,23 @@ describe('SouthFTP', () => {
         throw new Error('cache error');
       });
       await assert.rejects(scan([createFile('a.csv', 1000)]), /cache error/);
-      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 0);
+      assert.strictEqual(ftpClient.remove.mock.calls.length, 0);
 
       assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
-      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 1);
+      assert.strictEqual(ftpClient.remove.mock.calls.length, 1);
     });
 
     it('should not send again a file which could not be removed, and only retry to remove it', async () => {
       failRemoval();
       await scan([createFile('a.csv', 1000)]);
       await scan([createFile('a.csv', 1000)]);
-      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 2);
-      assert.strictEqual(mockFtpClient.downloadTo.mock.calls.length, 1);
+      assert.strictEqual(ftpClient.remove.mock.calls.length, 2);
+      assert.strictEqual(ftpClient.downloadTo.mock.calls.length, 1);
       assert.strictEqual(addContentCallback.mock.calls.length, 1);
 
-      mockFtpClient.remove = mock.fn(async () => undefined);
+      ftpClient.remove.mock.mockImplementation(async () => DONE);
       assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
-      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 1);
+      assert.strictEqual(ftpClient.remove.mock.calls.length, 3);
       assert.strictEqual(addContentCallback.mock.calls.length, 1);
     });
 
@@ -653,52 +668,56 @@ describe('SouthFTP', () => {
     });
 
     it('should not remove a file which has changed since its download', async () => {
-      const changes = [() => mockFtpClient.size, () => mockFtpClient.lastMod];
-      for (const [index, command] of changes.entries()) {
-        mockFtpClient.size = mock.fn(async (_path: string) => 100);
-        mockFtpClient.lastMod = mock.fn(async (_path: string) => new Date(1000));
-        addContentCallback.mock.mockImplementationOnce(async () => {
-          (command() as { mock: { mockImplementation: (value: unknown) => void } }).mock.mockImplementation(async () =>
-            index === 0 ? 101 : new Date(2000)
-          );
-          return undefined;
-        });
+      const changes = [
+        () => ftpClient.size.mock.mockImplementation(async () => 101),
+        () => ftpClient.lastMod.mock.mockImplementation(async () => new Date(2000))
+      ];
+      for (const [index, change] of changes.entries()) {
+        ftpClient.size.mock.mockImplementation(async () => 100);
+        ftpClient.lastMod.mock.mockImplementation(async () => new Date(1000));
+        addContentCallback.mock.mockImplementationOnce(async () => change(), addContentCallback.mock.callCount());
         assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
-        assert.strictEqual(mockFtpClient.remove.mock.calls.length, index);
+        assert.strictEqual(ftpClient.remove.mock.calls.length, index);
         await scan([createFile('a.csv', 2000)]);
-        assert.strictEqual(mockFtpClient.remove.mock.calls.length, index + 1);
+        assert.strictEqual(ftpClient.remove.mock.calls.length, index + 1);
       }
       assert.strictEqual(addContentCallback.mock.calls.length, 4);
     });
 
     it('should remove a file when the server does not give its size and date', async () => {
-      const notSupported = async (_path: string) => {
+      const notSupported = async () => {
         throw new Error('502 Command not implemented');
       };
-      mockFtpClient.size = mock.fn(notSupported);
-      mockFtpClient.lastMod = mock.fn(notSupported);
+      ftpClient.size.mock.mockImplementation(notSupported);
+      ftpClient.lastMod.mock.mockImplementation(notSupported);
       await scan([createFile('a.csv', 1000)]);
-      assert.strictEqual(mockFtpClient.remove.mock.calls.length, 1);
+      assert.strictEqual(ftpClient.remove.mock.calls.length, 1);
     });
 
     it('should remove the files already sent before downloading the others', async () => {
       storedValue = [{ filename: 'b.csv', modifiedTime: 1000, unremovedSize: 100 }];
       const steps: Array<string> = [];
-      mockFtpClient.downloadTo = mock.fn(async (_dest: string, remote: string) => void steps.push(`download ${remote}`));
-      mockFtpClient.remove = mock.fn(async (remote: string) => void steps.push(`remove ${remote}`));
+      ftpClient.downloadTo.mock.mockImplementation(async (_destination, remote) => {
+        steps.push(`download ${remote}`);
+        return DONE;
+      });
+      ftpClient.remove.mock.mockImplementation(async remote => {
+        steps.push(`remove ${remote}`);
+        return DONE;
+      });
       await scan([createFile('a.csv', 1000), createFile('b.csv', 1000)]);
       assert.deepStrictEqual(steps, ['remove input/b.csv', 'download input/a.csv', 'remove input/a.csv']);
     });
 
     it('should skip the folders, which cannot be downloaded, and send the files and links listed after them', async () => {
-      mockFtpClient.list = mock.fn(async (_path?: string) => [
-        { ...createFile('folder.csv', 1000), isDirectory: true, isFile: false } as FileInfo,
-        { ...createFile('link.csv', 1000), isDirectory: false, isFile: false } as FileInfo,
-        { ...createFile('a.csv', 1000), isDirectory: false, isFile: true } as FileInfo
+      ftpClient.list.mock.mockImplementation(async () => [
+        createFileInfo('folder.csv', { type: FileType.Directory }),
+        createFileInfo('link.csv', { type: FileType.SymbolicLink, modifiedAt: new Date(1000) }),
+        createFileInfo('a.csv', { modifiedAt: new Date(1000) })
       ]);
       assert.deepStrictEqual(await south.directQuery([item]), []);
       assert.deepStrictEqual(
-        mockFtpClient.remove.mock.calls.map(call => call.arguments[0]),
+        ftpClient.remove.mock.calls.map(call => call.arguments[0]),
         ['input/link.csv', 'input/a.csv']
       );
       assert.ok(logIncludes(logger.debug, 'Skipping "folder.csv"'));
@@ -715,12 +734,12 @@ describe('SouthFTP', () => {
 
     it('should remember the files already sent when the next one fails', async () => {
       failRemoval();
+      ftpClient.downloadTo.mock.mockImplementation(async (_destination, remote) => {
+        if (remote === 'input/b.csv') throw new Error('download error');
+        return DONE;
+      });
       const files = [createFile('a.csv', 1000), createFile('b.csv', 1000)];
       for (let i = 0; i < 2; i++) {
-        mockFtpClient.downloadTo = mock.fn(async (...args: Array<unknown>) => {
-          if (args.some(arg => arg === 'input/b.csv')) throw new Error('download error');
-          return undefined;
-        }) as unknown as typeof mockFtpClient.downloadTo;
         await assert.rejects(scan(files), /download error/);
       }
       assert.strictEqual(addContentCallback.mock.calls.length, 1);
@@ -728,7 +747,7 @@ describe('SouthFTP', () => {
 
     it('should send again a file which has no date, since its changes cannot be detected', async () => {
       failRemoval();
-      const undatedFile = { name: 'a.csv', size: 100 } as FileInfo;
+      const undatedFile = createFileInfo('a.csv', { modifiedAt: undefined });
       assert.deepStrictEqual(await scan([undatedFile]), []);
       await scan([undatedFile]);
       assert.strictEqual(addContentCallback.mock.calls.length, 2);
@@ -755,7 +774,7 @@ describe('SouthFTP', () => {
       const fileInfo = createFileInfo('test.csv');
       ftpClient.list.mock.mockImplementation(async () => [fileInfo]);
 
-      const files = await south.listFiles(configuration.items[0], []);
+      const files = await south.listFiles(configuration.items[0], new PreservedFiles());
 
       assert.deepStrictEqual(files, [fileInfo]);
       assert.deepStrictEqual(ftpClient.list.mock.calls[0].arguments[0], 'input');
@@ -766,14 +785,14 @@ describe('SouthFTP', () => {
       const fileInfo2 = createFileInfo('test.txt');
       ftpClient.list.mock.mockImplementation(async () => [fileInfo1, fileInfo2]);
 
-      const files = await south.listFiles(configuration.items[0], []); // regex: '.*.csv'
+      const files = await south.listFiles(configuration.items[0], new PreservedFiles()); // regex: '.*.csv'
 
       assert.deepStrictEqual(files, [fileInfo1]);
     });
 
     it('should get file', async () => {
       const item = configuration.items[0]; // preserveFiles: false
-      await south.getFile(createFileInfo('test.csv'), item, []);
+      await south.getFile(createFileInfo('test.csv'), item, new PreservedFiles());
 
       assert.deepStrictEqual(ftpClient.downloadTo.mock.calls[0].arguments[0], path.resolve('cacheFolder', 'tmp', 'test.csv'));
       assert.deepStrictEqual(ftpClient.downloadTo.mock.calls[0].arguments[1], 'input/test.csv');
@@ -792,16 +811,29 @@ describe('SouthFTP', () => {
       assert.strictEqual(ftpClient.close.mock.calls.length, 0);
     });
 
+    it('should write a file in the temp folder whatever the name the server gives', async () => {
+      for (const name of ['../../outside.csv', '..\\..\\outside.csv', '..']) {
+        ftpClient.downloadTo.mock.resetCalls();
+        await south.getFile(createFileInfo(name), configuration.items[0], new PreservedFiles());
+
+        const [localFile, remoteFile] = ftpClient.downloadTo.mock.calls[0].arguments;
+        assert.ok(typeof localFile === 'string');
+        assert.strictEqual(path.dirname(localFile), path.resolve('cacheFolder', 'tmp'));
+        assert.ok(!path.basename(localFile).includes('\\'));
+        assert.strictEqual(remoteFile, `input/${name}`);
+      }
+    });
+
     it('should preserve files when configured', async () => {
       southCacheRepository.getItemLastValue.mock.mockImplementation(() => null);
 
-      await south.getFile(createFileInfo('test.log'), configuration.items[1], []); // preserveFiles: true
+      await south.getFile(createFileInfo('test.log'), configuration.items[1], new PreservedFiles()); // preserveFiles: true
 
       assert.strictEqual(ftpClient.remove.mock.calls.length, 0);
     });
 
     it('should update modifiedTime when file already in filesPreserved', async () => {
-      const filesPreserved: Array<{ filename: string; modifiedTime: number }> = [{ filename: 'test.log', modifiedTime: 0 }];
+      const filesPreserved = new PreservedFiles([{ filename: 'test.log', modifiedTime: 0 }]);
 
       await south.getFile(createFileInfo('test.log'), configuration.items[1], filesPreserved); // preserveFiles: true
 
@@ -815,7 +847,7 @@ describe('SouthFTP', () => {
       });
 
       const item = configuration.items[0];
-      await south.getFile(createFileInfo('test.csv'), item, []);
+      await south.getFile(createFileInfo('test.csv'), item, new PreservedFiles());
 
       assert.deepStrictEqual(ftpClient.remove.mock.calls[0].arguments[0], 'input/test.csv');
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments[1], {
@@ -834,7 +866,7 @@ describe('SouthFTP', () => {
       ftpClient.list.mock.mockImplementation(async () => [withoutTime, withTime, notMatching, folder]);
       ftpClient.lastMod.mock.mockImplementation(async () => modifiedAt);
 
-      const files = await south.listFiles(configuration.items[0], []); // regex: '.*.csv'
+      const files = await south.listFiles(configuration.items[0], new PreservedFiles()); // regex: '.*.csv'
 
       assert.deepStrictEqual(
         ftpClient.lastMod.mock.calls.map(call => call.arguments[0]),
@@ -852,7 +884,7 @@ describe('SouthFTP', () => {
         throw new Error('502 Command not implemented');
       });
 
-      await south.listFiles(configuration.items[0], []);
+      await south.listFiles(configuration.items[0], new PreservedFiles());
 
       assert.strictEqual(withoutTime.modifiedAt, undefined);
       assert.ok(logIncludes(logger.debug, 'Modification time of "input/test.csv" unknown: 502 Command not implemented'));
@@ -866,7 +898,7 @@ describe('SouthFTP', () => {
       ftpClient.list.mock.mockImplementation(async (remotePath?: string) => (remotePath === 'input' ? [dirEntry] : [fileInSubdir]));
       ftpClient.lastMod.mock.mockImplementation(async () => modifiedAt);
 
-      const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], []);
+      const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], new PreservedFiles());
 
       assert.deepStrictEqual(
         ftpClient.lastMod.mock.calls.map(call => call.arguments[0]),
@@ -884,7 +916,7 @@ describe('SouthFTP', () => {
         ftpClient.list.mock.callCount() === 0 ? [dirEntry] : [fileInSubdir, fileFailsCondition]
       );
 
-      const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], []);
+      const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], new PreservedFiles());
 
       assert.deepStrictEqual(ftpClient.list.mock.calls[0].arguments[0], 'input');
       assert.deepStrictEqual(ftpClient.list.mock.calls[1].arguments[0], 'input/subdir');
@@ -897,7 +929,7 @@ describe('SouthFTP', () => {
         filename,
         modifiedTime: 1000
       }));
-      southCacheRepository.getItemLastValue = mock.fn(() => ({
+      southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
         itemId: 'id1',
         groupId: null,
         queryTime: null,
@@ -909,16 +941,16 @@ describe('SouthFTP', () => {
         const items = configuration.items.map(item => ({ ...item, settings: { ...item.settings, preserveFiles: true, recursive } }));
         return (await south.directQuery([items[0]])).map(file => file.filename);
       };
-      const root = [
-        { name: 'file.csv', isFile: true, isDirectory: false },
-        { name: 'other.txt', isFile: true, isDirectory: false },
-        { name: 'subdir', isFile: false, isDirectory: true }
-      ] as Array<FileInfo>;
-      const subFolder = [root[0]];
       const setListing = (list: (folder?: string) => Array<FileInfo>) =>
-        mockFtpClient.list.mock.mockImplementation(async (folder?: string) => list(folder));
+        ftpClient.list.mock.mockImplementation(async folder => list(folder));
+      // The connector renames the files of a sub-folder: each listing gives new ones
+      const listRoot = () => [
+        createFileInfo('file.csv'),
+        createFileInfo('other.txt'),
+        createFileInfo('subdir', { type: FileType.Directory })
+      ];
 
-      setListing(folder => (folder === 'input' ? root : subFolder));
+      setListing(folder => (folder === 'input' ? listRoot() : [createFileInfo('file.csv')]));
       assert.deepStrictEqual(await scan(true), ['file.csv', 'other.txt', 'subdir/file.csv']);
       assert.deepStrictEqual(await scan(false), ['file.csv', 'other.txt', 'subdir/file.csv', 'subdir/deleted.csv']);
 
@@ -928,7 +960,7 @@ describe('SouthFTP', () => {
       // Nothing is returned when a sub-folder cannot be listed, so the stored list does not change
       setListing(folder => {
         if (folder !== 'input') throw new Error('Permission denied');
-        return root;
+        return listRoot();
       });
       await assert.rejects(scan(true), /Permission denied/);
     });
@@ -940,8 +972,7 @@ describe('SouthFTP', () => {
       ftpClient.list.mock.mockImplementation(async (remotePath?: string) => (remotePath === 'input' ? [dirEntry] : [preservedFile]));
       // Like the real checkAge: a file already sent and unchanged is filtered out
       utilsExports.checkAge.mock.mockImplementation(
-        (_item, filename, modifiedTime, filesPreserved) =>
-          !filesPreserved.some(file => file.filename === filename && file.modifiedTime === modifiedTime)
+        (_item, filename, modifiedTime, filesPreserved) => filesPreserved.getModifiedTime(filename) !== modifiedTime
       );
 
       const item = southRecursive.connectorConfiguration.items[1]; // preserveFiles: true
@@ -1065,7 +1096,10 @@ describe('SouthFTP', () => {
         throw new Error('Download failed');
       });
 
-      await assert.rejects(south.getFile(createFileInfo('test.csv'), configuration.items[0], []), new Error('Download failed'));
+      await assert.rejects(
+        south.getFile(createFileInfo('test.csv'), configuration.items[0], new PreservedFiles()),
+        new Error('Download failed')
+      );
     });
 
     it('should log in anonymously without authentication, whatever username is saved', async () => {
@@ -1102,7 +1136,7 @@ describe('SouthFTP', () => {
       utilsExports.checkAge.mock.mockImplementation(realUtils.checkAge);
       const fileInfo = createFileInfo('test.txt');
       // Already sent with this very modification time: only ignoreModifiedDate lets it through again
-      const filesPreserved = [{ filename: 'test.txt', modifiedTime: fileInfo.modifiedAt!.getTime() }];
+      const filesPreserved = new PreservedFiles([{ filename: 'test.txt', modifiedTime: fileInfo.modifiedAt!.getTime() }]);
 
       // preserveFiles: true, ignoreModifiedDate: true
       assert.strictEqual(south.checkCondition(configuration.items[2], fileInfo, filesPreserved), true);
@@ -1117,14 +1151,14 @@ describe('SouthFTP', () => {
 
       // checkAge itself is mocked (always returns true) - assert on the mtimeMs it was called with
       // instead, since that's the actual behavior under test here: falling back to now + minAge.
-      south.checkCondition(item, createFileInfo('test.csv', { modifiedAt: undefined }), []);
+      south.checkCondition(item, createFileInfo('test.csv', { modifiedAt: undefined }), new PreservedFiles());
 
       const lastCall = utilsExports.checkAge.mock.calls.at(-1)!;
       assert.strictEqual(lastCall.arguments[2], now + item.settings.minAge);
     });
 
     it('should handle regex not matching', () => {
-      const result = south.checkCondition(configuration.items[0], createFileInfo('test.xml'), []); // regex: '.*.csv'
+      const result = south.checkCondition(configuration.items[0], createFileInfo('test.xml'), new PreservedFiles()); // regex: '.*.csv'
       assert.strictEqual(result, false);
     });
 
@@ -1146,7 +1180,7 @@ describe('SouthFTP', () => {
     it('should handle file with modifiedAt date that is newer than cached version', () => {
       utilsExports.checkAge.mock.mockImplementation(realUtils.checkAge);
       const cachedModifiedTime = DateTime.now().minus({ minutes: 5 }).toMillis();
-      const filesPreserved = [{ filename: 'test.log', modifiedTime: cachedModifiedTime }];
+      const filesPreserved = new PreservedFiles([{ filename: 'test.log', modifiedTime: cachedModifiedTime }]);
       const item = configuration.items[1]; // preserveFiles: true, ignoreModifiedDate: false
 
       const newerFile = createFileInfo('test.log', { modifiedAt: new Date(DateTime.now().minus({ minutes: 1 }).toMillis()) });
@@ -1157,7 +1191,7 @@ describe('SouthFTP', () => {
     });
 
     it('should handle file with undefined modifiedAt date in getFile', async () => {
-      await south.getFile(createFileInfo('test.csv', { modifiedAt: undefined }), configuration.items[1], []); // preserveFiles: true
+      await south.getFile(createFileInfo('test.csv', { modifiedAt: undefined }), configuration.items[1], new PreservedFiles()); // preserveFiles: true
 
       assert.ok(ftpClient.downloadTo.mock.calls.length > 0);
     });
@@ -1167,7 +1201,7 @@ describe('SouthFTP', () => {
         throw new Error('Unlink failed');
       });
 
-      await south.getFile(createFileInfo('test.csv'), configuration.items[0], []);
+      await south.getFile(createFileInfo('test.csv'), configuration.items[0], new PreservedFiles());
 
       assert.deepStrictEqual(addContentCallback.mock.calls[0].arguments[1], {
         type: 'file',

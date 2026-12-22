@@ -13,6 +13,17 @@ fichiers par un transformateur (par exemple [Fichier](../engine/transformers.mdx
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | **Dossier de sortie** | Répertoire dans lequel les fichiers seront stockés. Les chemins relatifs sont résolus à partir du **dossier de données** (voir la section _À propos_). | `/data/oibus-out` |
 
+:::info Fichiers d'OIBus
+Le connecteur n'écrit jamais sur les fichiers qu'OIBus utilise lui-même : `oibus.db`, `crypto.db`, le
+[fichier d'initialisation](../installation/init-file.mdx) (`oibus.init.json` ou `oibus.init.failed.json`), ses vidages
+mémoire (`oibus-memory-dump-*.heapsnapshot`), ses bases de données et fichiers de logs du dossier `logs`, et tout le
+contenu des dossiers `cache`, `certs` et `helpers` du dossier de données et des dossiers `binaries` et `update` du dossier
+d'installation. Ces cinq dossiers ne peuvent pas être utilisés comme dossier de sortie. Les fichiers du launcher dans le
+dossier d'installation (`oibus-launcher`, `update.json` et les sauvegardes faites pendant une mise à jour) sont également
+protégés. Un contenu qui remplacerait l'un de ces fichiers n'est pas écrit, et suit la gestion d'erreurs habituelle du
+connecteur. Les autres dossiers du dossier de données et du dossier d'installation peuvent être utilisés.
+:::
+
 ### Authentification pour partage réseau (Windows uniquement) {#network-share-authentication-windows-only}
 
 Pour écrire sur un partage réseau Windows, définissez **Dossier de sortie** sur un chemin UNC (`\\server\share\...`) et

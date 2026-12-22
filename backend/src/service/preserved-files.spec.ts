@@ -1,11 +1,13 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import type { SouthFolderScannerItemSettings } from '../../shared/model/connector/south-settings.model';
+
+import type { SouthConnectorItemEntity } from '../model/south-connector.model';
+import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
+import testData from '../tests/utils/test-data';
 import { PreservedFiles } from './preserved-files';
 import { checkAge } from './utils';
-import testData from '../tests/utils/test-data';
-import PinoLogger from '../tests/__mocks__/service/logger/logger.mock';
-import type { SouthConnectorItemEntity } from '../model/south-connector.model';
-import type { SouthFolderScannerItemSettings } from '../../shared/model/south-settings.model';
 
 const STORED_VALUE = [
   { filename: 'a.csv', modifiedTime: 1000 },
@@ -97,10 +99,10 @@ describe('PreservedFiles', () => {
   });
 
   it('should be used to check whether a file was already sent', () => {
-    const item = {
+    const item: SouthConnectorItemEntity<SouthFolderScannerItemSettings> = {
       ...testData.south.list[0].items[0],
-      settings: { preserveFiles: true, ignoreModifiedDate: false, minAge: 0 }
-    } as unknown as SouthConnectorItemEntity<SouthFolderScannerItemSettings>;
+      settings: { regex: '.*', preserveFiles: true, ignoreModifiedDate: false, minAge: 0, maxFiles: 0, maxSize: 0, recursive: false }
+    };
     const check = (filename: string, modifiedTime: number) =>
       checkAge(item, filename, modifiedTime, new PreservedFiles(STORED_VALUE), new PinoLogger());
     assert.strictEqual(check('a.csv', 1000), false);

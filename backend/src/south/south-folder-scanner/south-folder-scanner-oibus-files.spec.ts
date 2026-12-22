@@ -1,28 +1,31 @@
-import { describe, it, before, beforeEach, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import testData from '../../tests/utils/test-data';
-import { mockModule, reloadModule, buildSouthEntity } from '../../tests/utils/test-utils';
-import SouthCacheRepositoryMock from '../../tests/__mocks__/repository/cache/south-cache-repository.mock';
-import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
-import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import type SouthFolderScannerClass from './south-folder-scanner';
-import type { SouthFolderScannerItemSettings, SouthFolderScannerSettings } from '../../../shared/model/south-settings.model';
-import type { OIBusContent, OIBusTimeValue } from '../../../shared/model/engine.model';
+import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-const nodeRequire = createRequire(import.meta.url);
+import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { SouthFolderScannerItemSettings, SouthFolderScannerSettings } from '../../../shared/model/connector/south-settings.model';
+
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import testData from '../../tests/utils/test-data';
+import { buildSouthEntity, createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type SouthFolderScannerClass from './south-folder-scanner';
+
+const nodeRequire = require;
 const REFUSED_FOLDER = /is used by OIBus itself and cannot be scanned/;
 const PRIVATE_FILES = [
   'oibus.db',
   'oibus.db-wal',
   'crypto.db',
   'oibus.init.json',
+  'oibus.init.failed.json',
+  'oibus-memory-dump-2026-12-22_10-00-00.heapsnapshot',
   'logs/logs.db',
   'logs/metrics.db',
   'certs/private.pem',
+  'helpers/helper.exe',
   'cache/cache.db',
   'cache/north-1/content/file.csv'
 ];
@@ -46,7 +49,7 @@ describe('SouthFolderScanner with OIBus own files', () => {
 
   const buildSouth = (inputFolder: string, itemSettings: Partial<SouthFolderScannerItemSettings> = {}) =>
     new SouthFolderScanner(
-      buildSouthEntity<SouthFolderScannerSettings, SouthFolderScannerItemSettings>('folder-scanner', { inputFolder, compression: false }, [
+      buildSouthEntity<SouthFolderScannerSettings, SouthFolderScannerItemSettings>('folder-scanner', { inputFolder }, [
         {
           regex: '.*',
           preserveFiles: false,
@@ -61,7 +64,7 @@ describe('SouthFolderScanner with OIBus own files', () => {
       mock.fn(async (_southId: string, data: OIBusContent) => {
         sentFiles.push(path.relative(dataFolder, (data as { filePath: string }).filePath).replaceAll(path.sep, '/'));
       }),
-      new SouthCacheRepositoryMock() as unknown as SouthCacheRepository,
+      createMock<SouthCacheRepository>(),
       'cache/south-1'
     );
 
@@ -134,7 +137,14 @@ describe('SouthFolderScanner with OIBus own files', () => {
 
   it('should refuse the private folders and what they contain', async () => {
     fs.symlinkSync(path.join(dataFolder, 'cache'), path.join(testFolder, 'link'), 'junction');
-    for (const inputFolder of ['cache', './certs/', 'input/../cache/north-1/content', path.join(testFolder, 'link'), 'cache/missing']) {
+    for (const inputFolder of [
+      'cache',
+      './certs/',
+      'input/../cache/north-1/content',
+      'helpers',
+      path.join(testFolder, 'link'),
+      'cache/missing'
+    ]) {
       const south = buildSouth(inputFolder);
       await assert.rejects(south.testConnection(), REFUSED_FOLDER, inputFolder);
       await assert.rejects(south.testItem(south['connector'].items[0], testData.south.itemTestingSettings), REFUSED_FOLDER, inputFolder);
@@ -155,11 +165,31 @@ describe('SouthFolderScanner with OIBus own files', () => {
     const list = async (inputFolder: string, regex: string, preserveFiles = false) => {
       const south = buildSouth(inputFolder, { regex, preserveFiles });
       const { result } = await south.testItem(south['connector'].items[0], testData.south.itemTestingSettings);
-      return (result as { content: Array<OIBusTimeValue> }).content.map(value => value.data.value);
+      assert.ok(result.type === 'record-list');
+      return result.content.map(record => record.value);
     };
     assert.deepStrictEqual(await list('./', '\\.(db|csv|json)$'), ['user.csv']);
     assert.deepStrictEqual(await list('./logs', '\\.log$'), ['user.log']);
     assert.strictEqual((await list('./logs', '\\.log$', true)).length, 3);
+  });
+
+  it('should not read a file of OIBus when testing a transformer', async () => {
+    const testingSettings = { ...testData.south.itemTestingSettings, transformer: { transformerId: 'transformerId', options: {} } };
+    const test = (inputFolder: string, regex: string) => {
+      const south = buildSouth(inputFolder, { regex });
+      return south.testItem(south['connector'].items[0], testingSettings);
+    };
+    await assert.rejects(test('./', '\\.db$'), /No file matching/);
+    assert.strictEqual(((await test('./', '\\.(db|csv)$')).result as { filename: string }).filename, 'user.csv');
+  });
+
+  it('should refuse to explore the private folders', async () => {
+    const south = buildSouth('./');
+    await assert.rejects(south.explore('cache'), REFUSED_FOLDER);
+    await assert.rejects(south.explore('helpers'), REFUSED_FOLDER);
+    await assert.rejects(buildSouth('cache').explore(null), REFUSED_FOLDER);
+    assert.ok((await south.explore(null)).length > 0);
+    assert.strictEqual((await south.explore('input')).length, 3);
   });
 
   it('should not let a file of OIBus use the limits of the scan', async () => {

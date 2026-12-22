@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import type { ReadStream } from 'node:fs';
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { Readable, Writable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
@@ -20,13 +21,13 @@ import type EncryptionService from '../../service/encryption.service';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
-import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import { buildNorthEntity, createMock, flushPromises, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthSftpClass from './north-sftp';
 
 const nodeRequire = require;
 
 // The stream is only handed to the (mocked) SFTP client
-const mockStream = {} as ReadStream;
+const mockStream = new Readable({ read: () => undefined });
 const PRIVATE_KEY = ssh2Utils.generateKeyPairSync('ecdsa', { bits: 256 }).private;
 const mockReadFile = () => mock.method(fs, 'readFile', async () => PRIVATE_KEY);
 const metadata: CacheMetadata = {
@@ -199,6 +200,83 @@ describe('NorthSFTP', () => {
 
       assert.strictEqual(sftpClient.put.mock.calls.length, 1);
       assert.deepStrictEqual(logger.error.mock.calls[0].arguments, ['Error while closing SFTP connection: No response from server']);
+    });
+
+    describe('when the server stops answering', () => {
+      const never = () => new Promise<never>(() => undefined);
+
+      beforeEach(() => {
+        mock.timers.reset();
+        mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: new Date(testData.constants.dates.FAKE_NOW) });
+      });
+
+      it('should fail an upload that does not progress anymore', async () => {
+        const stream = new Readable({ read: () => undefined });
+        sftpClient.put.mock.mockImplementation(never);
+        let failed = false;
+        const sending = assert
+          .rejects(
+            north.sendToSftpServer(stream, 'remoteFolder/target'),
+            new Error('No response from the SFTP server for 300 s (upload of "remoteFolder/target")')
+          )
+          .then(() => (failed = true));
+        await flushPromises();
+
+        for (let i = 0; i < 5; i++) {
+          mock.timers.tick(290_000);
+          stream.push('chunk');
+          await flushPromises();
+        }
+        assert.strictEqual(failed, false);
+
+        mock.timers.tick(310_000);
+        await sending;
+        assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+      });
+
+      it('should send the whole content while following its progress', async () => {
+        const chunks: Array<Buffer> = [];
+        // Slower than the stream, as a server can be
+        const target = new Writable({
+          highWaterMark: 1,
+          write: (chunk, _encoding, callback) => {
+            chunks.push(chunk);
+            setImmediate(callback);
+          }
+        });
+        sftpClient.put.mock.mockImplementation(async stream => {
+          (stream as Readable).pipe(target);
+          await once(target, 'finish');
+          return '';
+        });
+        const content = crypto.randomBytes(300_000);
+
+        await north.sendToSftpServer(Readable.from([content.subarray(0, 100_000), content.subarray(100_000)]), 'remoteFolder/target');
+
+        assert.ok(Buffer.concat(chunks).equals(content));
+      });
+
+      it('should not fail when only the end of the connection gets no answer, since the file is sent', async () => {
+        sftpClient.end.mock.mockImplementation(never);
+        const sending = north.sendToSftpServer(mockStream, 'remoteFolder/target');
+        await flushPromises();
+
+        mock.timers.tick(10_000);
+        await sending;
+
+        assert.deepStrictEqual(logger.error.mock.calls[0].arguments, [
+          'Error while closing SFTP connection: No response from the SFTP server for 10 s (end of the connection)'
+        ]);
+      });
+
+      it('should fail the connection test', async () => {
+        sftpClient.exists.mock.mockImplementation(never);
+        const testing = assert.rejects(north.testConnection(), /No response from the SFTP server for 300 s \(check of the remote folder\)/);
+        await flushPromises();
+
+        mock.timers.tick(300_000);
+        await testing;
+      });
     });
 
     describe('server identity trust', () => {

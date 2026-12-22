@@ -4,11 +4,15 @@ import path from 'node:path';
 
 // Relative to the data folder, which is the working directory of OIBus
 const REFUSED_DATABASES = ['oibus.db', 'crypto.db', 'cache/cache.db'];
-const REFUSED_FOLDERS = ['cache', 'certs'];
+// certs is only left by OIBus 3, when its certificate could not be imported. The drivers run their executables from helpers
+const REFUSED_FOLDERS = ['cache', 'certs', 'helpers'];
 const READ_ONLY_DATABASES = ['logs/logs.db', 'logs/metrics.db'];
-const INIT_FILE = 'oibus.init.json';
+// See init-file.ts
+const INIT_FILES = ['oibus.init.json', 'oibus.init.failed.json'];
 const LOG_FOLDER = 'logs';
 const LOG_FILE_REGEX = /^journal(\.\d+)?\.log$/i;
+// Written in the data folder, see OIBusService.dumpMemory
+const MEMORY_DUMP_REGEX = /^oibus-memory-dump-.*\.heapsnapshot$/i;
 // SQLite keeps recent changes in these files, next to the database
 const SQLITE_FILE_SUFFIXES = ['', '-wal', '-shm', '-journal'];
 const MAX_SYMBOLIC_LINKS = 40;
@@ -28,7 +32,7 @@ interface Entry {
 
 /**
  * How OIBus uses one of its own files:
- *  - private: configuration, encryption, cache, databases of the logs and metrics, and binaries
+ *  - private: configuration, encryption, cache, databases of the logs and metrics, memory dumps, and binaries
  *  - log: text file where OIBus writes its logs
  */
 export type OIBusFileUsage = 'private' | 'log';
@@ -72,8 +76,9 @@ export class OIBusFiles {
   private readonly privateFiles = [
     ...this.launcherEntries.files,
     ...getDatabaseEntries([...REFUSED_DATABASES, ...READ_ONLY_DATABASES]),
-    getEntry(toRealPath(path.resolve(INIT_FILE)))
+    ...INIT_FILES.map(file => getEntry(toRealPath(path.resolve(file))))
   ];
+  private readonly dataFolder = getEntry(toRealPath(process.cwd()));
   private readonly logFolder = getEntry(toRealPath(path.resolve(LOG_FOLDER)));
   private readonly checkedFolders = new Map<string, boolean>();
 
@@ -94,6 +99,9 @@ export class OIBusFiles {
     }
     const folder = path.dirname(file.path);
     if (await this.isInPrivateFolder(folder)) {
+      return 'private';
+    }
+    if (MEMORY_DUMP_REGEX.test(path.basename(file.path)) && isSameEntry(await getEntryAsync(folder), this.dataFolder)) {
       return 'private';
     }
     if (LOG_FILE_REGEX.test(path.basename(file.path)) && isSameEntry(await getEntryAsync(folder), this.logFolder)) {

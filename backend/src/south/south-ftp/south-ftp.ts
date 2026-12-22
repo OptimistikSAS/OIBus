@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import net from 'node:net';
-import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import tls from 'node:tls';
 
@@ -20,8 +19,10 @@ import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
+import { PreservedFiles } from '../../service/preserved-files';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
+import { resolveLocalFile } from '../../service/utils-local-file';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
@@ -31,6 +32,12 @@ const CONNECTION_TIMEOUT = 30_000;
 // The anonymous login of a connector without authentication (the defaults of basic-ftp)
 const ANONYMOUS_USER = 'anonymous';
 const ANONYMOUS_PASSWORD = 'guest';
+
+/** Size and modification date given by the server for a file, null when it does not support the command */
+interface RemoteFileState {
+  size: number | null;
+  modifiedTime: number | null;
+}
 
 /**
  * Class SouthFTP - Retrieve files from a remote FTP instance, over plain FTP or FTPS: TLS negotiated on the connection
@@ -218,7 +225,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       );
 
       const queryStart = DateTime.now().toMillis();
-      const filesInFolder = await this.listFilesWithClient(client, item, []);
+      const filesInFolder = await this.listFilesWithClient(client, item, new PreservedFiles());
 
       // A transformer runs on the files the connector sends: give it the most recent matching file
       if (testingSettings.transformer) {
@@ -288,6 +295,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
         files.push(...subFiles);
       } else if (fileInfo.isFile) {
+        filesPreserved.markAsListed(entryRelative);
         await this.readModifiedAt(client, `${dirPath}/${fileInfo.name}`, fileInfo, item);
         if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
           fileInfo.name = entryRelative;
@@ -465,11 +473,22 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     }
     const fileList = await client.list(item.settings.remoteFolder);
     for (const fileInfo of fileList) {
+      filesPreserved.markAsListed(fileInfo.name);
       if (!fileInfo.isDirectory) {
         await this.readModifiedAt(client, `${item.settings.remoteFolder}/${fileInfo.name}`, fileInfo, item);
       }
     }
-    return fileList.filter(fileInfo => this.checkCondition(item, fileInfo, filesPreserved));
+    return fileList.filter(fileInfo => {
+      if (!this.checkCondition(item, fileInfo, filesPreserved)) {
+        return false;
+      }
+      // The server refuses to send a folder: the scan would fail, and the files listed after it would not be sent
+      if (fileInfo.isDirectory) {
+        this.logger.debug(workUnitLogCtx([item]), `Skipping "${fileInfo.name}": folders are not retrieved`);
+        return false;
+      }
+      return true;
+    });
   }
 
   /**
@@ -500,7 +519,18 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     );
   }
 
-    await this.addContent({ type: 'file', filePath: resultingFile }, startRequest.toUTC().toISO(), [item]);
+  /** Send a downloaded file to the Engine, then remove it from the server or remember it */
+  private async sendFile(
+    client: FTPClient,
+    file: FileInfo,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>,
+    filesPreserved: PreservedFiles,
+    resultingFile: string,
+    queryTime: Instant,
+    downloadedState: RemoteFileState | null
+  ): Promise<void> {
+    const logCtx = workUnitLogCtx([item]);
+    await this.addContent({ type: 'file', filePath: resultingFile }, queryTime, [item]);
     try {
       await fs.unlink(resultingFile);
     } catch (unlinkError: unknown) {

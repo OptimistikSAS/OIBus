@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net';
+
 import type sftpClient from 'ssh2-sftp-client';
 
 // An operation fails after this time without any progress. It is not a limit on the duration of a transfer, but the listing

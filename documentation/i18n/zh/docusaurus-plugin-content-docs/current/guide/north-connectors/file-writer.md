@@ -11,6 +11,14 @@
 | -------------- | -------------------------------------------------------------------- | ----------------- |
 | **输出文件夹** | 存储文件的目录。相对路径基于**数据文件夹**解析（参见 _关于_ 部分）。 | `/data/oibus-out` |
 
+:::info OIBus 自身的文件
+此连接器从不覆盖 OIBus 自身使用的文件：`oibus.db`、`crypto.db`、[初始化文件](../installation/init-file.mdx)
+（`oibus.init.json` 或 `oibus.init.failed.json`）、内存转储（`oibus-memory-dump-*.heapsnapshot`）、`logs` 文件夹中的数据库
+和日志文件，以及数据文件夹的 `cache`、`certs` 和 `helpers` 文件夹和安装文件夹的 `binaries` 和 `update` 文件夹中的所有内容。
+这五个文件夹不能用作输出文件夹。安装文件夹中启动器的文件（`oibus-launcher`、`update.json` 以及更新期间创建的备份）同样受到保护。
+会替换这些文件的内容不会被写入，并按连接器通常的错误管理方式处理。数据文件夹和安装文件夹中的其他文件夹可以使用。
+:::
+
 ### 网络共享身份验证（仅限 Windows） {#network-share-authentication-windows-only}
 
 要写入 Windows 网络共享，请将**输出文件夹**设置为 UNC 路径（`\\server\share\...`）并提供凭据：

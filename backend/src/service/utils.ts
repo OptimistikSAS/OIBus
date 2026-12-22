@@ -35,6 +35,7 @@ import type { OIBusInitConfig } from '../model/oibus-init-config.model';
 import type { ScanMode } from '../model/scan-mode.model';
 import type { SouthConnectorItemEntity, SouthItemGroupEntity, SouthItemGroupEntityLight } from '../model/south-connector.model';
 import { NotFoundError, OIBusValidationError } from '../model/types';
+import type { PreservedFiles } from './preserved-files';
 
 /**
  * The options of a command line: `--name value`, `--name=value`, or `--name` alone, which is `true`. The argument after an
@@ -621,9 +622,9 @@ export const convertDateTimeToInstant = (
   if (!dateTime) return '';
   // Without a type, the value must be an ISO string: normalized like the typed cases (UTC, milliseconds)
   if (!options.type) {
-    const instant = typeof dateTime === 'string' ? DateTime.fromISO(dateTime) : null;
-    if (instant?.isValid) {
-      return instant.toUTC().toISO()!;
+    const timestamp = typeof dateTime === 'string' ? isoToMillis(dateTime) : NaN;
+    if (!Number.isNaN(timestamp)) {
+      return new Date(timestamp).toISOString();
     }
     throw new Error(`The value must be a valid ISO string if no type is provided: "${dateTime}"`);
   }

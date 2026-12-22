@@ -1,20 +1,21 @@
-import { describe, it, before, beforeEach, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import db from 'better-sqlite3';
-import testData from '../../tests/utils/test-data';
-import { mockModule, reloadModule, buildSouthEntity } from '../../tests/utils/test-utils';
-import SouthCacheRepositoryMock from '../../tests/__mocks__/repository/cache/south-cache-repository.mock';
-import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
-import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import type SouthSQLiteClass from './south-sqlite';
-import { removeIgnoredWindowsCharacters } from '../../service/oibus-files';
-import type { SouthSQLiteItemSettings, SouthSQLiteSettings } from '../../../shared/model/south-settings.model';
+import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
-const nodeRequire = createRequire(import.meta.url);
+import db from 'better-sqlite3';
+
+import type { SouthSQLiteItemSettings, SouthSQLiteSettings } from '../../../shared/model/connector/south-settings.model';
+
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import { removeIgnoredWindowsCharacters } from '../../service/oibus-files';
+import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import testData from '../../tests/utils/test-data';
+import { buildSouthEntity, createMock, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type SouthSQLiteClass from './south-sqlite';
+
+const nodeRequire = require;
 const isCaseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
 const REFUSED = /is used by OIBus itself and cannot be opened by a SQLite connector/;
 
@@ -34,21 +35,10 @@ describe('SouthSQLite with OIBus own files', () => {
   const buildSouth = (databasePath: string, query = 'SELECT value FROM content') =>
     new SouthSQLite(
       buildSouthEntity<SouthSQLiteSettings, SouthSQLiteItemSettings>('sqlite', { databasePath }, [
-        {
-          query,
-          dateTimeFields: null,
-          serialization: {
-            type: 'csv',
-            filename: 'result.csv',
-            delimiter: 'COMMA',
-            compression: false,
-            outputTimestampFormat: 'yyyy-MM-dd HH:mm:ss.SSS',
-            outputTimezone: 'Europe/Paris'
-          }
-        }
+        { query, trackingInstant: { trackInstant: false } }
       ]),
       mock.fn(async () => undefined),
-      new SouthCacheRepositoryMock() as unknown as SouthCacheRepository,
+      createMock<SouthCacheRepository>(),
       'cacheFolder'
     );
 
@@ -64,6 +54,8 @@ describe('SouthSQLite with OIBus own files', () => {
       `item test of ${databasePath}`
     );
     assert.throws(() => query(south), REFUSED, `query of ${databasePath}`);
+    await assert.rejects(south.explore(null), REFUSED, `exploration of ${databasePath}`);
+    await assert.rejects(south.discover({ query: 'SELECT value FROM content' }), REFUSED, `discovery of ${databasePath}`);
   };
 
   before(() => {
@@ -77,7 +69,7 @@ describe('SouthSQLite with OIBus own files', () => {
   beforeEach(() => {
     testFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-south-sqlite-'));
     dataFolder = path.join(testFolder, 'data');
-    for (const folder of ['cache/south-1/tmp', 'logs', 'certs', 'user']) {
+    for (const folder of ['cache/south-1/tmp', 'logs', 'certs', 'helpers', 'user']) {
       fs.mkdirSync(path.join(dataFolder, folder), { recursive: true });
     }
     for (const file of ['oibus.db', 'crypto.db', 'logs/logs.db', 'logs/metrics.db', 'cache/cache.db', 'cache/south-1/other.db']) {
@@ -183,7 +175,7 @@ describe('SouthSQLite with OIBus own files', () => {
   });
 
   it('should refuse to create a database in an OIBus folder', () => {
-    for (const databasePath of ['cache/new.db', 'cache/south-1/new.db', 'certs/new.db']) {
+    for (const databasePath of ['cache/new.db', 'cache/south-1/new.db', 'certs/new.db', 'helpers/new.db']) {
       assert.throws(() => query(buildSouth(databasePath)), REFUSED);
       assert.strictEqual(fs.existsSync(databasePath), false);
     }
@@ -213,13 +205,18 @@ describe('SouthSQLite with OIBus own files', () => {
     assert.throws(() => query(buildSouth('logs/../crypto.db')), REFUSED);
   });
 
-  it('should not change the logs and metrics databases', () => {
+  it('should not change the logs and metrics databases', async () => {
     for (const databasePath of ['logs/logs.db', 'logs/metrics.db']) {
       const database = db(databasePath);
       // OIBus keeps its own connection open, in WAL mode
       database.pragma('journal_mode = WAL');
       assert.throws(() => query(buildSouth(databasePath, 'DELETE FROM content RETURNING value')), /readonly database/);
+      await assert.rejects(buildSouth(databasePath).discover({ query: 'DELETE FROM content RETURNING value' }), /readonly database/);
       assert.strictEqual(query(buildSouth(databasePath)).length, 1);
+      assert.deepStrictEqual(
+        (await buildSouth(databasePath).explore(null)).map(entry => entry.name),
+        ['content']
+      );
       database.close();
       assert.strictEqual(query(buildSouth(databasePath)).length, 1);
     }

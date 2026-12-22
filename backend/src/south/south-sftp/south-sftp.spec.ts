@@ -9,7 +9,7 @@ import { DateTime } from 'luxon';
 import type { ParsedKey, PublicKeyAuthMethod } from 'ssh2';
 import { utils as ssh2Utils } from 'ssh2';
 import type SftpClient from 'ssh2-sftp-client';
-import type { FileInfo } from 'ssh2-sftp-client';
+import type { FileInfo, FileStats } from 'ssh2-sftp-client';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
@@ -19,6 +19,7 @@ import type { Certificate } from '../../model/certificate.model';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
+import { PreservedFiles } from '../../service/preserved-files';
 import type * as Utils from '../../service/utils';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -128,6 +129,11 @@ const sshFingerprint = (hostKey: Buffer): string =>
 
 type HostVerifier = (hostKey: Buffer) => boolean;
 
+// The mode `ls -l` starts with
+const MODES: Record<string, string> = { '-': '-rw-r--r--', d: 'drwxr-xr-x', l: 'lrwxrwxrwx' };
+
+const toStats = ({ size, modifyTime }: FileInfo) => ({ size, modifyTime }) as FileStats;
+
 const fileModifiedTwoMinutesAgo = (name: string, size: number) =>
   ({ name, size, modifyTime: DateTime.fromISO(testData.constants.dates.FAKE_NOW).minus({ minutes: 2 }).toMillis() }) as FileInfo;
 
@@ -180,7 +186,7 @@ describe('SouthSFTP', () => {
     southCacheRepository = createMock<SouthCacheRepository>();
     encryptionService = new EncryptionServiceMock();
     encryptionExports.encryptionService = encryptionService;
-    sftpClient = createMock<SftpClient>({ list: async () => [] });
+    sftpClient = createMock<SftpClient>({ list: async () => [], stat: async () => ({}) });
     lastSftpCallbacks = undefined;
     sftpClientConstructor = mock.fn(function (_name?: string, callbacks?: SftpCallbacks) {
       lastSftpCallbacks = callbacks;
@@ -224,9 +230,9 @@ describe('SouthSFTP', () => {
         const fileInfo = { name: 'file1', size: 100, modifyTime: DateTime.now().toMillis() } as FileInfo;
         sftpClient.list.mock.mockImplementation(async () => [fileInfo]);
 
-        await south.listFiles(configuration.items[0], []);
-        await south.getFile(fileInfo, configuration.items[0], []);
-        await south.listFiles(configuration.items[0], []);
+        await south.listFiles(configuration.items[0], new PreservedFiles());
+        await south.getFile(fileInfo, configuration.items[0], new PreservedFiles());
+        await south.listFiles(configuration.items[0], new PreservedFiles());
 
         assert.strictEqual(sftpClientConstructor.mock.calls.length, 1);
         assert.strictEqual(sftpClient.connect.mock.calls.length, 1);
@@ -343,13 +349,16 @@ describe('SouthSFTP', () => {
       });
 
       it('should throw from listFiles when the client is not connected', async () => {
-        await assert.rejects(south.listFiles(configuration.items[0], []), new Error('SFTP client is not connected'));
+        await assert.rejects(south.listFiles(configuration.items[0], new PreservedFiles()), new Error('SFTP client is not connected'));
         assert.strictEqual(sftpClient.list.mock.calls.length, 0);
       });
 
       it('should throw from getFile when the client is not connected', async () => {
         const fileInfo = { name: 'myFile1', size: 123 } as FileInfo;
-        await assert.rejects(south.getFile(fileInfo, configuration.items[0], []), new Error('SFTP client is not connected'));
+        await assert.rejects(
+          south.getFile(fileInfo, configuration.items[0], new PreservedFiles()),
+          new Error('SFTP client is not connected')
+        );
         assert.strictEqual(sftpClient.fastGet.mock.calls.length, 0);
       });
     });
@@ -474,6 +483,348 @@ describe('SouthSFTP', () => {
       });
     });
 
+    describe('when the server stops answering', () => {
+      const never = () => new Promise<never>(() => undefined);
+      const file = { name: 'file1.csv', size: 100 } as FileInfo;
+
+      beforeEach(async () => {
+        mock.timers.reset();
+        mock.timers.enable({
+          apis: ['Date', 'setTimeout', 'setInterval'],
+          now: new Date(testData.constants.dates.FAKE_NOW).getTime()
+        });
+        await south.connect();
+        sftpClientConstructor.mock.resetCalls();
+      });
+
+      it('should fail the query, close the connection and reconnect once', async () => {
+        sftpClient.list.mock.mockImplementation(never);
+        const query = assert.rejects(
+          south.directQuery([configuration.items[0]]),
+          new Error('No response from the SFTP server for 300 s (listing of "input")')
+        );
+
+        mock.timers.tick(300_000);
+        await query;
+
+        assert.strictEqual(sftpClient.end.mock.calls.length, 1);
+        assert.strictEqual(south['client'], null);
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flushMicrotasks();
+        assert.strictEqual(sftpClientConstructor.mock.calls.length, 1);
+      });
+
+      it('should not reconnect when the connector is stopped after the failed query', async () => {
+        sftpClient.list.mock.mockImplementation(never);
+        const query = assert.rejects(south.directQuery([configuration.items[0]]));
+        mock.timers.tick(300_000);
+        await query;
+
+        await south.stop();
+
+        mock.timers.tick(configuration.settings.retryInterval * 2);
+        await flushMicrotasks();
+        assert.strictEqual(sftpClientConstructor.mock.calls.length, 0);
+      });
+
+      it('should leave the connection opened since when a query stop() did not wait for fails', async () => {
+        sftpClient.list.mock.mockImplementation(never);
+        const query = assert.rejects(
+          south['runContext'].run({ items: [configuration.items[0]], cancelled: true, abandoned: true }, () =>
+            south.directQuery([configuration.items[0]])
+          )
+        );
+        mock.timers.tick(300_000);
+        await query;
+        assert.strictEqual(sftpClient.end.mock.calls.length, 0);
+        assert.strictEqual(south['reconnectTimeout'], null);
+      });
+
+      it('should not interrupt a download that progresses', async () => {
+        mock.method(south, 'addContent', async () => undefined);
+        let finish!: () => void;
+        let step!: (totalTransferred: number) => void;
+        sftpClient.fastGet.mock.mockImplementation((_remote, _local, options) => {
+          step = options!.step as typeof step;
+          return new Promise<string>(resolve => (finish = () => resolve('')));
+        });
+
+        const download = south.getFile(file, configuration.items[0], new PreservedFiles());
+        for (let i = 1; i <= 5; i++) {
+          mock.timers.tick(290_000);
+          step(i);
+        }
+        finish();
+        await download;
+
+        assert.strictEqual(sftpClient.end.mock.calls.length, 0);
+      });
+
+      it('should send the downloaded file and reconnect when the removal gets no answer', async () => {
+        const addContent = mock.method(south, 'addContent', async () => undefined);
+        sftpClient.stat.mock.mockImplementation(async () => toStats(file));
+        sftpClient.delete.mock.mockImplementation(never);
+
+        const download = south.getFile(file, configuration.items[0], new PreservedFiles());
+        await flushMicrotasks(30);
+        mock.timers.tick(300_000);
+        await download;
+
+        assert.strictEqual(addContent.mock.calls.length, 1);
+        assert.ok(logIncludes(logger.error, 'Error while removing "input/file1.csv": No response from the SFTP server for 300 s'));
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flushMicrotasks();
+        assert.strictEqual(sftpClientConstructor.mock.calls.length, 1);
+      });
+
+      it('should disconnect without waiting for the server more than 10 seconds', async () => {
+        sftpClient.end.mock.mockImplementation(never);
+        const disconnection = south.disconnect();
+
+        mock.timers.tick(10_000);
+        await disconnection;
+
+        assert.strictEqual(south['client'], null);
+        assert.ok(logIncludes(logger.error, 'No response from the SFTP server for 10 s'));
+      });
+
+      it('should schedule a reconnect when the connection is never established', async () => {
+        await south.disconnect();
+        sftpClient.connect.mock.mockImplementationOnce(never);
+        const connection = south.connect();
+        await flushMicrotasks();
+        mock.timers.tick(300_000);
+        await connection;
+
+        assert.ok(logIncludes(logger.error, 'No response from the SFTP server for 300 s (connection)'));
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flushMicrotasks();
+        assert.strictEqual(sftpClientConstructor.mock.calls.length, 2);
+      });
+
+      it('should fail the test of an item whose file to transform is not received', async () => {
+        sftpClient.list.mock.mockImplementation(async () => [{ name: 'a.csv', modifyTime: 1000, size: 3 } as FileInfo]);
+        sftpClient.createReadStream.mock.mockImplementation((() => new Readable({ read: () => undefined })) as never);
+        const testing = assert.rejects(
+          south.testItem(configuration.items[0], {
+            ...testData.south.itemTestingSettings,
+            transformer: { transformerId: 'transformerId', options: {} }
+          }),
+          new Error('No response from the SFTP server for 300 s (download of "input/a.csv")')
+        );
+        await flushMicrotasks(30);
+        mock.timers.tick(300_000);
+        await testing;
+      });
+    });
+
+    describe('when the connector stops during a query', () => {
+      // An item which preserves the files
+      const item = { ...configuration.items[1], settings: { ...configuration.items[1].settings, regex: '.*' } };
+      let run: { items: typeof configuration.items; cancelled: boolean; abandoned: boolean; uninterruptible?: number };
+
+      beforeEach(async () => {
+        run = { items: [item], cancelled: false, abandoned: false };
+        await south.connect();
+        mock.method(south, 'listFiles', async () => [
+          { name: 'a.csv', size: 1, modifyTime: 1000 } as FileInfo,
+          { name: 'b.csv', size: 1, modifyTime: 2000 } as FileInfo
+        ]);
+        mock.method(south, 'addContent', async () => undefined);
+      });
+
+      it('should skip the remaining files and return the ones already sent', async () => {
+        const getFile = mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
+          filesPreserved.setModifiedTime(file.name, 1000);
+          run.cancelled = true;
+        });
+        assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
+          { filename: 'a.csv', modifiedTime: 1000 }
+        ]);
+        assert.strictEqual(getFile.mock.calls.length, 1);
+      });
+
+      it('should return the files already sent when the stop has closed the connection', async () => {
+        const disconnect = mock.method(south, 'disconnect', async () => undefined);
+        mock.method(south, 'getFile', async (file: FileInfo, _item: unknown, filesPreserved: PreservedFiles) => {
+          if (file.name === 'b.csv') {
+            run.abandoned = true;
+            throw new Error('connection closed');
+          }
+          filesPreserved.setModifiedTime(file.name, 1000);
+        });
+        assert.deepStrictEqual(await south['runContext'].run(run, () => south.directQuery([item])), [
+          { filename: 'a.csv', modifiedTime: 1000 }
+        ]);
+        assert.strictEqual(disconnect.mock.calls.length, 0);
+      });
+
+      it('should not be interrupted between the addition of a file and its removal', async () => {
+        const uninterruptible: Array<[string, number | undefined]> = [];
+        const record = (step: string) => {
+          uninterruptible.push([step, run.uninterruptible]);
+        };
+        const file = { name: 'a.csv', size: 1 } as FileInfo;
+        sftpClient.stat.mock.mockImplementation(async () => toStats(file));
+        sftpClient.fastGet.mock.mockImplementation(async () => {
+          record('download');
+          return '';
+        });
+        sftpClient.delete.mock.mockImplementation(async () => {
+          record('remove');
+          return '';
+        });
+        mock.method(south, 'addContent', async () => record('add'));
+        await south['runContext'].run(run, () => south.getFile(file, configuration.items[0], new PreservedFiles()));
+        assert.deepStrictEqual(uninterruptible, [
+          ['download', undefined],
+          ['add', 1],
+          ['remove', 1]
+        ]);
+        assert.strictEqual(run.uninterruptible, 0);
+      });
+    });
+
+    describe('when the files are removed from the server', () => {
+      const item = configuration.items[0]; // preserveFiles: false
+      const createFile = (name: string, modifiedTime: number, type = '-') =>
+        ({ name, size: 100, modifyTime: modifiedTime, type, longname: `${MODES[type]} 1 user group 100 Jan 1 2020 ${name}` }) as FileInfo;
+      let storedValue: unknown;
+
+      // Same as a scan of the connector, which stores the returned value if the query does not fail
+      const scan = async (files: Array<FileInfo>) => {
+        mock.method(south, 'listFiles', async (_item: unknown, filesPreserved: PreservedFiles) => {
+          files.forEach(file => filesPreserved.markAsListed(file.name));
+          return files;
+        });
+        sftpClient.stat.mock.mockImplementation(async remotePath => toStats(files.find(file => `input/${file.name}` === remotePath)!));
+        storedValue = JSON.parse(JSON.stringify(await south.directQuery([item])));
+        return storedValue;
+      };
+      const failRemoval = () => {
+        sftpClient.delete.mock.mockImplementation(async () => {
+          throw new Error('permission denied');
+        });
+      };
+
+      beforeEach(async () => {
+        storedValue = null;
+        southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
+          itemId: item.id,
+          groupId: null,
+          queryTime: null,
+          trackedInstant: null,
+          value: storedValue
+        }));
+        southCacheRepository.saveItemLastValue.mock.mockImplementation((_connectorId, command) => {
+          storedValue = JSON.parse(JSON.stringify(command.value));
+        });
+        await south.connect();
+      });
+
+      it('should not remove a file which could not be added', async () => {
+        addContentCallback.mock.mockImplementationOnce(async () => {
+          throw new Error('cache error');
+        });
+        await assert.rejects(scan([createFile('a.csv', 1000)]), /cache error/);
+        assert.strictEqual(sftpClient.delete.mock.calls.length, 0);
+
+        assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
+        assert.strictEqual(sftpClient.delete.mock.calls.length, 1);
+      });
+
+      it('should not send again a file which could not be removed, and only retry to remove it', async () => {
+        failRemoval();
+        await scan([createFile('a.csv', 1000)]);
+        await scan([createFile('a.csv', 1000)]);
+        assert.strictEqual(sftpClient.delete.mock.calls.length, 2);
+        assert.strictEqual(sftpClient.fastGet.mock.calls.length, 1);
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+
+        sftpClient.delete.mock.mockImplementation(async () => '');
+        assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
+        assert.strictEqual(sftpClient.delete.mock.calls.length, 3);
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      });
+
+      it('should send again a file which could not be removed once it has changed', async () => {
+        failRemoval();
+        await scan([createFile('a.csv', 1000)]);
+        await scan([createFile('a.csv', 2000)]);
+        await scan([createFile('a.csv', 2000)]);
+        assert.strictEqual(addContentCallback.mock.calls.length, 2);
+      });
+
+      it('should not remove a file which has changed since the folder was listed', async () => {
+        const files = [createFile('a.csv', 1000)];
+        for (const currentFile of [
+          { modifyTime: 2000, size: 100 },
+          { modifyTime: 1000, size: 101 }
+        ]) {
+          // Whether it has just been sent, or was sent by a previous scan which could not remove it
+          for (const previousValue of [null, [{ filename: 'a.csv', modifiedTime: 1000, unremovedSize: 100 }]]) {
+            storedValue = previousValue;
+            const scanned = scan(files);
+            sftpClient.stat.mock.mockImplementation(async () => currentFile as FileStats);
+            await scanned;
+            assert.strictEqual(sftpClient.delete.mock.calls.length, 0);
+          }
+          await scan([{ ...files[0], ...currentFile }]);
+          assert.strictEqual(sftpClient.delete.mock.calls.length, 1);
+          sftpClient.delete.mock.resetCalls();
+        }
+        // Sent once for each version, except by the scans which only had to remove it
+        assert.strictEqual(addContentCallback.mock.calls.length, 4);
+      });
+
+      it('should skip the symbolic links and the folders, which cannot be downloaded, and send the files listed after them', async () => {
+        const listed = [createFile('link.csv', 500, 'l'), createFile('folder.csv', 500, 'd'), createFile('a.csv', 1000)];
+        sftpClient.list.mock.mockImplementation(async (_folder, filter) => listed.filter(filter!));
+        sftpClient.stat.mock.mockImplementation(async () => toStats(listed[2]));
+        assert.deepStrictEqual(await south.directQuery([item]), []);
+        assert.deepStrictEqual(
+          sftpClient.delete.mock.calls.map(call => call.arguments),
+          [['input/a.csv']]
+        );
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+        assert.ok(logIncludes(logger.debug, 'Skipping "link.csv"'));
+        assert.ok(logIncludes(logger.debug, 'Skipping "folder.csv"'));
+      });
+
+      it('should not take a file for a folder or a link when the server gives another format than "ls -l"', async () => {
+        // The type is the first character of the long name, whatever its format
+        const listed = ['data.csv', 'line.csv', 'dr-2026-12-22.csv'].map(
+          name => ({ ...createFile(name, 1000), type: name[0], longname: name }) as FileInfo
+        );
+        sftpClient.list.mock.mockImplementation(async (_folder, filter) => listed.filter(filter!));
+        sftpClient.stat.mock.mockImplementation(async () => toStats(listed[0]));
+        await south.directQuery([item]);
+        assert.strictEqual(addContentCallback.mock.calls.length, 3);
+      });
+
+      it('should not count the files to remove in the limits of a scan', async () => {
+        failRemoval();
+        const limitedItem = { ...item, settings: { ...item.settings, maxFiles: 1 } };
+        storedValue = [{ filename: 'a.csv', modifiedTime: 1000, unremovedSize: 100 }];
+        mock.method(south, 'listFiles', async () => [createFile('a.csv', 1000), createFile('b.csv', 1000)]);
+        await south.directQuery([limitedItem]);
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      });
+
+      it('should remember the files already sent when the next one fails', async () => {
+        failRemoval();
+        sftpClient.fastGet.mock.mockImplementation(async remotePath => {
+          if (remotePath === 'input/b.csv') throw new Error('download error');
+          return '';
+        });
+        const files = [createFile('a.csv', 1000), createFile('b.csv', 1000)];
+        for (let i = 0; i < 2; i++) {
+          await assert.rejects(scan(files), /download error/);
+        }
+        assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      });
+    });
+
     describe('testConnection / testItem isolation', () => {
       it('should never touch the persistent client in testConnection', async () => {
         const persistentClient = createMock<SftpClient>();
@@ -529,7 +880,7 @@ describe('SouthSFTP', () => {
         assert.strictEqual(getFile.mock.calls.length, 2);
         assert.deepStrictEqual(getFile.mock.calls[0].arguments[0], fileInfo1);
         assert.deepStrictEqual(getFile.mock.calls[0].arguments[1], configuration.items[0]);
-        assert.deepStrictEqual(getFile.mock.calls[0].arguments[2], []);
+        assert.deepStrictEqual(getFile.mock.calls[0].arguments[2], new PreservedFiles());
       });
 
       it('directQuery should reuse filesPreserved from the south cache when available', async () => {
@@ -541,8 +892,8 @@ describe('SouthSFTP', () => {
           trackedInstant: null,
           value: preserved
         }));
-        mock.method(south, 'listFiles', async (_item: unknown, filesPreserved: unknown) => {
-          assert.deepStrictEqual(filesPreserved, preserved);
+        mock.method(south, 'listFiles', async (_item: unknown, filesPreserved: PreservedFiles) => {
+          assert.deepStrictEqual(filesPreserved.toStoredValue(), preserved);
           return [];
         });
 
@@ -620,7 +971,8 @@ describe('SouthSFTP', () => {
         const addContent = mock.method(south, 'addContent', async () => undefined);
 
         const fileInfo = { name: 'myFile1', size: 123 } as FileInfo;
-        await south.getFile(fileInfo, configuration.items[0], []);
+        sftpClient.stat.mock.mockImplementation(async () => toStats(fileInfo));
+        await south.getFile(fileInfo, configuration.items[0], new PreservedFiles());
 
         // connect() (from start()) is the only connection ever opened.
         assert.strictEqual(sftpClient.connect.mock.calls.length, 1);
@@ -644,7 +996,7 @@ describe('SouthSFTP', () => {
         sftpClient.delete.mock.mockImplementation(async () => {
           throw new Error('delete error');
         });
-        await south.getFile(fileInfo, configuration.items[0], []);
+        await south.getFile(fileInfo, configuration.items[0], new PreservedFiles());
 
         assert.ok(
           logIncludes(logger.error, `Error while removing "${configuration.items[0].settings.remoteFolder}/${fileInfo.name}": delete error`)
@@ -661,7 +1013,7 @@ describe('SouthSFTP', () => {
         });
 
         const fileInfo = { name: 'myFile1', size: 123 } as FileInfo;
-        await south.getFile(fileInfo, configuration.items[0], []);
+        await south.getFile(fileInfo, configuration.items[0], new PreservedFiles());
 
         assert.strictEqual(addContent.mock.calls.length, 1);
         assert.ok(
@@ -681,11 +1033,82 @@ describe('SouthSFTP', () => {
           return [fileInfo];
         });
 
-        const result = await south.listFiles(configuration.items[0], []);
+        const result = await south.listFiles(configuration.items[0], new PreservedFiles());
 
         assert.strictEqual(sftpClient.connect.mock.calls.length, 1);
         assert.strictEqual(sftpClient.end.mock.calls.length, 0);
         assert.deepStrictEqual(result, [fileInfo]);
+      });
+
+      it('should write a file in the temp folder whatever the name the server gives', async () => {
+        const addContent = mock.method(south, 'addContent', async () => undefined);
+
+        for (const name of ['../../outside.csv', '..\\..\\outside.csv', '..']) {
+          sftpClient.fastGet.mock.resetCalls();
+          await south.getFile({ name, size: 123 } as FileInfo, configuration.items[0], new PreservedFiles());
+
+          const [remoteFile, localFile] = sftpClient.fastGet.mock.calls[0].arguments;
+          assert.strictEqual(remoteFile, `input/${name}`);
+          assert.strictEqual(path.dirname(localFile), path.resolve('cacheFolder', 'tmp'));
+          assert.ok(!path.basename(localFile).includes('\\'));
+        }
+        assert.strictEqual(addContent.mock.calls.length, 3);
+      });
+
+      it('should forget the preserved files only when they are missing from a complete listing', async () => {
+        const stored = ['file.csv', 'other.txt', 'deleted.csv', 'subdir/file.csv', 'subdir/deleted.csv'].map(filename => ({
+          filename,
+          modifiedTime: 1000
+        }));
+        southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
+          itemId: 'id1',
+          groupId: null,
+          queryTime: null,
+          trackedInstant: null,
+          value: stored
+        }));
+        utilsExports.checkAge.mock.mockImplementation(() => false);
+        const scan = async (recursive: boolean) => {
+          const { items } = buildConfiguration({}, { preserveFiles: true, recursive });
+          return (await south.directQuery([items[0]])).map(file => file.filename);
+        };
+        const root = [
+          { name: 'file.csv', type: '-' },
+          { name: 'other.txt', type: '-' },
+          { name: 'subdir', type: 'd' }
+        ] as Array<FileInfo>;
+        const setListing = (list: (folder: string) => Array<FileInfo>) =>
+          sftpClient.list.mock.mockImplementation(async (folder, filter) =>
+            list(folder)
+              .map(file => ({ ...file }))
+              .filter(file => !filter || filter(file))
+          );
+
+        setListing(folder => (folder === 'input' ? root : [root[0]]));
+        assert.deepStrictEqual(await scan(true), ['file.csv', 'other.txt', 'subdir/file.csv']);
+        assert.deepStrictEqual(await scan(false), ['file.csv', 'other.txt', 'subdir/file.csv', 'subdir/deleted.csv']);
+
+        setListing(() => []);
+        assert.strictEqual((await scan(true)).length, stored.length);
+
+        // Nothing is returned when a sub-folder cannot be listed, so the stored list does not change
+        setListing(folder => {
+          if (folder !== 'input') throw new Error('Permission denied');
+          return root;
+        });
+        await assert.rejects(scan(true), /Permission denied/);
+      });
+
+      it('should skip a preserved file of a sub-folder when listing files recursively', async () => {
+        const southRecursive = await startSouthWith({ preserveFiles: true, recursive: true });
+        const dirEntry = { type: 'd', name: 'subdir' } as FileInfo;
+        const preservedFile = { type: '-', name: 'file.csv', size: 100, modifyTime: 1000 } as FileInfo;
+        sftpClient.list.mock.mockImplementation(async folder => (folder === 'input' ? [dirEntry] : [preservedFile]));
+        utilsExports.checkAge.mock.mockImplementation(realUtils.checkAge);
+
+        // The preserved files are stored by their path from the remote folder
+        const filesPreserved = new PreservedFiles([{ filename: 'subdir/file.csv', modifiedTime: 1000 }]);
+        assert.deepStrictEqual(await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], filesPreserved), []);
       });
 
       it('should list files recursively when recursive is true', async () => {
@@ -697,7 +1120,7 @@ describe('SouthSFTP', () => {
           sftpClient.list.mock.callCount() === 0 ? [dirEntry] : [fileInSubdir, fileFailsCondition]
         );
 
-        const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], []);
+        const result = await southRecursive.listFiles(southRecursive.connectorConfiguration.items[0], new PreservedFiles());
 
         const listCalls = sftpClient.list.mock.calls;
         assert.ok(listCalls.some(c => c.arguments[0] === 'input'));
@@ -712,13 +1135,12 @@ describe('SouthSFTP', () => {
       it('should update modifiedTime when file already in filesPreserved', async () => {
         const mtimeMs = new Date('2020-02-02T02:02:02.222Z').getTime();
         const fileInfo = { name: 'myFile1', size: 123, modifyTime: mtimeMs } as FileInfo;
-        const filesPreserved: Array<{ filename: string; modifiedTime: number }> = [{ filename: 'myFile1', modifiedTime: 0 }];
+        const filesPreserved = new PreservedFiles([{ filename: 'myFile1', modifiedTime: 0 }]);
         mock.method(south, 'addContent', async () => undefined);
 
         await south.getFile(fileInfo, configuration.items[1], filesPreserved);
 
-        assert.strictEqual(filesPreserved.length, 1);
-        assert.strictEqual(filesPreserved[0].modifiedTime, mtimeMs);
+        assert.deepStrictEqual(filesPreserved.toStoredValue(), [{ filename: 'myFile1', modifiedTime: mtimeMs }]);
       });
     });
   });
@@ -736,13 +1158,13 @@ describe('SouthSFTP', () => {
     it('should send the raw file, keep the remote file and clean up the downloaded temp file', async () => {
       const mtimeMs = new Date('2020-02-02T02:02:02.222Z').getTime();
       const fileInfo = { name: 'myFile1', size: 123, modifyTime: mtimeMs } as FileInfo;
-      const filesPreserved: Array<{ filename: string; modifiedTime: number }> = [];
+      const filesPreserved = new PreservedFiles();
 
       await south.getFile(fileInfo, configuration.items[1], filesPreserved);
 
       assert.strictEqual(sftpClient.fastGet.mock.calls.length, 1);
       assert.strictEqual(sftpClient.delete.mock.calls.length, 0);
-      assert.deepStrictEqual(filesPreserved, [{ filename: 'myFile1', modifiedTime: mtimeMs }]);
+      assert.deepStrictEqual(filesPreserved.toStoredValue(), [{ filename: 'myFile1', modifiedTime: mtimeMs }]);
       assert.deepStrictEqual(addContent.mock.calls[0].arguments[0], {
         type: 'file',
         filePath: path.resolve('cacheFolder', 'tmp', fileInfo.name)

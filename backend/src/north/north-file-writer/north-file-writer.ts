@@ -4,6 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { encryptionService } from '../../service/encryption.service';
+import { OIBusFiles } from '../../service/oibus-files';
 import { sanitizeCommandError } from '../../service/utils';
 import NorthConnector from '../north-connector';
 

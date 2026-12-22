@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import nodeFs, { type ReadStream, type WriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import streamPromises from 'node:stream/promises';
 import { after, afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -144,6 +146,113 @@ describe('NorthFileWriter', () => {
     assert.strictEqual(unlinkMock.mock.calls.length, 1);
     // The file count is skipped, but the folder check still succeeds.
     assert.deepStrictEqual(testResult, { items: [{ key: 'Output Folder', value: outputFolder }] });
+  });
+
+  describe('with OIBus own files', () => {
+    const initialFolder = process.cwd();
+    let testFolder: string;
+    let dataFolder: string;
+
+    const write = async (outputFolder: string, contentFile: string) => {
+      createNorth({ outputFolder });
+      await north.handleContent(Readable.from(['new']), metadata(contentFile, 3));
+    };
+
+    // These specs write real files, in a throwaway data folder used as working directory
+    beforeEach(async () => {
+      mock.restoreAll();
+      testFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-north-file-writer-'));
+      dataFolder = path.join(testFolder, 'data');
+      for (const folder of ['cache/north-1', 'certs', 'helpers', 'logs', 'output']) {
+        await fs.mkdir(path.join(dataFolder, folder), { recursive: true });
+      }
+      for (const file of ['oibus.db', 'crypto.db', 'logs/logs.db', 'logs/journal.log', 'cache/cache.db', 'user.csv']) {
+        await fs.writeFile(path.join(dataFolder, file), 'initial');
+      }
+      process.chdir(dataFolder);
+    });
+
+    afterEach(async () => {
+      process.chdir(initialFolder);
+      await fs.rm(testFolder, { recursive: true, force: true });
+    });
+
+    it('should not write over a file of OIBus', async () => {
+      for (const [outputFolder, contentFile] of [
+        ['./', 'oibus.db'],
+        [dataFolder, 'crypto.db'],
+        ['output/..', 'crypto.db'],
+        ['logs', 'logs.db'],
+        ['logs', 'journal.log'],
+        ['cache', 'cache.db']
+      ]) {
+        await assert.rejects(write(outputFolder, contentFile), /is used by OIBus itself and cannot be written by a connector/);
+        assert.strictEqual(await fs.readFile(path.join(outputFolder, contentFile), 'utf8'), 'initial');
+      }
+      // The sub-folder of the name is ignored
+      await assert.rejects(write('./', path.join('sub', 'oibus.db')), /is used by OIBus itself/);
+      assert.strictEqual(await fs.readFile('oibus.db', 'utf8'), 'initial');
+      assert.strictEqual(await fs.readFile('crypto.db', 'utf8'), 'initial');
+    });
+
+    it('should not create a file in a private folder of OIBus or next to one of its databases', async () => {
+      for (const [outputFolder, contentFile] of [
+        ['cache/north-1', 'new.csv'],
+        ['certs', 'new.csv'],
+        ['helpers', 'new.csv'],
+        ['./', 'oibus.init.json'],
+        ['./', 'crypto.db-wal']
+      ]) {
+        await assert.rejects(write(outputFolder, contentFile), /is used by OIBus itself/);
+        await assert.rejects(fs.stat(path.join(outputFolder, contentFile)), /ENOENT/);
+      }
+    });
+
+    it('should still write the other files, in the data folder or not', async () => {
+      for (const [outputFolder, contentFile] of [
+        ['./', 'user.csv'],
+        ['output', 'crypto.db'],
+        ['logs', 'user.log'],
+        [testFolder, 'oibus.db']
+      ]) {
+        await write(outputFolder, contentFile);
+        assert.strictEqual(await fs.readFile(path.resolve(outputFolder, contentFile), 'utf8'), 'new');
+      }
+    });
+
+    it('should refuse the private folders of OIBus when testing the connection', async () => {
+      for (const outputFolder of ['cache', 'certs', 'helpers', 'cache/north-1']) {
+        createNorth({ outputFolder });
+        await assert.rejects(north.testConnection(), /is used by OIBus itself, files cannot be written in it/);
+      }
+      for (const outputFolder of ['./', 'output', 'logs']) {
+        createNorth({ outputFolder });
+        assert.ok((await north.testConnection()).items.length > 0);
+      }
+    });
+
+    it('should refuse the folders of the launcher, and still write next to them', async () => {
+      const execPath = process.execPath;
+      process.execPath = path.join(testFolder, 'binaries', 'oibus');
+      try {
+        for (const folder of ['binaries', 'update/binaries', 'output']) {
+          await fs.mkdir(path.join(testFolder, folder), { recursive: true });
+        }
+        await fs.writeFile(process.execPath, 'initial');
+        for (const outputFolder of ['../binaries', '../update', path.join(testFolder, 'update', 'binaries')]) {
+          await assert.rejects(write(outputFolder, 'oibus'), /is used by OIBus itself and cannot be written by a connector/);
+          await assert.rejects(north.testConnection(), /is used by OIBus itself, files cannot be written in it/);
+        }
+        assert.strictEqual(await fs.readFile(process.execPath, 'utf8'), 'initial');
+        await assert.rejects(fs.stat(path.join(testFolder, 'update', 'binaries', 'oibus')), /ENOENT/);
+
+        await write('../output', 'user.csv');
+        assert.strictEqual(await fs.readFile(path.join(testFolder, 'output', 'user.csv'), 'utf8'), 'new');
+        assert.ok((await north.testConnection()).items.length > 0);
+      } finally {
+        process.execPath = execPath;
+      }
+    });
   });
 
   describe('connect and disconnect (SMB)', () => {
