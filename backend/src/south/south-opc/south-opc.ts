@@ -8,6 +8,7 @@ import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/sout
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
+import { AGENT_CONNECTION_TIMEOUT, AGENT_MARGIN, AGENT_MIN_READ_TIMEOUT, checkAgentConnection } from '../../service/agent.utils';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 
 /**
@@ -18,6 +19,8 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
   private connected = false;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // Changed by each connection and disconnection, so that a connection which fails once the connector is stopped is not retried
+  private connectionAttempt = 0;
 
   constructor(
     connector: SouthConnectorEntity<SouthOPCSettings, SouthOPCItemSettings>,
@@ -39,6 +42,7 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       this.reconnectTimeout = null;
     }
 
+    const attempt = ++this.connectionAttempt;
     try {
       this.logger.debug(`Connecting to OPC agent at ${this.connector.settings.agentUrl}`);
       const connectStart = DateTime.now().toMillis();
@@ -49,16 +53,17 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
           host: this.connector.settings.host,
           serverName: this.connector.settings.serverName,
           mode: this.connector.settings.mode
-        })
+        }),
+        timeout: AGENT_CONNECTION_TIMEOUT
       };
 
       const requestUrl = new URL(`/api/opc/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-      // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
+      await checkAgentConnection(await HTTPRequest(requestUrl, fetchOptions));
       this.connected = true;
       this.logger.info(`Connected to OPC agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error) {
+      if (attempt !== this.connectionAttempt) return;
       this.logger.error(
         `Error while sending connection HTTP request into agent. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
@@ -82,7 +87,8 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
         host: this.connector.settings.host,
         serverName: this.connector.settings.serverName,
         mode: this.connector.settings.mode
-      })
+      }),
+      timeout: AGENT_CONNECTION_TIMEOUT
     };
 
     const connectUrl = new URL(`/api/opc/${this.connector.id}-test/connect`, this.connector.settings.agentUrl);
@@ -93,13 +99,14 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
       const statusUrl = new URL(`/api/opc/${this.connector.id}-test/status`, this.connector.settings.agentUrl);
       const response = await HTTPRequest(statusUrl, {
         method: 'GET',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        timeout: AGENT_MARGIN
       });
       this.logger.info(`OPC server info: ${JSON.stringify(await response.body.json())}`);
 
       const disconnectUrl = new URL(`/api/opc/${this.connector.id}-test/disconnect`, this.connector.settings.agentUrl);
       // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(disconnectUrl, { method: 'DELETE' })).body.dump();
+      await (await HTTPRequest(disconnectUrl, { method: 'DELETE', timeout: AGENT_MARGIN })).body.dump();
     } else if (connectResponse.statusCode === 400) {
       const errorMessage = await readErrorBody(connectResponse);
       throw new Error(
@@ -133,7 +140,8 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
         startTime,
         endTime,
         items: [{ nodeId: item.settings.nodeId, name: item.name }]
-      })
+      }),
+      headersTimeout: AGENT_MIN_READ_TIMEOUT
     };
 
     const requestUrl = new URL(`/api/opc/${this.connector.id}-test/read`, this.connector.settings.agentUrl);
@@ -243,7 +251,8 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
               startTime,
               endTime,
               items: resampledItems.map(item => ({ name: item.item.name, nodeId: item.nodeId }))
-            })
+            }),
+            headersTimeout: AGENT_MIN_READ_TIMEOUT
           };
           const requestUrl = new URL(`/api/opc/${this.connector.id}/read`, this.connector.settings.agentUrl);
           const response = await HTTPRequest(requestUrl, fetchOptions);
@@ -297,6 +306,7 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
 
   async disconnect(): Promise<void> {
     this.disconnecting = true;
+    this.connectionAttempt++;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -305,7 +315,7 @@ export default class SouthOPC extends SouthConnector<SouthOPCSettings, SouthOPCI
     if (this.connected) {
       const disconnectStart = DateTime.now().toMillis();
       try {
-        const fetchOptions = { method: 'DELETE' };
+        const fetchOptions = { method: 'DELETE', timeout: AGENT_MARGIN };
         const requestUrl = new URL(`/api/opc/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
         // Drain the response body so undici can return the connection to its pool.
         await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();

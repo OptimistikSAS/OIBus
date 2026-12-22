@@ -23,6 +23,7 @@ import SouthCacheRepository from '../../repository/cache/south-cache.repository'
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import { IOdbc, IOdbcConnection, loadOdbc } from './odbc-loader';
 import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
+import { AGENT_MARGIN, AGENT_MIN_READ_TIMEOUT, checkAgentConnection } from '../../service/agent.utils';
 import { encryptionService } from '../../service/encryption.service';
 
 // The driver opens and closes the connections of all the ODBC connectors one at a time: on top of its own timeout, a call may
@@ -30,10 +31,6 @@ import { encryptionService } from '../../service/encryption.service';
 const DRIVER_CALL_MARGIN = 60_000;
 // There is no setting for the queries run without agent. This is the longest request timeout accepted with an agent.
 const DRIVER_QUERY_TIMEOUT = 3_600_000;
-// Time given to the agent to answer, on top of the timeouts it applies itself
-const AGENT_MARGIN = 30_000;
-// Time given to the agent to run a query and read its rows, unless the timeouts of the connector are longer
-const AGENT_MIN_READ_TIMEOUT = 300_000;
 
 class OdbcTimeoutError extends Error {}
 
@@ -41,7 +38,10 @@ class OdbcTimeoutError extends Error {}
  * Class SouthODBC - Retrieve data from SQL databases with ODBC driver and send them to the cache as CSV files.
  */
 export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthODBCItemSettings> implements SouthHistoryQuery {
-  private connected = false;
+  /** Whether the agent may keep a connection for this connector, to be released by disconnect() */
+  private agentHasConnection = false;
+  // Changed by each connection and disconnection, so that a connection which fails once the connector is stopped is not retried
+  private connectionAttempt = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   /** Calls to the driver given up after their timeout, and still not answered */
   private unansweredDriverCalls = 0;
@@ -62,8 +62,9 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
 
   override async connect(): Promise<void> {
     if (this.connector.settings.remoteAgent) {
+      const attempt = ++this.connectionAttempt;
       try {
-        this.connected = false;
+        this.agentHasConnection = false;
         this.logger.debug(`Connecting to ODBC agent at ${this.connector.settings.agentUrl}`);
         const connectStart = DateTime.now().toMillis();
         const fetchOptions: ReqOptions = {
@@ -76,14 +77,16 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
           timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
         };
         const requestUrl = new URL(`/api/odbc/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-        // Drain the response body so undici can return the connection to its pool.
-        await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
-        this.connected = true;
+        const response = await HTTPRequest(requestUrl, fetchOptions);
+        // Even when it could not open it, the agent keeps the connection, and would use it instead of a corrected connection string
+        this.agentHasConnection = true;
+        await checkAgentConnection(response);
         this.logger.info(
           `Connected to ODBC agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`
         );
         await super.connect();
       } catch (error) {
+        if (attempt !== this.connectionAttempt) return;
         this.logger.error(
           `Error while sending connection HTTP request into agent. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
         );
@@ -95,12 +98,13 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
   }
 
   async disconnect(): Promise<void> {
+    this.connectionAttempt++;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
     }
     this.reconnectTimeout = null;
 
-    if (this.connector.settings.remoteAgent && this.connected) {
+    if (this.connector.settings.remoteAgent && this.agentHasConnection) {
       const disconnectStart = DateTime.now().toMillis();
       try {
         const fetchOptions: ReqOptions = { method: 'DELETE', timeout: AGENT_MARGIN };
@@ -114,7 +118,7 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
         this.logger.error(`Error while sending disconnection HTTP request into agent: ${getErrorMessage(error)}`);
       }
     }
-    this.connected = false;
+    this.agentHasConnection = false;
     await super.disconnect();
   }
 

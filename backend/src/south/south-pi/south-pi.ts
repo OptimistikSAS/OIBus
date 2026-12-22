@@ -8,6 +8,7 @@ import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/sout
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import { HTTPRequest, readErrorBody } from '../../service/http-request.utils';
+import { AGENT_CONNECTION_TIMEOUT, AGENT_MARGIN, AGENT_MIN_READ_TIMEOUT, checkAgentConnection } from '../../service/agent.utils';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
 
 /**
@@ -18,6 +19,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
   private connected = false;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
+  // Changed by each connection and disconnection, so that a connection which fails once the connector is stopped is not retried
+  private connectionAttempt = 0;
 
   constructor(
     connector: SouthConnectorEntity<SouthPISettings, SouthPIItemSettings>,
@@ -39,21 +42,23 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       this.reconnectTimeout = null;
     }
 
+    const attempt = ++this.connectionAttempt;
     try {
       this.logger.debug(`Connecting to PI agent at ${this.connector.settings.agentUrl}`);
       const connectStart = DateTime.now().toMillis();
       const fetchOptions = {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        timeout: AGENT_CONNECTION_TIMEOUT
       };
 
       const requestUrl = new URL(`/api/pi/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-      // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
+      await checkAgentConnection(await HTTPRequest(requestUrl, fetchOptions));
       this.connected = true;
       this.logger.info(`Connected to PI agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error: unknown) {
+      if (attempt !== this.connectionAttempt) return;
       this.logger.error(
         `Error while sending connection HTTP request into agent. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
@@ -75,7 +80,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
     const connectStart = DateTime.now().toMillis();
     const fetchOptions = {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
+      timeout: AGENT_CONNECTION_TIMEOUT
     };
     const requestUrl = new URL(`/api/pi/${testSessionId}/connect`, this.connector.settings.agentUrl);
     const response = await HTTPRequest(requestUrl, fetchOptions);
@@ -83,7 +89,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       this.logger.info(`Connected to PI agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       const disconnectUrl = new URL(`/api/pi/${testSessionId}/disconnect`, this.connector.settings.agentUrl);
       // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(disconnectUrl, { method: 'DELETE' })).body.dump();
+      await (await HTTPRequest(disconnectUrl, { method: 'DELETE', timeout: AGENT_MARGIN })).body.dump();
     } else if (response.statusCode === 400) {
       const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}. ${errorMessage}`);
@@ -116,7 +122,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       await (
         await HTTPRequest(connectUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' },
+          timeout: AGENT_CONNECTION_TIMEOUT
         })
       ).body.dump();
       const connectionDuration = DateTime.now().toMillis() - connectStart;
@@ -135,7 +142,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
               piQuery: item.settings.piQuery
             }
           ]
-        })
+        }),
+        headersTimeout: AGENT_MIN_READ_TIMEOUT
       };
       const requestUrl = new URL(`/api/pi/${testSessionId}/read`, this.connector.settings.agentUrl);
       const queryStart = DateTime.now().toMillis();
@@ -159,7 +167,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
       throw new Error(`Error occurred when sending connect command to remote agent. ${response.statusCode}`);
     } finally {
       const disconnectUrl = new URL(`/api/pi/${testSessionId}/disconnect`, this.connector.settings.agentUrl);
-      await HTTPRequest(disconnectUrl, { method: 'DELETE' })
+      await HTTPRequest(disconnectUrl, { method: 'DELETE', timeout: AGENT_MARGIN })
         // Drain the response body so undici can return the connection to its pool.
         .then(response => response.body.dump())
         .catch(error => {
@@ -194,7 +202,8 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
           piPoint: item.settings.piPoint,
           piQuery: item.settings.piQuery
         }))
-      })
+      }),
+      headersTimeout: AGENT_MIN_READ_TIMEOUT
     };
     const requestUrl = new URL(`/api/pi/${this.connector.id}/read`, this.connector.settings.agentUrl);
     const response = await HTTPRequest(requestUrl, fetchOptions);
@@ -240,6 +249,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
 
   async disconnect(): Promise<void> {
     this.disconnecting = true;
+    this.connectionAttempt++;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -247,7 +257,7 @@ export default class SouthPI extends SouthConnector<SouthPISettings, SouthPIItem
     if (this.connected) {
       const disconnectStart = DateTime.now().toMillis();
       try {
-        const fetchOptions = { method: 'DELETE' };
+        const fetchOptions = { method: 'DELETE', timeout: AGENT_MARGIN };
         const requestUrl = new URL(`/api/pi/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
         // Drain the response body so undici can return the connection to its pool.
         await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
