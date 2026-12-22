@@ -38,6 +38,7 @@ import ProxyServer from '../web-server/proxy-server';
 import { DateTime } from 'luxon';
 import process from 'node:process';
 import os from 'node:os';
+import fs from 'node:fs';
 import path from 'node:path';
 import v8 from 'node:v8';
 import EngineMetricsRepository from '../repository/metrics/engine-metrics.repository';
@@ -51,6 +52,9 @@ import IPFilterService from './ip-filter.service';
 import UserService from './user.service';
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 const UPDATE_ENGINE_METRICS_INTERVAL = 1000; // every second
+// Finding a memory leak takes the comparison of a few dumps
+const MAX_MEMORY_DUMPS = 3;
+const MEMORY_DUMP_FILENAME = /^oibus-memory-dump-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.heapsnapshot$/;
 
 export default class OIBusService {
   private healthSignalInterval: NodeJS.Timeout | null = null;
@@ -293,6 +297,8 @@ export default class OIBusService {
    * Write a V8 heap snapshot at the root of the data folder (the process working directory).
    * The snapshot is synchronous: the whole process (and therefore every data flow) is blocked until the file is written,
    * and it may temporarily require as much memory as the current heap size.
+   * A dump can contain secrets: Node.js makes it readable by the OIBus user only (on Windows, it has the permissions of the
+   * data folder), and only the last ones are kept.
    */
   dumpMemory(): EngineMemoryDumpDTO {
     const filename = `oibus-memory-dump-${DateTime.now().toUTC().toFormat('yyyy-MM-dd_HH-mm-ss')}.heapsnapshot`;
@@ -301,7 +307,29 @@ export default class OIBusService {
     const start = DateTime.now().toMillis();
     v8.writeHeapSnapshot(filePath);
     this.logger.info(`Memory dump "${filename}" written in ${DateTime.now().toMillis() - start} ms`);
+    this.removeOldMemoryDumps(filename);
     return { filename };
+  }
+
+  /**
+   * Keeps the dump just written and the most recent of the others, whose names sort by date
+   */
+  private removeOldMemoryDumps(lastFilename: string): void {
+    try {
+      const oldFilenames = fs
+        .readdirSync(process.cwd(), { withFileTypes: true })
+        .filter(entry => entry.isFile() && MEMORY_DUMP_FILENAME.test(entry.name) && entry.name !== lastFilename)
+        .map(entry => entry.name)
+        .sort()
+        .reverse()
+        .slice(MAX_MEMORY_DUMPS - 1);
+      for (const oldFilename of oldFilenames) {
+        fs.rmSync(path.resolve(process.cwd(), oldFilename), { force: true });
+        this.logger.info(`Old memory dump "${oldFilename}" removed`);
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Could not remove the old memory dumps: ${(error as Error).message}`);
+    }
   }
 
   async stop(): Promise<void> {

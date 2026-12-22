@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach, before, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
@@ -506,17 +507,93 @@ describe('OIBus Service', () => {
     assert.strictEqual(processExitSpy.mock.calls.length, 1);
   });
 
-  it('should dump memory in the data folder', () => {
-    const writeHeapSnapshotSpy = mock.method(v8, 'writeHeapSnapshot', (filePath: string) => filePath);
-    const expectedFilename = 'oibus-memory-dump-2021-01-02_00-00-00.heapsnapshot';
+  describe('memory dump', () => {
+    const lastFilename = 'oibus-memory-dump-2021-01-02_00-00-00.heapsnapshot'; // FAKE_NOW
+    let dataFolder: string;
 
-    const result = service.dumpMemory();
+    beforeEach(() => {
+      dataFolder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oibus-memory-dump-')));
+      mock.method(process, 'cwd', () => dataFolder);
+    });
 
-    assert.deepStrictEqual(result, { filename: expectedFilename });
-    assert.strictEqual(writeHeapSnapshotSpy.mock.calls.length, 1);
-    assert.deepStrictEqual(writeHeapSnapshotSpy.mock.calls[0].arguments, [path.resolve(process.cwd(), expectedFilename)]);
-    assert.strictEqual((logger.warn as ReturnType<typeof mock.fn>).mock.calls.length, 1);
-    assert.strictEqual((logger.info as ReturnType<typeof mock.fn>).mock.calls.length, 1);
+    afterEach(() => {
+      fs.rmSync(dataFolder, { recursive: true, force: true });
+    });
+
+    const mockSnapshot = () =>
+      mock.method(v8, 'writeHeapSnapshot', (filePath: string) => {
+        fs.writeFileSync(filePath, 'last');
+        return filePath;
+      });
+    const create = (...names: Array<string>) => names.forEach(name => fs.writeFileSync(path.join(dataFolder, name), 'old'));
+    const dumpOf = (date: string) => `oibus-memory-dump-${date}.heapsnapshot`;
+
+    it('should write the dump in the data folder', () => {
+      const writeHeapSnapshotSpy = mockSnapshot();
+      assert.deepStrictEqual(service.dumpMemory(), { filename: lastFilename });
+      assert.deepStrictEqual(
+        writeHeapSnapshotSpy.mock.calls.map(call => call.arguments),
+        [[path.join(dataFolder, lastFilename)]]
+      );
+      assert.deepStrictEqual(fs.readdirSync(dataFolder), [lastFilename]);
+      assert.strictEqual((logger.warn as ReturnType<typeof mock.fn>).mock.calls.length, 1);
+      assert.strictEqual((logger.info as ReturnType<typeof mock.fn>).mock.calls.length, 1);
+    });
+
+    it('should write a dump that only the OIBus user can access', { skip: process.platform === 'win32' }, () => {
+      // Without the mock: these permissions come from Node.js
+      service.dumpMemory();
+      const { mode, size } = fs.statSync(path.join(dataFolder, lastFilename));
+      assert.ok(size > 0);
+      assert.strictEqual(mode & 0o777, 0o600);
+    });
+
+    it('should keep the last three dumps, and never remove another file', () => {
+      mockSnapshot();
+      const kept = [
+        dumpOf('2020-12-30_10-00-00'),
+        dumpOf('2020-12-31_10-00-00'),
+        `copy-${dumpOf('2019-01-01_10-00-00')}`,
+        `${dumpOf('2019-01-01_10-00-00')}.zip`,
+        'oibus-memory-dump-before-upgrade.heapsnapshot',
+        'Heap.20190101.100000.1.0.001.heapsnapshot',
+        'oibus.db'
+      ];
+      create(...kept, dumpOf('2020-12-29_10-00-00'), dumpOf('2020-01-01_10-00-00'));
+      fs.mkdirSync(path.join(dataFolder, dumpOf('2018-01-01_10-00-00')));
+
+      service.dumpMemory();
+
+      assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), [...kept, lastFilename, dumpOf('2018-01-01_10-00-00')].sort());
+    });
+
+    it('should keep the dump just written when the clock was set back', () => {
+      mockSnapshot();
+      create(dumpOf('2030-01-01_10-00-00'), dumpOf('2030-01-02_10-00-00'), dumpOf('2030-01-03_10-00-00'));
+      service.dumpMemory();
+      assert.deepStrictEqual(fs.readdirSync(dataFolder).sort(), [
+        lastFilename,
+        dumpOf('2030-01-02_10-00-00'),
+        dumpOf('2030-01-03_10-00-00')
+      ]);
+    });
+
+    it('should return the dump even when the old ones cannot be removed', () => {
+      mockSnapshot();
+      create(dumpOf('2020-12-29_10-00-00'), dumpOf('2020-12-30_10-00-00'), dumpOf('2020-12-31_10-00-00'));
+      mock.method(fs, 'rmSync', () => {
+        throw new Error('file in use');
+      });
+      try {
+        assert.deepStrictEqual(service.dumpMemory(), { filename: lastFilename });
+      } finally {
+        (fs.rmSync as unknown as { mock: { restore: () => void } }).mock.restore();
+      }
+      assert.deepStrictEqual(
+        (logger.error as ReturnType<typeof mock.fn>).mock.calls.map(call => call.arguments),
+        [['Could not remove the old memory dumps: file in use']]
+      );
+    });
   });
 
   it('should log health signal', async () => {
