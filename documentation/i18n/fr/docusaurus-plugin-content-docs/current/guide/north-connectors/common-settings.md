@@ -76,9 +76,9 @@ dans l'ordre : le connecteur North les transforme, du plus ancien au plus récen
 nouveau les contenus suivants en file en mémoire. Il journalise un avertissement quand il commence à écrire du contenu
 sur disque. Un tel avertissement signifie que le connecteur North transforme et met en cache le contenu moins vite qu'il
 ne le reçoit : vérifiez ses transformateurs et les modes d'acquisition des connecteurs South. Les contenus en attente
-d'écriture sur disque sont gardés en mémoire dans les mêmes limites : au-delà, un nouveau contenu est abandonné, avec un
-avertissement au plus une fois par minute donnant le nombre de contenus abandonnés, comme lorsque la **Taille maximale
-de stockage** est atteinte.
+d'écriture sur disque sont gardés en mémoire, quel que soit leur nombre, jusqu'à la **Mémoire maximale des contenus en
+attente de mise en cache** : au-delà, un nouveau contenu est abandonné, avec un avertissement au plus une fois
+par minute donnant le nombre de contenus abandonnés, comme lorsque la **Taille maximale de stockage** est atteinte.
 
 Les contenus écrits sur disque comptent dans la **Taille maximale de stockage**, et l'explorateur de cache
 les montre dans le cache, marqués comme non transformés : ils ne sont jamais envoyés tels quels. Celui dont la

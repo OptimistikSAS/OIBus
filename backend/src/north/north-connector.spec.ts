@@ -1451,8 +1451,33 @@ describe('NorthConnector', () => {
       assert.strictEqual(cacheService.queueInput.mock.calls[3].arguments[3], Date.now());
     });
 
-    it('should drop the content arriving when the contents waiting to be written to disk reach the limits of the queue', async () => {
+    it('should write to disk every content handed at once, more than twice the maximum number of the queue', async () => {
+      // As South MQTT does: one content per item, with no time to write any of them in between
+      north['connector'].caching.throttling.maxQueuedContents = 100;
+      const contents = Array.from({ length: 1000 }, (_, i) => queued(records(`${i}`), 50));
+      assert.deepStrictEqual(
+        contents.filter(content => !north.queueContent(content)),
+        []
+      );
+      assert.deepStrictEqual(north.queuedContents, { count: 999, size: 50_000 });
+
+      await flushPromises();
+      while (north['diskQueue'].length > 0) {
+        await flushPromises();
+      }
+      assert.deepStrictEqual(
+        cacheService.queueInput.mock.calls.map(call => call.arguments[0]),
+        contents.slice(100).map(({ data }) => data)
+      );
+      // Only the warning telling that the queue is full: nothing dropped
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+    });
+
+    it('should drop the content arriving when the contents waiting to be written to disk hold too much memory', async () => {
       north['connector'].caching.throttling.maxQueuedContents = 1;
+      // 1 MiB: each content waiting counts for its size and 1 KiB
+      north['connector'].caching.throttling.maxQueuedContentSize = 1;
+      const HALF_SIZE = 512 * 1024;
       const writes: Array<() => void> = [];
       cacheService.queueInput.mock.mockImplementation(() => new Promise<void>(resolve => writes.push(resolve)));
       north.queueContent(queued(records('being cached')));
@@ -1460,9 +1485,9 @@ describe('NorthConnector', () => {
       north.queueContent(queued(records('waiting')));
       // Written, then waiting to be written
       assert.strictEqual(north.queueContent(queued(records('being written'))), true);
-      assert.strictEqual(north.queueContent(queued(records('to write'))), true);
+      assert.strictEqual(north.queueContent(queued(records('to write'), HALF_SIZE)), true);
 
-      const dropped = queued(records('dropped'));
+      const dropped = queued(records('dropped'), HALF_SIZE);
       assert.strictEqual(north.queueContent(dropped), false);
       assert.strictEqual(dropped.done.mock.calls.length, 1);
       assert.strictEqual(
@@ -1472,19 +1497,21 @@ describe('NorthConnector', () => {
       );
 
       // At most one warning a minute, with the number dropped since the last one
-      north.queueContent(queued(records('dropped 2')));
-      north.queueContent(queued(records('dropped 3')));
+      north.queueContent(queued(records('dropped 2'), HALF_SIZE));
+      north.queueContent(queued(records('dropped 3'), HALF_SIZE));
       assert.strictEqual(logger.warn.mock.calls.length, 2);
       mock.timers.tick(60_000);
-      north.queueContent(queued(records('dropped 4')));
+      north.queueContent(queued(records('dropped 4'), HALF_SIZE));
       assert.strictEqual(logger.warn.mock.calls.length, 3);
       assert.ok((logger.warn.mock.calls[2].arguments[0] as string).startsWith('3 content(s) dropped'));
+      // A smaller one still fits: only the memory counts
+      assert.strictEqual(north.queueContent(queued(records('small'))), true);
       // The content being written is no longer waiting
-      assert.deepStrictEqual(north.queuedContents.count, 2);
+      assert.deepStrictEqual(north.queuedContents.count, 3);
 
       writes[0]();
       await flushPromises();
-      assert.deepStrictEqual(north.queuedContents.count, 1);
+      assert.deepStrictEqual(north.queuedContents.count, 2);
     });
 
     it('should write to disk the content that would make the queue hold too much memory, but accept any content when empty', async () => {

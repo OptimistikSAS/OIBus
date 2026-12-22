@@ -74,9 +74,9 @@ a new content is written to the cache of the North connector as it came, waiting
 content after it, to keep them in order: the North connector transforms them, oldest first, once its queue is empty, then
 queues the next contents in memory again. It logs a warning when it starts writing content to disk. Such a warning means
 the North connector transforms and caches content slower than it receives it: check its transformers and the scan modes
-of the South connectors. The contents waiting to be written to disk are held in memory within the same limits: beyond,
-a new content is dropped, with a warning at most once a minute with the number of contents dropped, as when the
-**Maximum storage size** is reached.
+of the South connectors. The contents waiting to be written to disk are held in memory, whatever their number, up to
+**Maximum memory of the contents waiting to be cached**: beyond, a new content is dropped, with a warning at most once a
+minute with the number of contents dropped, as when the **Maximum storage size** is reached.
 
 The contents written to disk count towards the **Maximum storage size**, and the cache explorer shows
 them in the cache, marked as not transformed: they are never sent as they are. One whose transformation fails is moved

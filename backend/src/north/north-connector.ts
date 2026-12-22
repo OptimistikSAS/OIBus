@@ -48,6 +48,9 @@ const WAIT_TASK_ID = 'wait';
 const CACHE_SPACE_WARNING_INTERVAL_MS = 60_000;
 // Minimum delay between two warnings about content dropped because the queue is full, see NorthConnector.queueContent
 const QUEUE_FULL_WARNING_INTERVAL_MS = 60_000;
+// Memory counted for each content waiting to be written to disk, on top of its data: the many small contents of a burst, and
+// the files on disk, hold memory too, see NorthConnector.queueToDisk
+const WAITING_CONTENT_OVERHEAD = 1024;
 // Time left to the transformation interrupted by a stop to keep its input on disk, see NorthConnector.flushCacheQueue
 const STOP_GRACE_MS = 1_000;
 
@@ -705,15 +708,14 @@ export default abstract class NorthConnector<T extends NorthSettings> {
   /**
    * Write a content to disk instead of queuing it in memory (see `CacheService.queueInput`): the queue is full, or contents
    * written to disk wait for their transformation. Transformed once the queue in memory is empty (see `drainCacheQueue`). The
-   * contents to write wait in memory, within the same limits as the queue: beyond, and once the cache reaches its maximum
-   * storage size, the content is dropped.
+   * contents to write wait in memory, up to `maxQueuedContentSize` too: beyond, and once the cache reaches its maximum
+   * storage size, the content is dropped. Their number has no limit of its own: a south can hand more contents at once than
+   * the queue takes (one per item for MQTT), before any of them can be written.
    */
   private queueToDisk(content: ReceivedContent): boolean {
-    const { maxQueuedContents, maxQueuedContentSize, maxSize } = this.connector.caching.throttling;
-    if (
-      this.diskQueue.length > 0 &&
-      (this.diskQueue.length >= maxQueuedContents || this.diskQueueSize + content.size > maxQueuedContentSize * 1024 * 1024)
-    ) {
+    const { maxQueuedContentSize, maxSize } = this.connector.caching.throttling;
+    const waitingSize = this.diskQueueSize + this.diskQueue.length * WAITING_CONTENT_OVERHEAD;
+    if (this.diskQueue.length > 0 && waitingSize + content.size > maxQueuedContentSize * 1024 * 1024) {
       this.dropQueuedContent('the queue of content to cache is full, and so is the queue of content to write to disk');
       content.done();
       return false;
