@@ -17,6 +17,7 @@ import { CsvValidationError, validateCsvHeaders } from '../../../shared/form/val
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
 import { ObservableState } from '../../../shared/save-button/save-button.component';
+import { UnavailableDirective } from '../../../shared/unavailable.directive';
 import { convertCsvDelimiter } from '../../../shared/utils/csv.utils';
 import { emptyPage } from '../../../shared/utils/page.utils';
 
@@ -39,7 +40,8 @@ export interface HistoryQueryItemsCheckResult {
     TranslatePipe,
     NgbTooltip,
     ReactiveFormsModule,
-    RequiredFieldDirective
+    RequiredFieldDirective,
+    UnavailableDirective
   ]
 })
 export class ImportHistoryQueryItemsModalComponent {

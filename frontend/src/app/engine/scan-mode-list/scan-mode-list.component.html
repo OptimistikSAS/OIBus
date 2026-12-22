@@ -3,7 +3,7 @@
     <h1>
       <span translate="engine.scan-mode.list" id="title"></span>
       @if (allScanModes()?.length) {
-        <span class="mx-1">({{ allScanModes()?.length }})</span>
+        <span class="mx-1 oi-mono">({{ allScanModes()?.length }})</span>
       }
       <oi-help [url]="helpUrl" />
     </h1>
@@ -35,11 +35,12 @@
     />
 
     @if (!allScanModes()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       @let displayed = displayedScanModes();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="scan-modes">
+        <oi-pagination [page]="displayed" (pageChanged)="changePage($event)" />
+        <table class="table table-sm table-hover oi-table" oiResizableColumns="scan-modes">
           <thead>
             <tr>
               <th>
@@ -56,7 +57,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oi-actions-column-3"></th>
+              <th class="oi-actions-column-2"></th>
             </tr>
           </thead>
           <tbody>
@@ -65,7 +66,7 @@
                 <td>
                   <button
                     type="button"
-                    class="btn btn-link p-0 text-start scan-mode-name"
+                    class="oi-name-link scan-mode-name"
                     [attr.aria-label]="'engine.scan-mode.detail-tooltip' | translate: { name: scanMode.name }"
                     (click)="showDetail(scanMode)"
                   >
@@ -93,7 +94,7 @@
                     @let executions = executionsById.get(scanMode.id) ?? [];
                     @if (executions.length) {
                       <ul
-                        class="list-inline small text-muted mb-0 next-executions"
+                        class="list-inline small text-muted mb-0 next-executions oi-mono"
                         [attr.aria-label]="'engine.scan-mode.next-executions' | translate"
                         [ngbTooltip]="'engine.scan-mode.next-executions' | translate"
                       >
@@ -121,47 +122,56 @@
                   <button
                     type="button"
                     class="btn btn-link edit-scan-mode"
-                    [ngbTooltip]="'engine.scan-mode.tooltips.edit' | translate"
-                    [attr.aria-label]="'engine.scan-mode.tooltips.edit' | translate"
+                    [ngbTooltip]="'common.edit' | translate"
+                    [attr.aria-label]="'common.row-actions.edit' | translate: { name: scanMode.name }"
                     (click)="editScanMode(scanMode)"
                   >
                     <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                   </button>
-                  @let deletionBlocked = deletionBlocker(scanMode);
-                  <span
-                    [ngbTooltip]="deletionBlocked ?? 'engine.scan-mode.tooltips.delete' | translate: { count: usagesOf(scanMode)?.length }"
-                  >
+                  <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
                     <button
                       type="button"
-                      class="btn btn-link delete-scan-mode"
-                      [disabled]="!!deletionBlocked"
-                      [attr.aria-label]="'engine.scan-mode.tooltips.delete' | translate"
-                      (click)="deleteScanMode(scanMode)"
+                      class="btn btn-link oi-menu-toggle scan-mode-menu"
+                      ngbDropdownToggle
+                      #menuToggle
+                      [attr.aria-label]="'common.row-actions.menu' | translate: { name: scanMode.name }"
                     >
-                      <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
+                      <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
                     </button>
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-link show-audit-scan-mode"
-                    [ngbTooltip]="'engine.scan-mode.tooltips.audit' | translate"
-                    [attr.aria-label]="'engine.scan-mode.tooltips.audit' | translate"
-                    (click)="showAudit(scanMode)"
-                  >
-                    <span class="fa-solid fa-history" aria-hidden="true"></span>
-                  </button>
+                    <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                      <button type="button" ngbDropdownItem class="show-audit-scan-mode" (click)="showAudit(scanMode)">
+                        <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.audit"></span>
+                      </button>
+                      <div class="dropdown-divider"></div>
+                      @let deletionBlocked = deletionBlocker(scanMode);
+                      <button
+                        type="button"
+                        ngbDropdownItem
+                        class="delete-scan-mode text-danger"
+                        [oiUnavailable]="!!deletionBlocked"
+                        placement="left"
+                        [ngbTooltip]="deletionBlocked ? (deletionBlocked | translate: { count: usagesOf(scanMode)?.length }) : null"
+                        (click)="deleteScanMode(scanMode)"
+                      >
+                        <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.delete"></span>
+                      </button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             }
           </tbody>
         </table>
-        @if (displayed.totalPages > 1) {
-          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
-        }
       } @else if (filtered()) {
-        <div class="oi-grey-container empty" id="no-matching-scan-mode" translate="engine.scan-mode.none-matching"></div>
+        <oi-empty-state id="no-matching-scan-mode" kind="no-results" heading="engine.scan-mode.none-matching">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" id="no-scan-mode" translate="engine.scan-mode.none"></div>
+        <oi-empty-state id="no-scan-mode" heading="engine.scan-mode.none" description="engine.scan-mode.none-hint">
+          <button type="button" class="btn btn-primary" (click)="addScanMode()" translate="common.add"></button>
+        </oi-empty-state>
       }
     }
   </section>

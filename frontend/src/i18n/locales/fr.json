@@ -15,7 +15,8 @@
           "copy": "Copier l'élément",
           "delete": "Supprimer l'élément"
         },
-        "more-actions": "Autres actions sur les éléments"
+        "more-actions": "Autres actions sur les éléments",
+        "nothing-to-import": "Le fichier ne contient aucun élément valide à importer"
       },
       "manifest": {
         "proxy": {
@@ -331,6 +332,7 @@
           "add": "Ajouter un transformateur",
           "list": "Transformateurs personnalisés",
           "none": "Aucun transformateur personnalisé",
+          "none-hint": "Un transformateur personnalisé convertit les données avec votre propre code avant leur envoi. Ajoutez-en un pour l'écrire.",
           "created": "Transformateur {{ name }} créé",
           "updated": "Transformateur {{ name }} mis à jour",
           "edited": "Transformateur {{ name }} modifié",
@@ -396,10 +398,7 @@
             "select-language": "Sélectionnez d'abord un langage de programmation.",
             "test": "Test",
             "tooltips": {
-              "add": "Ajouter un transformateur personnalisé",
-              "edit": "Modifier ce transformateur personnalisé",
-              "delete": "Supprimer ce transformateur personnalisé",
-              "audit": "Voir l'historique d'audit de ce transformateur personnalisé"
+              "add": "Ajouter un transformateur personnalisé"
             }
           },
           "test-transformer-modal": {
@@ -1602,7 +1601,9 @@
     "deleted": "Connecteur South {{ name }} supprimé",
     "search-by-name": "Nom",
     "edit": "Modifier",
-    "none": "Aucun connecteur South ne correspond à la recherche",
+    "none": "Aucun connecteur South pour l'instant",
+    "none-hint": "Un connecteur South collecte les données d'une source. Créez-en un pour commencer la collecte.",
+    "none-match": "Aucun connecteur South ne correspond à la recherche ou aux filtres",
     "name": "Nom",
     "description": "Description",
     "copy-cache-path": "Copier le chemin du cache ({{ id }})",
@@ -1668,6 +1669,7 @@
       "check-children": "Sélectionner tous les sous-nœuds de {{name}}",
       "uncheck-children": "Désélectionner tous les sous-nœuds de {{name}}",
       "checked-count": "{{count}} sélectionné(s)",
+      "check-first": "Cochez d'abord au moins un nœud",
       "keep-in-sync": "Synchroniser…",
       "add-as-items": "Ajouter comme points",
       "in-sync": "Déjà synchronisés :",
@@ -1794,6 +1796,7 @@
       },
       "import": {
         "button": "Importer",
+        "nothing-to-import": "Choisissez un fichier contenant au moins un élément valide à importer",
         "imported": "Éléments importés",
         "title": "Validation de l'import",
         "error-title": "Ces éléments contiennent des erreurs et ne seront pas importés",
@@ -1823,7 +1826,6 @@
       "updated": "Élément du connecteur South mis à jour avec succès",
       "created": "Élément du connecteur South créé avec succès",
       "deleted": "Élément du connecteur South supprimé",
-      "view-item": "Voir et tester {{name}}",
       "last-value-error": "Erreur lors de la récupération de la dernière valeur : {{ error }}",
       "last-value-not-available-in-create-mode": "Dernière valeur non disponible en mode création",
       "view-item-modal": {
@@ -2117,6 +2119,7 @@
       "preview-discovered": "{{discovered}} découverts, {{eligible}} éligibles",
       "preview-none": "Rien de nouveau, modifié, réactivé ou manquant - la prochaine exécution n'aurait rien à faire",
       "preview-export": "Exporter en CSV",
+      "preview-export-none": "Il n'y a rien à exporter",
       "preview-search": "Rechercher par clé ou valeur",
       "preview-shown": "Affichés : {{count}} sur {{total}}",
       "preview-no-match": "Aucune entrée ne correspond à la recherche",
@@ -2215,10 +2218,7 @@
       "add": "Créer un nouveau connecteur South",
       "start": "Démarrer le connecteur South",
       "stop": "Arrêter le connecteur South",
-      "view": "Voir les détails du connecteur South",
       "edit": "Modifier le connecteur South",
-      "duplicate": "Dupliquer le connecteur South",
-      "delete": "Supprimer le connecteur South",
       "copy-cache-path": "Copier le chemin du cache dans le presse-papiers",
       "audit": "Voir l'historique d'audit du connecteur South"
     },
@@ -2592,6 +2592,7 @@
       "create-new": "Créer un nouveau mode de scan...",
       "deleted": "Mode de scan {{ name }} supprimé",
       "none": "Aucun mode de scan",
+      "none-hint": "Un mode de scan indique quand les connecteurs s'exécutent. Ajoutez-en un pour choisir leur planification.",
       "name": "Nom",
       "description": "Description",
       "cron": "Cron",
@@ -2647,10 +2648,7 @@
       "cron-next-occurrences": "Prochaines occurrences :",
       "tooltips": {
         "add": "Ajouter un nouveau mode de scan",
-        "edit": "Modifier le mode de scan",
-        "delete": "Supprimer le mode de scan",
-        "overnight": "L'heure de fin est le jour suivant",
-        "audit": "Voir l'historique d'audit du mode de scan"
+        "overnight": "L'heure de fin est le jour suivant"
       },
       "search": "Rechercher par nom, description ou cron",
       "none-matching": "Aucun mode de scan ne correspond à la recherche ou aux filtres",
@@ -2688,6 +2686,7 @@
       "imported": "Certificat {{ name }} importé avec succès",
       "deleted": "Certificat {{ name }} supprimé",
       "none": "Aucun certificat",
+      "none-hint": "Ajoutez-en un pour identifier OIBus, ou pour approuver le serveur d'un connecteur.",
       "name": "Nom",
       "description": "Description",
       "expiry": "Expire",
@@ -2712,14 +2711,16 @@
       "days-before-expiry": "Jours avant expiration",
       "tooltips": {
         "export": "Exporter le certificat",
-        "edit": "Modifier le certificat",
-        "delete": "Supprimer le certificat",
         "copy-certificate": "Copier le certificat dans le presse-papiers",
-        "audit": "Voir l'historique d'audit du certificat",
         "detail": "Afficher le détail de {{ name }}",
         "revoke": "Révoquer le certificat",
         "reinstate": "Rétablir le certificat",
         "copy-fingerprint": "Copier l'empreinte dans le presse-papiers"
+      },
+      "menu": {
+        "export": "Exporter",
+        "revoke": "Révoquer…",
+        "reinstate": "Rétablir"
       },
       "import": {
         "title": "Importer un certificat",
@@ -3308,7 +3309,9 @@
     "general-settings": "Paramètres généraux",
     "add": "Ajouter",
     "edit": "Modifier",
-    "none": "Aucune requête d'historique",
+    "none": "Aucune requête d'historique pour l'instant",
+    "none-hint": "Une requête d'historique récupère les données passées d'une source et les envoie une fois. Créez-en une pour choisir une période.",
+    "none-match": "Aucune requête d'historique ne correspond à la recherche ou aux filtres",
     "name": "Nom",
     "description": "Description",
     "status": "Statut",
@@ -3472,10 +3475,7 @@
       "pause": "Mettre en pause la requête d'historique",
       "resume": "Reprendre la requête d'historique",
       "restart": "Redémarrer la requête d'historique",
-      "view": "Voir les détails de la requête d'historique",
       "edit": "Modifier la requête d'historique",
-      "duplicate": "Dupliquer la requête d'historique",
-      "delete": "Supprimer la requête d'historique",
       "copy-cache-path": "Copier le chemin du cache dans le presse-papiers",
       "audit": "Voir l'historique d'audit de la requête d'historique"
     },
@@ -3573,9 +3573,9 @@
   },
   "audit": {
     "none": "Aucune entrée de la piste d'audit trouvée",
+    "none-hint": "Élargissez la période ou les filtres pour en voir plus",
     "history-modal": {
       "title": "Piste d'audit",
-      "loading": "Chargement de la piste d'audit…",
       "none": "Aucun historique trouvé",
       "tooltips": {
         "expand": "Afficher les détails",
@@ -3640,6 +3640,7 @@
     "group": "Groupe",
     "message": "Message",
     "none": "Aucun journal trouvé",
+    "none-hint": "Élargissez la période ou les filtres pour en voir plus",
     "tooltips": {
       "pause-auto-reload": "Mettre en pause le rechargement automatique",
       "resume-auto-reload": "Reprendre le rechargement automatique"
@@ -3663,7 +3664,9 @@
     "updated": "Connecteur North {{ name }} mis à jour avec succès",
     "created": "Connecteur North {{ name }} créé avec succès",
     "deleted": "Connecteur North {{ name }} supprimé",
-    "none": "Aucun connecteur North ne correspond à la recherche",
+    "none": "Aucun connecteur North pour l'instant",
+    "none-hint": "Un connecteur North envoie à une application les données collectées par OIBus. Créez-en un pour envoyer les données.",
+    "none-match": "Aucun connecteur North ne correspond à la recherche ou aux filtres",
     "name": "Nom",
     "description": "Description",
     "copy-cache-path": "Copier le chemin du cache ({{ id }})",
@@ -3742,6 +3745,7 @@
       "test": {
         "title": "Test du transformateur",
         "run": "Lancer le test",
+        "run-no-item": "Sélectionnez un élément pour lancer le test",
         "input": "Entrée",
         "source-paste": "Coller des données",
         "source-item": "À partir d'un élément source",
@@ -3903,10 +3907,7 @@
       "add": "Créer un nouveau connecteur North",
       "start": "Démarrer le connecteur North",
       "stop": "Arrêter le connecteur North",
-      "view": "Voir les détails du connecteur North",
       "edit": "Modifier le connecteur North",
-      "duplicate": "Dupliquer le connecteur North",
-      "delete": "Supprimer le connecteur North",
       "copy-cache-path": "Copier le chemin du cache dans le presse-papiers",
       "audit": "Voir l'historique d'audit du connecteur North"
     },
@@ -4368,6 +4369,18 @@
     "create": "Créer",
     "add": "Ajouter",
     "edit": "Modifier",
+    "duplicate": "Dupliquer",
+    "loading": "Chargement",
+    "pagination": {
+      "range": "{{ from }}–{{ to }} sur {{ total }}",
+      "total": "{{ total }} au total"
+    },
+    "row-actions": {
+      "edit": "Modifier {{ name }}",
+      "menu": "Actions — {{ name }}",
+      "delete": "Supprimer…",
+      "audit": "Piste d'audit"
+    },
     "copy-name": "Copie de {{ name }}",
     "copy-name-numbered": "Copie {{ number }} de {{ name }}",
     "cache": "Cache",
@@ -4391,7 +4404,8 @@
     "reset-filters": "Réinitialiser les filtres",
     "section-link": "Lien vers cette section",
     "section-link-copied": "Lien vers cette section copié dans le presse-papiers",
-    "general": "Général"
+    "general": "Général",
+    "choose-valid-file": "Choisissez d'abord un fichier sans erreur"
   },
   "duration-pipe": {
     "long": {

@@ -7,7 +7,8 @@
       class="btn btn-sm"
       [class.btn-action]="!isTestRunning()"
       [class.btn-outline-danger]="isTestRunning()"
-      [disabled]="!isTestRunning() && !canRunTest()"
+      [oiUnavailable]="!isTestRunning() && !canRunTest()"
+      [ngbTooltip]="!isTestRunning() && !canRunTest() ? ('north.transformers.test.run-no-item' | translate) : null"
       (click)="isTestRunning() ? cancelTest() : runTest()"
     >
       @if (isTestRunning()) {

@@ -27,6 +27,7 @@ import { ClipboardCopyDirective } from '../../shared/clipboard-copy-directive';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
+import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { MultiSelectComponent } from '../../shared/form/multi-select/multi-select.component';
 import { MultiSelectOptionDirective } from '../../shared/form/multi-select/multi-select-option.directive';
 import { Modal, ModalService } from '../../shared/modal.service';
@@ -73,7 +74,8 @@ const COMMAND_STATUS_ICONS: Record<OIBusCommandStatus, string> = {
     TranslatePipe,
     ServerTrustPanelComponent,
     OiHelpComponent,
-    ClipboardCopyDirective
+    ClipboardCopyDirective,
+    EmptyStateComponent
   ],
   templateUrl: './oia-registration.component.html',
   styleUrl: './oia-registration.component.scss',

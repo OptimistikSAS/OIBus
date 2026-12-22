@@ -1,16 +1,21 @@
 @for (notification of notifications(); track notification) {
+  <!-- An error interrupts, a success is told when the screen reader is done -->
   <ngb-toast
     [autohide]="true"
     [delay]="5000"
     (hidden)="close(notification)"
-    class="text-light lead bump"
-    [class.bg-danger]="notification.type === 'error'"
-    [class.bg-success]="notification.type === 'success'"
+    class="oi-toast"
+    [class.oi-toast-danger]="notification.type === 'error'"
+    [class.oi-toast-success]="notification.type === 'success'"
+    [attr.role]="notification.type === 'error' ? 'alert' : 'status'"
   >
-    @if (notification.message) {
-      <span class="notification-content">{{ notification.message }}</span>
-    } @else {
-      <span class="notification-content" [translate]="notification.i18nKey!" [translateParams]="notification.i18nArgs ?? {}"></span>
-    }
+    <div class="oi-toast-content">
+      @if (notification.message) {
+        <span class="notification-content">{{ notification.message }}</span>
+      } @else {
+        <span class="notification-content" [translate]="notification.i18nKey!" [translateParams]="notification.i18nArgs ?? {}"></span>
+      }
+      <button type="button" class="btn-close" [attr.aria-label]="'common.close' | translate" (click)="close(notification)"></button>
+    </div>
   </ngb-toast>
 }

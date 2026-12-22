@@ -13,7 +13,7 @@ class ItemTestResultComponentTester {
   readonly fixture = TestBed.createComponent(ItemTestResultComponent);
   readonly component = this.fixture.componentInstance;
   readonly root = page.elementLocator(this.fixture.nativeElement);
-  readonly spinner = this.root.getByCss('oi-loading-spinner');
+  readonly spinner = this.root.getByCss('oi-skeleton');
   readonly message = this.root.getByCss('#message-container');
   readonly table = this.root.getByCss('#tableView');
   readonly tableHeaders = this.root.getByCss('.grid-table-header > div');
@@ -121,7 +121,7 @@ describe('ItemTestResultComponent', () => {
     await expect.element(tester.tableHeaders.nth(3)).toHaveTextContent('quality');
     await expect.element(tester.tableRows).toHaveLength(2);
     await expect.element(tester.tableRows.nth(1)).toMatchTextContent('point12024-01-01T00:00:00.000Z1good');
-    await expect.element(tester.pagination).not.toBeVisible();
+    await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
     expect(tester.availableDisplayModes).toHaveBeenCalledWith(['table', 'json']);
     expect(tester.currentDisplayMode).toHaveBeenCalledWith('table');
   });

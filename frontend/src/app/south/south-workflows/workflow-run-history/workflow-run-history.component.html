@@ -85,9 +85,7 @@
     </form>
 
     @if (runs().totalElements !== 0) {
-      <div class="d-flex justify-content-end mb-2">
-        <oi-pagination [page]="runs()" [navigate]="true" />
-      </div>
+      <oi-pagination [page]="runs()" [navigate]="true" />
       <div class="table-container">
         <table class="table table-sm table-hover oi-table" oiResizableColumns="workflow-run-history">
           <thead>
@@ -109,7 +107,7 @@
                   <span class="badge" [class]="getStatusClass(run.status)" [translate]="'south.workflows.run-status.' + run.status"></span>
                 </td>
                 <td>{{ 'south.workflows.run-trigger.' + run.triggerType | translate }}</td>
-                <td class="text-nowrap">{{ run.startedAt | datetime: 'ff' }}</td>
+                <td class="text-nowrap oi-mono">{{ run.startedAt | datetime: 'ff' }}</td>
                 <td class="text-nowrap">
                   @if (run.completedAt) {
                     {{ run.completedAt | datetime: 'ff' }}
@@ -137,10 +135,11 @@
         </table>
       </div>
     } @else if (!loading()) {
-      <div
-        class="oi-details empty"
-        [translate]="hasActiveFilters() ? 'south.workflows.run-history-none-match' : 'south.workflows.run-history-none'"
-      ></div>
+      <oi-empty-state
+        [kind]="hasActiveFilters() ? 'no-results' : 'empty'"
+        [heading]="hasActiveFilters() ? 'south.workflows.run-history-none-match' : 'south.workflows.run-history-none'"
+        [compact]="true"
+      />
     }
   </div>
 </div>

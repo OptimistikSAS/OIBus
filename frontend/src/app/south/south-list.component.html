@@ -27,6 +27,7 @@
           [shown]="filteredSouths().length"
           [total]="allSouths()?.length ?? 0"
           [filtered]="filtered()"
+          [emptyState]="true"
           (resetFilters)="resetFilters()"
         />
       </div>
@@ -83,21 +84,15 @@
       }
     </form>
 
-    <div class="justify-content-end d-flex">
-      <!-- only display it if there is more than 1 page -->
-      @if (displayedSouths().totalPages > 1) {
-        <oi-pagination class="d-flex justify-content-end" [page]="displayedSouths()" (pageChanged)="changePage($event)" />
-      }
-    </div>
-
-    <!-- the loading spinner when south are not yet loaded -->
+    <!-- the shape of the list while it is loading -->
     @if (!allSouths()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       <!-- the list of south or a caption if empty -->
       @if (displayedSouths().content.length !== 0) {
+        <oi-pagination [page]="displayedSouths()" (pageChanged)="changePage($event)" />
         <div>
-          <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="south-list">
+          <table class="table table-sm table-hover oi-table" oiResizableColumns="south-list">
             <thead>
               <tr>
                 <th class="status-column"></th>
@@ -114,14 +109,14 @@
                   </button>
                 </th>
                 <th translate="south.description"></th>
-                <th class="item-count-column" translate="south.item-count"></th>
+                <th class="item-count-column oi-number-column" translate="south.item-count"></th>
                 <th>
                   <button type="button" class="sort-button" (click)="toggleSort('updatedAt')">
                     <span translate="south.updated-at" class="me-2"></span>
                     <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                   </button>
                 </th>
-                <th class="oi-actions-column-6"></th>
+                <th class="oi-actions-column-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -141,9 +136,9 @@
                   </td>
                   <td>{{ south.type | oIBusSouthTypeEnum }}</td>
                   <td>{{ south.description }}</td>
-                  <td>
+                  <td class="oi-number-column">
                     <span
-                      class="item-count"
+                      class="item-count oi-mono"
                       [ngbTooltip]="'south.item-count-tooltip' | translate: { enabled: south.enabledItemCount, total: south.itemCount }"
                       >{{ south.enabledItemCount }} / {{ south.itemCount }}</span
                     >
@@ -157,83 +152,74 @@
                     />
                   </td>
                   <td class="oi-actions">
-                    @let togglePending = pendingToggles().has(south.id);
-                    <button
-                      type="button"
-                      class="btn btn-link"
-                      id="south-enable"
-                      [ngbTooltip]="(south.enabled ? 'south.tooltips.stop' : 'south.tooltips.start') | translate"
-                      [attr.aria-label]="(south.enabled ? 'south.tooltips.stop' : 'south.tooltips.start') | translate"
-                      (click)="toggleConnector(south)"
-                      [disabled]="togglePending"
-                    >
-                      @if (togglePending) {
-                        <span class="fa-solid fa-spinner fa-spin" role="status"></span>
-                      } @else if (south.enabled) {
-                        <span class="fa-solid fa-pause" aria-hidden="true"></span>
-                      } @else {
-                        <span class="fa-solid fa-play" aria-hidden="true"></span>
-                      }
-                    </button>
-                    <!-- Display button -->
-                    <a
-                      class="btn btn-link display-south"
-                      id="display-link"
-                      [ngbTooltip]="'south.tooltips.view' | translate"
-                      [attr.aria-label]="'south.tooltips.view' | translate"
-                      [routerLink]="[south.id]"
-                    >
-                      <span class="fa-solid fa-search" aria-hidden="true"></span>
-                    </a>
-                    <!-- Edit button -->
                     <button
                       type="button"
                       class="btn btn-link edit-south"
-                      id="edit-link"
-                      [ngbTooltip]="'south.tooltips.edit' | translate"
-                      [attr.aria-label]="'south.tooltips.edit' | translate"
+                      [ngbTooltip]="'common.edit' | translate"
+                      [attr.aria-label]="'common.row-actions.edit' | translate: { name: south.name }"
                       (click)="editSouth(south)"
                     >
                       <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                     </button>
-                    <!-- Duplicate button -->
-                    <button
-                      type="button"
-                      class="btn btn-link duplicate-south"
-                      [ngbTooltip]="'south.tooltips.duplicate' | translate"
-                      [attr.aria-label]="'south.tooltips.duplicate' | translate"
-                      (click)="duplicateSouth(south)"
-                    >
-                      <span class="fa-solid fa-copy" aria-hidden="true"></span>
-                    </button>
-                    <!-- Delete button -->
-                    <button
-                      type="button"
-                      class="btn btn-link delete-south"
-                      [ngbTooltip]="'south.tooltips.delete' | translate"
-                      [attr.aria-label]="'south.tooltips.delete' | translate"
-                      (click)="deleteSouth(south)"
-                    >
-                      <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                    </button>
-                    <!-- Audit history button -->
-                    <button
-                      type="button"
-                      class="btn btn-link show-audit-south"
-                      [ngbTooltip]="'south.tooltips.audit' | translate"
-                      [attr.aria-label]="'south.tooltips.audit' | translate"
-                      (click)="showAudit(south)"
-                    >
-                      <span class="fa-solid fa-history" aria-hidden="true"></span>
-                    </button>
+                    <!-- The other actions; only the start and the stop wait for the connector to be started or stopped -->
+                    <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
+                      <button
+                        type="button"
+                        class="btn btn-link oi-menu-toggle south-menu"
+                        ngbDropdownToggle
+                        #menuToggle
+                        [attr.aria-label]="'common.row-actions.menu' | translate: { name: south.name }"
+                      >
+                        <span
+                          [class]="pendingToggles().has(south.id) ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-ellipsis'"
+                          aria-hidden="true"
+                        ></span>
+                      </button>
+                      <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                        <button
+                          type="button"
+                          ngbDropdownItem
+                          class="toggle-connector"
+                          [disabled]="pendingToggles().has(south.id)"
+                          (click)="toggleConnector(south)"
+                        >
+                          <span
+                            class="fa-solid fa-fw me-2"
+                            [class.fa-pause]="south.enabled"
+                            [class.fa-play]="!south.enabled"
+                            aria-hidden="true"
+                          ></span>
+                          <span [translate]="south.enabled ? 'common.stop' : 'common.start'"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="duplicate-south" (click)="duplicateSouth(south)">
+                          <span class="fa-solid fa-copy fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.duplicate"></span>
+                        </button>
+                        <button type="button" ngbDropdownItem class="show-audit-south" (click)="showAudit(south)">
+                          <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.audit"></span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" ngbDropdownItem class="delete-south text-danger" (click)="deleteSouth(south)">
+                          <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                          <span translate="common.row-actions.delete"></span>
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+      } @else if (filtered()) {
+        <oi-empty-state kind="no-results" heading="south.none-match">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" translate="south.none"></div>
+        <oi-empty-state heading="south.none" description="south.none-hint">
+          <button type="button" class="btn btn-primary" (click)="createSouth()" translate="common.create"></button>
+        </oi-empty-state>
       }
     }
   </section>

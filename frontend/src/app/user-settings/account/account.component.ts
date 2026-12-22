@@ -4,8 +4,8 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { UserSettingsService } from '../../services/user-settings.service';
-import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
 import { ModalService } from '../../shared/modal.service';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { ApiTokenListComponent } from '../api-tokens/api-token-list.component';
 import { ChangePasswordModalComponent } from '../change-password-modal/change-password-modal.component';
 import { EditUserSettingsComponent, languageDisplayName } from '../edit-user-settings/edit-user-settings.component';
@@ -19,7 +19,7 @@ import { SessionListComponent } from '../sessions/session-list.component';
   selector: 'oi-account',
   templateUrl: './account.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, LoadingSpinnerComponent, SessionListComponent, ApiTokenListComponent]
+  imports: [TranslateDirective, TranslatePipe, SkeletonComponent, SessionListComponent, ApiTokenListComponent]
 })
 export class AccountComponent {
   private readonly modalService = inject(ModalService);

@@ -63,7 +63,7 @@
                     ></span>
                   }
                 </td>
-                <td class="text-nowrap">{{ authority.expiry | datetime: 'mediumDate' }}</td>
+                <td class="text-nowrap oi-mono">{{ authority.expiry | datetime: 'mediumDate' }}</td>
                 <td class="font-monospace small wrapping">{{ authority.fingerprint }}</td>
                 <td>
                   <span
@@ -124,7 +124,7 @@
           </tbody>
         </table>
       } @else if (authorities()) {
-        <div class="oi-grey-container empty" translate="engine.certificate.authorities.none"></div>
+        <oi-empty-state kind="error" heading="engine.certificate.authorities.none" [compact]="true" />
       }
     </div>
   }

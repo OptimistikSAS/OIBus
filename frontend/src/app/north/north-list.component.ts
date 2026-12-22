@@ -3,7 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap, tap } from 'rxjs';
 
@@ -15,14 +22,16 @@ import { NorthConnectorService } from '../services/north-connector.service';
 import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-history-modal.component';
 import { AuditInfoComponent } from '../shared/audit-info/audit-info.component';
 import { ConfirmationService } from '../shared/confirmation.service';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { FilterSummaryComponent } from '../shared/filter-summary/filter-summary.component';
-import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
+import { MenuFocusDirective } from '../shared/menu-focus.directive';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
 import { OIBusNorthTypeEnumPipe } from '../shared/oibus-north-type-enum.pipe';
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import { ObservableState } from '../shared/save-button/save-button.component';
+import { SkeletonComponent } from '../shared/skeleton/skeleton.component';
 import { booleanListParam, listParam, nextSort, pageParam, paramValue, sortParam, textParam, toggled, UrlState } from '../shared/url-state';
 import { NorthEditorService } from './north-editor.service';
 
@@ -45,11 +54,18 @@ const FIRST_PAGE = paramValue(PARAMS.page, 0);
 @Component({
   selector: 'oi-north-list',
   imports: [
+    MenuFocusDirective,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem,
+    EmptyStateComponent,
     ResizableColumnsDirective,
     ReactiveFormsModule,
     TranslateDirective,
     RouterLink,
-    LoadingSpinnerComponent,
+    SkeletonComponent,
     PaginationComponent,
     AsyncPipe,
     OIBusNorthTypeEnumPipe,

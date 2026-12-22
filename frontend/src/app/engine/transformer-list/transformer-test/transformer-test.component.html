@@ -150,6 +150,7 @@
             <!-- Output content -->
             @if (currentDisplayMode === 'table') {
               @let page = tablePage();
+              <oi-pagination [page]="page" (pageChanged)="buildTablePage($event)" />
               <div class="grid-table" [style.grid-template-columns]="'repeat(' + tableHeaders().length + ', minmax(0, 1fr))'">
                 <div class="grid-table-header fw-bold">
                   @for (header of tableHeaders(); track $index) {
@@ -167,11 +168,6 @@
                   <div class="p-2 grid-table-empty">{{ 'south.test-item.table.no-values' | translate }}</div>
                 }
               </div>
-              @if (page.totalPages > 1) {
-                <div class="d-flex flex-row-reverse">
-                  <oi-pagination [page]="page" (pageChanged)="buildTablePage($event)" />
-                </div>
-              }
             } @else {
               <oi-code-block [formControl]="outputControl" [language]="outputLanguage()" [readOnly]="true" />
             }

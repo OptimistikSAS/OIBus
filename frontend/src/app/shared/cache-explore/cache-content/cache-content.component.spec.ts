@@ -53,7 +53,7 @@ class CacheContentComponentTester {
   readonly attempts = this.root.getByCss('tbody td.attempts');
   readonly errorReasons = this.root.getByCss('tbody td.error-reason');
   readonly headers = this.root.getByCss('thead th');
-  readonly emptyContainer = this.root.getByCss('.oi-grey-container');
+  readonly emptyContainer = this.root.getByCss('.empty-state-heading');
   readonly selectAllButton = this.root.getByRole('button', { name: 'Select all' });
   readonly unselectAllButton = this.root.getByRole('button', { name: 'Unselect all' });
   readonly selectedCounter = this.root.getByCss('#mass-actions-dropdown');

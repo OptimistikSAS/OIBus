@@ -11,6 +11,7 @@ import { CertificateAuthorityDTO } from '@oibus/shared/api/certificate.model';
 import { CertificateService } from '../../services/certificate.service';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
+import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { ModalService } from '../../shared/modal.service';
 import { NotificationService } from '../../shared/notification.service';
 import { authorityName } from '../certificate-display';
@@ -29,7 +30,7 @@ export type CertificateAuthorityStatus = 'trusted' | 'not-trusted' | 'revoked';
   templateUrl: './certificate-authorities.component.html',
   styleUrl: './certificate-authorities.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe]
+  imports: [ReactiveFormsModule, TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, EmptyStateComponent]
 })
 export class CertificateAuthoritiesComponent {
   private readonly certificateService = inject(CertificateService);

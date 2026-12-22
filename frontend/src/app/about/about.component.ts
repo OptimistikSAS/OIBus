@@ -5,12 +5,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateDirective, TranslateService } from '@ngx-translate/core';
 
 import { EngineService } from '../services/engine.service';
-import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../shared/notification.service';
+import { SkeletonComponent } from '../shared/skeleton/skeleton.component';
 
 @Component({
   selector: 'oi-about',
-  imports: [TranslateDirective, ClipboardModule, LoadingSpinnerComponent],
+  imports: [TranslateDirective, ClipboardModule, SkeletonComponent],
   templateUrl: './about.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './about.component.scss'

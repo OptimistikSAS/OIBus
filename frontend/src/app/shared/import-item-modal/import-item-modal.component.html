@@ -97,7 +97,8 @@
       type="button"
       class="btn btn-primary"
       (click)="save()"
-      [disabled]="!canSave()"
+      [oiUnavailable]="!canSave()"
+      [ngbTooltip]="canSave() ? null : ('common.choose-valid-file' | translate)"
       translate="common.save"
       id="save-button"
     ></button>

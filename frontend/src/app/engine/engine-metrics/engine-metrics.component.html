@@ -58,7 +58,7 @@
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.uptime"></dt>
-        <dd>{{ metrics.processUptime | duration }}</dd>
+        <dd class="oi-mono">{{ metrics.processUptime | duration }}</dd>
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.free-memory"></dt>
@@ -66,23 +66,23 @@
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.rss"></dt>
-        <dd>{{ [metrics.minRss, metrics.currentRss, metrics.maxRss] | fileSize }}</dd>
+        <dd class="oi-mono">{{ [metrics.minRss, metrics.currentRss, metrics.maxRss] | fileSize }}</dd>
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.heap-total"></dt>
-        <dd>{{ [metrics.minHeapTotal, metrics.currentHeapTotal, metrics.maxHeapTotal] | fileSize }}</dd>
+        <dd class="oi-mono">{{ [metrics.minHeapTotal, metrics.currentHeapTotal, metrics.maxHeapTotal] | fileSize }}</dd>
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.heap-used"></dt>
-        <dd>{{ [metrics.minHeapUsed, metrics.currentHeapUsed, metrics.maxHeapUsed] | fileSize }}</dd>
+        <dd class="oi-mono">{{ [metrics.minHeapUsed, metrics.currentHeapUsed, metrics.maxHeapUsed] | fileSize }}</dd>
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.external"></dt>
-        <dd>{{ [metrics.minExternal, metrics.currentExternal, metrics.maxExternal] | fileSize }}</dd>
+        <dd class="oi-mono">{{ [metrics.minExternal, metrics.currentExternal, metrics.maxExternal] | fileSize }}</dd>
       </div>
       <div class="oi-summary-entry">
         <dt translate="engine.monitoring.array-buffer"></dt>
-        <dd>
+        <dd class="oi-mono">
           {{ [metrics.minArrayBuffers, metrics.currentArrayBuffers, metrics.maxArrayBuffers] | fileSize }}
         </dd>
       </div>

@@ -22,12 +22,9 @@
     </div>
   }
   @if (loading()) {
-    <div class="text-center">
-      <oi-loading-spinner />
-      <div translate="audit.history-modal.loading"></div>
-    </div>
+    <oi-skeleton />
   } @else if (history().length === 0) {
-    <div class="oi-details empty" translate="audit.history-modal.none"></div>
+    <oi-empty-state heading="audit.history-modal.none" [compact]="true" />
   } @else {
     <div class="list-group">
       @for (row of history(); track row.id) {

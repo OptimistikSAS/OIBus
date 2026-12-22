@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { NorthConnectorLightDTO } from '@oibus/shared/api/north-connector.model';
 
 import { provideI18nTesting } from '../../i18n/mock-i18n';
+import { clickRowAction, openRowAction } from '../../test/row-menu';
 import testData from '../../test/test-data';
 import { createMock, MockObject } from '../../test/vitest-create-mock';
 import { NorthConnectorService } from '../services/north-connector.service';
@@ -24,7 +25,8 @@ class NorthListComponentTester {
   readonly rows = this.root.getByCss('tbody tr');
   readonly createButton = this.root.getByRole('button', { name: 'Create a new north connector' });
   readonly nameFilter = this.root.getByLabelText('Name');
-  readonly empty = this.root.getByText('No north connector matches the search');
+  readonly empty = this.root.getByText('No north connector yet');
+  readonly noMatch = this.root.getByText('No north connector matches the search or the filters');
   readonly pagination = this.root.getByCss('oi-pagination');
 
   row(index: number) {
@@ -84,10 +86,9 @@ describe('NorthListComponent', () => {
     await expect.element(tester.cell(0, 2)).toHaveTextContent('File writer');
     await expect.element(tester.cell(0, 3)).toHaveTextContent('my file writer');
     await expect.element(tester.cell(1, 1)).toHaveTextContent('North 2');
-    await expect.element(tester.row(0).getByRole('link', { name: 'View north connector details' })).toHaveAttribute('href', '/northId1');
     // the name opens the page too
     await expect.element(tester.row(0).getByCss('a.oi-name-link')).toHaveAttribute('href', '/northId1');
-    await expect.element(tester.pagination).not.toBeInTheDocument();
+    await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
   });
 
   test('should edit a connector in the editor, reloading the list once it is saved', async () => {
@@ -95,7 +96,10 @@ describe('NorthListComponent', () => {
     await expect.element(tester.rows).toHaveLength(testData.north.listLight.length);
     northConnectorService.list.mockClear();
 
-    await tester.row(0).getByRole('button', { name: 'Edit north connector' }).click();
+    await tester
+      .row(0)
+      .getByRole('button', { name: /^Edit / })
+      .click();
 
     expect(northEditor.open).toHaveBeenCalledWith({ northId: 'northId1' });
     await vi.waitFor(() => expect(northConnectorService.list).toHaveBeenCalled());
@@ -104,7 +108,7 @@ describe('NorthListComponent', () => {
   test('should duplicate a connector in the editor', async () => {
     const tester = new NorthListComponentTester();
 
-    await tester.row(0).getByRole('button', { name: 'Duplicate north connector' }).click();
+    await clickRowAction(tester.row(0), 'Duplicate');
 
     expect(northEditor.open).toHaveBeenCalledWith({ duplicateId: 'northId1' });
   });
@@ -120,7 +124,7 @@ describe('NorthListComponent', () => {
   test('should stop an enabled north connector', async () => {
     const tester = new NorthListComponentTester();
 
-    await tester.row(0).getByRole('button', { name: 'Stop north connector' }).click();
+    await clickRowAction(tester.row(0), 'Stop');
 
     expect(northConnectorService.stop).toHaveBeenCalledWith('northId1');
     expect(northConnectorService.start).not.toHaveBeenCalled();
@@ -131,11 +135,26 @@ describe('NorthListComponent', () => {
   test('should start a disabled north connector', async () => {
     const tester = new NorthListComponentTester();
 
-    await tester.row(1).getByRole('button', { name: 'Start north connector' }).click();
+    await clickRowAction(tester.row(1), 'Start');
 
     expect(northConnectorService.start).toHaveBeenCalledWith('northId2');
     expect(northConnectorService.stop).not.toHaveBeenCalled();
     expect(notificationService.success).toHaveBeenCalledWith('north.started', { name: 'North 2' });
+  });
+
+  test('should only keep the start and the stop unavailable while a connector stops', async () => {
+    const stopped = new Subject<void>();
+    northConnectorService.stop.mockReturnValue(stopped);
+    const tester = new NorthListComponentTester();
+    await clickRowAction(tester.row(0), 'Stop');
+
+    await expect.element(await openRowAction(tester.row(0), 'Stop')).toBeDisabled();
+    await page.getByCss('.dropdown-menu.show').getByRole('button', { name: 'Duplicate' }).click();
+    expect(northEditor.open).toHaveBeenCalledWith({ duplicateId: 'northId1' });
+
+    stopped.next();
+    stopped.complete();
+    await expect.element(await openRowAction(tester.row(0), 'Stop')).toBeEnabled();
   });
 
   test('should refresh the list after toggling a connector', async () => {
@@ -143,9 +162,9 @@ describe('NorthListComponent', () => {
     await expect.element(tester.rows).toHaveLength(2);
     northConnectorService.list.mockReturnValue(of([{ ...testData.north.listLight[0], enabled: false }, testData.north.listLight[1]]));
 
-    await tester.row(0).getByRole('button', { name: 'Stop north connector' }).click();
+    await clickRowAction(tester.row(0), 'Stop');
 
-    await expect.element(tester.row(0).getByRole('button', { name: 'Start north connector' })).toBeInTheDocument();
+    await expect.element(await openRowAction(tester.row(0), 'Start')).toBeInTheDocument();
   });
 
   test('should delete a north connector after confirmation', async () => {
@@ -155,7 +174,7 @@ describe('NorthListComponent', () => {
     await expect.element(tester.rows).toHaveLength(2);
     northConnectorService.list.mockReturnValue(of([testData.north.listLight[1]]));
 
-    await tester.row(0).getByRole('button', { name: 'Delete north connector' }).click();
+    await clickRowAction(tester.row(0), 'Delete…');
 
     expect(confirmationService.confirm).toHaveBeenCalledWith({
       messageKey: 'north.confirm-deletion',
@@ -172,7 +191,7 @@ describe('NorthListComponent', () => {
     confirmationService.confirm.mockReturnValue(of());
     const tester = new NorthListComponentTester();
 
-    await tester.row(0).getByRole('button', { name: 'Delete north connector' }).click();
+    await clickRowAction(tester.row(0), 'Delete…');
 
     expect(confirmationService.confirm).toHaveBeenCalled();
     expect(northConnectorService.delete).not.toHaveBeenCalled();
@@ -191,7 +210,7 @@ describe('NorthListComponent', () => {
     modalService.mockClosedModal(fakeModalComponent);
     const tester = new NorthListComponentTester();
 
-    await tester.row(1).getByRole('button', { name: 'View north connector audit history' }).click();
+    await clickRowAction(tester.row(1), 'Audit trail');
 
     expect(fakeModalComponent.prepare).toHaveBeenCalledWith('north_connector', 'northId2');
   });
@@ -206,7 +225,11 @@ describe('NorthListComponent', () => {
     await expect.element(tester.cell(0, 1)).toHaveTextContent('North 2');
 
     await tester.nameFilter.fill('unknown');
-    await expect.element(tester.empty).toBeInTheDocument();
+    await expect.element(tester.noMatch).toBeInTheDocument();
+
+    // the only offer to reset the filters is the one of the empty state
+    await tester.root.getByRole('button', { name: 'Reset filters' }).click();
+    await expect.element(tester.rows).toHaveLength(2);
   });
 
   test('should filter by status and clear the filter', async () => {

@@ -1,0 +1,24 @@
+// The strip above a list: how much of it is shown on the left, its pages on the right
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// beside other controls, only the pages
+:host(.compact) {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.pagination-count {
+  color: var(--oib-color-ink-500);
+  font-size: var(--oib-text-sm);
+}

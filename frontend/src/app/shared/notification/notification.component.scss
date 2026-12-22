@@ -1,28 +1,59 @@
+// The toasts, under the app bar: the ground of a block with a rule in the color of the state on its left
 :host {
   position: fixed;
-  top: 0;
-  right: 0;
-  margin-right: 1rem;
-  margin-top: 0.4rem;
+  top: calc(var(--oib-appbar-height) + 12px);
+  right: var(--oib-gutter-page);
   z-index: 5000;
-  font-size: 1.25rem;
-  opacity: 0.95;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
-.bump {
-  animation: bump 300ms ease;
+.oi-toast {
+  --bs-toast-padding-x: 0;
+  --bs-toast-spacing: 0;
+  width: auto;
+  min-width: 260px;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--oib-color-border);
+  border-left: 3px solid var(--oib-color-ink-500);
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-surface);
+  box-shadow: var(--oib-shadow-popover);
+  color: var(--oib-color-ink-900);
+  font-size: var(--oib-text-base);
 }
 
-@keyframes bump {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  70% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-  }
+.oi-toast-success {
+  border-left-color: var(--oib-color-success);
+}
+
+.oi-toast-danger {
+  border-left-color: var(--oib-color-danger);
+}
+
+.oi-toast-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.notification-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.btn-close {
+  box-sizing: border-box;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  background-size: 10px;
+  border-radius: var(--oib-radius-sm);
 }

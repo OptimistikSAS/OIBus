@@ -24,8 +24,36 @@ body {
   background-color: var(--oib-color-page);
 }
 
-// A section of a form (e.g. a step of the item modals): its title, with an accent mark, underlined across the whole width, and
-// any action on its right
+// The focus: the same ring around everything the keyboard reaches. The components of Bootstrap which drop their outline are
+// listed, the others are matched without weighing over the styles of a component.
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible,
+.btn:focus-visible,
+.btn-close:focus-visible,
+.page-link:focus-visible,
+.dropdown-item:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.btn-check:focus-visible + .btn {
+  outline: 2px solid var(--oib-focus-ring);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+// What is read as data (numbers with their unit, dates, durations, identifiers, counters): tabular, so that it lines up from one
+// row to the next
+.oi-mono {
+  font-family: var(--oib-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.table .oi-mono,
+.oi-summary .oi-mono,
+.oi-page-meta .oi-mono {
+  font-size: var(--oib-text-sm);
+}
+
+// The title of a section, underlined across the whole width, with any action on its right: bold on the block of a page, lighter
+// inside a modal, whose own title leads
 .oi-section-title {
   display: flex;
   flex-wrap: wrap;
@@ -54,6 +82,15 @@ body {
   }
 }
 
+.oi-panel .oi-section-title {
+  font-size: var(--oib-text-xl);
+}
+
+.modal-content .oi-section-title {
+  font-size: var(--oib-text-lg);
+  font-weight: 500;
+}
+
 // The few metrics to look at first (e.g. the engine on the home page): small labels above large values, in columns set by the page
 .oi-key-metrics {
   display: grid;
@@ -61,15 +98,17 @@ body {
   margin: 0;
 
   dt {
-    font-size: 0.75rem;
+    font-size: var(--oib-text-xs);
     font-weight: 400;
     color: var(--bs-secondary-color);
   }
 
   dd {
     margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
+    font-family: var(--oib-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--oib-text-lg);
+    font-weight: 700;
   }
 }
 
@@ -104,7 +143,7 @@ body {
 }
 
 .oi-summary-group-title {
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 0.5rem;
 }
 
@@ -116,24 +155,25 @@ body {
 .oi-summary-changed {
   margin: -0.25rem -0.5rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.375rem;
+  border-radius: var(--oib-radius-sm);
   background-color: var(--oib-color-warning-tint);
 }
 
 .oi-summary-badge {
-  padding: 0.0625rem 0.375rem;
-  border-radius: 0.5rem;
-  background-color: var(--oib-color-brand-yellow);
-  color: var(--oib-color-secondary-ink-strong);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--oib-radius-pill);
+  background-color: var(--oib-color-warning-tint);
+  color: var(--oib-color-warning-ink);
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-meta);
+  font-weight: 500;
   vertical-align: middle;
 }
 
 .oi-summary-previous,
 .oi-summary-note {
   margin-top: 0.125rem;
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   color: var(--bs-secondary-color);
 }
 
@@ -150,9 +190,9 @@ body {
   max-height: 12rem;
   margin: 0.25rem 0 0;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.375rem;
+  border-radius: var(--oib-radius-sm);
   background-color: var(--oib-color-table-zebra);
-  font-size: 0.8125rem;
+  font-size: var(--oib-text-xs);
   white-space: pre-wrap;
 }
 
@@ -178,7 +218,7 @@ body {
 .pipeline-transformer {
   background-color: var(--oib-color-surface);
   border: 1px solid var(--bs-border-color);
-  border-radius: 0.25rem;
+  border-radius: var(--oib-radius-sm);
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
 }
@@ -258,7 +298,7 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
   border-radius: 0 0 var(--oib-radius-md) var(--oib-radius-md);
 }
 
-// The empty state under a oi-box-title: what would appear, in secondary ink
+// A block of content under a oi-box-title
 .oi-grey-container {
   background-color: var(--oib-color-surface);
   color: var(--oib-color-ink-500);
@@ -268,15 +308,11 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
   border-bottom-right-radius: var(--oib-radius-md);
 }
 
-.oi-grey-container.empty {
-  border-radius: var(--oib-radius-md);
-}
-
 .oi-inner-form {
   @extend .mb-3;
   padding: 15px;
   border: 0 solid;
-  border-radius: 6px;
+  border-radius: var(--oib-radius-sm);
 }
 
 .oi-table {
@@ -325,14 +361,17 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
       white-space: nowrap;
     }
 
-    tr {
+    tr:hover .oi-actions .btn-link {
+      opacity: 1;
+    }
+
+    .oi-actions {
       // the row actions: quiet at rest, full strength on the hovered row
       .btn-link {
         color: var(--oib-color-ink-700);
         opacity: 0.6;
       }
 
-      &:hover .btn-link,
       .btn-link:focus-visible {
         opacity: 1;
       }
@@ -416,14 +455,17 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
       white-space: nowrap;
     }
 
-    tr {
+    tr:hover .oi-actions .btn-link {
+      opacity: 1;
+    }
+
+    .oi-actions {
       // the row actions: quiet at rest, full strength on the hovered row
       .btn-link {
         color: var(--oib-color-ink-700);
         opacity: 0.6;
       }
 
-      &:hover .btn-link,
       .btn-link:focus-visible {
         opacity: 1;
       }
@@ -454,7 +496,24 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
   }
 }
 
-// The header of a sortable column: a button reading as the header itself, its arrow showing the sort
+// The rows selected to be acted upon, in the accent tint
+.table tbody tr:has(> td:first-child .form-check-input:checked) {
+  background-color: var(--oib-color-accent-tint);
+
+  &:hover {
+    background-color: var(--oib-color-accent-tint-hover);
+  }
+}
+
+// A column of numbers: right-aligned, its head too, so that the units line up
+.table thead th.oi-number-column,
+.table tbody td.oi-number-column {
+  text-align: right;
+  padding-right: 1.25rem;
+}
+
+// The header of a sortable column: a button reading as the header itself, its arrow showing the sort, in the accent on the column
+// the table is sorted by
 .sort-button {
   padding: 0;
   border: 0;
@@ -467,6 +526,14 @@ ngb-timepicker .ngb-tp-chevron:hover::before,
     outline: 2px solid var(--oib-focus-ring);
     outline-offset: 2px;
     border-radius: var(--oib-radius-sm);
+  }
+
+  &:has(> .fa-sort-up, > .fa-sort-down) {
+    color: var(--oib-color-table-sorted);
+  }
+
+  > .fa-sort {
+    color: var(--oib-color-ink-400);
   }
 }
 
@@ -607,10 +674,22 @@ body.oi-column-resizing {
     border-color var(--oib-duration-fast) var(--oib-ease-out),
     color var(--oib-duration-fast) var(--oib-ease-out);
 
-  &:focus-visible {
-    outline: 2px solid var(--oib-focus-ring);
-    outline-offset: 1px;
-    box-shadow: none;
+  // An action which waits for something else (a selection, a field): it looks unavailable but the keyboard still reaches it, so
+  // that it tells why (see UnavailableDirective). The native disabled is for what the user cannot do anything about.
+  &.btn-link[aria-disabled='true'] {
+    color: var(--oib-color-ink-400) !important;
+    cursor: not-allowed;
+  }
+
+  &:not(.btn-link)[aria-disabled='true'] {
+    &,
+    &:hover,
+    &:active {
+      background-color: var(--oib-color-surface-hover);
+      border-color: transparent;
+      color: var(--oib-color-ink-400);
+      cursor: not-allowed;
+    }
   }
 }
 
@@ -677,12 +756,62 @@ body.oi-column-resizing {
 .btn-outline-danger {
   --bs-btn-color: var(--oib-color-danger-ink);
   --bs-btn-border-color: var(--oib-color-danger);
-  --bs-btn-hover-color: var(--oib-color-danger-ink);
-  --bs-btn-hover-bg: var(--oib-color-danger-tint);
-  --bs-btn-hover-border-color: var(--oib-color-danger-hover);
-  --bs-btn-active-color: var(--oib-color-danger-ink);
-  --bs-btn-active-bg: var(--oib-color-danger-tint);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--oib-color-danger);
+  --bs-btn-hover-border-color: var(--oib-color-danger);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--oib-color-danger-press);
   --bs-btn-active-border-color: var(--oib-color-danger-press);
+}
+
+// A choice between 2 to 5 options, all shown, the chosen one filled with the accent: radio buttons (.btn-check, hidden) and their
+// labels (.oi-segment) in one frame
+.oi-segmented {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--oib-color-border);
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-color-surface-hover);
+}
+
+.oi-segment {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--oib-radius-sm);
+  color: var(--oib-color-ink-500);
+  font-size: var(--oib-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--oib-duration-fast) var(--oib-ease-out),
+    color var(--oib-duration-fast) var(--oib-ease-out);
+
+  &:hover {
+    background-color: var(--oib-color-surface);
+  }
+
+  .btn-check:checked + & {
+    background-color: var(--oib-color-accent);
+    color: var(--oib-color-on-accent);
+
+    &:hover {
+      background-color: var(--oib-color-accent-hover);
+    }
+  }
+
+  .btn-check:focus-visible + & {
+    outline: 2px solid var(--oib-focus-ring);
+    outline-offset: 1px;
+  }
+
+  .btn-check:disabled + & {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 // margin for better readability
@@ -690,10 +819,49 @@ body.oi-column-resizing {
   margin-bottom: 1rem;
 }
 
-// Fields: white, their own boundary in the input grey, 36px high, the accent ring when focused
+// Fields: white, their own boundary in the input grey, a step darker on hover, 36px high, the ring around the whole field (its
+// icon and its unit included) when focused
 .form-control,
 .form-select {
   background-color: var(--oib-color-surface);
+
+  &:hover:not(:disabled, :focus, .is-invalid, .ng-invalid.ng-touched) {
+    border-color: var(--oib-color-ink-500);
+  }
+}
+
+.form-control:focus {
+  outline: 2px solid var(--oib-focus-ring);
+  outline-offset: 1px;
+}
+
+.input-group:has(> .form-control:focus) {
+  outline: 2px solid var(--oib-focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--oib-radius-md);
+
+  > .form-control {
+    outline: none;
+  }
+}
+
+// Check boxes and radio buttons: 16px, on the first line of their label
+.form-check:not(.form-switch) {
+  padding-left: 24px;
+
+  .form-check-input {
+    margin-left: -24px;
+  }
+}
+
+.form-check-input:is([type='checkbox'], [type='radio']):not(.form-switch > *) {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.form-check-input[type='checkbox']:not(.form-switch > *) {
+  border-radius: var(--oib-radius-sm);
 }
 
 .form-control:disabled,
@@ -749,7 +917,7 @@ label.col-form-label {
 }
 
 label.form-check-label {
-  font-size: 1rem; // the label of a check box reads as text
+  font-size: var(--oib-text-base); // the label of a check box reads as text
   font-weight: normal;
   color: var(--oib-color-ink-900);
 }
@@ -779,8 +947,9 @@ val-errors > div {
   }
 }
 
-// A modal: a white card floating over a scrim, its title in bold with the close button on its right, its actions at the bottom
-// behind a rule, Cancel (the outline) before the main action on the right. The body scrolls, the header and the footer stay.
+// A modal: a white body floating over a scrim, between a header and a footer on the quiet ground, each behind a rule. The title in
+// bold with the close button on its right; Cancel (the outline) before the main action at the bottom right. The body scrolls, the
+// header and the footer stay.
 .modal-content {
   background-color: var(--oib-color-surface);
   border: 0;
@@ -789,12 +958,15 @@ val-errors > div {
 
   .modal-header {
     gap: 1rem;
-    padding: 18px 24px 12px;
+    padding: 14px 14px 14px 24px;
     color: var(--oib-color-ink-900);
+    background-color: var(--oib-color-surface-zebra);
     border-bottom: 1px solid var(--oib-color-border);
+    border-top-left-radius: var(--oib-radius-lg);
+    border-top-right-radius: var(--oib-radius-lg);
 
     .modal-title {
-      font-size: var(--oib-text-2xl);
+      font-size: var(--oib-text-xl);
       font-weight: 700;
       line-height: 1.2;
       letter-spacing: -0.01em;
@@ -802,20 +974,29 @@ val-errors > div {
     }
 
     .btn-close {
+      box-sizing: border-box;
       flex: none;
+      width: 30px;
+      height: 30px;
       margin: 0 0 0 auto;
+      padding: 0;
+      background-size: 12px;
       border-radius: var(--oib-radius-sm);
+
+      &:hover {
+        background-color: var(--oib-color-surface-hover);
+      }
     }
   }
 
   .modal-body {
-    padding: 16px 24px;
+    padding: 20px 24px;
   }
 
   .modal-footer {
     gap: 8px;
     padding: 12px 24px;
-    background-color: var(--oib-color-surface);
+    background-color: var(--oib-color-surface-zebra);
     border-top: 1px solid var(--oib-color-border);
     border-bottom-left-radius: var(--oib-radius-lg);
     border-bottom-right-radius: var(--oib-radius-lg);
@@ -925,18 +1106,89 @@ val-errors > div {
   }
 }
 
+// An alert: the pale ground of its state, its text in the ink of the state, a rule in its color on the left
+.alert {
+  border: 0;
+  border-left: 3px solid var(--oi-alert-rule, var(--oib-color-neutral));
+  background-color: var(--oi-alert-ground, var(--oib-color-neutral-tint));
+  color: var(--oi-alert-ink, var(--oib-color-neutral-ink));
+}
+
+.alert-info,
+.alert-primary {
+  --oi-alert-rule: var(--oib-color-info);
+  --oi-alert-ground: var(--oib-color-info-tint);
+  --oi-alert-ink: var(--oib-color-info-ink);
+}
+
+.alert-success {
+  --oi-alert-rule: var(--oib-color-success);
+  --oi-alert-ground: var(--oib-color-success-tint);
+  --oi-alert-ink: var(--oib-color-success-ink);
+}
+
+.alert-warning {
+  --oi-alert-rule: var(--oib-color-warning);
+  --oi-alert-ground: var(--oib-color-warning-tint);
+  --oi-alert-ink: var(--oib-color-warning-ink);
+}
+
+.alert-danger {
+  --oi-alert-rule: var(--oib-color-danger);
+  --oi-alert-ground: var(--oib-color-danger-tint);
+  --oi-alert-ink: var(--oib-color-danger-ink);
+}
+
+// A badge: a pill in the pale ground and the ink of its state, never a solid fill, whichever of the classes of Bootstrap gives
+// the state (the utilities of Bootstrap are important)
+.badge {
+  font-family: var(--oib-font-mono);
+  line-height: 1.5;
+  background-color: var(--oib-color-neutral-tint);
+  color: var(--oib-color-neutral-ink);
+
+  &:is(.text-bg-secondary, .bg-secondary, .bg-body-tertiary) {
+    border: 0 !important;
+    background-color: var(--oib-color-neutral-tint) !important;
+    color: var(--oib-color-neutral-ink) !important;
+  }
+
+  &:is(.text-bg-primary, .bg-primary, .bg-primary-subtle, .text-bg-info) {
+    background-color: var(--oib-color-info-tint) !important;
+    color: var(--oib-color-info-ink) !important;
+  }
+
+  &:is(.text-bg-success, .bg-success) {
+    background-color: var(--oib-color-success-tint) !important;
+    color: var(--oib-color-success-ink) !important;
+  }
+
+  &:is(.text-bg-warning, .bg-warning) {
+    background-color: var(--oib-color-warning-tint) !important;
+    color: var(--oib-color-warning-ink) !important;
+  }
+
+  &:is(.text-bg-danger, .bg-danger) {
+    background-color: var(--oib-color-danger-tint) !important;
+    color: var(--oib-color-danger-ink) !important;
+  }
+}
+
 // Pagination: the page buttons as secondary outlines, the current page in brand yellow with navy text, as the active rail item
 .pagination {
   gap: 4px;
+  margin-bottom: 0;
 }
 
 .page-link {
-  min-width: 30px;
-  height: 30px;
+  min-width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0 8px;
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-sm);
   color: var(--oib-color-secondary-ink);
   background-color: var(--oib-color-surface);
   border: 1px solid var(--oib-color-secondary-border);
@@ -954,9 +1206,9 @@ val-errors > div {
 }
 
 .page-item.disabled .page-link {
-  color: var(--oib-color-secondary-ink-disabled);
-  background-color: var(--oib-color-surface);
-  border-color: var(--oib-color-border);
+  color: var(--oib-color-ink-400);
+  background-color: var(--oib-color-surface-hover);
+  border-color: transparent;
 }
 
 .page-item.active .page-link {
@@ -1039,7 +1291,7 @@ val-errors > div {
 }
 
 .filter-label {
-  font-size: 0.8rem;
+  font-size: var(--oib-text-xs);
   white-space: nowrap;
 }
 
@@ -1050,8 +1302,8 @@ val-errors > div {
 // A group of fields in a section, under a light title (as the nested objects of oi-oibus-object-form-control)
 .oi-group-title {
   margin: 0.75rem 0 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--oib-text-sm);
+  font-weight: 700;
 }
 
 // A block of a page (e.g. the metrics of the south connector page, the table of a list): white on the grey page, no edge, its
@@ -1149,12 +1401,13 @@ val-errors > div {
 .oi-status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 2px 10px;
+  gap: 6px;
+  padding: 2px 9px;
   border-radius: var(--oib-radius-pill);
   background-color: var(--oib-color-neutral-tint);
   color: var(--oib-color-neutral-ink);
-  font-size: var(--oib-text-sm);
+  font-family: var(--oib-font-mono);
+  font-size: var(--oib-text-meta);
   font-weight: 500;
 }
 
@@ -1162,7 +1415,7 @@ val-errors > div {
 // The link to a section (oi-section-link), shown when its title is hovered or the link focused
 .oi-section-title .section-link {
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--oib-duration-fast) var(--oib-ease-out);
 }
 
 .oi-section-title:hover .section-link,
@@ -1179,6 +1432,12 @@ val-errors > div {
 // The search field of a list page, its icon on the left
 .oi-list-search {
   max-width: 22rem;
+}
+
+// An action of a menu which waits for something else, its tooltip telling what (see UnavailableDirective)
+.dropdown-item[aria-disabled='true'] {
+  color: var(--oib-color-ink-400) !important;
+  cursor: not-allowed;
 }
 
 // A dropdown toggle that shows its own icon (e.g. an ellipsis for more actions), without the caret
@@ -1207,7 +1466,7 @@ val-errors > div {
   max-width: 300px;
   text-align: left;
   white-space: normal;
-  font-size: 0.8rem;
+  font-size: var(--oib-text-xs);
 
   .schedule-tooltip-content > div {
     line-height: 1.5;
@@ -1278,7 +1537,7 @@ val-errors > div {
     }
 
     .fa-caret-down {
-      font-size: 0.75rem;
+      font-size: var(--oib-text-xs);
       margin-left: 0.375rem;
       vertical-align: middle;
     }
@@ -1289,6 +1548,12 @@ val-errors > div {
 :root:not([data-bs-theme='dark']) .oi-dark-only,
 [data-bs-theme='dark'] .oi-light-only {
   display: none !important;
+}
+
+// The floating layers, the only ones with a shadow (Bootstrap applies none, its shadows being off)
+.dropdown-menu,
+.popover {
+  box-shadow: var(--oib-shadow-popover);
 }
 
 // The floating layers of the dark theme: a shadow does not show on a dark ground, a rule draws their edge

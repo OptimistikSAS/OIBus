@@ -3,7 +3,7 @@
     <h1>
       <span translate="configuration.oibus.manifest.transformers.list" id="title"></span>
       @if (allTransformers()?.length) {
-        <span class="mx-1">({{ allTransformers()?.length }})</span>
+        <span class="mx-1 oi-mono">({{ allTransformers()?.length }})</span>
       }
       <oi-help [url]="helpUrl" />
     </h1>
@@ -81,11 +81,12 @@
     />
 
     @if (!allTransformers()) {
-      <oi-loading-spinner />
+      <oi-skeleton />
     } @else {
       @let displayed = displayedTransformers();
       @if (displayed.content.length !== 0) {
-        <table class="mt-2 table table-sm table-hover oi-table" oiResizableColumns="transformers">
+        <oi-pagination [page]="displayed" (pageChanged)="changePage($event)" />
+        <table class="table table-sm table-hover oi-table" oiResizableColumns="transformers">
           <thead>
             <tr>
               <th>
@@ -104,7 +105,7 @@
                   <span class="fa-solid {{ getSortIcon('updatedAt') }}" aria-hidden="true"></span>
                 </button>
               </th>
-              <th class="oi-actions-column-3"></th>
+              <th class="oi-actions-column-2"></th>
             </tr>
           </thead>
           <tbody>
@@ -113,7 +114,7 @@
                 <td>
                   <button
                     type="button"
-                    class="btn btn-link p-0 text-start transformer-name"
+                    class="oi-name-link transformer-name"
                     [attr.aria-label]="'configuration.oibus.manifest.transformers.detail-tooltip' | translate: { name: transformer.name }"
                     (click)="showDetail(transformer)"
                   >
@@ -141,46 +142,51 @@
                   <button
                     type="button"
                     class="btn btn-link edit-transformer"
-                    [ngbTooltip]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.edit' | translate"
-                    [attr.aria-label]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.edit' | translate"
+                    [ngbTooltip]="'common.edit' | translate"
+                    [attr.aria-label]="'common.row-actions.edit' | translate: { name: transformer.name }"
                     (click)="editTransformer(transformer)"
                   >
                     <span class="fa-solid fa-pencil" aria-hidden="true"></span>
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-link delete-transformer"
-                    [ngbTooltip]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.delete' | translate"
-                    [attr.aria-label]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.delete' | translate"
-                    (click)="deleteTransformer(transformer)"
-                  >
-                    <span class="fa-solid fa-trash-can" aria-hidden="true"></span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-link show-audit-transformer"
-                    [ngbTooltip]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.audit' | translate"
-                    [attr.aria-label]="'configuration.oibus.manifest.transformers.edit-transformer-modal.tooltips.audit' | translate"
-                    (click)="showAudit(transformer)"
-                  >
-                    <span class="fa-solid fa-history" aria-hidden="true"></span>
-                  </button>
+                  <div ngbDropdown class="d-inline-block" container="body" placement="bottom-end">
+                    <button
+                      type="button"
+                      class="btn btn-link oi-menu-toggle transformer-menu"
+                      ngbDropdownToggle
+                      #menuToggle
+                      [attr.aria-label]="'common.row-actions.menu' | translate: { name: transformer.name }"
+                    >
+                      <span class="fa-solid fa-ellipsis" aria-hidden="true"></span>
+                    </button>
+                    <div ngbDropdownMenu [oiMenuFocus]="menuToggle">
+                      <button type="button" ngbDropdownItem class="show-audit-transformer" (click)="showAudit(transformer)">
+                        <span class="fa-solid fa-history fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.audit"></span>
+                      </button>
+                      <div class="dropdown-divider"></div>
+                      <button type="button" ngbDropdownItem class="delete-transformer text-danger" (click)="deleteTransformer(transformer)">
+                        <span class="fa-solid fa-trash-can fa-fw me-2" aria-hidden="true"></span>
+                        <span translate="common.row-actions.delete"></span>
+                      </button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             }
           </tbody>
         </table>
-        @if (displayed.totalPages > 1) {
-          <oi-pagination class="d-flex justify-content-end mt-2" [page]="displayed" (pageChanged)="changePage($event)" />
-        }
       } @else if (filtered()) {
-        <div
-          class="oi-grey-container empty"
-          id="no-matching-transformer"
-          translate="configuration.oibus.manifest.transformers.none-matching"
-        ></div>
+        <oi-empty-state id="no-matching-transformer" kind="no-results" heading="configuration.oibus.manifest.transformers.none-matching">
+          <button type="button" class="btn btn-cancel btn-sm" (click)="resetFilters()" translate="common.reset-filters"></button>
+        </oi-empty-state>
       } @else {
-        <div class="oi-grey-container empty" id="no-transformer" translate="configuration.oibus.manifest.transformers.none"></div>
+        <oi-empty-state
+          id="no-transformer"
+          heading="configuration.oibus.manifest.transformers.none"
+          description="configuration.oibus.manifest.transformers.none-hint"
+        >
+          <button type="button" class="btn btn-primary" (click)="addTransformer()" translate="common.add"></button>
+        </oi-empty-state>
       }
     }
   </section>

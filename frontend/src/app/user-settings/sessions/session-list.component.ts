@@ -11,8 +11,8 @@ import { ConfirmationService } from '../../shared/confirmation.service';
 import { CurrentUserService } from '../../shared/current-user.service';
 import { DatetimePipe } from '../../shared/datetime.pipe';
 import { DocsUrlService } from '../../shared/docs-url.service';
-import { LoadingSpinnerComponent } from '../../shared/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../shared/notification.service';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { describeUserAgent } from './user-agent';
 
 /**
@@ -23,7 +23,7 @@ import { describeUserAgent } from './user-agent';
   selector: 'oi-session-list',
   templateUrl: './session-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, LoadingSpinnerComponent]
+  imports: [TranslateDirective, TranslatePipe, NgbTooltip, DatetimePipe, SkeletonComponent]
 })
 export class SessionListComponent {
   private readonly userSessionService = inject(UserSessionService);

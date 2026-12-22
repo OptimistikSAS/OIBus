@@ -2,20 +2,21 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 
 import { ALL_CSV_CHARACTERS, CsvCharacter } from '@oibus/shared/common/types';
 
 import { RequiredFieldDirective } from '../form/required-field.directive';
 import { CsvValidationError, MqttTopicValidationError, validateCsvHeaders, validateCsvMqttTopics } from '../form/validators';
+import { UnavailableDirective } from '../unavailable.directive';
 import { convertCsvDelimiter } from '../utils/csv.utils';
 
 @Component({
   selector: 'oi-import-item-modal',
   templateUrl: './import-item-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, RequiredFieldDirective]
+  imports: [TranslatePipe, TranslateDirective, ReactiveFormsModule, RequiredFieldDirective, UnavailableDirective, NgbTooltip]
 })
 export class ImportItemModalComponent {
   private readonly modal = inject(NgbActiveModal);

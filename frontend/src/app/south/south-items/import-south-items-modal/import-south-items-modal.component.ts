@@ -16,6 +16,7 @@ import { RequiredFieldDirective } from '../../../shared/form/required-field.dire
 import { CsvValidationError, MqttTopicValidationError, validateCsvHeaders, validateCsvMqttTopics } from '../../../shared/form/validators';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
+import { UnavailableDirective } from '../../../shared/unavailable.directive';
 import { convertCsvDelimiter } from '../../../shared/utils/csv.utils';
 import { emptyPage } from '../../../shared/utils/page.utils';
 
@@ -38,7 +39,8 @@ export interface SouthItemsCheckResult {
     TranslatePipe,
     NgbTooltip,
     ReactiveFormsModule,
-    RequiredFieldDirective
+    RequiredFieldDirective,
+    UnavailableDirective
   ]
 })
 export class ImportSouthItemsModalComponent {

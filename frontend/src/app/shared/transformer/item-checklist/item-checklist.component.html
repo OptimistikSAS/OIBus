@@ -107,11 +107,6 @@
     }
   </div>
   @if (page().totalPages > 1) {
-    <oi-pagination
-      class="d-flex justify-content-end px-2 py-2 border-top"
-      [page]="page()"
-      [compact]="true"
-      (pageChanged)="pageNumber.set($event)"
-    />
+    <oi-pagination class="px-2 py-2 border-top" [page]="page()" [compact]="true" (pageChanged)="pageNumber.set($event)" />
   }
 </div>

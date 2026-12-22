@@ -5,7 +5,7 @@
       <div>
         <button
           type="button"
-          class="btn btn-sm btn-warning"
+          class="btn btn-sm btn-primary"
           id="manifest-attributes-add-button"
           [ngbTooltip]="'configuration.oibus.edit-array-element-modal.tooltips.add' | translate"
           [attr.aria-label]="'configuration.oibus.edit-array-element-modal.tooltips.add' | translate"
@@ -18,9 +18,7 @@
   </ng-template>
 
   @if (paginatedValues().totalPages > 1) {
-    <div>
-      <oi-pagination class="d-flex justify-content-end" [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
-    </div>
+    <oi-pagination [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
   }
   @if (paginatedValues().content.length > 0) {
     <table class="table table-sm table-hover oi-table table-fixed" oiResizableColumns>

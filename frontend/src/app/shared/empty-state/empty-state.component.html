@@ -1,0 +1,6 @@
+<span class="empty-state-disc" aria-hidden="true"><span class="fa-solid {{ icon() }}"></span></span>
+<div class="empty-state-heading" [translate]="heading()"></div>
+@if (description(); as description) {
+  <div class="empty-state-description" [translate]="description" [translateParams]="descriptionParams()"></div>
+}
+<div class="empty-state-action"><ng-content /></div>

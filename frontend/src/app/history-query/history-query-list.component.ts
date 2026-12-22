@@ -4,7 +4,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import {
+  NgbDropdown,
+  NgbDropdownButtonItem,
+  NgbDropdownItem,
+  NgbDropdownMenu,
+  NgbDropdownToggle,
+  NgbTooltip
+} from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 
@@ -19,9 +26,10 @@ import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-
 import { AuditInfoComponent } from '../shared/audit-info/audit-info.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { DatetimePipe } from '../shared/datetime.pipe';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { FilterSummaryComponent } from '../shared/filter-summary/filter-summary.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../shared/form/form-validation-directives';
-import { LoadingSpinnerComponent } from '../shared/loading-spinner/loading-spinner.component';
+import { MenuFocusDirective } from '../shared/menu-focus.directive';
 import { ModalService } from '../shared/modal.service';
 import { NotificationService } from '../shared/notification.service';
 import { OIBusNorthTypeEnumPipe } from '../shared/oibus-north-type-enum.pipe';
@@ -29,6 +37,7 @@ import { OIBusSouthTypeEnumPipe } from '../shared/oibus-south-type-enum.pipe';
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../shared/resizable-columns.directive';
 import { ObservableState } from '../shared/save-button/save-button.component';
+import { SkeletonComponent } from '../shared/skeleton/skeleton.component';
 import { listParam, nextSort, pageParam, paramValue, sortParam, textParam, toggled, UrlState } from '../shared/url-state';
 import { HistoryQueryEditorService } from './history-query-editor.service';
 import { HISTORY_QUERY_STATUS_ICONS } from './history-query-status';
@@ -53,13 +62,20 @@ const FIRST_PAGE = paramValue(PARAMS.page, 0);
 @Component({
   selector: 'oi-history-query-list',
   imports: [
+    MenuFocusDirective,
+    NgbDropdown,
+    NgbDropdownToggle,
+    NgbDropdownMenu,
+    NgbDropdownItem,
+    NgbDropdownButtonItem,
+    EmptyStateComponent,
     ResizableColumnsDirective,
     TranslateDirective,
     RouterLink,
     PaginationComponent,
     FormsModule,
     ReactiveFormsModule,
-    LoadingSpinnerComponent,
+    SkeletonComponent,
     DatetimePipe,
     AsyncPipe,
     NgbTooltip,
@@ -268,6 +284,21 @@ export class HistoryQueryListComponent {
       const bStart = b.startTime ?? '';
       return aStart.localeCompare(bStart) * direction;
     });
+  }
+
+  /** What can be done to a query to run or pause it, depending on its status */
+  toggleOf(query: HistoryQueryLightDTO): { label: string; icon: string; status: HistoryQueryStatus } {
+    switch (query.status) {
+      case 'PENDING':
+        return { label: 'common.start', icon: 'fa-play', status: 'RUNNING' };
+      case 'RUNNING':
+        return { label: 'common.pause', icon: 'fa-pause', status: 'PAUSED' };
+      case 'PAUSED':
+        return { label: 'common.resume', icon: 'fa-play', status: 'RUNNING' };
+      case 'FINISHED':
+      case 'ERRORED':
+        return { label: 'common.restart', icon: 'fa-arrow-rotate-right', status: 'RUNNING' };
+    }
   }
 
   toggleHistoryQuery(query: HistoryQueryLightDTO, newStatus: HistoryQueryStatus) {

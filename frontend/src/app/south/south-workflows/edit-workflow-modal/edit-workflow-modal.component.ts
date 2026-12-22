@@ -24,7 +24,7 @@ import {
   Validators
 } from '@angular/forms';
 
-import { NgbActiveModal, NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbDropdownModule, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 
@@ -60,6 +60,7 @@ import { ModalService } from '../../../shared/modal.service';
 import { ModalStepsComponent } from '../../../shared/modal-steps/modal-steps.component';
 import { ObservableState, SaveButtonComponent } from '../../../shared/save-button/save-button.component';
 import { TransformerTestResultComponent } from '../../../shared/transformer-test-result/transformer-test-result.component';
+import { UnavailableDirective } from '../../../shared/unavailable.directive';
 import { UnsavedChangesConfirmationService } from '../../../shared/unsaved-changes-confirmation.service';
 import { SouthItemGroups } from '../../south-items/south-item-groups';
 import { AddItemsStepComponent } from '../add-items-step/add-items-step.component';
@@ -123,7 +124,9 @@ const PREVIEW_RECORD_LIMIT = 20;
     AddItemsStepComponent,
     ItemFieldMappingFormComponent,
     NgTemplateOutlet,
-    SelectOrCreateComponent
+    SelectOrCreateComponent,
+    UnavailableDirective,
+    NgbTooltip
   ]
 })
 export default class EditWorkflowModalComponent implements AfterViewInit {
@@ -839,8 +842,8 @@ export default class EditWorkflowModalComponent implements AfterViewInit {
   }
 
   /** An action needs a node checked - but for editing a synchronisation, whose nodes can be none: the whole data source */
-  actionDisabled(action: ExploreFlowAction): boolean {
-    return this.selectionPending() || (this.exploreCheckedCount() === 0 && !(action.flow === 'sync' && this.syncTargetId() !== null));
+  actionUnavailable(action: ExploreFlowAction): boolean {
+    return this.exploreCheckedCount() === 0 && !(action.flow === 'sync' && this.syncTargetId() !== null);
   }
 
   /** Whether the tables checked are being turned into a query - see `useSelectedTables` */

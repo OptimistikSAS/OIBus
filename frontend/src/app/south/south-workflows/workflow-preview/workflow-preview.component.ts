@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import csv from 'papaparse';
@@ -9,8 +10,10 @@ import { createPageFromArray } from '@oibus/shared/common/types';
 import { WorkflowRunDetailDTO } from '@oibus/shared/internal/workflow-run.model';
 
 import { DownloadService } from '../../../services/download.service';
+import { EmptyStateComponent } from '../../../shared/empty-state/empty-state.component';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
+import { UnavailableDirective } from '../../../shared/unavailable.directive';
 import { flattenPlainObject } from '../../../shared/utils/csv.utils';
 import { WorkflowRecordsPreviewComponent } from '../workflow-records-preview/workflow-records-preview.component';
 
@@ -52,7 +55,16 @@ export interface PreviewEntryRow {
   templateUrl: './workflow-preview.component.html',
   styleUrl: './workflow-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResizableColumnsDirective, TranslateDirective, TranslatePipe, PaginationComponent, WorkflowRecordsPreviewComponent]
+  imports: [
+    ResizableColumnsDirective,
+    TranslateDirective,
+    TranslatePipe,
+    PaginationComponent,
+    WorkflowRecordsPreviewComponent,
+    EmptyStateComponent,
+    UnavailableDirective,
+    NgbTooltip
+  ]
 })
 export class WorkflowPreviewComponent {
   private downloadService = inject(DownloadService);

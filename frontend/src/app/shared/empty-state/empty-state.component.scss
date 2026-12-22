@@ -1,0 +1,73 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.empty-state-disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border-radius: var(--oib-radius-pill);
+  background-color: var(--oib-color-surface-hover);
+  color: var(--oib-color-ink-500);
+  font-size: 18px;
+
+  > span {
+    opacity: 0.6;
+  }
+}
+
+.empty-state-heading {
+  color: var(--oib-color-ink-900);
+  font-size: var(--oib-text-lg);
+  font-weight: 700;
+}
+
+.empty-state-description {
+  margin-top: 4px;
+  color: var(--oib-color-ink-500);
+}
+
+.empty-state-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+:host(.compact) {
+  padding: 24px 16px;
+
+  .empty-state-disc {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
+  .empty-state-heading {
+    font-size: var(--oib-text-base);
+  }
+
+  .empty-state-action {
+    margin-top: 12px;
+  }
+}
+
+:host(.error) .empty-state-disc {
+  background-color: var(--oib-color-danger-tint);
+  color: var(--oib-color-danger-ink);
+}

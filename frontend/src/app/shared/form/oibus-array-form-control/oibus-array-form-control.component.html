@@ -79,8 +79,8 @@
 
 <ng-template #elements>
   @if (arrayAttribute().paginate && paginatedValues().totalPages > 1) {
-    <div>
-      <oi-pagination class="d-flex justify-content-end" [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
+    <div class="px-2">
+      <oi-pagination [page]="paginatedValues()" (pageChanged)="pageNumber.set($event)" />
     </div>
   }
   @if (controlValue().length > 0) {

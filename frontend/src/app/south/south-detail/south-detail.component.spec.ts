@@ -143,12 +143,10 @@ class SouthDetailComponentTester {
     await this.groupEntry(name).click();
   }
 
-  /** Views or edits an item with the buttons of its row, or runs one of the actions of its menu */
+  /** Edits an item with the button of its row, or runs one of the actions of its menu */
   async itemAction(index: number, action: 'Edit' | 'View and test' | 'Duplicate' | 'Audit trail' | 'Delete…') {
-    if (action === 'Edit' || action === 'View and test') {
-      await this.row(index)
-        .getByCss(action === 'Edit' ? '.edit-item' : '.view-item')
-        .click();
+    if (action === 'Edit') {
+      await this.row(index).getByCss('.edit-item').click();
       return;
     }
     await this.row(index).getByCss('.item-menu').click();
@@ -505,7 +503,7 @@ describe('SouthDetailComponent', () => {
       await expect.element(tester.row(0)).toMatchTextContent(/None\s*\(scanMode1\)/);
       await expect.element(tester.row(1)).toMatchTextContent('Disabled');
       await expect.element(tester.row(2)).toMatchTextContent(/Group A\s*\(scanMode2\)/);
-      await expect.element(tester.pagination).not.toBeVisible();
+      await expect.element(tester.pagination.getByRole('link')).toHaveLength(0);
     });
 
     test('should display a caption when there is no item', async () => {

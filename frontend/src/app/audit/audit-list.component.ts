@@ -18,6 +18,7 @@ import { AuditHistoryModalComponent } from '../shared/audit-history-modal/audit-
 import { AuditUserPipe } from '../shared/audit-user.pipe';
 import { DatetimePipe } from '../shared/datetime.pipe';
 import { DatetimepickerComponent } from '../shared/datetimepicker/datetimepicker.component';
+import { EmptyStateComponent } from '../shared/empty-state/empty-state.component';
 import { OI_FORM_VALIDATION_DIRECTIVES } from '../shared/form/form-validation-directives';
 import { ascendingDates } from '../shared/form/validators';
 import { ModalService } from '../shared/modal.service';
@@ -105,7 +106,8 @@ const AUDIT_ACTION_ICONS: Record<AuditAction, string> = {
     OI_FORM_VALIDATION_DIRECTIVES,
     NgbTooltip,
     RouterLink,
-    AuditUserPipe
+    AuditUserPipe,
+    EmptyStateComponent
   ],
   templateUrl: './audit-list.component.html',
   styleUrl: './audit-list.component.scss',

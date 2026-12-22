@@ -1,12 +1,12 @@
 .log-toggle-btn {
   background-color: var(--oib-color-table-zebra) !important;
   font-weight: bold;
-  border-radius: 1em;
+  border-radius: var(--oib-radius-pill);
 }
 
 // Owning connector/history query name, shown before each sub-group of selected item/group pills
 .filter-chip-scope-label {
-  font-size: 0.75rem;
+  font-size: var(--oib-text-xs);
   font-style: italic;
 }
 
@@ -30,7 +30,7 @@
     width: 2.5rem;
   }
   th.date-column {
-    width: 13rem;
+    width: 16.5rem;
   }
   th.scope-type-column,
   th.scope-column,
