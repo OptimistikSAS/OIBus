@@ -167,9 +167,49 @@ export default class ProxyServer {
       return;
     }
 
-    this.httpProxy?.web(req, res, { target: req.url }, err => {
-      this._logger.error(`Proxy server error ${err}`);
+    const fail = this.createFailureHandler(res, error => `Proxy server error ${error}`);
+    try {
+      // The target is the whole URL: without prependPath, http-proxy would add the path of the request to the one of the target
+      this.httpProxy?.web(req, res, { target: req.url, prependPath: false }, fail);
+    } catch (error: unknown) {
+      // The request can not even be created, with an invalid port for example
+      fail(error as Error);
+    }
+  }
+
+  /**
+   * Creates the function to call with each error of a request sent to a target or to the upstream proxy, and calls it with those
+   * of the response piped to the client. The client would wait forever otherwise: it answers 502, or closes the connection when
+   * the response is already partly sent, which tells the client that it is incomplete.
+   */
+  private createFailureHandler(res: http.ServerResponse, toMessage: (error: Error) => string): (error: Error) => void {
+    let response: http.IncomingMessage | null = null;
+    let failed = false;
+    const fail = (error: Error) => {
+      if (failed || res.destroyed) {
+        // an error is often raised by both the request and its response, and there is nobody to answer when the client has left
+        return;
+      }
+      failed = true;
+      this._logger.error(toMessage(error));
+      if (res.writableEnded || response?.complete) {
+        // the whole response was received, before the end of the request: the client gets it
+        return;
+      }
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      // http-proxy may already have copied the headers of the response, whose length is not the one of this answer
+      res.getHeaderNames().forEach(name => res.removeHeader(name));
+      res.writeHead(502, http.STATUS_CODES[502]);
+      res.end();
+    };
+    res.once('pipe', (source: http.IncomingMessage) => {
+      response = source;
+      source.on('error', fail);
     });
+    return fail;
   }
 
   private handleHttpRequestViaUpstreamProxy(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -196,16 +236,10 @@ export default class ProxyServer {
         res.writeHead(upstreamRes.statusCode!, upstreamRes.headers);
         upstreamRes.pipe(res);
       });
-      upstreamReq.on('error', error => {
-        this._logger.error(`Upstream proxy error: ${error.message}`);
-        if (res.headersSent) {
-          // the response is already partly sent: closing the connection tells the client that it is incomplete
-          res.destroy();
-          return;
-        }
-        res.writeHead(502);
-        res.end();
-      });
+      upstreamReq.on(
+        'error',
+        this.createFailureHandler(res, error => `Upstream proxy error: ${error.message}`)
+      );
       req.pipe(upstreamReq);
     } catch (error: unknown) {
       this._logger.error(`Proxy server error: ${(error as Error).message}`);
