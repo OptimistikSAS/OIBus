@@ -1711,10 +1711,6 @@ export const copySouthItemCommandToSouthItemEntity = (
   southItemEntity.scanMode =
     command.scanModeId || command.scanModeName ? checkScanMode(scanModes, command.scanModeId, command.scanModeName) : null;
   southItemEntity.group = command.groupId || command.groupName ? checkGroups(groups, command.groupId, command.groupName) : null;
-  // An item can be unsynchronized from its group only to read with its own history settings: the connectors without
-  // history have none, and offer no way to unsynchronize their items. Their items of a group are always synchronized
-  // with it, otherwise they are read one by one instead of with their group (e.g. a command missing syncWithGroup).
-  southItemEntity.syncWithGroup = manifest.modes.history ? (command.syncWithGroup ?? false) : southItemEntity.group !== null;
   // An enabled item with neither its own scan mode nor a group has nothing to schedule it: it would
   // otherwise sail through here as valid and only be skipped later, when the engine (re)builds the
   // connector's scan-mode groups (south-connector.ts's rebuildItemGroupsByScanMode). Reject it here

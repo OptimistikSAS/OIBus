@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import type { Knex } from 'knex';
 import knexFactory from 'knex';
 
+import { compareMigrationFilenames } from '../../migration/migration-service';
+
 export interface MigrationFileRef {
   file: string;
   full: string;

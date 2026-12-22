@@ -1,8 +1,10 @@
-import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { Knex } from 'knex';
-import { createMigrationSchemaHarness, buildSchemaBefore } from '../../../../tests/utils/migration-test-utils';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+
+import type { Knex } from 'knex';
+
+import { buildSchemaBefore, createMigrationSchemaHarness } from '../../../../tests/utils/migration-test-utils';
 import { down, up } from './v3.9.9_1';
 
 const ENTITY_MIGRATIONS_ROOT = path.resolve(__dirname, '..', '..');
@@ -109,6 +111,12 @@ describe('Entity migration v3.9.9_1', () => {
       await up(db);
 
       assert.strictEqual(await syncWithGroupOf('opcua-item'), 0);
+    });
+
+    it('does nothing once the migrations of 4.0 have dropped the column', async () => {
+      await db.raw('ALTER TABLE south_items DROP COLUMN sync_with_group');
+
+      await assert.doesNotReject(up(db));
     });
   });
 
