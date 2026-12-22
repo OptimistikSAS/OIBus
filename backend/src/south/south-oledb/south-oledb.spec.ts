@@ -264,14 +264,15 @@ describe('SouthOLEDB', () => {
         connectionString: connectionStringWithPassword,
         connectionTimeout: configuration.settings.connectionTimeout
       }),
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
+      timeout: configuration.settings.connectionTimeout + 30_000
     });
 
     await south.disconnect();
     assertContains(httpRequestExports.HTTPRequest.mock.calls[1].arguments[0] as object, {
       href: `${configuration.settings.agentUrl}/api/ole/${configuration.id}/disconnect`
     });
-    assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[1].arguments[1], { method: 'DELETE' });
+    assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[1].arguments[1], { method: 'DELETE', timeout: 30_000 });
   });
 
   it('should connect without password when not provided', async () => {
@@ -297,7 +298,8 @@ describe('SouthOLEDB', () => {
         connectionString: configurationWithoutPassword.settings.connectionString,
         connectionTimeout: configurationWithoutPassword.settings.connectionTimeout
       }),
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
+      timeout: configurationWithoutPassword.settings.connectionTimeout + 30_000
     });
   });
 
@@ -325,7 +327,8 @@ describe('SouthOLEDB', () => {
         connectionString: expectedConnectionString,
         connectionTimeout: configurationWithTrailingSemicolon.settings.connectionTimeout
       }),
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
+      timeout: configurationWithTrailingSemicolon.settings.connectionTimeout + 30_000
     });
   });
 
@@ -345,6 +348,103 @@ describe('SouthOLEDB', () => {
     await Promise.resolve();
     await Promise.resolve();
     assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 2);
+  });
+
+  describe('when the agent answers with an error to the connection', () => {
+    const requests = () =>
+      httpRequestExports.HTTPRequest.mock.calls.map(
+        call => `${(call.arguments[1] as { method: string }).method} ${(call.arguments[0] as URL).pathname.split('/').at(-1)}`
+      );
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    const connected = mock.fn();
+
+    beforeEach(() => {
+      connected.mock.resetCalls();
+      logger.error.mock.resetCalls();
+      logger.info.mock.resetCalls();
+      south.connectedEvent.on('connected', connected);
+    });
+
+    it('should not be connected, and retry', async () => {
+      for (const [statusCode, body] of [
+        [400, 'bad credentials'],
+        [500, 'internal error']
+      ] as Array<[number, string]>) {
+        httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode, body));
+        await south.connect();
+        assert.strictEqual(connected.mock.calls.length, 0);
+        assert.ok(!logger.info.mock.calls.some(c => String(c.arguments[0]).startsWith('Connected to')));
+        assert.ok(
+          logger.error.mock.calls.some(c =>
+            String(c.arguments[0]).endsWith(
+              `Error occurred when sending connect command to remote agent with status ${statusCode}: ${body}`
+            )
+          )
+        );
+        await south.disconnect();
+      }
+    });
+
+    it('should connect once the agent accepts the connection', async () => {
+      let statusCode = 400;
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode));
+      await south.connect();
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(connected.mock.calls.length, 0);
+      // The agent keeps a connection it could not open, with its connection string: a corrected one would be ignored
+      await south.disconnect();
+      assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect', 'DELETE disconnect']);
+
+      httpRequestExports.HTTPRequest.mock.resetCalls();
+      await south.connect();
+      statusCode = 200;
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(connected.mock.calls.length, 1);
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect']);
+    });
+
+    it('should not retry when the connector was stopped in the meantime', async () => {
+      let answer!: () => void;
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => {
+        await new Promise<void>(resolve => (answer = resolve));
+        return createMockResponse(400);
+      });
+      const connection = south.connect();
+      await flush();
+      await south.disconnect();
+      answer();
+      await connection;
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
+    });
+  });
+
+  it('should wait for the rows as long as the timeouts given to the agent', async () => {
+    for (const [requestTimeout, headersTimeout] of [
+      [1_000, 300_000],
+      [3_600_000, 3_600_000 + configuration.settings.connectionTimeout + 30_000]
+    ]) {
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) =>
+        createMockResponse(200, { recordCount: 0, content: '', maxInstant: '' })
+      );
+      south.connectorConfiguration = { ...configuration, settings: { ...configuration.settings, requestTimeout } };
+      await south.queryRemoteAgentData(configuration.items[0], '2020-01-01T00:00:00.000Z', '2021-01-01T00:00:00.000Z');
+      const options = httpRequestExports.HTTPRequest.mock.calls[0].arguments[1] as { headersTimeout: number };
+      assert.strictEqual(options.headersTimeout, headersTimeout);
+    }
+  });
+
+  it('should limit the wait of the agent when testing the connection', async () => {
+    await south.testConnection();
+    assert.deepStrictEqual(
+      httpRequestExports.HTTPRequest.mock.calls.map(call => (call.arguments[1] as { timeout: number }).timeout),
+      [configuration.settings.connectionTimeout + 30_000, 30_000]
+    );
   });
 
   it('should properly clear reconnect timeout on disconnect', async () => {
@@ -430,6 +530,7 @@ describe('SouthOLEDB', () => {
     });
     assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[0].arguments[1], {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         connectionString: connectionStringWithPassword,
         sql: 'query1',
@@ -493,6 +594,7 @@ describe('SouthOLEDB', () => {
     });
     assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[0].arguments[1], {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         connectionString: connectionStringWithPassword,
         sql: 'query2',
@@ -595,6 +697,7 @@ describe('SouthOLEDB', () => {
     });
     assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[0].arguments[1], {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         connectionString: connectionStringWithPassword,
         sql: 'query1',
@@ -613,9 +716,7 @@ describe('SouthOLEDB', () => {
   it('should test connection successfully', async () => {
     httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(200));
     await assert.doesNotReject(south.testConnection());
-    assert.ok(
-      logger.info.mock.calls.some((c: { arguments: Array<unknown> }) => (c.arguments[0] as string).includes('Connected to OLE agent'))
-    );
+    assert.ok(logger.info.mock.calls.some((c: { arguments: Array<unknown> }) => String(c.arguments[0]).includes('Connected to OLE agent')));
   });
 
   it('should test connection fail', async () => {

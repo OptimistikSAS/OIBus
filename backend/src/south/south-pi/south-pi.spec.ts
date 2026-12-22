@@ -139,6 +139,7 @@ describe('South PI', () => {
     });
     assert.deepStrictEqual(connectCall.arguments[1], {
       method: 'PUT',
+      timeout: 120_000,
       headers: { 'Content-Type': 'application/json' }
     });
 
@@ -147,7 +148,7 @@ describe('South PI', () => {
     assertContains(disconnectCall.arguments[0] as object, {
       href: `${configuration.settings.agentUrl}/api/pi/${configuration.id}/disconnect`
     });
-    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE' });
+    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE', timeout: 30_000 });
   });
 
   it('should properly reconnect when connection fails', async () => {
@@ -182,6 +183,102 @@ describe('South PI', () => {
     assert.strictEqual(disconnectMock1.mock.calls.length, 0);
     mock.timers.tick(configuration.settings.retryInterval);
     assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
+  });
+
+  describe('when the agent answers with an error to the connection', () => {
+    const requests = () =>
+      httpRequestExports.HTTPRequest.mock.calls.map(
+        call => `${(call.arguments[1] as { method: string }).method} ${(call.arguments[0] as URL).pathname.split('/').at(-1)}`
+      );
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    const connected = mock.fn();
+
+    beforeEach(() => {
+      connected.mock.resetCalls();
+      logger.error.mock.resetCalls();
+      logger.info.mock.resetCalls();
+      south.connectedEvent.on('connected', connected);
+    });
+
+    it('should not be connected, and retry', async () => {
+      for (const [statusCode, body] of [
+        [400, 'bad credentials'],
+        [500, 'internal error']
+      ] as Array<[number, string]>) {
+        httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode, body));
+        await south.connect();
+        assert.strictEqual(connected.mock.calls.length, 0);
+        assert.ok(!logger.info.mock.calls.some(c => String(c.arguments[0]).startsWith('Connected to')));
+        assert.ok(
+          logger.error.mock.calls.some(c =>
+            String(c.arguments[0]).endsWith(
+              `Error occurred when sending connect command to remote agent with status ${statusCode}: ${body}`
+            )
+          )
+        );
+        await south.disconnect();
+      }
+    });
+
+    it('should connect once the agent accepts the connection', async () => {
+      let statusCode = 400;
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode));
+      await south.connect();
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(connected.mock.calls.length, 0);
+      assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect']);
+
+      httpRequestExports.HTTPRequest.mock.resetCalls();
+      await south.connect();
+      statusCode = 200;
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(connected.mock.calls.length, 1);
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect']);
+    });
+
+    it('should not retry when the connector was stopped in the meantime', async () => {
+      let answer!: () => void;
+      httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => {
+        await new Promise<void>(resolve => (answer = resolve));
+        return createMockResponse(400);
+      });
+      const connection = south.connect();
+      await flush();
+      await south.disconnect();
+      answer();
+      await connection;
+      mock.timers.tick(configuration.settings.retryInterval);
+      await flush();
+      assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
+    });
+  });
+
+  it('should limit the time given to the agent for each request', async () => {
+    const limits = () =>
+      httpRequestExports.HTTPRequest.mock.calls.map(call => {
+        const { timeout, headersTimeout } = call.arguments[1] as { timeout?: number; headersTimeout?: number };
+        return timeout ?? `headers: ${headersTimeout}`;
+      });
+    httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) =>
+      createMockResponse(200, { recordCount: 0, content: [], logs: [], maxInstantRetrieved: '2020-03-01T00:00:00.000Z' })
+    );
+
+    await south.connect();
+    await south.historyQuery([configuration.items[0]], '2020-01-01T00:00:00.000Z', '2021-01-01T00:00:00.000Z');
+    await south.disconnect();
+    assert.deepStrictEqual(limits(), [120_000, 'headers: 300000', 30_000]);
+
+    httpRequestExports.HTTPRequest.mock.resetCalls();
+    await south.testConnection();
+    assert.deepStrictEqual(limits(), [120_000, 30_000]);
+
+    httpRequestExports.HTTPRequest.mock.resetCalls();
+    await south.testItem(configuration.items[0], testData.south.itemTestingSettings);
+    assert.deepStrictEqual(limits(), [120_000, 'headers: 300000', 30_000]);
   });
 
   it('should properly clear reconnect timeout on disconnect when not connected', async () => {
@@ -246,7 +343,7 @@ describe('South PI', () => {
     assertContains(disconnectCall.arguments[0] as object, {
       href: `${configuration.settings.agentUrl}/api/pi/${configuration.id}-test/disconnect`
     });
-    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE' });
+    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE', timeout: 30_000 });
   });
 
   it('should test connection fail', async () => {
@@ -321,6 +418,7 @@ describe('South PI', () => {
     });
     assert.deepStrictEqual(firstCall.arguments[1], {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         startTime,
         endTime,
@@ -413,6 +511,7 @@ describe('South PI', () => {
     const { startTime, endTime } = testData.south.itemTestingSettings.history!;
     const fetchOptions = {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         startTime,
         endTime,
@@ -444,6 +543,7 @@ describe('South PI', () => {
     });
     assert.deepStrictEqual(connectCall.arguments[1], {
       method: 'PUT',
+      timeout: 120_000,
       headers: { 'Content-Type': 'application/json' }
     });
     assertContains(readCall.arguments[0] as object, {
@@ -453,7 +553,7 @@ describe('South PI', () => {
     assertContains(disconnectCall.arguments[0] as object, {
       href: `${configuration.settings.agentUrl}/api/pi/${configuration.id}-test/disconnect`
     });
-    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE' });
+    assert.deepStrictEqual(disconnectCall.arguments[1], { method: 'DELETE', timeout: 30_000 });
 
     assert.strictEqual(result.connectionDuration, 15);
     assert.strictEqual(result.queryDuration, 25);
@@ -490,6 +590,7 @@ describe('South PI', () => {
     });
     assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[1].arguments[1], {
       method: 'PUT',
+      headersTimeout: 300_000,
       body: JSON.stringify({
         startTime,
         endTime,
@@ -508,7 +609,7 @@ describe('South PI', () => {
     assertContains(httpRequestExports.HTTPRequest.mock.calls[2].arguments[0] as object, {
       href: `${configuration.settings.agentUrl}/api/pi/${configuration.id}-test/disconnect`
     });
-    assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[2].arguments[1], { method: 'DELETE' });
+    assert.deepStrictEqual(httpRequestExports.HTTPRequest.mock.calls[2].arguments[1], { method: 'DELETE', timeout: 30_000 });
   });
 
   it('should leave a live connection untouched by testItem()', async () => {

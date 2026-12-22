@@ -20,6 +20,7 @@ import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/sout
 import SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/south-connector.model';
 import { HTTPRequest, ReqOptions, readErrorBody } from '../../service/http-request.utils';
+import { AGENT_MARGIN, AGENT_MIN_READ_TIMEOUT, checkAgentConnection } from '../../service/agent.utils';
 import { encryptionService } from '../../service/encryption.service';
 
 /**
@@ -27,7 +28,10 @@ import { encryptionService } from '../../service/encryption.service';
  */
 
 export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, SouthOLEDBItemSettings> implements SouthHistoryQuery {
-  private connected = false;
+  /** Whether the agent may keep a connection for this connector, to be released by disconnect() */
+  private agentHasConnection = false;
+  // Changed by each connection and disconnection, so that a connection which fails once the connector is stopped is not retried
+  private connectionAttempt = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
   constructor(
@@ -45,8 +49,9 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
   }
 
   override async connect(): Promise<void> {
+    const attempt = ++this.connectionAttempt;
     try {
-      this.connected = false;
+      this.agentHasConnection = false;
       this.logger.debug(`Connecting to OLE agent at ${this.connector.settings.agentUrl}`);
       const connectStart = DateTime.now().toMillis();
       const { connectionString } = await this.buildConnectionString(this.connector.settings);
@@ -56,15 +61,18 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
         body: JSON.stringify({
           connectionString,
           connectionTimeout: this.connector.settings.connectionTimeout
-        })
+        }),
+        timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
       };
       const requestUrl = new URL(`/api/ole/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-      // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
-      this.connected = true;
+      const response = await HTTPRequest(requestUrl, fetchOptions);
+      // Even when it could not open it, the agent keeps the connection, and would use it instead of a corrected connection string
+      this.agentHasConnection = true;
+      await checkAgentConnection(response);
       this.logger.info(`Connected to OLE agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();
     } catch (error) {
+      if (attempt !== this.connectionAttempt) return;
       this.logger.error(
         `Error while sending connection HTTP request into agent. Reconnecting in ${this.connector.settings.retryInterval} ms. ${getErrorMessage(error)}`
       );
@@ -73,15 +81,16 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
   }
 
   async disconnect(): Promise<void> {
+    this.connectionAttempt++;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
     }
     this.reconnectTimeout = null;
 
-    if (this.connected) {
+    if (this.agentHasConnection) {
       const disconnectStart = DateTime.now().toMillis();
       try {
-        const fetchOptions = { method: 'DELETE' };
+        const fetchOptions: ReqOptions = { method: 'DELETE', timeout: AGENT_MARGIN };
         const requestUrl = new URL(`/api/ole/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
         // Drain the response body so undici can return the connection to its pool.
         await (await HTTPRequest(requestUrl, fetchOptions)).body.dump();
@@ -92,7 +101,7 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
         this.logger.error(`Error while sending disconnection HTTP request into agent: ${getErrorMessage(error)}`);
       }
     }
-    this.connected = false;
+    this.agentHasConnection = false;
     await super.disconnect();
   }
 
@@ -101,13 +110,14 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
     this.logger.debug(`Connecting to OLE agent at ${this.connector.settings.agentUrl} with "${logValue}"`);
     const connectStart = DateTime.now().toMillis();
 
-    const fetchOptions = {
+    const fetchOptions: ReqOptions = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         connectionString,
         connectionTimeout: this.connector.settings.connectionTimeout
-      })
+      }),
+      timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
     };
     const requestUrl = new URL(`/api/ole/${this.connector.id}/connect`, this.connector.settings.agentUrl);
     const response = await HTTPRequest(requestUrl, fetchOptions);
@@ -115,7 +125,7 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
       this.logger.info(`Connected to OLE agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       const requestUrl = new URL(`/api/ole/${this.connector.id}/disconnect`, this.connector.settings.agentUrl);
       // Drain the response body so undici can return the connection to its pool.
-      await (await HTTPRequest(requestUrl, { method: 'DELETE' })).body.dump();
+      await (await HTTPRequest(requestUrl, { method: 'DELETE', timeout: AGENT_MARGIN })).body.dump();
     } else if (response.statusCode === 400) {
       const errorMessage = await readErrorBody(response);
       throw new Error(`Error occurred when sending connect command to remote agent with status ${response.statusCode}: ${errorMessage}`);
@@ -206,7 +216,13 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
         delimiter: convertDelimiter(item.settings.serialization.delimiter),
         outputTimestampFormat: item.settings.serialization.outputTimestampFormat,
         outputTimezone: item.settings.serialization.outputTimezone
-      })
+      }),
+      // The agent answers once it has read all the rows. Without this option, the wait stops after 5 minutes, even with a longer
+      // request timeout. The time to download the answer is not limited while data is received.
+      headersTimeout: Math.max(
+        AGENT_MIN_READ_TIMEOUT,
+        this.connector.settings.connectionTimeout + (this.connector.settings.requestTimeout ?? 0) + AGENT_MARGIN
+      )
     };
 
     const requestUrl = new URL(`/api/ole/${this.connector.id}/read`, this.connector.settings.agentUrl);

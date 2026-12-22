@@ -1383,6 +1383,80 @@ describe('SouthODBC', () => {
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 2);
     });
 
+    describe('when the agent answers with an error to the connection', () => {
+      const requests = () =>
+        httpRequestExports.HTTPRequest.mock.calls.map(
+          call => `${(call.arguments[1] as { method: string }).method} ${(call.arguments[0] as URL).pathname.split('/').at(-1)}`
+        );
+      const flush = () => new Promise(resolve => setImmediate(resolve));
+      const connected = mock.fn();
+
+      beforeEach(() => {
+        connected.mock.resetCalls();
+        logger.error.mock.resetCalls();
+        logger.info.mock.resetCalls();
+        south.connectedEvent.on('connected', connected);
+      });
+
+      it('should not be connected, and retry', async () => {
+        for (const [statusCode, body] of [
+          [400, 'bad credentials'],
+          [500, 'internal error']
+        ] as Array<[number, string]>) {
+          httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode, body));
+          await south.connect();
+          assert.strictEqual(connected.mock.calls.length, 0);
+          assert.ok(!logger.info.mock.calls.some(c => String(c.arguments[0]).startsWith('Connected to')));
+          assert.ok(
+            logger.error.mock.calls.some(c =>
+              String(c.arguments[0]).endsWith(
+                `Error occurred when sending connect command to remote agent with status ${statusCode}: ${body}`
+              )
+            )
+          );
+          await south.disconnect();
+        }
+      });
+
+      it('should connect once the agent accepts the connection', async () => {
+        let statusCode = 400;
+        httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => createMockResponse(statusCode));
+        await south.connect();
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flush();
+        assert.strictEqual(connected.mock.calls.length, 0);
+        // The agent keeps a connection it could not open, with its connection string: a corrected one would be ignored
+        await south.disconnect();
+        assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect', 'DELETE disconnect']);
+
+        httpRequestExports.HTTPRequest.mock.resetCalls();
+        await south.connect();
+        statusCode = 200;
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flush();
+        assert.strictEqual(connected.mock.calls.length, 1);
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flush();
+        assert.deepStrictEqual(requests(), ['PUT connect', 'PUT connect']);
+      });
+
+      it('should not retry when the connector was stopped in the meantime', async () => {
+        let answer!: () => void;
+        httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => {
+          await new Promise<void>(resolve => (answer = resolve));
+          return createMockResponse(400);
+        });
+        const connection = south.connect();
+        await flush();
+        await south.disconnect();
+        answer();
+        await connection;
+        mock.timers.tick(configuration.settings.retryInterval);
+        await flush();
+        assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
+      });
+    });
+
     it('should properly clear reconnect timeout on disconnect', async () => {
       let httpCallCount = 0;
       httpRequestExports.HTTPRequest = mock.fn(async (_url: URL | string, _options?: unknown) => {
