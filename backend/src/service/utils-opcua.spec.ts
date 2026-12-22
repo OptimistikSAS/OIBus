@@ -833,11 +833,6 @@ describe('Service utils OPCUA', () => {
     });
 
     it('should properly create session configs with cert auth', async () => {
-      const userKey = crypto.generateKeyPairSync('rsa', {
-        modulusLength: 2048,
-        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-        publicKeyEncoding: { type: 'spki', format: 'pem' }
-      });
       const northSettings: NorthOPCUASettings = {
         url: 'opc.tcp://localhost:666/OPCUA/SimulationServer',
         authentication: { type: 'cert', certificateId: 'user-certificate-id' },
