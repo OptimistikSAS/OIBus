@@ -34,8 +34,6 @@ export interface CacheEntry {
   // `output`: a content produced by a transformer, to send. `input`: a content whose transformation failed, kept to be
   // transformed again
   stage: CacheEntryStage;
-  // The source of an input, as JSON (see CacheMetadataSource): what its transformation receives. Null for an output
-  source: string | null;
 }
 
 export type CacheEntryStage = 'input' | 'output';
@@ -90,7 +88,6 @@ interface CacheEntryRow {
   last_attempt_at: number | null;
   transformer_id: string | null;
   stage: CacheEntryStage;
-  source: string | null;
 }
 
 export const CACHE_DATABASE_FILE = 'metadata.db';
@@ -127,8 +124,7 @@ const toEntry = (row: CacheEntryRow): CacheEntry => ({
   attempts: row.attempts,
   lastAttemptAt: row.last_attempt_at,
   transformerId: row.transformer_id,
-  stage: row.stage,
-  source: row.source
+  stage: row.stage
 });
 
 /**
@@ -146,7 +142,9 @@ export const generateCacheEntryId = (): string => `${Date.now().toString(36).pad
 export default class CacheMetadataStore {
   private readonly database: DatabaseType;
   private readonly insertStatement: Statement<[CacheEntry]>;
+  private readonly insertSourceStatement: Statement<[string, string]>;
   private readonly getStatement: Statement<[string], CacheEntryRow>;
+  private readonly getSourceStatement: Statement<[string], { source: string }>;
   private readonly totalsStatement: Statement<
     [],
     { state: DataFolderType; stage: CacheEntryStage; raw: number; count: number; size: number; elements: number }
@@ -166,10 +164,12 @@ export default class CacheMetadataStore {
     this.database.pragma('synchronous = NORMAL');
     this.insertStatement = this.database.prepare(
       `INSERT INTO cache_entries (id, state, content_file, content_size, content_type, number_of_element, created_at, state_changed_at,
-         data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id, stage, source)
+         data_source_id, data_source_name, error_reason, attempts, last_attempt_at, transformer_id, stage)
        VALUES (@id, @state, @contentFile, @contentSize, @contentType, @numberOfElement, @createdAt, @stateChangedAt, @dataSourceId,
-         @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId, @stage, @source)`
+         @dataSourceName, @errorReason, @attempts, @lastAttemptAt, @transformerId, @stage)`
     );
+    this.insertSourceStatement = this.database.prepare(`INSERT INTO cache_input_sources (id, source) VALUES (?, ?)`);
+    this.getSourceStatement = this.database.prepare(`SELECT source FROM cache_input_sources WHERE id = ?`);
     this.getStatement = this.database.prepare(`SELECT * FROM cache_entries WHERE id = ?`);
     this.totalsStatement = this.database.prepare(
       `SELECT state, stage, content_type = 'file' AS raw, COUNT(*) AS count, COALESCE(SUM(content_size), 0) AS size,
@@ -200,6 +200,23 @@ export default class CacheMetadataStore {
 
   insert(entry: CacheEntry): void {
     this.insertStatement.run(entry);
+  }
+
+  /**
+   * Insert an input (see `CacheEntryStage`) with its source, as JSON (see CacheMetadataSource): what its transformation
+   * receives. The source holds every item of the south, up to several MB: kept in its own table, for the lookups of the
+   * entries not to read it.
+   */
+  insertInput(entry: CacheEntry, source: string): void {
+    this.database.transaction(() => {
+      this.insertStatement.run(entry);
+      this.insertSourceStatement.run(entry.id, source);
+    })();
+  }
+
+  /** The source of an input (see `insertInput`), null for an output */
+  getSource(id: string): string | null {
+    return this.getSourceStatement.get(id)?.source ?? null;
   }
 
   /**
@@ -393,7 +410,9 @@ export default class CacheMetadataStore {
   private deleteIds(ids: ReadonlyArray<string>): void {
     for (let i = 0; i < ids.length; i += IDS_PER_STATEMENT) {
       const chunk = ids.slice(i, i + IDS_PER_STATEMENT);
-      this.database.prepare(`DELETE FROM cache_entries WHERE id IN (${chunk.map(() => '?').join(',')})`).run(...chunk);
+      const placeholders = chunk.map(() => '?').join(',');
+      this.database.prepare(`DELETE FROM cache_entries WHERE id IN (${placeholders})`).run(...chunk);
+      this.database.prepare(`DELETE FROM cache_input_sources WHERE id IN (${placeholders})`).run(...chunk);
     }
   }
 }

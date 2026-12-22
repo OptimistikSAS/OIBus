@@ -139,8 +139,7 @@ describe('North cache migration v4.0.0_1', () => {
         attempts: 0,
         lastAttemptAt: null,
         transformerId: null,
-        stage: 'output',
-        source: null
+        stage: 'output'
       },
       {
         id: `${timeId(createdAtMs)}errored00001`,
@@ -158,8 +157,7 @@ describe('North cache migration v4.0.0_1', () => {
         attempts: 0,
         lastAttemptAt: null,
         transformerId: null,
-        stage: 'output',
-        source: null
+        stage: 'output'
       },
       {
         id: `${timeId(createdAtMs)}archived0001`,
@@ -176,8 +174,7 @@ describe('North cache migration v4.0.0_1', () => {
         attempts: 0,
         lastAttemptAt: null,
         transformerId: null,
-        stage: 'output',
-        source: null
+        stage: 'output'
       }
     ]);
     assert.deepStrictEqual((await fs.readdir(path.join(cacheFolder, 'content'))).sort(), [

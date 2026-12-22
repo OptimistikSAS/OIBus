@@ -873,7 +873,7 @@ export default class CacheService {
    * one by one, and inserted together once it succeeds: a transformation failing halfway leaves nothing to send.
    */
   writeCacheContent(output: Buffer | ReadStream | Readable, details: CacheContentDetails): Promise<CacheEntry> {
-    return this.writeContent(output, details, { state: 'cache', stage: 'output', source: null, errorReason: null });
+    return this.writeContent(output, details, { state: 'cache', stage: 'output', errorReason: null });
   }
 
   /**
@@ -1010,11 +1010,11 @@ export default class CacheService {
         dataSource: details.dataSource,
         transformerId: details.transformerId
       },
-      { ...entryState, stage: 'input', source: JSON.stringify(source) },
+      { ...entryState, stage: 'input' },
       createdAt
     );
     try {
-      this.store.insert(entry);
+      this.store.insertInput(entry, JSON.stringify(source));
     } catch (error: unknown) {
       await this.discardCacheContents([entry]);
       throw error;
@@ -1032,11 +1032,12 @@ export default class CacheService {
    */
   async readTransformationInput(id: string): Promise<{ data: OIBusContent; source: CacheMetadataSource; stateChangedAt: number } | null> {
     const entry = this.store.get(id);
-    if (entry?.stage !== 'input' || !entry.source) {
+    const storedSource = entry?.stage === 'input' ? this.store.getSource(id) : null;
+    if (!entry || !storedSource) {
       return null;
     }
     const contentPath = path.join(this.contentFolder, entry.id);
-    const source = JSON.parse(entry.source) as CacheMetadataSource;
+    const source = JSON.parse(storedSource) as CacheMetadataSource;
     const { stateChangedAt } = entry;
     if (entry.contentType === 'record-list') {
       return { data: { type: 'record-list', content: JSON.parse(await fs.readFile(contentPath, 'utf-8')) }, source, stateChangedAt };
@@ -1052,7 +1053,7 @@ export default class CacheService {
   private async writeContent(
     output: Buffer | ReadStream | Readable | { cloneFrom: string },
     details: CacheContentDetails,
-    entryState: Pick<CacheEntry, 'state' | 'stage' | 'source' | 'errorReason'>,
+    entryState: Pick<CacheEntry, 'state' | 'stage' | 'errorReason'>,
     createdAt?: number
   ): Promise<CacheEntry> {
     const id = generateCacheEntryId();
