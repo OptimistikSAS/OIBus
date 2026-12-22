@@ -160,6 +160,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     dirPath: string,
     item: SouthConnectorItemEntity<SouthFTPItemSettings>,
     filesPreserved: PreservedFiles,
+    undatedFiles: Array<string>,
     relativePrefix = ''
   ): Promise<Array<FileInfo>> {
     const files: Array<FileInfo> = [];
@@ -168,10 +169,18 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     for (const fileInfo of fileList) {
       const entryRelative = relativePrefix ? `${relativePrefix}/${fileInfo.name}` : fileInfo.name;
       if (fileInfo.isDirectory && item.settings.recursive) {
-        const subFiles = await this.listFilesRecursively(client, `${dirPath}/${fileInfo.name}`, item, filesPreserved, entryRelative);
+        const subFiles = await this.listFilesRecursively(
+          client,
+          `${dirPath}/${fileInfo.name}`,
+          item,
+          filesPreserved,
+          undatedFiles,
+          entryRelative
+        );
         files.push(...subFiles);
       } else if (fileInfo.isFile) {
         filesPreserved.markAsListed(entryRelative);
+        await this.readModifiedAt(client, `${dirPath}/${fileInfo.name}`, fileInfo, item, undatedFiles);
         if (this.checkCondition(item, fileInfo, filesPreserved, entryRelative)) {
           fileInfo.name = entryRelative;
           files.push(fileInfo);
@@ -179,6 +188,38 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       }
     }
     return files;
+  }
+
+  /**
+   * Asks the server the modification time of a file matching the regex of the item when its listing does not tell it:
+   * basic-ftp only reads it from an MLSD listing, which many servers (vsftpd...) do not offer, and the age of a file without
+   * one never reaches the minimum age. MDTM gives it in UTC, to the second. The file is added to `undatedFiles`, and its
+   * modification time left unknown, when the server does not answer it.
+   */
+  private async readModifiedAt(
+    client: FTPClient,
+    filePath: string,
+    fileInfo: FileInfo,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>,
+    undatedFiles: Array<string>
+  ): Promise<void> {
+    if (fileInfo.modifiedAt || !fileInfo.name.match(item.settings.regex)) {
+      return;
+    }
+    try {
+      const modifiedAt = await client.lastMod(filePath);
+      if (Number.isNaN(modifiedAt.getTime())) {
+        throw new Error('invalid date');
+      }
+      fileInfo.modifiedAt = modifiedAt;
+    } catch (error: unknown) {
+      if (client.closed) {
+        // The connection is lost: the listing fails, instead of taking the server for one which does not give the dates
+        throw error;
+      }
+      this.logger.debug(workUnitLogCtx([item]), `Modification time of "${filePath}" unknown: ${getErrorMessage(error)}`);
+      undatedFiles.push(filePath);
+    }
   }
 
   /**
@@ -322,11 +363,36 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     item: SouthConnectorItemEntity<SouthFTPItemSettings>,
     filesPreserved: PreservedFiles
   ): Promise<Array<FileInfo>> {
-    if (item.settings.recursive) {
-      return await this.listFilesRecursively(client, item.settings.remoteFolder, item, filesPreserved);
+    const undatedFiles: Array<string> = [];
+    const files = item.settings.recursive
+      ? await this.listFilesRecursively(client, item.settings.remoteFolder, item, filesPreserved, undatedFiles)
+      : await this.listFilesOfFolder(client, item, filesPreserved, undatedFiles);
+    // Without a minimum age, the files are retrieved whatever their modification time
+    if (undatedFiles.length > 0 && item.settings.minAge > 0) {
+      // Not when the files are preserved: without modification time, they would be sent again by each scan
+      const advice = item.settings.preserveFiles ? '' : ' Set the minimum age to 0 to retrieve them anyway';
+      this.logger.warn(
+        workUnitLogCtx([item]),
+        `${undatedFiles.length} files of "${item.settings.remoteFolder}" are not retrieved: the FTP server does not give their modification time (MLSD and MDTM commands), needed to check their minimum age.${advice}`
+      );
     }
+    return files;
+  }
+
+  /** List the files of the remote folder, without its sub-folders */
+  private async listFilesOfFolder(
+    client: FTPClient,
+    item: SouthConnectorItemEntity<SouthFTPItemSettings>,
+    filesPreserved: PreservedFiles,
+    undatedFiles: Array<string>
+  ): Promise<Array<FileInfo>> {
     const fileList = await client.list(item.settings.remoteFolder);
-    fileList.forEach(fileInfo => filesPreserved.markAsListed(fileInfo.name));
+    for (const fileInfo of fileList) {
+      filesPreserved.markAsListed(fileInfo.name);
+      if (!fileInfo.isDirectory) {
+        await this.readModifiedAt(client, `${item.settings.remoteFolder}/${fileInfo.name}`, fileInfo, item, undatedFiles);
+      }
+    }
     return fileList.filter(fileInfo => {
       if (!this.checkCondition(item, fileInfo, filesPreserved)) {
         return false;
