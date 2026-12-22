@@ -267,3 +267,6 @@ OIBus 4 是一个主要版本。它新增了连接器，让 OIBus 能够发现�
   `PUT /api/transformers/{transformerId}`）需要包含其最大输入大小（`maxInputSize`）；North 连接器（`POST /api/north` 和
   `PUT /api/north/{northId}`）需要包含其 `caching.throttling` 设置中的 `maxQueuedContents` 和 `maxQueuedContentSize`。
   South FTP 连接器（`POST /api/south` 和 `PUT /api/south/{southId}`）需要包含其加密方式（`encryption`，明文 FTP 为 `none`）。
+  留空的密钥仅在其服务器保持不变时才会保留已保存的值：更改连接器的主机、端口、URL、连接字符串或网络共享，或更改其代理、Loki 或上游代理的地址时，在重新提供密钥之前，请求会以
+  `400` 响应被拒绝；连接不再加密，或为 `http://` 服务器设置新代理时也是如此。如果新服务器不使用密码，则会删除已保存的密码：用户名留空，或者对于 ODBC 和 OLE DB，连接字符串包含
+  `Trusted_Connection=yes`、`Integrated Security=SSPI` 或其自身的密码（即使为空，`Pwd=;`）。Web 界面的表单和 OIAnalytics 命令遵循相同的规则。

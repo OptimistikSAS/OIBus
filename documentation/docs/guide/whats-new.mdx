@@ -427,6 +427,12 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.
   A South FTP connector (`POST /api/south` and `PUT /api/south/{southId}`) requires its `encryption` (`none` for plain
   FTP).
+  A secret left empty keeps the saved one only while its server stays the same: a change of the host, port, URL, connection
+  string or network share of a connector, of its proxy, of Loki or of the upstream proxy is refused with a `400` response
+  until the secret is given again, and so is a connection no longer encrypted, or a new proxy to an `http://` server. The
+  saved password is removed instead when the new server uses none: the username left empty, or, for ODBC and OLE DB, a
+  connection string with `Trusted_Connection=yes`, `Integrated Security=SSPI` or its own password, even empty (`Pwd=;`).
+  The forms of the web interface and the OIAnalytics commands follow the same rule.
   The endpoints serving only the web UI move to the internal API (`/internal/api`): the connector types and manifests,
   the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
   the reset of the metrics of the connectors, the audit, the log suggestions, the OIAnalytics commands and the items

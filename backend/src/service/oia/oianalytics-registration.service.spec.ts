@@ -881,6 +881,68 @@ describe('OIAnalytics Registration Service', () => {
       assert.strictEqual(tested.apiGatewayHeaderValue, 'encrypted key');
     });
 
+    it('should require the saved secrets again to use them with another host or proxy', async () => {
+      const saved = testData.oIAnalytics.registration.completed;
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+        ...saved,
+        host: 'https://saved-host',
+        apiGatewayHeaderValue: 'saved value',
+        proxy: { ...saved.proxy, enabled: true, url: 'http://proxy:3128', username: 'user', password: 'saved password' }
+      }));
+      const proxy = { enabled: true, url: 'http://proxy:3128', username: 'user', password: '' };
+      const command = {
+        ...testData.oIAnalytics.registration.command,
+        host: 'https://saved-host',
+        proxy,
+        useApiGateway: true,
+        apiGatewayHeaderKey: 'key',
+        apiGatewayHeaderValue: '',
+        apiGatewayBaseEndpoint: '/api'
+      };
+
+      await service.testConnection(command);
+      const [tested] = oIAnalyticsClient.testConnection.mock.calls[0].arguments;
+      assert.strictEqual(tested.proxy.password, 'saved password');
+      assert.strictEqual(tested.apiGatewayHeaderValue, 'saved value');
+
+      await assert.rejects(service.testConnection({ ...command, host: 'https://other' }), /Enter "apiGatewayHeaderValue" again/);
+      await assert.rejects(service.testConnection({ ...command, proxy: { ...proxy, url: 'http://other:3128' } }), /Enter "password" again/);
+      assert.strictEqual(oIAnalyticsClient.testConnection.mock.calls.length, 1);
+
+      // A proxy without authentication: its saved password is dropped
+      await service.testConnection({ ...command, proxy: { ...proxy, url: 'http://other:3128', username: '' } });
+      const [withOtherProxy] = oIAnalyticsClient.testConnection.mock.calls[1].arguments;
+      assert.strictEqual(withOtherProxy.proxy.password, null);
+      assert.strictEqual(withOtherProxy.apiGatewayHeaderValue, 'saved value');
+    });
+
+    it('should require the saved header value again when a new proxy would see it', async () => {
+      const saved = testData.oIAnalytics.registration.completed;
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => ({
+        ...saved,
+        host: 'http://saved-host',
+        apiGatewayHeaderValue: 'saved value',
+        proxy: { ...saved.proxy, enabled: false, url: null }
+      }));
+      const command = {
+        ...testData.oIAnalytics.registration.command,
+        host: 'http://saved-host',
+        proxy: { enabled: true, url: 'http://proxy:3128', username: '', password: '' },
+        useApiGateway: true,
+        apiGatewayHeaderKey: 'key',
+        apiGatewayHeaderValue: '',
+        apiGatewayBaseEndpoint: '/api'
+      };
+      const enterAgain = /Enter "apiGatewayHeaderValue" again/;
+      await assert.rejects(service.testConnection({ ...command }), enterAgain);
+      await assert.rejects(service.editRegistrationSettings({ ...command }, 'userId'), enterAgain);
+      assert.strictEqual(oIAnalyticsClient.testConnection.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsRegistrationRepository.update.mock.calls.length, 0);
+
+      await service.editRegistrationSettings({ ...command, proxy: { enabled: false } }, 'userId');
+      assert.strictEqual(oIAnalyticsRegistrationRepository.update.mock.calls[0].arguments[0].apiGatewayHeaderValue, 'saved value');
+    });
+
     it('should not test the connection further with a certificate which does not validate', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
       oIAnalyticsClient.retrieveServerIdentity.mock.mockImplementation(async () => ({ identity, status: 'unknown' }));

@@ -439,3 +439,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   (`POST /api/north` et `PUT /api/north/{northId}`) les champs `maxQueuedContents` et `maxQueuedContentSize` de ses
   paramètres `caching.throttling`. Un connecteur South FTP (`POST /api/south` et `PUT /api/south/{southId}`) exige son
   chiffrement (`encryption`, `none` pour le FTP en clair).
+  Un secret laissé vide ne conserve celui enregistré que tant que son serveur reste le même : un changement de l'hôte, du
+  port, de l'URL, de la chaîne de connexion ou du partage réseau d'un connecteur, de son proxy, de Loki ou du proxy en
+  amont est refusé avec une réponse `400` tant que le secret n'est pas fourni à nouveau, de même qu'une connexion qui n'est
+  plus chiffrée, ou un nouveau proxy vers un serveur `http://`. Le mot de passe enregistré est en revanche supprimé quand
+  le nouveau serveur n'en utilise pas : le nom d'utilisateur laissé vide ou, pour ODBC et OLE DB, une chaîne de connexion
+  avec `Trusted_Connection=yes`, `Integrated Security=SSPI` ou son propre mot de passe, même vide (`Pwd=;`). Les
+  formulaires de l'interface web et les commandes d'OIAnalytics suivent la même règle.

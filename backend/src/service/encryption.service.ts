@@ -4,10 +4,12 @@ import os from 'node:os';
 import { DateTime } from 'luxon';
 
 import type { CertificateOptions } from '../../shared/model/api/certificate.model';
-import type { OIBusObjectAttribute } from '../../shared/model/connector/form.model';
+import type { OIBusEnablingCondition, OIBusObjectAttribute } from '../../shared/model/connector/form.model';
 import { withProxyAsObject } from '../../shared/model/connector/proxy.model';
 import type { CryptoSettings } from '../../shared/model/domain/engine.model';
 import type { OIAnalyticsEncryptedSecretDTO } from '../../shared/model/oia/command.model';
+
+import { isSecretUsed, keepSavedSecret, sendsSecretsElsewhere } from './stored-secret.utils';
 
 const SECRET_ENCRYPTION_ALGORITHM = 'aes-256-gcm';
 // An encrypted secret is the base64 of nonce | ciphertext | authentication tag
@@ -18,6 +20,12 @@ const AUTH_TAG_LENGTH = 16;
  * secrets with AES-256-CBC, and a key must not be used with two modes
  */
 const SECRET_KEY_INFO = 'oibus-secret-encryption-aes-256-gcm';
+
+const PROXY_PASSWORD_CONDITION: OIBusEnablingCondition = {
+  targetPathFromRoot: 'password',
+  referralPathFromRoot: 'enabled',
+  values: [true]
+};
 
 /**
  * Derive the AES-256-GCM key of the secrets from the key stored in crypto.db (base64)
@@ -159,7 +167,13 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     };
   }
 
-  encryptConnectorSecrets<T>(newSettings: T, oldSettings: T | null, formSettings: OIBusObjectAttribute): T {
+  /**
+   * Encrypt the secrets of settings. One left empty keeps the saved one (`oldSettings`), for the server it was saved for only
+   * (see `keepSavedSecret`).
+   * @param parentSentElsewhere whether the settings these ones are in name another server than the saved ones
+   * @throws OIBusValidationError when a secret must be entered again
+   */
+  encryptConnectorSecrets<T>(newSettings: T, oldSettings: T | null, formSettings: OIBusObjectAttribute, parentSentElsewhere = false): T {
     const encryptedSettings: Record<string, string | object | Array<object>> = JSON.parse(JSON.stringify(newSettings)) as Record<
       string,
       string | object | Array<object>
@@ -168,13 +182,22 @@ export default class EncryptionService<TInitialized extends boolean = false> {
     const previousSettings: Record<string, string | object | Array<object>> | null = oldSettings
       ? (JSON.parse(JSON.stringify(oldSettings)) as Record<string, string | object | Array<object>>)
       : null;
+    const sentElsewhere =
+      parentSentElsewhere || (previousSettings !== null && sendsSecretsElsewhere(encryptedSettings, previousSettings, formSettings));
 
-    for (const fieldSettings of formSettings.attributes.map(withProxyAsObject)) {
+    for (const attribute of formSettings.attributes) {
+      const fieldSettings = withProxyAsObject(attribute);
       if (fieldSettings.type === 'secret') {
         if (encryptedSettings[fieldSettings.key]) {
           encryptedSettings[fieldSettings.key] = this.encryptText(encryptedSettings[fieldSettings.key] as string);
         } else {
-          encryptedSettings[fieldSettings.key] = previousSettings ? (previousSettings[fieldSettings.key] as string) || '' : '';
+          encryptedSettings[fieldSettings.key] =
+            keepSavedSecret(
+              fieldSettings.key,
+              (previousSettings?.[fieldSettings.key] as string | undefined) || '',
+              sentElsewhere,
+              isSecretUsed(fieldSettings.key, encryptedSettings, formSettings)
+            ) ?? '';
         }
       } else if (fieldSettings.type === 'array' && encryptedSettings[fieldSettings.key]) {
         for (let i = 0; i < (encryptedSettings[fieldSettings.key] as Array<object>).length; i++) {
@@ -183,14 +206,17 @@ export default class EncryptionService<TInitialized extends boolean = false> {
             previousSettings && previousSettings[fieldSettings.key] && Array.isArray(previousSettings[fieldSettings.key])
               ? (previousSettings[fieldSettings.key] as Array<object>)[i]
               : null,
-            fieldSettings.rootAttribute
+            fieldSettings.rootAttribute,
+            sentElsewhere
           );
         }
       } else if (fieldSettings.type === 'object' && encryptedSettings[fieldSettings.key]) {
         encryptedSettings[fieldSettings.key] = this.encryptConnectorSecrets<object>(
           encryptedSettings[fieldSettings.key] as object,
           previousSettings ? (previousSettings[fieldSettings.key] as object) || null : null,
-          fieldSettings
+          // The password of a proxy is only sent to the proxy, and is not used while the proxy is not
+          attribute.type === 'proxy' ? { ...fieldSettings, enablingConditions: [PROXY_PASSWORD_CONDITION] } : fieldSettings,
+          attribute.type !== 'proxy' && sentElsewhere
         );
       }
     }

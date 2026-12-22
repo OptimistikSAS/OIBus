@@ -91,6 +91,7 @@ import type { TrustCertificate } from './oia/oianalytics-registration.service';
 import type { StoreTrustSettings } from './server-trust.utils';
 import { testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
 import type SouthService from './south.service';
+import { keepSavedSecretOfUrl } from './stored-secret.utils';
 import type TransformerService from './transformer.service';
 import { applyTransformationSettings } from './transformer.service';
 import type UserService from './user.service';
@@ -314,8 +315,8 @@ export default class OIBusService {
       command,
       {
         proxyPassword: await hashedOrCurrent(command.proxyServer.password, oldEngineSettings.proxyServer.password),
-        forwardProxyPassword: encryptedOrCurrent(command.proxyServer.forward?.password, oldEngineSettings.proxyServer.forward.password),
-        lokiPassword: encryptedOrCurrent(command.logger.loki.password, oldEngineSettings.logger.loki.password)
+        forwardProxyPassword: forwardPasswordOrCurrent(command.proxyServer.forward, oldEngineSettings.proxyServer.forward),
+        lokiPassword: lokiPasswordOrCurrent(command.logger.loki, oldEngineSettings.logger.loki)
       },
       oldEngineSettings
     );
@@ -546,7 +547,7 @@ export default class OIBusService {
       command,
       {
         proxyPassword: await hashedOrCurrent(command.password, oldEngineSettings.proxyServer.password),
-        forwardProxyPassword: encryptedOrCurrent(command.forward?.password, oldEngineSettings.proxyServer.forward.password)
+        forwardProxyPassword: forwardPasswordOrCurrent(command.forward, oldEngineSettings.proxyServer.forward)
       },
       oldEngineSettings.proxyServer
     );
@@ -654,7 +655,7 @@ export default class OIBusService {
         metricsRetentionDuration:
           command.metricsRetentionDuration === undefined ? oldEngineSettings.metricsRetentionDuration : command.metricsRetentionDuration
       },
-      { lokiPassword: encryptedOrCurrent(command.loki.password, oldEngineSettings.logger.loki.password) },
+      { lokiPassword: lokiPasswordOrCurrent(command.loki, oldEngineSettings.logger.loki) },
       oldEngineSettings.logger
     );
     this.assertLokiCanExport(loggerCommand.loki);
@@ -1337,6 +1338,21 @@ const webServerChanged = (previous: EngineSettings['webServer'], next: EngineSet
 /** An empty secret in an API command keeps the current one; a new one is encrypted. */
 const encryptedOrCurrent = (secret: string | null | undefined, current: string | null): string | null =>
   secret ? encryptionService.encryptText(secret) : current;
+
+/** Same for the password of Loki, the current one being kept for the server it was saved for only (see `keepSavedSecret`). */
+const lokiPasswordOrCurrent = (loki: EngineLoggerCommandDTO['loki'], current: EngineSettings['logger']['loki']): string | null =>
+  loki.password
+    ? encryptionService.encryptText(loki.password)
+    : keepSavedSecretOfUrl('password', current.password, loki.address, current.address, !!loki.username);
+
+/** Same for the password of the upstream proxy of the forward proxy. */
+const forwardPasswordOrCurrent = (
+  forward: EngineProxyCommandDTO['forward'],
+  current: EngineSettings['proxyServer']['forward']
+): string | null =>
+  forward?.password
+    ? encryptionService.encryptText(forward.password)
+    : keepSavedSecretOfUrl('password', current.password, forward?.url, current.url, !!forward?.enabled && !!forward.username);
 
 /** Same for the proxy server password, which is hashed instead: it is only ever checked, never sent. */
 const hashedOrCurrent = async (secret: string | null | undefined, current: string | null): Promise<string | null> =>
