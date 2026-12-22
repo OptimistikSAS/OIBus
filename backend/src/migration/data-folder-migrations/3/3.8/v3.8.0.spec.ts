@@ -34,7 +34,6 @@ describe('Data folder migration v3.8.0', () => {
         version: false,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: 'test'
       })
     });
@@ -543,7 +542,6 @@ describe('Data folder migration v3.8.0', () => {
           version: false,
           ignoreIpFilters: false,
           ignoreRemoteUpdate: false,
-          ignoreRemoteConfig: false,
           launcherVersion: 'test'
         })
       });
@@ -561,7 +559,6 @@ describe('Data folder migration v3.8.0', () => {
           version: false,
           ignoreIpFilters: false,
           ignoreRemoteUpdate: false,
-          ignoreRemoteConfig: false,
           launcherVersion: 'test'
         })
       });

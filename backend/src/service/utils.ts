@@ -104,7 +104,6 @@ export const getCommandLineArguments = () => {
     version: readBooleanOption(options, 'version'),
     ignoreIpFilters: readBooleanOption(options, 'ignoreIpFilters'),
     ignoreRemoteUpdate: readBooleanOption(options, 'ignoreRemoteUpdate'),
-    ignoreRemoteConfig: readBooleanOption(options, 'ignoreRemoteConfig'),
     launcherVersion: textOption('launcherVersion', '3.4.0'),
     /**
      * Writes the init file of a new OIBus in the data folder and stops, for the installers: the init file given, or the

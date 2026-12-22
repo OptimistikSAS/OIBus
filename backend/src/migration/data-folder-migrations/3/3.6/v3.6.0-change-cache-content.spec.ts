@@ -50,7 +50,6 @@ describe('Data folder migration v3.6.0 (change cache content)', () => {
         version: false,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: 'test'
       })
     });

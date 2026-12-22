@@ -145,7 +145,6 @@ describe('index.ts bootstrap()', () => {
         version,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: '3.0.0',
         prepareInit
       }),

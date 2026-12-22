@@ -283,7 +283,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **Register on an `https://` host to keep receiving updates from OIAnalytics**: OIBus refuses an update from
   OIAnalytics on an `http://` host, or from an OIAnalytics that does not send the digest of the release archive.
 - **Check the command line of OIBus**, in its service or Docker command. The options turning something on or off
-  (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--ignoreRemoteConfig`, `--version`, `--reset-password`) are on when
+  (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--version`, `--reset-password`) are on when
   given alone or with `true`, `1`, `yes` or `y`, and off with `false`, `0`, `no` or `n`: `--ignoreIpFilters false`
   turned the IP filters off, and another value, or an option given twice, now stops the launcher with an error. A
   command line keeping `--reset-password`, which did nothing, now resets the password of the admin user and does not

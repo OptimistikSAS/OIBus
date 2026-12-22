@@ -30,7 +30,6 @@ describe('Data folder migration v3.8.0_1 (drop legacy opcua/ subfolders)', () =>
         version: false,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: 'test'
       })
     });

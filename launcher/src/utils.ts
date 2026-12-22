@@ -111,7 +111,7 @@ export const readBooleanOption = (options: Map<string, string | true>, name: str
  * The boolean options of OIBus, which the launcher passes on. Their values are checked before OIBus starts: it would stop
  * at once, and the launcher would start it again and again.
  */
-const OIBUS_BOOLEAN_OPTIONS = ['ignoreIpFilters', 'ignoreRemoteUpdate', 'ignoreRemoteConfig'];
+const OIBUS_BOOLEAN_OPTIONS = ['ignoreIpFilters', 'ignoreRemoteUpdate'];
 
 /**
  * The options of the launcher: its data folder, as an absolute path, whether it only shows the versions, and whether it

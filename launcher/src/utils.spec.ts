@@ -337,7 +337,7 @@ describe('readLauncherOptions', () => {
   });
 
   it('checks the values of the boolean options of OIBus before starting it', () => {
-    for (const name of ['ignoreIpFilters', 'ignoreRemoteUpdate', 'ignoreRemoteConfig']) {
+    for (const name of ['ignoreIpFilters', 'ignoreRemoteUpdate']) {
       assert.throws(() => readLauncherOptions([`--${name}`, 'on']), { message: `Option --${name} must be true or false, not "on"` });
       assert.doesNotThrow(() => readLauncherOptions([`--${name}`, 'true']));
     }

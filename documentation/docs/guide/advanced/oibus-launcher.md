@@ -82,9 +82,9 @@ process. The launcher also automatically injects `--launcherVersion <version>` s
 launcher version is managing it.
 
 The options that turn something on or off (`--version`, `--reset-password`, `--ignoreIpFilters`,
-`--ignoreRemoteUpdate`, `--ignoreRemoteConfig`) are on when given alone or with `true`, and off with `false` (`1` and
-`0`, `yes` and `no`, `y` and `n` work too). The launcher stops with an error for another value, or for an option given
-twice, before starting OIBus.
+`--ignoreRemoteUpdate`) are on when given alone or with `true`, and off with `false` (`1` and `0`, `yes` and `no`, `y`
+and `n` work too). The launcher stops with an error for another value, or for an option given twice, before starting
+OIBus.
 
 ### `--config` {#--config}
 

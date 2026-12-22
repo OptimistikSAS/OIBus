@@ -39,7 +39,6 @@ describe('Data folder migration v3.5.0 (change archive location)', () => {
         version: false,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: 'test'
       })
     });

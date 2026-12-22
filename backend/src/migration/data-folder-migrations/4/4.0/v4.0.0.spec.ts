@@ -62,7 +62,6 @@ describe('Data folder migration v4.0.0', () => {
         version: false,
         ignoreIpFilters: false,
         ignoreRemoteUpdate: false,
-        ignoreRemoteConfig: false,
         launcherVersion: 'test'
       })
     });
