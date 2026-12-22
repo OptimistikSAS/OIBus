@@ -570,6 +570,52 @@ describe('HTTPRequest with a local server', () => {
     await new Promise(resolve => server.close(resolve));
   });
 
+  describe('with a query string in the URL', () => {
+    const auths: Array<{ name: string; auth: ReqOptions['auth'] }> = [
+      { name: 'no', auth: undefined },
+      { name: 'basic', auth: { type: 'basic', username: 'user', password: 'pass' } },
+      { name: 'bearer', auth: { type: 'bearer', token: 'token' } },
+      { name: 'url', auth: { type: 'url', username: 'user', password: 'pass' } }
+    ];
+    let requestedUrl: string | undefined;
+
+    beforeEach(() => {
+      mock.method(encryptionService, 'decryptText', async (text: string) => text);
+      requestedUrl = undefined;
+      handler = (req, res) => {
+        requestedUrl = req.url;
+        res.end();
+      };
+    });
+
+    afterEach(() => {
+      mock.restoreAll();
+    });
+
+    for (const { name, auth } of auths) {
+      it(`should also send the query option with ${name} authentication`, async () => {
+        const requestUrl = new URL('/data?site=a%20b&all', url);
+
+        const response = await HTTPRequest(requestUrl, { auth, query: { from: '2020-01-01T00:00:00.000Z', id: ['1', '2'] } });
+
+        assert.strictEqual(response.statusCode, 200);
+        assert.strictEqual(requestedUrl, '/data?site=a%20b&all&from=2020-01-01T00%3A00%3A00.000Z&id=1&id=2');
+        // The URL of the caller is written in its logs and error messages
+        assert.strictEqual(requestUrl.search, '?site=a%20b&all');
+      });
+    }
+
+    it('should not change the query string when the query option is empty', async () => {
+      await HTTPRequest(`${url}/data?site=a%20b&all`, { query: {} });
+      assert.strictEqual(requestedUrl, '/data?site=a%20b&all');
+    });
+
+    it('should send the query option when the URL has no query string', async () => {
+      await HTTPRequest(`${url}/data`, { query: { site: 'a' } });
+      assert.strictEqual(requestedUrl, '/data?site=a');
+    });
+  });
+
   it('should read the whole body of a short error', async () => {
     handler = (_req, res) => {
       res.statusCode = 400;
