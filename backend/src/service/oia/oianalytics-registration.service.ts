@@ -41,6 +41,7 @@ import {
   toStoreServerTrust,
   trustFormIdentityInStore
 } from '../server-trust.utils';
+import { isSeenByNewProxy, keepSavedSecret, keepSavedSecretOfUrl, namesAnotherServer } from '../stored-secret.utils';
 import { getErrorMessage, getOIBusInfo } from '../utils';
 import { OIANALYTICS_IN_CLEAR_WARNING, talksToOIAnalyticsInClear } from '../utils-clear-text';
 import {
@@ -228,11 +229,7 @@ export default class OIAnalyticsRegistrationService {
     // the requests to OIAnalytics go through the proxy as it is saved
     command.proxy = proxy;
 
-    if (!command.apiGatewayHeaderValue) {
-      command.apiGatewayHeaderValue = registrationSettings.apiGatewayHeaderValue;
-    } else {
-      command.apiGatewayHeaderValue = encryptionService.encryptText(command.apiGatewayHeaderValue);
-    }
+    command.apiGatewayHeaderValue = toSavedHeaderValue(command, registrationSettings);
 
     const oibusInfo = getOIBusInfo(engineSettings);
     const { publicKey, privateKey } = await generateCipherKeys();
@@ -396,11 +393,7 @@ export default class OIAnalyticsRegistrationService {
     const proxy = this.toSavedProxy(command.proxy, currentRegistration);
     // the requests to OIAnalytics go through the proxy as it is saved
     command.proxy = proxy;
-    if (!command.apiGatewayHeaderValue) {
-      command.apiGatewayHeaderValue = currentRegistration.apiGatewayHeaderValue;
-    } else {
-      command.apiGatewayHeaderValue = encryptionService.encryptText(command.apiGatewayHeaderValue);
-    }
+    command.apiGatewayHeaderValue = toSavedHeaderValue(command, currentRegistration);
     this.oIAnalyticsRegistrationRepository.update(toRegistrationEditCommand(command, proxy), updatedBy);
     this.registrationEvent.emit('updated');
   }
@@ -460,9 +453,7 @@ export default class OIAnalyticsRegistrationService {
     const command: RegistrationSettingsCommandDTO = {
       ...tested,
       proxy: withProxyPassword(tested.proxy, currentRegistration),
-      apiGatewayHeaderValue: tested.apiGatewayHeaderValue
-        ? encryptionService.encryptText(tested.apiGatewayHeaderValue)
-        : currentRegistration.apiGatewayHeaderValue
+      apiGatewayHeaderValue: toSavedHeaderValue(tested, currentRegistration)
     };
 
     let presented: PresentedServerIdentity | null = null;
@@ -597,9 +588,26 @@ const toRegistrationEditCommand = (
 };
 
 /**
- * The proxy of the form, as it is saved and tested: its password encrypted, the saved one when the form leaves it empty
+ * The proxy of the form, as it is saved and tested: its password encrypted, the saved one when the form leaves it empty, for
+ * the proxy it was saved for only
  */
 const withProxyPassword = (proxy: ProxySettings, current: OIAnalyticsRegistration): ProxySettings => ({
   ...proxy,
-  password: proxy.password ? encryptionService.encryptText(proxy.password) : current.proxy.password
+  password: proxy.password
+    ? encryptionService.encryptText(proxy.password)
+    : keepSavedSecretOfUrl('password', current.proxy.password, proxy.url, current.proxy.url, proxy.enabled && !!proxy.username)
 });
+
+/**
+ * The value of the API gateway header of the form, as it is saved and tested: encrypted, the saved one when the form leaves
+ * it empty, for the host it was saved for only, and unless a new proxy would see it (an `http://` host)
+ */
+const toSavedHeaderValue = (command: RegistrationSettingsCommandDTO, current: OIAnalyticsRegistration): string | null =>
+  command.apiGatewayHeaderValue
+    ? encryptionService.encryptText(command.apiGatewayHeaderValue)
+    : keepSavedSecret(
+        'apiGatewayHeaderValue',
+        current.apiGatewayHeaderValue,
+        namesAnotherServer('url', command.host, current.host) || isSeenByNewProxy(command.host, command.proxy, current.proxy),
+        command.useApiGateway
+      );

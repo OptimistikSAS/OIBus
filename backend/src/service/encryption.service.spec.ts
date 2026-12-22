@@ -10,13 +10,17 @@ import { DateTime } from 'luxon';
 
 import type {
   OIBusArrayAttribute,
+  OIBusEnablingCondition,
   OIBusObjectAttribute,
   OIBusSecretAttribute,
   OIBusStringAttribute
 } from '../../shared/model/connector/form.model';
 
+import { OIBusValidationError } from '../model/types';
 import testData from '../tests/utils/test-data';
 import EncryptionService from './encryption.service';
+import { northManifestList } from './north-manifests';
+import { southManifestList } from './south-manifests';
 
 const encryptionService = new EncryptionService();
 
@@ -29,6 +33,7 @@ const cryptoSettings = {
 
 const manifest: OIBusObjectAttribute = {
   type: 'object',
+  enablingConditions: [] as Array<OIBusEnablingCondition>,
   attributes: [
     {
       key: 'field1',
@@ -53,6 +58,7 @@ const manifest: OIBusObjectAttribute = {
       numberOfElementPerPage: 0,
       rootAttribute: {
         type: 'object',
+        enablingConditions: [] as Array<OIBusEnablingCondition>,
         attributes: [
           {
             key: 'fieldArray1',
@@ -75,6 +81,7 @@ const manifest: OIBusObjectAttribute = {
     {
       key: 'field5',
       type: 'object',
+      enablingConditions: [] as Array<OIBusEnablingCondition>,
       translationKey: 'Field 5',
       attributes: [
         {
@@ -252,6 +259,112 @@ describe('Encryption Service', () => {
     assert.deepStrictEqual(encryptionService.encryptConnectorSecrets<Record<string, unknown>>(newSettings, previousSettings, manifest), {
       ...encryptedSettings,
       field5: { fieldGroup1: 'not a group secret', fieldGroup2: 'a group secret' }
+    });
+  });
+
+  describe('secret left empty, with another server', () => {
+    const restManifest = northManifestList.find(element => element.id === 'rest')!.settings;
+    const settings = {
+      host: 'https://server:8443/api',
+      authentication: { type: 'basic', username: 'user', password: '' },
+      proxy: { enabled: true, url: 'http://proxy:3128', username: 'user', password: '' }
+    };
+    const saved = {
+      ...settings,
+      authentication: { ...settings.authentication, password: 'saved password' },
+      proxy: { ...settings.proxy, password: 'saved proxy password' }
+    };
+    const encrypt = (command: object) =>
+      encryptionService.encryptConnectorSecrets<Record<string, unknown>>(command as Record<string, unknown>, saved, restManifest);
+    const enterAgain = new OIBusValidationError(
+      'Enter "password" again: the saved one is only kept for the server it was saved for, with the same encryption'
+    );
+
+    it('should keep it for the same server', () => {
+      const result = encrypt({ ...settings, host: 'HTTPS://Server:8443/other' });
+      assert.strictEqual((result.authentication as { password: string }).password, 'saved password');
+      assert.strictEqual((result.proxy as { password: string }).password, 'saved proxy password');
+    });
+
+    it('should require it again for another server, and accept the one entered', () => {
+      mock.method(encryptionService, 'encryptText', () => 'encrypted secret');
+      assert.throws(() => encrypt({ ...settings, host: 'https://other:8443/api' }), enterAgain);
+
+      const result = encrypt({
+        ...settings,
+        host: 'https://other:8443/api',
+        authentication: { ...settings.authentication, password: 'entered' }
+      });
+      assert.strictEqual((result.authentication as { password: string }).password, 'encrypted secret');
+      // The proxy is the same one
+      assert.strictEqual((result.proxy as { password: string }).password, 'saved proxy password');
+    });
+
+    it('should drop it when the settings do not use it', () => {
+      const result = encrypt({ ...settings, host: 'https://other', authentication: { type: 'none' } });
+      assert.strictEqual((result.authentication as { password: string }).password, '');
+    });
+
+    it('should require the password of a proxy again for another proxy, unless it is not used', () => {
+      assert.throws(() => encrypt({ ...settings, proxy: { ...settings.proxy, url: 'http://other:3128' } }), enterAgain);
+
+      const result = encrypt({ ...settings, proxy: { enabled: false, url: 'http://other:3128' } });
+      assert.strictEqual((result.proxy as { password: string }).password, '');
+      // Sent to the same server, without the proxy
+      assert.strictEqual((result.authentication as { password: string }).password, 'saved password');
+    });
+
+    it('should drop the password of a proxy or of a server replaced by one without authentication', () => {
+      const proxyResult = encrypt({ ...settings, proxy: { enabled: true, url: 'http://other:3128', username: '', password: '' } });
+      assert.strictEqual((proxyResult.proxy as { password: string }).password, '');
+
+      const encryptSouth = (type: string, command: object, savedSettings: object) =>
+        encryptionService.encryptConnectorSecrets<object>(
+          command,
+          savedSettings,
+          southManifestList.find(element => element.id === type)!.settings
+        );
+      const share = { inputFolder: '\\\\serverA\\share', username: 'user', password: 'saved', domain: '' };
+      assert.deepStrictEqual(
+        encryptSouth('folder-scanner', { ...share, inputFolder: '\\\\serverB\\share', username: '', password: '' }, share),
+        {
+          inputFolder: '\\\\serverB\\share',
+          username: '',
+          password: '',
+          domain: ''
+        }
+      );
+      assert.throws(() => encryptSouth('folder-scanner', { ...share, inputFolder: '\\\\serverB\\share', password: '' }, share), enterAgain);
+    });
+
+    it('should require it again once the connection is no longer encrypted', () => {
+      const mssqlManifest = southManifestList.find(element => element.id === 'mssql')!.settings;
+      const connection = { host: 'server', port: 1433, encryption: true, username: 'user', password: 'saved' };
+      const encryptMssql = (changes: object) =>
+        encryptionService.encryptConnectorSecrets<{ connectionSettings: { password: string } }>(
+          { connectionSettings: { ...connection, password: '', ...changes } },
+          { connectionSettings: connection },
+          mssqlManifest
+        );
+      assert.strictEqual(encryptMssql({}).connectionSettings.password, 'saved');
+      assert.throws(() => encryptMssql({ encryption: false }), enterAgain);
+    });
+
+    it('should apply to the settings of an array', () => {
+      const arrayManifest = {
+        ...manifest,
+        attributes: [{ key: 'host', type: 'string', translationKey: '' } as OIBusStringAttribute, manifest.attributes[3]]
+      };
+      const row = { fieldArray1: '', fieldArray2: 'saved', fieldArray3: '' };
+      assert.throws(
+        () =>
+          encryptionService.encryptConnectorSecrets<Record<string, unknown>>(
+            { host: 'b', field4: [{ ...row, fieldArray2: '' }] },
+            { host: 'a', field4: [row] },
+            arrayManifest
+          ),
+        /Enter "fieldArray2" again/
+      );
     });
   });
 

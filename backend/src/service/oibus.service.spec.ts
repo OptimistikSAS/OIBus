@@ -889,6 +889,29 @@ describe('OIBus Service', () => {
     assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
   });
 
+  it('should require the password of the forward proxy again for another proxy', async () => {
+    engineRepository.get.mock.mockImplementation(() => ({
+      ...testData.engine.settings,
+      proxyServer: {
+        ...testData.engine.settings.proxyServer,
+        forward: { ...testData.engine.settings.proxyServer.forward, enabled: true, url: 'http://forward-proxy:3128', password: 'saved' }
+      }
+    }));
+    await assert.rejects(
+      service.updateEngineProxy(
+        {
+          ...testData.engine.command.proxyServer,
+          forward: { enabled: true, url: 'http://other:3128', username: 'proxy-user', password: null }
+        },
+        'userId'
+      ),
+      new OIBusValidationError(
+        'Enter "password" again: the saved one is only kept for the server it was saved for, with the same encryption'
+      )
+    );
+    assert.strictEqual(engineRepository.updateProxy.mock.calls.length, 0);
+  });
+
   it('should preserve old forward password when proxy forward password not provided', async () => {
     engineRepository.get.mock.mockImplementation(() => testData.engine.settings);
 
@@ -1375,11 +1398,32 @@ describe('OIBus Service', () => {
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trusted-certificate-id']);
     });
 
+    it('should keep the saved password of Loki for the same server only', async () => {
+      engineRepository.get.mock.mockImplementation(() => ({
+        ...testData.engine.settings,
+        logger: { ...testData.engine.settings.logger, loki: { ...httpsLoki, password: 'saved password' } }
+      }));
+      await service.updateEngineLogger(loggerCommand({ address: 'https://loki:3100/path' }), 'userId');
+      assert.strictEqual(engineRepository.updateLogger.mock.calls[0].arguments[0].loki.password, 'saved password');
+
+      await assert.rejects(
+        service.updateEngineLogger(loggerCommand({ address: 'https://other:3100' }), 'userId'),
+        new OIBusValidationError(
+          'Enter "password" again: the saved one is only kept for the server it was saved for, with the same encryption'
+        )
+      );
+      assert.strictEqual(engineRepository.updateLogger.mock.calls.length, 1);
+
+      // Without a username, no password is sent
+      await service.updateEngineLogger(loggerCommand({ address: 'https://other:3100', username: '' }), 'userId');
+      assert.strictEqual(engineRepository.updateLogger.mock.calls[1].arguments[0].loki.password, null);
+    });
+
     it('should trust no certificate for an http Loki server', async () => {
       const trustCertificate = mock.fn(() => ({ id: 'trusted-certificate-id' }));
 
       await service.updateEngineLogger(
-        loggerCommand({ address: 'http://loki:3100', serverTrust: { identity: presented } }),
+        loggerCommand({ address: 'http://loki:3100', password: 'password', serverTrust: { identity: presented } }),
         testData.users.list[0].id,
         trustCertificate
       );
@@ -1435,7 +1479,7 @@ describe('OIBus Service', () => {
         'userId'
       );
       await service.updateEngineLogger(
-        loggerCommand({ address: 'http://loki:3100', certificateValidation: 'trusted', trustedCertificateId: null }),
+        loggerCommand({ address: 'http://loki:3100', password: 'password', certificateValidation: 'trusted', trustedCertificateId: null }),
         'userId'
       );
 
