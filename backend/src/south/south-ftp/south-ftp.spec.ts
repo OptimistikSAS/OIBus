@@ -710,6 +710,20 @@ describe('SouthFTP', () => {
       assert.deepStrictEqual(steps, ['remove input/b.csv', 'download input/a.csv', 'remove input/a.csv']);
     });
 
+    it('should skip the folders, which cannot be downloaded, and send the files and links listed after them', async () => {
+      mockFtpClient.list = mock.fn(async (_path?: string) => [
+        { ...createFile('folder.csv', 1000), isDirectory: true, isFile: false } as FileInfo,
+        { ...createFile('link.csv', 1000), isDirectory: false, isFile: false } as FileInfo,
+        { ...createFile('a.csv', 1000), isDirectory: false, isFile: true } as FileInfo
+      ]);
+      assert.deepStrictEqual(await south.directQuery([item]), []);
+      assert.deepStrictEqual(
+        mockFtpClient.remove.mock.calls.map(call => call.arguments[0]),
+        ['input/link.csv', 'input/a.csv']
+      );
+      assert.ok(logIncludes(logger.debug, 'Skipping "folder.csv"'));
+    });
+
     it('should not count the files to remove in the limits of a scan', async () => {
       failRemoval();
       const limitedItem = { ...item, settings: { ...item.settings, maxFiles: 1 } };
