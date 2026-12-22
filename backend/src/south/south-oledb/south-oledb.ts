@@ -51,7 +51,6 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
   override async connect(): Promise<void> {
     const attempt = ++this.connectionAttempt;
     try {
-      this.agentHasConnection = false;
       this.logger.debug(`Connecting to OLE agent at ${this.connector.settings.agentUrl}`);
       const connectStart = DateTime.now().toMillis();
       const { connectionString } = await this.buildConnectionString(this.connector.settings);
@@ -65,9 +64,10 @@ export default class SouthOLEDB extends SouthConnector<SouthOLEDBSettings, South
         timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
       };
       const requestUrl = new URL(`/api/ole/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-      const response = await HTTPRequest(requestUrl, fetchOptions);
-      // Even when it could not open it, the agent keeps the connection, and would use it instead of a corrected connection string
+      // Even when it cannot open it or answers too late, the agent keeps the connection, and would use it instead of a corrected
+      // connection string: only disconnect() resets this flag
       this.agentHasConnection = true;
+      const response = await HTTPRequest(requestUrl, fetchOptions);
       await checkAgentConnection(response);
       this.logger.info(`Connected to OLE agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`);
       await super.connect();

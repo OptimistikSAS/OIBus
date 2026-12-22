@@ -64,7 +64,6 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
     if (this.connector.settings.remoteAgent) {
       const attempt = ++this.connectionAttempt;
       try {
-        this.agentHasConnection = false;
         this.logger.debug(`Connecting to ODBC agent at ${this.connector.settings.agentUrl}`);
         const connectStart = DateTime.now().toMillis();
         const fetchOptions: ReqOptions = {
@@ -77,9 +76,10 @@ export default class SouthODBC extends SouthConnector<SouthODBCSettings, SouthOD
           timeout: this.connector.settings.connectionTimeout + AGENT_MARGIN
         };
         const requestUrl = new URL(`/api/odbc/${this.connector.id}/connect`, this.connector.settings.agentUrl);
-        const response = await HTTPRequest(requestUrl, fetchOptions);
-        // Even when it could not open it, the agent keeps the connection, and would use it instead of a corrected connection string
+        // Even when it cannot open it or answers too late, the agent keeps the connection, and would use it instead of a corrected
+        // connection string: only disconnect() resets this flag
         this.agentHasConnection = true;
+        const response = await HTTPRequest(requestUrl, fetchOptions);
         await checkAgentConnection(response);
         this.logger.info(
           `Connected to ODBC agent at ${this.connector.settings.agentUrl} in ${DateTime.now().toMillis() - connectStart} ms`
