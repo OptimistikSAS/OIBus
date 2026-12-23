@@ -107,7 +107,7 @@ import { sendsLokiCredentialsInClear, talksToOIAnalyticsInClear } from './utils-
 import { selectsNoMQTTClientCertificate } from './utils-mqtt';
 import { getOPCUASecurityWarnings } from './utils-opcua';
 /** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
-const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb', 'mongodb', 'odbc', 'oledb'];
+const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb', 'ftp', 'mongodb', 'odbc', 'oledb'];
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
 // Finding a memory leak takes the comparison of a few dumps
 const MAX_MEMORY_DUMPS = 3;

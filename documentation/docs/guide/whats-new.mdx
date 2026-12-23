@@ -100,7 +100,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   [**Security Warnings**](./advanced/oibus-security.md#security-warnings)).
 - OIBus also warns while it sends its credentials in clear: registered with OIAnalytics on an `http://` host, or exporting
   its logs to Loki with credentials on an `http://` address. Both settings are still accepted, for a trusted network.
-- OIBus warns too while an MQTT, REST, InfluxDB or MongoDB connector sends its credentials without TLS (see
+- OIBus warns too while an MQTT, REST, InfluxDB, FTP or MongoDB connector sends its credentials without TLS (see
   [**Credentials sent in clear**](./advanced/oibus-security.md#credentials-sent-in-clear)): when it connects, on the home
   page, on the page of the connector and in its form. These settings are still accepted.
 - OIBus warns too while the connection string of a MongoDB, ODBC or OLE DB connector turns off the validation of the

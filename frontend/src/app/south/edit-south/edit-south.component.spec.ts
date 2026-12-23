@@ -1362,7 +1362,7 @@ describe('EditSouthComponent', () => {
         .element(hint)
         .toHaveTextContent(
           'With these settings, the credentials cross the network in clear: use a URL with TLS (https://, mqtts://, wss://, or ' +
-            'the https protocol), or tls=true in a MongoDB connection string, unless OIBus reaches the server through a trusted ' +
+            'the https protocol), FTPS in an FTP connector, or tls=true in a MongoDB connection string, unless OIBus reaches the server through a trusted ' +
             'network.'
         );
 
