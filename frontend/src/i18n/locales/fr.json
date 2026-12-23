@@ -936,6 +936,8 @@
           },
           "opc": {
             "retry-interval": "Intervalle de nouvelle tentative",
+            "connection-timeout": "Délai de connexion",
+            "read-timeout": "Délai de lecture",
             "host": "Hôte du serveur",
             "server-name": "Nom du serveur",
             "mode": {
@@ -1015,7 +1017,9 @@
           "osisoft-pi": {
             "server-name": "PI Data Archive (vide : serveur par défaut)",
             "af-server-name": "PI AF Server à explorer (vide : serveur par défaut)",
-            "retry-interval": "Intervalle de nouvelle tentative"
+            "retry-interval": "Intervalle de nouvelle tentative",
+            "connection-timeout": "Délai de connexion",
+            "read-timeout": "Délai de lecture"
           },
           "postgresql": {
             "connection-settings": {

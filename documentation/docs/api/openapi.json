@@ -7922,6 +7922,14 @@
 						"type": "number",
 						"format": "double"
 					},
+					"connectionTimeout": {
+						"type": "number",
+						"format": "double"
+					},
+					"readTimeout": {
+						"type": "number",
+						"format": "double"
+					},
 					"host": {
 						"type": "string"
 					},
@@ -7934,6 +7942,8 @@
 				},
 				"required": [
 					"retryInterval",
+					"connectionTimeout",
+					"readTimeout",
 					"host",
 					"serverName",
 					"mode"
@@ -9198,12 +9208,22 @@
 					"afServerName": {
 						"type": "string",
 						"nullable": true
+					},
+					"connectionTimeout": {
+						"type": "number",
+						"format": "double"
+					},
+					"readTimeout": {
+						"type": "number",
+						"format": "double"
 					}
 				},
 				"required": [
 					"serverName",
 					"retryInterval",
-					"afServerName"
+					"afServerName",
+					"connectionTimeout",
+					"readTimeout"
 				],
 				"type": "object",
 				"additionalProperties": false

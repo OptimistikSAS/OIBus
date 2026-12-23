@@ -66,6 +66,8 @@ const buildConfiguration = (
   enabled: true,
   settings: {
     retryInterval: 1000,
+    connectionTimeout: 20_000,
+    readTimeout: 40_000,
     host: 'localhost',
     serverName: 'Matrikon.OPC.Simulation',
     mode: 'hda'
@@ -171,7 +173,7 @@ describe('South OPC', () => {
       'localhost',
       'Matrikon.OPC.Simulation',
       'hda',
-      { connectionTimeout: 120_000 }
+      { connectionTimeout: 20_000 }
     ]);
     assert.ok(logger.info.mock.calls.some(c => c.arguments[0].includes('Connected to the OPC server Matrikon Inc (v1.9.8629)')));
 
@@ -380,13 +382,13 @@ describe('South OPC', () => {
           startTime,
           endTime,
           ['Random.Int1', 'Random.Int2'],
-          { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
+          { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 40_000 }
         ],
         [
           startTime,
           endTime,
           ['Triangle.Real8'],
-          { aggregate: 'average', resampling: '10s', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
+          { aggregate: 'average', resampling: '10s', maxReadValues: 3600, intervalReadDelay: 200, timeout: 40_000 }
         ]
       ]
     );
@@ -586,7 +588,7 @@ describe('South OPC', () => {
       startTime,
       endTime,
       ['Random.Int1'],
-      { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
+      { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 40_000 }
     ]);
     assert.strictEqual(connection.disconnect.mock.calls.length, 1);
     assert.deepStrictEqual(result, {
@@ -672,8 +674,8 @@ describe('South OPC', () => {
       assert.deepStrictEqual(
         connections[1].browse.mock.calls.map(call => call.arguments),
         [
-          ['', false, { timeout: 300_000 }],
-          ['Simulation Items¥', false, { timeout: 300_000 }]
+          ['', false, { timeout: 40_000 }],
+          ['Simulation Items¥', false, { timeout: 40_000 }]
         ]
       );
     });
@@ -797,7 +799,7 @@ describe('South OPC', () => {
         { id: 'Alarm.Level', name: 'Level', path: 'Alarm/Level', nodeId: 'Alarm.Level' },
         { id: '@ClientCount', name: '@ClientCount', path: '@ClientCount', nodeId: '@ClientCount' }
       ]);
-      assert.deepStrictEqual(latestConnection().browse.mock.calls[0].arguments, ['', true, { timeout: 300_000 }]);
+      assert.deepStrictEqual(latestConnection().browse.mock.calls[0].arguments, ['', true, { timeout: 40_000 }]);
     });
 
     it('should discover the items under a root node', async () => {

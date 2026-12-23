@@ -104,10 +104,15 @@ its points. See [Troubleshooting](#troubleshooting) when a test fails.
 | PI Data Archive         | Name of the PI Data Archive in the [known servers table](#known-servers-table). Empty: the default PI Data Archive of that table.                                                                                  | `MYPISERVER`  |
 | Retry interval          | Time in milliseconds to wait before retrying the connection. Default: `10000`.                                                                                                                                     | `10000`       |
 | PI AF Server to explore | Name of the PI AF Server in the [known servers table](#known-servers-table), only used to [explore](#exploring-the-pi-system) its asset hierarchy. Empty: the default PI AF Server of that table, if there is one. | `MYAFSERVER`  |
+| Connection timeout      | Maximum time in milliseconds to connect to the PI Data Archive, and to the PI AF Server. Default: `120000`.                                                                                                        | `120000`      |
+| Read timeout            | Maximum time in milliseconds PI may go without sending anything. Default: `300000`.                                                                                                                                | `300000`      |
 
 :::note Connection
 OIBus connects when the connector starts, and retries every **Retry interval** until it succeeds. If the connection to
 the PI Data Archive is lost, the read in progress fails and the next read connects again.
+
+A long read or exploration goes on as long as PI keeps sending data. When PI sends nothing for the **Read timeout**, OIBus
+closes the connection and opens a new one.
 :::
 
 ## Group Settings {#group-settings}

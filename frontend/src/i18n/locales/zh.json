@@ -936,6 +936,8 @@
           },
           "opc": {
             "retry-interval": "重试间隔",
+            "connection-timeout": "连接超时",
+            "read-timeout": "读取超时",
             "host": "服务器主机",
             "server-name": "服务器名称",
             "mode": {
@@ -1015,7 +1017,9 @@
           "osisoft-pi": {
             "server-name": "PI Data Archive（留空：默认服务器）",
             "af-server-name": "要浏览的 PI AF Server（留空：默认服务器）",
-            "retry-interval": "重试间隔"
+            "retry-interval": "重试间隔",
+            "connection-timeout": "连接超时",
+            "read-timeout": "读取超时"
           },
           "postgresql": {
             "connection-settings": {

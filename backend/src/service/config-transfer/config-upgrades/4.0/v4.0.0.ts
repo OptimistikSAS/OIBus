@@ -967,6 +967,17 @@ export function withoutPiAgentSettings(settings: Record<string, unknown>): Recor
   return { ...rest, serverName: rest.serverName ?? null, afServerName: rest.afServerName ?? null };
 }
 
+/** The South types whose driver runs in a helper process, and had no timeout setting */
+export const SOUTH_TYPES_WITH_NEW_TIMEOUTS = ['opc', 'osisoft-pi'];
+
+/**
+ * The OPC Classic and PI Souths gain a `connectionTimeout`, and a `readTimeout`: how long the server may go without giving
+ * anything. They had none: long ones are given, as a history can take minutes to answer. The ones already set are kept.
+ */
+export function withConnectionAndReadTimeouts(settings: Record<string, unknown>): Record<string, unknown> {
+  return { ...settings, connectionTimeout: settings.connectionTimeout ?? 120_000, readTimeout: settings.readTimeout ?? 300_000 };
+}
+
 /**
  * The PI items gain an optional `valueFilter`, a filter expression applied by the PI Data Archive to the values it
  * returns: null keeps every value, as until now.
@@ -2212,6 +2223,19 @@ function removeOpcAgentSettings(config: JsonObject): void {
   });
 }
 
+/** See `withConnectionAndReadTimeouts`, for the connectors and the history queries */
+function addConnectionAndReadTimeouts(config: JsonObject): void {
+  for (const southType of SOUTH_TYPES_WITH_NEW_TIMEOUTS) {
+    forEachSouth(config, southType, south => {
+      const settings = south.settings as JsonObject;
+      if (settings.settings) settings.settings = withConnectionAndReadTimeouts(settings.settings as JsonObject);
+    });
+    forEachHistoryQuery(config, southType, settings => {
+      if (settings.southSettings) settings.southSettings = withConnectionAndReadTimeouts(settings.southSettings as JsonObject);
+    });
+  }
+}
+
 /** See `toLocalOleDbSettings`, for the connectors and the history queries */
 function useLocalOleDbDriver(config: JsonObject): void {
   forEachSouth(config, 'oledb', south => {
@@ -2447,6 +2471,7 @@ export const upgrade: ConfigUpgrade = {
     'add the max parallel runs of the InfluxDB, MSSQL, MySQL, ODBC, Oracle and PostgreSQL souths, keeping their queries sequential, ' +
     'and group the connection settings of the InfluxDB, MSSQL, MySQL, Oracle and PostgreSQL souths, with the idle timeout of their connection pool; ' +
     'move the request timeout of the MSSQL and PostgreSQL souths to their items; ' +
+    'add the connection and read timeouts of the OPC and PI souths; ' +
     'add the TLS settings of the MySQL and Oracle souths, TLS off; ' +
     'validate the certificate of an https:// InfluxDB server with the standard validation, or against a certificate of the store; ' +
     'add the setting enabling the content endpoints of the web server, enabled when a North transformer applies to the OIBus API; ' +
@@ -2645,6 +2670,7 @@ export const upgrade: ConfigUpgrade = {
     removeOpcAgentSettings(config);
     useLocalOleDbDriver(config);
     removePiAgentSettings(config);
+    addConnectionAndReadTimeouts(config);
     addTrustedServerEntries(config);
     useTrustedCertificates(config);
     useMSSQLCertificateValidation(config);

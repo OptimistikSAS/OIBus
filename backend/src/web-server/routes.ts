@@ -2509,6 +2509,8 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "retryInterval": {"dataType":"double","required":true},
+            "connectionTimeout": {"dataType":"double","required":true},
+            "readTimeout": {"dataType":"double","required":true},
             "host": {"dataType":"string","required":true},
             "serverName": {"dataType":"string","required":true},
             "mode": {"ref":"SouthOPCSettingsMode","required":true},
@@ -2943,6 +2945,8 @@ const models: TsoaRoute.Models = {
             "serverName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
             "retryInterval": {"dataType":"double","required":true},
             "afServerName": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"enum","enums":[null]}],"required":true},
+            "connectionTimeout": {"dataType":"double","required":true},
+            "readTimeout": {"dataType":"double","required":true},
         },
         "additionalProperties": false,
     },
