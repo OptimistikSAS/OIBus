@@ -34,7 +34,8 @@ export const OIBUS_NORTH_TYPES = [
   'mysql',
   'sqlite',
   'oracle',
-  'ftp'
+  'ftp',
+  'influxdb'
 ] as const;
 
 /**

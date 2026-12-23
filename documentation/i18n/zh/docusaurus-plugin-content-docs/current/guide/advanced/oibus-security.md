@@ -332,8 +332,8 @@ OIBus 会在相应服务器启动时、开始与 OIAnalytics 通信或开始将�
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | [MQTT 南向](../south-connectors/mqtt.mdx)和 [MQTT 北向](../north-connectors/mqtt.md) | 在 `mqtt://`、`ws://` 或 `tcp://` URL 上使用用户名或密码                                          | 使用 `mqtts://` 或 `wss://` URL          |
 | [REST 南向](../south-connectors/rest.mdx)和 [REST 北向](../north-connectors/rest.md) | 在 `http://` 主机上进行认证（basic、bearer 令牌或 API 密钥）                                      | 使用 `https://` 主机                     |
-| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                                                      | 选择 `https` 协议                        |
-| [InfluxDB 南向](../south-connectors/influxdb.mdx)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                                                       | 使用 `https://` URL                      |
+| InfluxDB [南向](../south-connectors/influxdb.mdx)和[北向](../north-connectors/influxdb.md)，版本 1                            | 通过 `http` 协议（默认协议）使用用户名或密码                                                      | 选择 `https` 协议                        |
+| InfluxDB [南向](../south-connectors/influxdb.mdx)和[北向](../north-connectors/influxdb.md)，版本 2 和 3                       | 在 `http://` URL 上使用令牌                                                                       | 使用 `https://` URL                      |
 | [MongoDB 南向](../south-connectors/mongodb.mdx)                                      | 在不带 `tls=true` 或带有 `tls=false` 的 `mongodb://` 连接字符串上，使用设置或连接字符串中的用户名 | 添加 `tls=true`，或使用 `mongodb+srv://` |
 | [Azure Blob 北向](../north-connectors/azure-blob.md)                                 | 在 `http://` 自定义 URL 上使用 SAS 令牌                                                           | 使用 `https://` 自定义 URL               |
 

@@ -28,6 +28,26 @@ export type TransformerFileToFileSettingsOutputQuoteChar = (typeof TRANSFORMER_F
 export const TRANSFORMER_FILE_TO_FILE_SETTINGS_OUTPUT_ESCAPE_CHARS = ['BACKSLASH', 'DOUBLE_QUOTE'] as const;
 export type TransformerFileToFileSettingsOutputEscapeChar = (typeof TRANSFORMER_FILE_TO_FILE_SETTINGS_OUTPUT_ESCAPE_CHARS)[number];
 
+export const TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_INPUT_FILE_TYPES = ['csv', 'json'] as const;
+export type TransformerFileToInfluxdbSettingsInputFileType = (typeof TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_INPUT_FILE_TYPES)[number];
+
+export const TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_INPUT_DELIMITERS = [
+  'DOT',
+  'SEMI_COLON',
+  'COLON',
+  'COMMA',
+  'SLASH',
+  'TAB',
+  'PIPE'
+] as const;
+export type TransformerFileToInfluxdbSettingsInputDelimiter = (typeof TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_INPUT_DELIMITERS)[number];
+
+export const TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_COLUMNS_TYPES = ['tag', 'number', 'integer', 'text', 'boolean'] as const;
+export type TransformerFileToInfluxdbSettingsColumnsType = (typeof TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_COLUMNS_TYPES)[number];
+
+export const TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_MEASUREMENT_SOURCES = ['fixed', 'field'] as const;
+export type TransformerFileToInfluxdbSettingsMeasurementSource = (typeof TRANSFORMER_FILE_TO_INFLUXDB_SETTINGS_MEASUREMENT_SOURCES)[number];
+
 export const TRANSFORMER_FILE_TO_MODBUS_SETTINGS_INPUT_FILE_TYPES = ['csv', 'json'] as const;
 export type TransformerFileToModbusSettingsInputFileType = (typeof TRANSFORMER_FILE_TO_MODBUS_SETTINGS_INPUT_FILE_TYPES)[number];
 
@@ -126,6 +146,14 @@ export const TRANSFORMER_RECORD_LIST_TO_FILE_SETTINGS_OUTPUT_ESCAPE_CHARS = ['BA
 export type TransformerRecordListToFileSettingsOutputEscapeChar =
   (typeof TRANSFORMER_RECORD_LIST_TO_FILE_SETTINGS_OUTPUT_ESCAPE_CHARS)[number];
 
+export const TRANSFORMER_RECORD_LIST_TO_INFLUXDB_SETTINGS_COLUMNS_TYPES = ['tag', 'number', 'integer', 'text', 'boolean'] as const;
+export type TransformerRecordListToInfluxdbSettingsColumnsType =
+  (typeof TRANSFORMER_RECORD_LIST_TO_INFLUXDB_SETTINGS_COLUMNS_TYPES)[number];
+
+export const TRANSFORMER_RECORD_LIST_TO_INFLUXDB_SETTINGS_MEASUREMENT_SOURCES = ['fixed', 'field'] as const;
+export type TransformerRecordListToInfluxdbSettingsMeasurementSource =
+  (typeof TRANSFORMER_RECORD_LIST_TO_INFLUXDB_SETTINGS_MEASUREMENT_SOURCES)[number];
+
 export const TRANSFORMER_RECORD_LIST_TO_MODBUS_SETTINGS_MAPPING_MODBUS_TYPES = ['coil', 'register'] as const;
 export type TransformerRecordListToModbusSettingsMappingModbusType =
   (typeof TRANSFORMER_RECORD_LIST_TO_MODBUS_SETTINGS_MAPPING_MODBUS_TYPES)[number];
@@ -158,6 +186,20 @@ export interface TransformerFileToFileSettingsOutput {
 export interface TransformerFileToFileSettingsFields {
   field: string;
   name: string | null;
+  fieldProcess: Array<FieldOperation>;
+}
+
+export interface TransformerFileToInfluxdbSettingsInput {
+  fileType: TransformerFileToInfluxdbSettingsInputFileType;
+  delimiter?: TransformerFileToInfluxdbSettingsInputDelimiter;
+  hasHeader?: boolean;
+  rowIteratorPath?: string;
+}
+
+export interface TransformerFileToInfluxdbSettingsColumns {
+  name: string;
+  type: TransformerFileToInfluxdbSettingsColumnsType;
+  field: string;
   fieldProcess: Array<FieldOperation>;
 }
 
@@ -260,6 +302,13 @@ export interface TransformerRecordListToFileSettingsFields {
   fieldProcess: Array<FieldOperation>;
 }
 
+export interface TransformerRecordListToInfluxdbSettingsColumns {
+  name: string;
+  type: TransformerRecordListToInfluxdbSettingsColumnsType;
+  field: string;
+  fieldProcess: Array<FieldOperation>;
+}
+
 export interface TransformerRecordListToModbusSettingsMapping {
   pointId: string;
   address: string;
@@ -305,6 +354,17 @@ export interface TransformerFileToFileSettings {
   compression?: boolean;
   fields?: Array<TransformerFileToFileSettingsFields> | null;
   keepOtherFields?: boolean;
+}
+
+export interface TransformerFileToInfluxdbSettings {
+  input: TransformerFileToInfluxdbSettingsInput;
+  measurementSource: TransformerFileToInfluxdbSettingsMeasurementSource;
+  measurement?: string;
+  measurementField?: string;
+  measurementProcess: Array<FieldOperation>;
+  timestampField: string;
+  timestampProcess: Array<FieldOperation>;
+  columns: Array<TransformerFileToInfluxdbSettingsColumns>;
 }
 
 export interface TransformerFileToModbusSettings {
@@ -355,6 +415,16 @@ export interface TransformerRecordListToFileSettings {
   keepOtherFields: boolean;
 }
 
+export interface TransformerRecordListToInfluxdbSettings {
+  measurementSource: TransformerRecordListToInfluxdbSettingsMeasurementSource;
+  measurement?: string;
+  measurementField?: string;
+  measurementProcess: Array<FieldOperation>;
+  timestampField: string;
+  timestampProcess: Array<FieldOperation>;
+  columns: Array<TransformerRecordListToInfluxdbSettingsColumns>;
+}
+
 export interface TransformerRecordListToModbusSettings {
   pointIdColumn: string;
   valueColumn: string;
@@ -388,6 +458,7 @@ export interface TransformerRecordListToSqlSettings {
 
 export type TransformerSettings =
   | TransformerFileToFileSettings
+  | TransformerFileToInfluxdbSettings
   | TransformerFileToModbusSettings
   | TransformerFileToMqttSettings
   | TransformerFileToOianalyticsSettings
@@ -395,6 +466,7 @@ export type TransformerSettings =
   | TransformerFileToRecordListSettings
   | TransformerFileToSqlSettings
   | TransformerRecordListToFileSettings
+  | TransformerRecordListToInfluxdbSettings
   | TransformerRecordListToModbusSettings
   | TransformerRecordListToMqttSettings
   | TransformerRecordListToOianalyticsSettings

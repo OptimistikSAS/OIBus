@@ -6,6 +6,7 @@ import azureDataExplorerManifest from '../north/north-azure-data-explorer/manife
 import consoleManifest from '../north/north-console/manifest';
 import fileWriterManifest from '../north/north-file-writer/manifest';
 import ftpManifest from '../north/north-ftp/manifest';
+import influxdbManifest from '../north/north-influxdb/manifest';
 import modbusManifest from '../north/north-modbus/manifest';
 import mqttManifest from '../north/north-mqtt/manifest';
 import mssqlManifest from '../north/north-mssql/manifest';
@@ -35,5 +36,6 @@ export const northManifestList: Array<NorthConnectorManifest> = [
   mysqlManifest,
   sqliteManifest,
   oracleManifest,
-  ftpManifest
+  ftpManifest,
+  influxdbManifest
 ];

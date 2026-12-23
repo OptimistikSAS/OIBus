@@ -25,6 +25,16 @@ export type NorthFTPSettingsCertificateValidation = (typeof NORTH_F_T_P_SETTINGS
 export const NORTH_F_T_P_SETTINGS_AUTHENTICATIONS = ['none', 'password'] as const;
 export type NorthFTPSettingsAuthentication = (typeof NORTH_F_T_P_SETTINGS_AUTHENTICATIONS)[number];
 
+export const NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_VERSIONS = ['1', '2', '3'] as const;
+export type NorthInfluxDBSettingsConnectionSettingsVersion = (typeof NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_VERSIONS)[number];
+
+export const NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthInfluxDBSettingsConnectionSettingsCertificateValidation =
+  (typeof NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
+export const NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_PROTOCOLS = ['http', 'https'] as const;
+export type NorthInfluxDBSettingsConnectionSettingsProtocol = (typeof NORTH_INFLUX_D_B_SETTINGS_CONNECTION_SETTINGS_PROTOCOLS)[number];
+
 export const NORTH_MODBUS_SETTINGS_ADDRESS_OFFSETS = ['modbus', 'jbus'] as const;
 export type NorthModbusSettingsAddressOffset = (typeof NORTH_MODBUS_SETTINGS_ADDRESS_OFFSETS)[number];
 
@@ -100,6 +110,22 @@ export type NorthRESTSettingsSendAs = (typeof NORTH_R_E_S_T_SETTINGS_SEND_ASS)[n
 
 export const NORTH_S_F_T_P_SETTINGS_AUTHENTICATIONS = ['password', 'private-key'] as const;
 export type NorthSFTPSettingsAuthentication = (typeof NORTH_S_F_T_P_SETTINGS_AUTHENTICATIONS)[number];
+
+export interface NorthInfluxDBSettingsConnectionSettings {
+  version: NorthInfluxDBSettingsConnectionSettingsVersion;
+  certificateValidation: NorthInfluxDBSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
+  host?: string;
+  port?: number;
+  protocol?: NorthInfluxDBSettingsConnectionSettingsProtocol;
+  database?: string;
+  username?: string | null;
+  password?: string | null;
+  url?: string;
+  token?: string | null;
+  organisation?: string;
+  bucket?: string;
+}
 
 export interface NorthMQTTSettingsAuthentication {
   type: NorthMQTTSettingsAuthenticationType;
@@ -276,6 +302,11 @@ export interface NorthFTPSettings {
   remoteFolder: string;
 }
 
+export interface NorthInfluxDBSettings {
+  connectionSettings: NorthInfluxDBSettingsConnectionSettings;
+  requestTimeout: number;
+}
+
 export interface NorthModbusSettings {
   host: string;
   port: number;
@@ -379,6 +410,7 @@ export type NorthSettings =
   | NorthConsoleSettings
   | NorthFileWriterSettings
   | NorthFTPSettings
+  | NorthInfluxDBSettings
   | NorthModbusSettings
   | NorthMQTTSettings
   | NorthMSSQLSettings

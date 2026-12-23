@@ -100,12 +100,12 @@ a North connector accepting files, otherwise the only standard transformer produ
 (e.g. OIAnalytics values, MQTT payloads), otherwise the passthrough of the data (**File**: records in a CSV file). The
 available choices depend on the type of South connector chosen:
 
-| South connector type                                                                                                                                  | Compatible standard transformers                                                         |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows          |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                   | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows |
-| **OIBus API**                                                                                                                                         | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows |
-| **OIAnalytics Setpoint** (record list)                                                                                                                | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows          |
+| South connector type                                                                                                                                  | Compatible standard transformers                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows, InfluxDB points          |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                   | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows, InfluxDB points |
+| **OIBus API**                                                                                                                                         | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows, InfluxDB points |
+| **OIAnalytics Setpoint** (record list)                                                                                                                | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows, InfluxDB points          |
 
 Custom transformers are also shown in this list and are always named by the user. The chosen transformer shows what it
 does and its options under it, tried out with the test panel beside them. To add a transformer, **Copy from another North
@@ -460,6 +460,54 @@ Mapping: `plant/temp1 → ns=1;s=Temperature`, `plant/valve1 → ns=1;s=Valve1`
 
 ---
 
+#### InfluxDB points {#influxdb-points}
+
+Writes each record as a point, for the [InfluxDB](../north-connectors/influxdb.md) North connector. The records without time,
+without measurement, or without any of the fields are skipped, with a warning.
+
+##### Settings {#settings-influxdb-points}
+
+| Setting             | Description                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Measurement**     | `Fixed name`, with its **Measurement name**, or `From a field`, with the **Measurement field** and an optional **Measurement processing**                                                                                                               |
+| **Timestamp field** | Field holding the time of the point: an ISO date time. For another format, add a **Date time conversion** to an ISO string to the **Timestamp processing**                                                                                              |
+| **Tags and fields** | List of the tags and the fields of the points: the **Name in InfluxDB**, the **Type**, the **Record field** holding the value, and an optional **Field processing** (see [Field and value processes](#field-processes)). At least one must not be a tag |
+
+- A **Tag** is an indexed text identifying the series of the point, such as the reference of the sensor or its unit. Two points
+  with the same measurement, the same tags and the same time are the same point, the last one replacing the first: map what tells
+  the records apart, such as `pointId`, to a tag or to the measurement.
+- A **Field (number)**, the default, is written as a float. A text holding a number is converted: many South connectors, such as
+  OPC UA and Modbus, give their values as text.
+- A **Field (integer)** is a number rounded and written as an integer, for a field which already has this type or for large
+  integers.
+- A **Field (text)** is written as a text, a date as an ISO string.
+- A **Field (boolean)** is `true` or `false`, read from a boolean, `1` or `0`, or their text.
+
+An empty value is left out of its point, and so is a value which can't be converted to the type of its field, with a warning.
+InfluxDB keeps the type of the first value of a field: choose it before writing. No tag nor field can be named `time`.
+
+##### Example {#example-influxdb-points}
+
+Measurement `measures`, timestamp field `timestamp`, `reference ← pointId` (tag), `unit ← unit` (tag) and `value ← value` (number)
+
+**Input**
+
+```json
+[
+  { "pointId": "temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "unit": "°C" },
+  { "pointId": "temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48, "unit": "°C" }
+]
+```
+
+**Points written**, in line protocol
+
+```text
+measures,reference=temp1,unit=°C value=23.5 1705312800000
+measures,reference=temp2,unit=°C value=48 1705312800000
+```
+
+---
+
 #### SQL rows {#sql-rows}
 
 Writes each record as a row of a database table, for the [PostgreSQL](../north-connectors/postgresql.md), [SQL Server](../north-connectors/mssql.md), [MySQL/MariaDB](../north-connectors/mysql.md), [Oracle](../north-connectors/oracle.md) and [SQLite](../north-connectors/sqlite.md) North connectors. Each column of the table receives the value of a field. The records without any of the fields are skipped, with a warning.
@@ -681,6 +729,33 @@ mapping `valve1 → ns=1;s=Valve1`:
 
 ```json
 [{ "nodeId": "ns=1;s=Valve1", "value": true }]
+```
+
+---
+
+#### InfluxDB points {#influxdb-points-from-file}
+
+Writes each row of the file as a point, as the [InfluxDB points](#influxdb-points) transformer of the record lists: after the
+[File group](#reading-the-file), its settings are the same, the fields being the ones of the rows of the file.
+
+##### Example {#example--influxdb-points-from-a-csv-file}
+
+**Input CSV**, read with a `SEMI_COLON` delimiter and a header
+
+```csv
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+With the measurement read from the field `tag`, `value ← reading` (number), and the timestamp field `date`, whose processing is a
+**Date time conversion** from a string (format `dd/MM/yyyy HH:mm:ss`, time zone `Europe/Paris`) to an ISO string:
+
+**Points written**, in line protocol
+
+```text
+temp1 value=23.5 1705309200000
+temp2 value=48 1705309200000
 ```
 
 ---

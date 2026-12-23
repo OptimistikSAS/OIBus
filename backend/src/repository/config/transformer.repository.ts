@@ -11,6 +11,7 @@ import { NotFoundError } from '../../model/types';
 import type AuditService from '../../service/audit.service';
 import { generateRandomId } from '../../service/utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
+import FileToInfluxDBTransformer from '../../transformers/file/file-to-influxdb/file-to-influxdb-transformer';
 import FileToModbusTransformer from '../../transformers/file/file-to-modbus/file-to-modbus-transformer';
 import FileToMQTTTransformer from '../../transformers/file/file-to-mqtt/file-to-mqtt-transformer';
 import FileToOIAnalyticsTransformer from '../../transformers/file/file-to-oianalytics/file-to-oianalytics-transformer';
@@ -18,6 +19,7 @@ import FileToOPCUATransformer from '../../transformers/file/file-to-opcua/file-t
 import FileToRecordListTransformer from '../../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import FileToSQLTransformer from '../../transformers/file/file-to-sql/file-to-sql-transformer';
 import RecordListToFileTransformer from '../../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
+import RecordListToInfluxDBTransformer from '../../transformers/record-list/record-list-to-influxdb/record-list-to-influxdb-transformer';
 import RecordListToModbusTransformer from '../../transformers/record-list/record-list-to-modbus/record-list-to-modbus-transformer';
 import RecordListToMQTTTransformer from '../../transformers/record-list/record-list-to-mqtt/record-list-to-mqtt-transformer';
 import RecordListToOIAnalyticsTransformer from '../../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
@@ -230,6 +232,7 @@ export default class TransformerRepository {
       { functionName: FileToFileTransformer.transformerName, inputType: 'file', outputType: 'file' },
       { functionName: FileToModbusTransformer.transformerName, inputType: 'file', outputType: 'modbus' },
       { functionName: FileToOPCUATransformer.transformerName, inputType: 'file', outputType: 'opcua' },
+      { functionName: FileToInfluxDBTransformer.transformerName, inputType: 'file', outputType: 'influxdb' },
       { functionName: FileToSQLTransformer.transformerName, inputType: 'file', outputType: 'sql' },
       { functionName: FileToOIAnalyticsTransformer.transformerName, inputType: 'file', outputType: 'oianalytics' },
       { functionName: RecordListToFileTransformer.transformerName, inputType: 'record-list', outputType: 'file' },
@@ -237,6 +240,7 @@ export default class TransformerRepository {
       { functionName: RecordListToMQTTTransformer.transformerName, inputType: 'record-list', outputType: 'mqtt' },
       { functionName: RecordListToOIAnalyticsTransformer.transformerName, inputType: 'record-list', outputType: 'oianalytics' },
       { functionName: RecordListToOPCUATransformer.transformerName, inputType: 'record-list', outputType: 'opcua' },
+      { functionName: RecordListToInfluxDBTransformer.transformerName, inputType: 'record-list', outputType: 'influxdb' },
       { functionName: RecordListToSQLTransformer.transformerName, inputType: 'record-list', outputType: 'sql' }
     ];
     for (const { functionName, inputType, outputType } of standardTransformers) {

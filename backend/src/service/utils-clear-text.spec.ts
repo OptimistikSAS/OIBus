@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { NorthAzureBlobSettings, NorthMQTTSettings, NorthRESTSettings } from '../../shared/model/connector/north-settings.model';
+import type {
+  NorthAzureBlobSettings,
+  NorthInfluxDBSettings,
+  NorthMQTTSettings,
+  NorthRESTSettings
+} from '../../shared/model/connector/north-settings.model';
 import type {
   SouthInfluxDBSettings,
   SouthMongoDBSettings,
@@ -156,6 +161,12 @@ describe('Clear text utils', () => {
         southSendsCredentialsInClear('influxdb', { ...v2, connectionSettings: { ...v2.connectionSettings, token: '' } }),
         false
       );
+      const north = (connectionSettings: SouthInfluxDBSettings['connectionSettings']): NorthInfluxDBSettings => ({
+        connectionSettings,
+        requestTimeout: 15000
+      });
+      assert.strictEqual(northSendsCredentialsInClear('influxdb', north(v1.connectionSettings)), true);
+      assert.strictEqual(northSendsCredentialsInClear('influxdb', north({ ...v2.connectionSettings, url: 'https://influx:8086' })), false);
     });
 
     it('should tell the MongoDB connectors with credentials on a connection without TLS', () => {
@@ -202,7 +213,7 @@ describe('Clear text utils', () => {
 
     it('should not check the other types, nor missing settings', () => {
       assert.strictEqual(southSendsCredentialsInClear('modbus', mqtt), false);
-      assert.strictEqual(northSendsCredentialsInClear('influxdb', mqtt), false);
+      assert.strictEqual(northSendsCredentialsInClear('sftp', mqtt), false);
       assert.strictEqual(southSendsCredentialsInClear('mqtt', null), false);
       assert.strictEqual(northSendsCredentialsInClear('rest', undefined), false);
     });

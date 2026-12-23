@@ -25,6 +25,8 @@ import { NotFoundError, OIBusValidationError } from '../model/types';
 import type TransformerRepository from '../repository/config/transformer.repository';
 import FileToFileTransformer from '../transformers/file/file-to-file/file-to-file-transformer';
 import fileToFileManifest from '../transformers/file/file-to-file/manifest';
+import FileToInfluxDBTransformer from '../transformers/file/file-to-influxdb/file-to-influxdb-transformer';
+import fileToInfluxdbManifest from '../transformers/file/file-to-influxdb/manifest';
 import FileToModbusTransformer from '../transformers/file/file-to-modbus/file-to-modbus-transformer';
 import fileToModbusManifest from '../transformers/file/file-to-modbus/manifest';
 import FileToMQTTTransformer from '../transformers/file/file-to-mqtt/file-to-mqtt-transformer';
@@ -41,6 +43,8 @@ import OIBusCustomTransformer from '../transformers/oibus-custom-transformer';
 import type OibusTransformer from '../transformers/oibus-transformer';
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
 import RecordListToFileTransformer from '../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
+import recordListToInfluxdbManifest from '../transformers/record-list/record-list-to-influxdb/manifest';
+import RecordListToInfluxDBTransformer from '../transformers/record-list/record-list-to-influxdb/record-list-to-influxdb-transformer';
 import recordListToModbusManifest from '../transformers/record-list/record-list-to-modbus/manifest';
 import RecordListToModbusTransformer from '../transformers/record-list/record-list-to-modbus/record-list-to-modbus-transformer';
 import recordListToMqttManifest from '../transformers/record-list/record-list-to-mqtt/manifest';
@@ -76,6 +80,7 @@ export const transformerManifestList: Array<TransformerManifest> = [
   fileToFileManifest,
   fileToModbusManifest,
   fileToOpcuaManifest,
+  fileToInfluxdbManifest,
   fileToSqlManifest,
   fileToOianalyticsManifest,
   recordListToFileManifest,
@@ -83,6 +88,7 @@ export const transformerManifestList: Array<TransformerManifest> = [
   recordListToMqttManifest,
   recordListToOianalyticsManifest,
   recordListToOpcuaManifest,
+  recordListToInfluxdbManifest,
   recordListToSqlManifest
 ];
 
@@ -476,6 +482,9 @@ export const createTransformer = (
       case FileToOPCUATransformer.transformerName: {
         return new FileToOPCUATransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
+      case FileToInfluxDBTransformer.transformerName: {
+        return new FileToInfluxDBTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
+      }
       case FileToSQLTransformer.transformerName: {
         return new FileToSQLTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
@@ -496,6 +505,9 @@ export const createTransformer = (
       }
       case RecordListToOPCUATransformer.transformerName: {
         return new RecordListToOPCUATransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
+      }
+      case RecordListToInfluxDBTransformer.transformerName: {
+        return new RecordListToInfluxDBTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
       case RecordListToSQLTransformer.transformerName: {
         return new RecordListToSQLTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
@@ -613,6 +625,9 @@ export const getStandardManifest = (functionName: string): OIBusObjectAttribute 
     case fileToOpcuaManifest.id: {
       return fileToOpcuaManifest.settings;
     }
+    case fileToInfluxdbManifest.id: {
+      return fileToInfluxdbManifest.settings;
+    }
     case fileToSqlManifest.id: {
       return fileToSqlManifest.settings;
     }
@@ -633,6 +648,9 @@ export const getStandardManifest = (functionName: string): OIBusObjectAttribute 
     }
     case recordListToOpcuaManifest.id: {
       return recordListToOpcuaManifest.settings;
+    }
+    case recordListToInfluxdbManifest.id: {
+      return recordListToInfluxdbManifest.settings;
     }
     case recordListToSqlManifest.id: {
       return recordListToSqlManifest.settings;

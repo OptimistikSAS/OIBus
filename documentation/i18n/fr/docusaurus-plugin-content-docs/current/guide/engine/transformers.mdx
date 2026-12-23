@@ -113,12 +113,12 @@ propre au connecteur North (par exemple valeurs OIAnalytics, charges utiles MQTT
 (**Fichier** : les enregistrements dans un fichier CSV). Les choix disponibles dépendent du type de connecteur South
 choisi :
 
-| Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (liste d'enregistrements) | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL                  |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                  | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL |
-| **API OIBus**                                                                                                                                                     | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL |
-| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL                  |
+| Type de connecteur South                                                                                                                                          | Transformateurs standard compatibles                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (liste d'enregistrements) | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL, Points InfluxDB                  |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (fichier)                                                                                                  | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL, Points InfluxDB |
+| **API OIBus**                                                                                                                                                     | Fichier, Enregistrements, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL, Points InfluxDB |
+| **Consignes OIAnalytics** (liste d'enregistrements)                                                                                                               | Fichier, Charges utiles MQTT, Valeurs Modbus, Charge utile OIAnalytics, Valeurs OPCUA, Lignes SQL, Points InfluxDB                  |
 
 Les transformateurs personnalisés apparaissent également dans cette liste et sont toujours nommés par l'utilisateur. Le
 transformateur choisi montre ce qu'il fait et ses options en dessous, essayées avec le panneau de test à côté. Pour
@@ -487,6 +487,54 @@ Table de mappage : `plant/temp1 → ns=1;s=Temperature`, `plant/valve1 → ns=1;
 
 ---
 
+#### Points InfluxDB {#influxdb-points}
+
+Écrit chaque enregistrement comme un point, pour le connecteur North [InfluxDB](../north-connectors/influxdb.md). Les
+enregistrements sans horodatage, sans mesure ou sans aucun des champs sont ignorés, avec un avertissement.
+
+##### Paramètres {#settings-influxdb-points}
+
+| Paramètre              | Description                                                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Mesure**             | `Nom fixe`, avec son **Nom de la mesure**, ou `Depuis un champ`, avec le **Champ de la mesure** et un **Traitement de la mesure** optionnel                                                                                                                                          |
+| **Champ d'horodatage** | Champ contenant l'horodatage du point : une date ISO. Pour un autre format, ajoutez une **Conversion de date** vers une chaîne ISO au **Traitement de l'horodatage**                                                                                                                 |
+| **Tags et champs**     | Liste des tags et des champs des points : le **Nom dans InfluxDB**, le **Type**, le **Champ de l'enregistrement** contenant la valeur, et un **Traitement du champ** optionnel (voir [Traitements des champs et des valeurs](#field-processes)). Au moins un ne doit pas être un tag |
+
+- Un **Tag** est un texte indexé identifiant la série du point, comme la référence du capteur ou son unité. Deux points ayant la
+  même mesure, les mêmes tags et le même horodatage sont le même point, le dernier remplaçant le premier : associez ce qui
+  distingue les enregistrements, comme `pointId`, à un tag ou à la mesure.
+- Un **Champ (nombre)**, le type par défaut, est écrit comme un flottant. Un texte contenant un nombre est converti : de nombreux
+  connecteurs South, comme OPC UA et Modbus, donnent leurs valeurs sous forme de texte.
+- Un **Champ (entier)** est un nombre arrondi et écrit comme un entier, pour un champ qui a déjà ce type ou pour de grands
+  entiers.
+- Un **Champ (texte)** est écrit comme un texte, une date au format ISO.
+- Un **Champ (booléen)** vaut `true` ou `false`, lu depuis un booléen, `1` ou `0`, ou leur texte.
+
+Une valeur vide est laissée hors de son point, tout comme une valeur qui ne peut pas être convertie dans le type de son champ, avec
+un avertissement. InfluxDB garde le type de la première valeur d'un champ : choisissez-le avant d'écrire. Aucun tag ni champ ne peut s'appeler `time`.
+
+##### Exemple {#example-influxdb-points}
+
+Mesure `measures`, champ d'horodatage `timestamp`, `reference ← pointId` (tag), `unit ← unit` (tag) et `value ← value` (nombre)
+
+**Entrée**
+
+```json
+[
+  { "pointId": "temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "unit": "°C" },
+  { "pointId": "temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48, "unit": "°C" }
+]
+```
+
+**Points écrits**, au format line protocol
+
+```text
+measures,reference=temp1,unit=°C value=23.5 1705312800000
+measures,reference=temp2,unit=°C value=48 1705312800000
+```
+
+---
+
 #### Lignes SQL {#sql-rows}
 
 Écrit chaque enregistrement comme une ligne d'une table de base de données, pour les connecteurs North
@@ -717,6 +765,34 @@ Avec l'itérateur de ligne `$.setpoints[*]`, la colonne ID du point `tag`, la co
 
 ```json
 [{ "nodeId": "ns=1;s=Valve1", "value": true }]
+```
+
+---
+
+#### Points InfluxDB {#influxdb-points-from-file}
+
+Écrit chaque ligne du fichier comme un point, comme le transformateur [Points InfluxDB](#influxdb-points) des listes
+d'enregistrements : après le [groupe Fichier](#reading-the-file), ses paramètres sont les mêmes, les champs étant ceux des lignes
+du fichier.
+
+##### Exemple {#example--influxdb-points-from-a-csv-file}
+
+**CSV en entrée**, lu avec un délimiteur `SEMI_COLON` et un en-tête
+
+```csv
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+Avec la mesure lue dans le champ `tag`, `value ← reading` (nombre), et le champ d'horodatage `date`, dont le traitement est une
+**Conversion de date** depuis une chaîne (format `dd/MM/yyyy HH:mm:ss`, fuseau horaire `Europe/Paris`) vers une chaîne ISO :
+
+**Points écrits**, au format line protocol
+
+```text
+temp1 value=23.5 1705309200000
+temp2 value=48 1705309200000
 ```
 
 ---

@@ -20,6 +20,8 @@ import { createMock, mockModule, reloadModule } from '../tests/utils/test-utils'
 import { SECRET_OPTION_TRANSFORMER } from '../tests/utils/transformer-utils';
 import FileToFileTransformer from '../transformers/file/file-to-file/file-to-file-transformer';
 import fileToFileManifest from '../transformers/file/file-to-file/manifest';
+import FileToInfluxDBTransformer from '../transformers/file/file-to-influxdb/file-to-influxdb-transformer';
+import fileToInfluxdbManifest from '../transformers/file/file-to-influxdb/manifest';
 import FileToModbusTransformer from '../transformers/file/file-to-modbus/file-to-modbus-transformer';
 import fileToModbusManifest from '../transformers/file/file-to-modbus/manifest';
 import FileToMQTTTransformer from '../transformers/file/file-to-mqtt/file-to-mqtt-transformer';
@@ -37,6 +39,8 @@ import type OibusTransformer from '../transformers/oibus-transformer';
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
 // Import concrete transformer classes for instanceof checks
 import RecordListToFileTransformer from '../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
+import recordListToInfluxdbManifest from '../transformers/record-list/record-list-to-influxdb/manifest';
+import RecordListToInfluxDBTransformer from '../transformers/record-list/record-list-to-influxdb/record-list-to-influxdb-transformer';
 import recordListToModbusManifest from '../transformers/record-list/record-list-to-modbus/manifest';
 import RecordListToModbusTransformer from '../transformers/record-list/record-list-to-modbus/record-list-to-modbus-transformer';
 import recordListToMqttManifest from '../transformers/record-list/record-list-to-mqtt/manifest';
@@ -532,6 +536,7 @@ describe('Transformer Service', () => {
       );
 
     const expectedClasses: Array<[string, abstract new (...args: Array<never>) => unknown]> = [
+      ['file-to-influxdb', FileToInfluxDBTransformer],
       ['file-to-sql', FileToSQLTransformer],
       ['file-to-mqtt', FileToMQTTTransformer],
       ['file-to-record-list', FileToRecordListTransformer],
@@ -541,6 +546,7 @@ describe('Transformer Service', () => {
       ['file-to-oianalytics', FileToOIAnalyticsTransformer],
       ['record-list-to-file', RecordListToFileTransformer],
       ['record-list-to-modbus', RecordListToModbusTransformer],
+      ['record-list-to-influxdb', RecordListToInfluxDBTransformer],
       ['record-list-to-sql', RecordListToSQLTransformer],
       ['record-list-to-mqtt', RecordListToMQTTTransformer],
       ['record-list-to-oianalytics', RecordListToOIAnalyticsTransformer],
@@ -1081,6 +1087,7 @@ describe('Transformer Service', () => {
   });
 
   it('should get standard manifest', () => {
+    assert.deepStrictEqual(getStandardManifest('file-to-influxdb'), fileToInfluxdbManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-sql'), fileToSqlManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-mqtt'), fileToMqttManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-record-list'), fileToRecordListManifest.settings);
@@ -1090,6 +1097,7 @@ describe('Transformer Service', () => {
     assert.deepStrictEqual(getStandardManifest('file-to-oianalytics'), fileToOianalyticsManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-file'), recordListToFileManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-modbus'), recordListToModbusManifest.settings);
+    assert.deepStrictEqual(getStandardManifest('record-list-to-influxdb'), recordListToInfluxdbManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-sql'), recordListToSqlManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-mqtt'), recordListToMqttManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-oianalytics'), recordListToOianalyticsManifest.settings);

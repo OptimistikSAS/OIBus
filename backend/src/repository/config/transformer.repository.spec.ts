@@ -10,6 +10,7 @@ import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createAuditServiceMock, stripAuditFields } from '../../tests/utils/test-utils';
 import FileToFileTransformer from '../../transformers/file/file-to-file/file-to-file-transformer';
+import FileToInfluxDBTransformer from '../../transformers/file/file-to-influxdb/file-to-influxdb-transformer';
 import FileToModbusTransformer from '../../transformers/file/file-to-modbus/file-to-modbus-transformer';
 import FileToMQTTTransformer from '../../transformers/file/file-to-mqtt/file-to-mqtt-transformer';
 import FileToOIAnalyticsTransformer from '../../transformers/file/file-to-oianalytics/file-to-oianalytics-transformer';
@@ -17,6 +18,7 @@ import FileToOPCUATransformer from '../../transformers/file/file-to-opcua/file-t
 import FileToRecordListTransformer from '../../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import FileToSQLTransformer from '../../transformers/file/file-to-sql/file-to-sql-transformer';
 import RecordListToFileTransformer from '../../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
+import RecordListToInfluxDBTransformer from '../../transformers/record-list/record-list-to-influxdb/record-list-to-influxdb-transformer';
 import RecordListToModbusTransformer from '../../transformers/record-list/record-list-to-modbus/record-list-to-modbus-transformer';
 import RecordListToMQTTTransformer from '../../transformers/record-list/record-list-to-mqtt/record-list-to-mqtt-transformer';
 import RecordListToOIAnalyticsTransformer from '../../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
@@ -27,6 +29,20 @@ import TransformerRepository from './transformer.repository';
 const TEST_DB_PATH = 'src/tests/test-config-transformer.db';
 
 const standardTransformers: Array<StandardTransformer> = [
+  {
+    id: 'recordListToInfluxdb',
+    inputType: 'record-list',
+    functionName: RecordListToInfluxDBTransformer.transformerName,
+    outputType: 'influxdb',
+    type: 'standard'
+  },
+  {
+    id: 'fileToInfluxdb',
+    inputType: 'file',
+    functionName: FileToInfluxDBTransformer.transformerName,
+    outputType: 'influxdb',
+    type: 'standard'
+  },
   {
     id: 'recordListToSql',
     inputType: 'record-list',
@@ -280,11 +296,11 @@ describe('TransformerRepository', () => {
 
   it('should properly search transformers and page them', () => {
     const result = repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 0 });
-    assert.strictEqual(result.totalElements, 16);
+    assert.strictEqual(result.totalElements, 18);
     // 10 per page
     assert.strictEqual(result.content.length, 10);
     assert.strictEqual(result.totalPages, 2);
-    assert.strictEqual(repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 1 }).content.length, 6);
+    assert.strictEqual(repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 1 }).content.length, 8);
   });
 
   it('should search with only type filter', () => {

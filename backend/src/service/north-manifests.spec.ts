@@ -13,7 +13,7 @@ describe('northManifestList', () => {
   });
 
   it('contains one manifest per registered north connector', () => {
-    assert.equal(northManifestList.length, 17);
+    assert.equal(northManifestList.length, 18);
   });
 
   it('contains only manifests with a non-empty unique id', () => {
@@ -44,7 +44,8 @@ describe('northManifestList', () => {
       'mysql',
       'sqlite',
       'oracle',
-      'ftp'
+      'ftp',
+      'influxdb'
     ]) {
       assert.ok(ids.includes(expected), `expected northManifestList to include '${expected}'`);
     }

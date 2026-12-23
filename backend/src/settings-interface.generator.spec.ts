@@ -119,6 +119,7 @@ describe('settings-interface.generator', () => {
       ['file-writer', 'NorthFileWriterSettings'],
       ['oianalytics', 'NorthOIAnalyticsSettings'],
       ['rest', 'NorthRESTSettings'],
+      ['influxdb', 'NorthInfluxDBSettings'],
       ['ftp', 'NorthFTPSettings'],
       ['sftp', 'NorthSFTPSettings'],
       ['opcua', 'NorthOPCUASettings'],

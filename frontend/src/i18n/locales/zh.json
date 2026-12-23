@@ -98,6 +98,38 @@
             "smb-password": "SMB 密码",
             "smb-domain": "SMB 域"
           },
+          "influxdb": {
+            "connection-settings": {
+              "title": "连接设置",
+              "version": {
+                "1": "v1（InfluxDB 1.x）",
+                "2": "v2（InfluxDB 2.x）",
+                "3": "v3（InfluxDB 3.x）",
+                "title": "版本"
+              },
+              "certificate-validation": {
+                "title": "服务器证书验证（https）",
+                "standard": "标准",
+                "trusted": "受信任的证书"
+              },
+              "trusted-certificate-id": "受信任的证书",
+              "host": "主机",
+              "port": "端口",
+              "protocol": {
+                "title": "协议",
+                "http": "HTTP",
+                "https": "HTTPS"
+              },
+              "database": "数据库",
+              "username": "用户名",
+              "password": "密码",
+              "url": "URL",
+              "token": "API 令牌",
+              "organisation": "组织",
+              "bucket": "存储桶"
+            },
+            "request-timeout": "请求超时"
+          },
           "modbus": {
             "host": "主机",
             "port": "端口",
@@ -458,12 +490,14 @@
             "file-to-oianalytics": "OIAnalytics 有效载荷",
             "file-to-opcua": "OPC UA 值",
             "file-to-record-list": "记录",
+            "file-to-influxdb": "InfluxDB 数据点",
             "file-to-sql": "SQL 行",
             "record-list-to-file": "文件",
             "record-list-to-modbus": "Modbus 值",
             "record-list-to-mqtt": "MQTT 有效载荷",
             "record-list-to-oianalytics": "OIAnalytics 有效载荷",
             "record-list-to-opcua": "OPC UA 值",
+            "record-list-to-influxdb": "InfluxDB 数据点",
             "record-list-to-sql": "SQL 行"
           },
           "standard-description": {
@@ -473,12 +507,14 @@
             "file-to-oianalytics": "将 CSV 或 JSON 文件的各行作为时间值发送到 OIAnalytics。",
             "file-to-opcua": "将 CSV 或 JSON 文件各行的值写入 OPC UA 节点。",
             "file-to-record-list": "将 CSV 或 JSON 文件的各行读取为记录，包含其所有字段。",
+            "file-to-influxdb": "将 CSV 或 JSON 文件的每一行作为一个数据点写入 InfluxDB。",
             "file-to-sql": "将 CSV 或 JSON 文件的每一行写入数据库的表。",
             "record-list-to-file": "将记录写入 CSV 或 JSON 文件。",
             "record-list-to-modbus": "将记录的值写入 Modbus 线圈和寄存器。",
             "record-list-to-mqtt": "将每条记录作为 MQTT 消息发布，包含其主题和负载。",
             "record-list-to-oianalytics": "将记录作为时间值发送到 OIAnalytics，包含其引用、时间戳和值。",
             "record-list-to-opcua": "将记录的值写入 OPC UA 节点。",
+            "record-list-to-influxdb": "将每条记录作为一个数据点写入 InfluxDB。",
             "record-list-to-sql": "将每条记录写入数据库的表。"
           },
           "custom": "自定义",
@@ -765,6 +801,33 @@
                 "string": "字符串",
                 "date-time": "日期时间"
               }
+            }
+          },
+          "influxdb-output": {
+            "measurement-source": {
+              "title": "测量",
+              "fixed": "固定名称",
+              "field": "从字段读取"
+            },
+            "measurement": "测量名称",
+            "measurement-field": "测量字段",
+            "measurement-process": "测量处理",
+            "timestamp-field": "时间戳字段",
+            "timestamp-process": "时间戳处理",
+            "columns": {
+              "title": "标签和字段",
+              "item": "标签或字段",
+              "name": "InfluxDB 中的名称",
+              "type": {
+                "title": "类型",
+                "tag": "标签",
+                "number": "字段（数字）",
+                "integer": "字段（整数）",
+                "text": "字段（文本）",
+                "boolean": "字段（布尔值）"
+              },
+              "field": "记录字段",
+              "field-process": "字段处理"
             }
           },
           "sql-output": {
@@ -3319,7 +3382,8 @@
       "oianalytics": "OIAnalytics 时间值",
       "opcua": "OPC UA",
       "record-list": "记录",
-      "sql": "SQL 行"
+      "sql": "SQL 行",
+      "influxdb": "InfluxDB 数据点"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -3338,6 +3402,7 @@
       "azure-data-explorer": "Azure Data Explorer™",
       "console": "控制台",
       "file-writer": "文件写入器",
+      "influxdb": "InfluxDB",
       "modbus": "Modbus",
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
@@ -3357,6 +3422,7 @@
       "azure-data-explorer": "将数据写入 Azure Data Explorer™（Kusto）表",
       "console": "在控制台中显示文件名或数值（用于调试）",
       "file-writer": "将文件和数据写入输出文件夹",
+      "influxdb": "将数据点写入 InfluxDB™ 数据库",
       "modbus": "写入 PLC 上的 Modbus 寄存器",
       "mqtt": "发布到 MQTT 代理主题",
       "oianalytics": "将文件和数值发送到 OIAnalytics®",
