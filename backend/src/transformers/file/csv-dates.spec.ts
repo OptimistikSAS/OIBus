@@ -90,6 +90,48 @@ describe('Dates of the CSV files', () => {
     });
   }
 
+  // The parser has already read the date: it does not have the input format anymore
+  it('should convert a date with an offset read with a custom format', async () => {
+    const csv = 'id,time,value\np1,2026-01-02T03:04:05+02:00,1.5';
+    const expected = '2026-01-02T01:04:05.000Z';
+    const fromFormat: FieldOperation = {
+      type: 'datetime',
+      inputType: 'string',
+      inputFormat: "yyyy-MM-dd'T'HH:mm:ssZZ",
+      inputTimezone: 'Europe/Paris',
+      inputLocale: 'en-US',
+      outputType: 'iso-string'
+    };
+
+    const file = await transform(FileToFileTransformer, csv, {
+      output: { fileType: 'csv', encoding: 'UTF_8', compression: false },
+      filename: 'out.csv',
+      keepOtherFields: true,
+      fields: [
+        { field: 'time', name: 'converted', fieldProcess: [fromFormat] },
+        { field: 'time', name: 'raw', fieldProcess: [] }
+      ]
+    });
+    assert.strictEqual(file, `id,value,converted,raw\np1,1.5,${expected},${expected}`);
+
+    for (const valueProcess of [[fromFormat], []]) {
+      const values = await transform(FileToOIAnalyticsTransformer, csv, {
+        reference: { referenceField: 'id' },
+        timestamp: { timestampField: 'time', timestampProcess: [fromFormat] },
+        value: { valueField: 'time', valueProcess }
+      });
+      assert.deepStrictEqual(JSON.parse(values), { timestamps: [expected], values: [expected], references: ['p1'] });
+    }
+
+    const mqtt = await transform(FileToMQTTTransformer, csv, {
+      topicField: 'id',
+      payloadType: 'value',
+      valueField: 'time',
+      valueProcess: [fromFormat]
+    });
+    assert.deepStrictEqual(JSON.parse(mqtt), [{ topic: 'p1', payload: expected }]);
+  });
+
   it('should still read the other dates, the empty ones and the other columns as fields of a MQTT payload', async () => {
     const output = await transform(FileToMQTTTransformer, 'id,time,epoch,empty,value\nt1,2026-01-02T03:04:05+02:00,1767323045000,,12', {
       topicField: 'id',

@@ -168,6 +168,9 @@ function toNumber(value: string | number | boolean): number {
   return number;
 }
 
+/** A date as `Date.toISOString()` writes it */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 function convertFieldDatetime(value: string | number | boolean | Date, operation: FieldDatetimeOperation): string | number {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
@@ -187,6 +190,11 @@ function convertFieldDatetime(value: string | number | boolean | Date, operation
     format: operation.inputFormat,
     locale: operation.inputLocale
   });
+  // A date read by the parser of the CSV files (when it has an offset) or by a database driver may come as its ISO string: it
+  // does not have the format of the source anymore, and is an instant
+  if (!converted && typeof value === 'string' && ISO_INSTANT.test(value)) {
+    return formatOperationInstant(value, operation);
+  }
   // An unparsable ISO string or formatted string converts to no instant at all
   if (!converted) {
     throw new Error(`"${value}" is not a valid date time of type "${operation.inputType}"`);
