@@ -13,6 +13,7 @@ import type {
 import type { ServerTrustStateDTO } from '../../shared/model/internal/server-identity.model';
 
 import { OIBusValidationError } from '../model/types';
+import type ServerIdentityVerifier from './server-identity-verifier';
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity } from './utils-server-identity';
 
@@ -96,6 +97,13 @@ export const retrieveServerIdentityToTrust = async (
   }
   return presented;
 };
+
+/** What a connection shared by the South and North connectors needs of its connector, to keep the identity of a server it refuses */
+export interface ServerTrustConnector {
+  readonly serverIdentityVerifier: Pick<ServerIdentityVerifier, 'refuse'>;
+  isServerNotTrusted(): boolean;
+  getPendingServerIdentity(): PresentedServerIdentity | null;
+}
 
 /**
  * The error of a connection refused because the server is not trusted, telling the user how to trust it, or the error as it

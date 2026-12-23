@@ -814,14 +814,14 @@ describe('SouthPostgreSQL', () => {
     });
 
     it('should log the loss of a connection without a pending query', async () => {
-      const client = south['createClient'](south.createConnectionOptions());
+      const client = south['connection']['createClient'](south['connection'].createConnectionOptions());
       // Reset only once the client is connected: Windows discards what the client has not read yet
       await client.connect();
       // not once(): it would handle the error of the client
       const ended = new Promise<void>(resolve => client.once('end', () => resolve()));
       serverSocket.resetAndDestroy();
       await ended;
-      await south['closeClient'](client);
+      await south['connection']['closeClient'](client);
 
       // The driver may also emit another error when the connection ends
       assert.strictEqual(connectionErrors()[0], 'PostgreSQL connection error: read ECONNRESET');
@@ -841,24 +841,24 @@ describe('SouthPostgreSQL', () => {
           onQuery = socket => socket.resetAndDestroy();
           await assert.rejects(queryData(), /read ECONNRESET/);
           assert.deepStrictEqual(connectionErrors(), Array(i).fill('PostgreSQL connection error: read ECONNRESET'));
-          assert.strictEqual(south['pool']!.totalCount, 0);
+          assert.strictEqual(south['connection']['pool']!.totalCount, 0);
         }
       });
 
       it('should reject a query whose connection is closed by the server', async () => {
         onQuery = socket => socket.end();
         await assert.rejects(queryData(), /Connection terminated unexpectedly/);
-        assert.strictEqual(south['pool']!.totalCount, 0);
+        assert.strictEqual(south['connection']['pool']!.totalCount, 0);
       });
 
       it('should keep no listener on the clients given back to the pool', async () => {
         const removed = new Promise<void>(resolve => {
-          const createPool = south['createPool'].bind(south);
-          south['createPool'] = () => createPool().once('remove', () => resolve());
+          const createPool = south['connection']['createPool'].bind(south['connection']);
+          south['connection']['createPool'] = () => createPool().once('remove', () => resolve());
         });
         const listeners: Array<number> = [];
         for (let i = 0; i < 3; i++) {
-          await south['withClient'](async client => listeners.push(client.listenerCount('error')));
+          await south['connection'].withClient(async client => listeners.push(client.listenerCount('error')));
         }
         assert.strictEqual(new Set(listeners).size, 1);
 
@@ -891,7 +891,7 @@ describe('SouthPostgreSQL', () => {
     it('should connect without TLS, reading no certificate', async () => {
       const south = build({ sslMode: false });
 
-      assert.strictEqual(south.createConnectionOptions().ssl, false);
+      assert.strictEqual(south['connection'].createConnectionOptions().ssl, false);
       assert.strictEqual(await south.retrieveServerIdentity(), null);
     });
 
@@ -900,7 +900,7 @@ describe('SouthPostgreSQL', () => {
       certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 
-      assert.deepStrictEqual((south.createConnectionOptions().ssl as TlsTrust).ca, [pem]);
+      assert.deepStrictEqual((south['connection'].createConnectionOptions().ssl as TlsTrust).ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 
@@ -909,7 +909,7 @@ describe('SouthPostgreSQL', () => {
         throw certificateError();
       });
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
       assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
@@ -921,7 +921,7 @@ describe('SouthPostgreSQL', () => {
         throw certificateError();
       });
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(
         south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
@@ -933,7 +933,7 @@ describe('SouthPostgreSQL', () => {
     it('should read the certificate of the server after its SSL request', async () => {
       const south = build({ sslMode: true, host: '::1', port: 5433 });
 
-      assert.deepStrictEqual(south['tlsServerTrust']['getProbeTarget'](), {
+      assert.deepStrictEqual(south['connection'].tlsServerTrust['getProbeTarget'](), {
         url: 'postgresql://[::1]:5433',
         defaultPort: 5432,
         proxy: null,

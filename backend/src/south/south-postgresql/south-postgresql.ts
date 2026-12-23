@@ -1,8 +1,5 @@
-import net from 'node:net';
-
 import { DateTime } from 'luxon';
-import type { ClientConfig } from 'pg';
-import * as pg from 'pg';
+import type * as pg from 'pg';
 
 import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
@@ -22,20 +19,17 @@ import type {
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
-import { encryptionService } from '../../service/encryption.service';
-import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
   extractDiscoveryQuery,
   formatInstant,
   generateReplacementParameters,
-  getErrorMessage,
   getSqlQueryTimeVariablesUsage,
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
-import { TlsServerTrust } from '../../service/utils-tls';
+import { PostgreSQLConnection } from '../../service/utils-postgresql';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { POSTGRESQL_DIALECT } from '../sql-dialects';
@@ -50,8 +44,6 @@ import {
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
-// Timeout of the queries run outside an item (connection test, explore, discovery), in ms
-const DEFAULT_REQUEST_TIMEOUT = 15_000;
 
 /**
  * Class SouthPostgreSQL - Retrieve data from PostgreSQL databases and send the resulting rows as
@@ -63,12 +55,7 @@ export default class SouthPostgreSQL
   extends SouthConnector<SouthPostgreSQLSettings, SouthPostgreSQLItemSettings>
   implements SouthHistoryQuery, SouthExplore, SouthConfigurationDiscovery
 {
-  // Connection pool shared by the queries while the connector runs, sized to getMaxParallelRun(). Its clients are
-  // connected on demand. Null when the connector is not running: the queries of a test then connect their own client.
-  private pool: pg.Pool | null = null;
-  private poolEnabled = false;
-
-  private readonly certificateService: CertificateService;
+  private readonly connection: PostgreSQLConnection;
 
   constructor(
     connector: SouthConnectorEntity<SouthPostgreSQLSettings, SouthPostgreSQLItemSettings>,
@@ -83,227 +70,42 @@ export default class SouthPostgreSQL
     certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
-    this.certificateService = certificateService;
-    this.tlsServerTrust = new TlsServerTrust(
-      () => ({
-        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
-        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
-      }),
+    this.connection = new PostgreSQLConnection(
+      () => this.connector.settings.connectionSettings,
+      () => this.getMaxParallelRun(),
       () => this.formServerIdentity,
-      this.certificateService,
-      () => {
-        const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
-        if (!sslMode) {
-          return null;
-        }
-        return {
-          url: `postgresql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
-          defaultPort: 5432,
-          proxy: null,
-          timeoutMs: connectionTimeout,
-          startTls: 'postgresql'
-        };
-      },
-      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+      certificateService,
+      this,
+      () => this.logger
     );
   }
 
-  /** The validation of the certificate of the server, with TLS (`sslMode`) (see `TlsServerTrust`) */
-  private readonly tlsServerTrust: TlsServerTrust;
-
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await this.tlsServerTrust.retrieveServerIdentity();
+    return await this.connection.tlsServerTrust.retrieveServerIdentity();
   }
 
   /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
   getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
-    return this.tlsServerTrust.status(presented);
-  }
-
-  /**
-   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
-   * as pending, for a user to review and trust it, and the error tells how to
-   */
-  private async toConnectionError(error: unknown): Promise<unknown> {
-    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
-  }
-
-  createConnectionOptions(): ClientConfig {
-    const settings = this.connector.settings.connectionSettings;
-    return {
-      host: settings.host,
-      port: settings.port,
-      user: settings.username || undefined,
-      password: settings.password ? encryptionService.decryptText(settings.password) : undefined,
-      database: settings.database,
-      query_timeout: DEFAULT_REQUEST_TIMEOUT,
-      connectionTimeoutMillis: settings.connectionTimeout,
-      // without option, the standard validation of the certificate of the server
-      ssl: settings.sslMode ? { ...this.tlsServerTrust.tls() } : false
-    };
+    return this.connection.tlsServerTrust.status(presented);
   }
 
   override async connect(): Promise<void> {
-    this.poolEnabled = true;
+    this.connection.open();
     await super.connect();
   }
 
   override async disconnect(): Promise<void> {
-    this.poolEnabled = false;
-    const pool = this.pool;
-    this.pool = null;
-    if (pool) {
-      await pool.end();
-    }
+    await this.connection.close();
     await super.disconnect();
   }
 
-  /** Each work-unit queries on its own client of the pool (see withClient). */
+  /** Each work-unit queries on its own client of the pool (see `PostgreSQLConnection.withClient`). */
   protected override getMaxParallelRun(): number {
     return Math.max(1, Math.min(this.connector.settings.maxParallelRun, MAX_PARALLEL_RUN_CEILING));
   }
 
-  /**
-   * Runs `fn` on a client of the pool of the running connector, or on a client of its own closed afterwards when the
-   * connector is not running (e.g. testing an item).
-   */
-  private async withClient<T>(fn: (client: pg.ClientBase) => Promise<T>): Promise<T> {
-    if (!this.poolEnabled) {
-      const client = this.createClient(this.createConnectionOptions());
-      try {
-        try {
-          await client.connect();
-        } catch (error: unknown) {
-          throw await this.toConnectionError(error);
-        }
-        return await fn(client);
-      } finally {
-        await this.closeClient(client);
-      }
-    }
-    this.pool ??= this.createPool();
-    let client: pg.PoolClient;
-    try {
-      client = await this.pool.connect();
-    } catch (error: unknown) {
-      throw await this.toConnectionError(error);
-    }
-    // The pool only handles the errors of its idle clients
-    client.on('error', this.logConnectionError);
-    let failure: Error | undefined;
-    try {
-      return await fn(client);
-    } catch (error: unknown) {
-      failure = error instanceof Error ? error : new Error(getErrorMessage(error));
-      throw error;
-    } finally {
-      client.off('error', this.logConnectionError);
-      // Released with an error, the client is closed rather than given to another query
-      client.release(failure);
-    }
-  }
-
-  private readonly logConnectionError = (error: Error): void => {
-    this.logger.error(`PostgreSQL connection error: ${getErrorMessage(error)}`);
-  };
-
-  private createClient(config: ClientConfig): pg.Client {
-    const client = new pg.Client(config);
-    // The client emits an error when its connection is lost, with or without a pending query: without a listener, it would stop OIBus
-    client.on('error', this.logConnectionError);
-    return client;
-  }
-
-  /** Closes a client, whose connection may already be lost: a failure is logged, not to hide the result or the error of the query */
-  private async closeClient(client: pg.Client): Promise<void> {
-    try {
-      await client.end();
-    } catch (error: unknown) {
-      this.logger.warn(`Error while closing the PostgreSQL connection: ${getErrorMessage(error)}`);
-    }
-  }
-
-  private createPool(): pg.Pool {
-    const pool = new pg.Pool({
-      ...this.createConnectionOptions(),
-      max: this.getMaxParallelRun(),
-      idleTimeoutMillis: this.connector.settings.connectionSettings.idleTimeout
-    });
-    // Without a listener, the error of an idle client (e.g. the server restarting) would crash the process
-    pool.on('error', error => this.logger.error(`PostgreSQL connection pool error: ${getErrorMessage(error)}`));
-    return pool;
-  }
-
   override async testConnection(): Promise<OIBusConnectionTestResult> {
-    const config = this.createConnectionOptions();
-
-    let connection;
-    try {
-      connection = this.createClient(config);
-      await connection.connect();
-    } catch (error: unknown) {
-      if (connection) {
-        await this.closeClient(connection);
-      }
-      const connectionError = await this.toConnectionError(error);
-      if (connectionError !== error) {
-        throw connectionError;
-      }
-
-      // Dispatch is on the driver's raw .message (exact text / regex), not getErrorMessage(): pg
-      // always throws plain Error instances here, so the two are equivalent, but the dispatch keys
-      // below need the literal driver text, not a possibly-transformed one.
-      if (/(timeout expired)|(^(connect ECONNREFUSED).*)/.test((error as Error).message)) {
-        throw new Error(`Please check host and port. ${getErrorMessage(error)}`);
-      }
-
-      switch ((error as Error).message) {
-        case `password authentication failed for user "${this.connector.settings.connectionSettings.username}"`:
-          throw new Error(`Please check username and password. ${getErrorMessage(error)}`);
-
-        case `database "${this.connector.settings.connectionSettings.database}" does not exist`:
-          throw new Error(`Database "${this.connector.settings.connectionSettings.database}" does not exist. ${getErrorMessage(error)}`);
-
-        default:
-          throw new Error(`Unexpected error. ${getErrorMessage(error)}`);
-      }
-    }
-
-    let table_count;
-    try {
-      const { rows } = await connection.query(`
-        SELECT COUNT(*) AS table_count
-        FROM information_schema.tables
-        WHERE table_type = 'BASE TABLE'
-          AND table_schema = current_schema()
-      `);
-      table_count = rows[0]?.table_count ?? 0;
-    } catch (error: unknown) {
-      await this.closeClient(connection);
-      throw new Error(
-        `Unable to read tables in database "${this.connector.settings.connectionSettings.database}". ${getErrorMessage(error)}`
-      );
-    }
-
-    if (table_count === 0) {
-      await this.closeClient(connection);
-      throw new Error(`Database "${this.connector.settings.connectionSettings.database}" has no tables`);
-    }
-
-    const items: Array<{ key: string; value: string }> = [{ key: 'Tables', value: String(table_count) }];
-
-    try {
-      const { rows: versionRows } = await connection.query(`SELECT version() AS version`);
-      const version = versionRows[0]?.version;
-      if (version) {
-        items.unshift({ key: 'Version', value: String(version) });
-      }
-    } catch {
-      // Version info not available
-    }
-
-    await this.closeClient(connection);
-    return { items };
+    return await this.connection.test();
   }
 
   override async testItem(
@@ -397,7 +199,7 @@ export default class SouthPostgreSQL
     logQuery(item.settings.query, postgresqlStartTime, postgresqlEndTime, this.logger, workUnitLogCtx([item]));
 
     const params = generateReplacementParameters(item.settings.query, postgresqlStartTime, postgresqlEndTime);
-    return await this.withClient(
+    return await this.connection.withClient(
       async client => (await client.query({ text: adaptedQuery, values: params, query_timeout: item.settings.requestTimeout })).rows
     );
   }
@@ -410,7 +212,7 @@ export default class SouthPostgreSQL
    * @param parentId - a "schema.table" id to list the columns of, or null to list the tables
    */
   async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
-    return await this.withClient(async client =>
+    return await this.connection.withClient(async client =>
       withTableSelect(
         parentId,
         parentId === null ? await this.exploreTables(client) : await this.exploreColumns(client, parentId),
@@ -493,6 +295,6 @@ export default class SouthPostgreSQL
       return discoverTables(parentId => this.explore(parentId), nodeIds, POSTGRESQL_DIALECT, extractCombine(scope));
     }
     const query = extractDiscoveryQuery(scope);
-    return await this.withClient(async client => (await client.query(query)).rows);
+    return await this.connection.withClient(async client => (await client.query(query)).rows);
   }
 }
