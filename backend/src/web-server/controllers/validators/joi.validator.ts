@@ -197,7 +197,10 @@ export default class JoiValidator {
       const enablingCondition = objectAttribute.enablingConditions.find(element => element.targetPathFromRoot === formControl.key);
       if (enablingCondition) {
         subSchema[formControl.key] = subSchema[formControl.key].when(enablingCondition.referralPathFromRoot, {
-          is: Joi.any().valid(...enablingCondition.values),
+          // required: an absent value would match. The forms leave out the fields that are disabled
+          is: Joi.any()
+            .valid(...enablingCondition.values)
+            .required(),
           then: subSchema[formControl.key].required(),
           otherwise: subSchema[formControl.key].allow(null, '').optional()
         });
@@ -246,7 +249,10 @@ export default class JoiValidator {
       const enablingCondition = objectAttribute.enablingConditions.find(element => element.targetPathFromRoot === subControl.key);
       if (enablingCondition) {
         subSchema[subControl.key] = subSchema[subControl.key].when(enablingCondition.referralPathFromRoot, {
-          is: Joi.any().valid(...enablingCondition.values),
+          // required: an absent value would match. The forms leave out the fields that are disabled
+          is: Joi.any()
+            .valid(...enablingCondition.values)
+            .required(),
           then: subSchema[subControl.key].required(),
           otherwise: subSchema[subControl.key].allow(null, '').optional()
         });

@@ -418,7 +418,7 @@ describe('Joi validator', () => {
         databasePath: Joi.string()
           .required()
           .when('driver', {
-            is: Joi.any().valid('SQLite'),
+            is: Joi.any().valid('SQLite').required(),
             then: Joi.string().required(),
             otherwise: Joi.string().allow(null, '').optional()
           }),
@@ -735,21 +735,21 @@ describe('Joi validator', () => {
               timezone: Joi.string()
                 .required()
                 .when('type', {
-                  is: Joi.any().valid('string'),
+                  is: Joi.any().valid('string').required(),
                   then: Joi.string().required(),
                   otherwise: Joi.string().allow(null, '').optional()
                 }),
               format: Joi.string()
                 .required()
                 .when('type', {
-                  is: Joi.any().valid('string'),
+                  is: Joi.any().valid('string').required(),
                   then: Joi.string().required(),
                   otherwise: Joi.string().allow(null, '').optional()
                 }),
               locale: Joi.string()
                 .required()
                 .when('type', {
-                  is: Joi.any().valid('string'),
+                  is: Joi.any().valid('string').required(),
                   then: Joi.string().required(),
                   otherwise: Joi.string().allow(null, '').optional()
                 })
@@ -831,6 +831,76 @@ describe('Joi validator', () => {
       // an http:// proxy validates no certificate
       await assert.doesNotReject(
         validate({ enabled: true, url: 'http://proxy:3128', certificateValidation: 'trusted', trustedCertificateId: null })
+      );
+    });
+  });
+
+  describe('conditions on a field itself disabled', () => {
+    const connection: OIBusObjectAttribute = {
+      type: 'object',
+      key: 'connection',
+      translationKey: '',
+      displayProperties: { visible: true, wrapInBox: false },
+      enablingConditions: [
+        { referralPathFromRoot: 'tls', targetPathFromRoot: 'certificateValidation', values: [true] },
+        { referralPathFromRoot: 'certificateValidation', targetPathFromRoot: 'trustedCertificateId', values: ['trusted'] }
+      ],
+      validators: [],
+      attributes: [
+        {
+          type: 'boolean',
+          key: 'tls',
+          translationKey: '',
+          defaultValue: false,
+          validators: [{ type: 'REQUIRED', arguments: [] }],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+        },
+        {
+          type: 'string-select',
+          key: 'certificateValidation',
+          translationKey: '',
+          defaultValue: 'standard',
+          selectableValues: ['standard', 'trusted'],
+          validators: [{ type: 'REQUIRED', arguments: [] }],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+        },
+        {
+          type: 'certificate',
+          key: 'trustedCertificateId',
+          translationKey: '',
+          purpose: 'trust',
+          validators: [],
+          displayProperties: { row: 0, columns: 4, displayInViewMode: true }
+        }
+      ]
+    };
+    const connections: OIBusArrayAttribute = {
+      type: 'array',
+      key: 'connections',
+      translationKey: '',
+      paginate: false,
+      numberOfElementPerPage: 20,
+      validators: [],
+      rootAttribute: connection
+    };
+    const settings: OIBusObjectAttribute = {
+      ...connection,
+      key: 'settings',
+      enablingConditions: [],
+      attributes: [connection, connections]
+    };
+    const validate = (value: object) => new JoiValidator().validateSettings(settings, { connection: value, connections: [value] });
+
+    it('should accept the fields the form leaves out', async () => {
+      await assert.doesNotReject(validate({ tls: false }));
+      await assert.doesNotReject(validate({ tls: true, certificateValidation: 'standard' }));
+    });
+
+    it('should require the fields enabled', async () => {
+      await assert.rejects(validate({ tls: true }), /"connection.certificateValidation" is required.*certificateValidation" is required/);
+      await assert.rejects(
+        validate({ tls: true, certificateValidation: 'trusted' }),
+        /"connection.trustedCertificateId" is required.*trustedCertificateId" is required/
       );
     });
   });
