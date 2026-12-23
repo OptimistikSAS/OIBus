@@ -13,6 +13,7 @@ import type {
   NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
+  NorthOracleSettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSettings,
@@ -41,6 +42,7 @@ import NorthMSSQL from './north-mssql/north-mssql';
 import NorthMySQL from './north-mysql/north-mysql';
 import NorthOIAnalytics from './north-oianalytics/north-oianalytics';
 import NorthOPCUA from './north-opcua/north-opcua';
+import NorthOracle from './north-oracle/north-oracle';
 import NorthPostgreSQL from './north-postgresql/north-postgresql';
 import NorthREST from './north-rest/north-rest';
 import NorthSFTP from './north-sftp/north-sftp';
@@ -80,6 +82,8 @@ export const buildNorth = (
       return new NorthMSSQL(settings as NorthConnectorEntity<NorthMSSQLSettings>, orchestrator, certificateService);
     case 'mysql':
       return new NorthMySQL(settings as NorthConnectorEntity<NorthMySQLSettings>, orchestrator, certificateService);
+    case 'oracle':
+      return new NorthOracle(settings as NorthConnectorEntity<NorthOracleSettings>, orchestrator, certificateService);
     case 'sqlite':
       return new NorthSQLite(settings as NorthConnectorEntity<NorthSQLiteSettings>, orchestrator);
     case 'postgresql':

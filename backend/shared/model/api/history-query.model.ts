@@ -13,6 +13,7 @@ import type {
   NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
+  NorthOracleSettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSFTPSettings,
@@ -504,6 +505,8 @@ export interface HistoryQueryMSSQLNorthDTO extends HistoryQueryNorthTypedDTO<'ms
 export interface HistoryQueryMySQLNorthDTO extends HistoryQueryNorthTypedDTO<'mysql', NorthMySQLSettings> {}
 /** History query north DTO for SQLite. */
 export interface HistoryQuerySQLiteNorthDTO extends HistoryQueryNorthTypedDTO<'sqlite', NorthSQLiteSettings> {}
+/** History query north DTO for Oracle. */
+export interface HistoryQueryOracleNorthDTO extends HistoryQueryNorthTypedDTO<'oracle', NorthOracleSettings> {}
 /** History query north DTO for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
@@ -550,6 +553,7 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryMSSQLNorthDTO
     | HistoryQueryMySQLNorthDTO
     | HistoryQuerySQLiteNorthDTO
+    | HistoryQueryOracleNorthDTO
     | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
     | HistoryQuerySFTPNorthDTO
@@ -835,6 +839,8 @@ export interface HistoryQueryMSSQLNorthCommandDTO extends HistoryQueryNorthComma
 export interface HistoryQueryMySQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'mysql', NorthMySQLSettings> {}
 /** History query north command for SQLite. */
 export interface HistoryQuerySQLiteNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'sqlite', NorthSQLiteSettings> {}
+/** History query north command for Oracle. */
+export interface HistoryQueryOracleNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'oracle', NorthOracleSettings> {}
 /** History query north command for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
@@ -884,6 +890,7 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryMSSQLNorthCommandDTO
     | HistoryQueryMySQLNorthCommandDTO
     | HistoryQuerySQLiteNorthCommandDTO
+    | HistoryQueryOracleNorthCommandDTO
     | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO

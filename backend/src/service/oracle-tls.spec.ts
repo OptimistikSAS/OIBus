@@ -6,10 +6,10 @@ import { after, before, describe, it } from 'node:test';
 
 import oracledb from 'oracledb';
 
-import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
-import { isCertificateError, REFUSE_EVERY_CERTIFICATE, type TlsTrust, toTlsTrust } from '../../service/utils-tls';
-import { createTestCertificate, type TestCertificate } from '../../tests/utils/certificate-utils';
+import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
 import { toTransportTrust, withOracleTlsTrust } from './oracle-tls';
+import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from './utils-server-identity';
+import { isCertificateError, REFUSE_EVERY_CERTIFICATE, type TlsTrust, toTlsTrust } from './utils-tls';
 
 const nodeRequire = require;
 

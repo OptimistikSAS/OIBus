@@ -46,6 +46,7 @@ describe('North Connector Factory', () => {
     ['opcua', 'NorthOPCUA', './north-opcua/north-opcua', makeMock('opcua')],
     ['mssql', 'NorthMSSQL', './north-mssql/north-mssql', makeMock('mssql')],
     ['mysql', 'NorthMySQL', './north-mysql/north-mysql', makeMock('mysql')],
+    ['oracle', 'NorthOracle', './north-oracle/north-oracle', makeMock('oracle')],
     ['sqlite', 'NorthSQLite', './north-sqlite/north-sqlite', makeMock('sqlite')],
     ['postgresql', 'NorthPostgreSQL', './north-postgresql/north-postgresql', makeMock('postgresql')],
     ['rest', 'NorthREST', './north-rest/north-rest', makeMock('rest')],

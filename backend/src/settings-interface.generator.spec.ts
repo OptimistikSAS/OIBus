@@ -125,6 +125,7 @@ describe('settings-interface.generator', () => {
       ['mqtt', 'NorthMQTTSettings'],
       ['mssql', 'NorthMSSQLSettings'],
       ['mysql', 'NorthMySQLSettings'],
+      ['oracle', 'NorthOracleSettings'],
       ['sqlite', 'NorthSQLiteSettings'],
       ['postgresql', 'NorthPostgreSQLSettings'],
       ['unknown-connector', '']

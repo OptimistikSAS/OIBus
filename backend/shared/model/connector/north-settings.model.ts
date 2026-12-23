@@ -63,6 +63,10 @@ export const NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS = [
 ] as const;
 export type NorthOPCUASettingsSecurityPolicy = (typeof NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS)[number];
 
+export const NORTH_ORACLE_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthOracleSettingsConnectionSettingsCertificateValidation =
+  (typeof NORTH_ORACLE_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const NORTH_POSTGRE_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
 export type NorthPostgreSQLSettingsConnectionSettingsCertificateValidation =
   (typeof NORTH_POSTGRE_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
@@ -142,6 +146,21 @@ export interface NorthOPCUASettingsAuthentication {
   username?: string;
   password?: string | null;
   certificateId?: string | null;
+}
+
+export interface NorthOracleSettingsConnectionSettings {
+  thickMode: boolean;
+  oracleClient?: string;
+  host: string;
+  port: number;
+  connectionTimeout: number;
+  database: string;
+  username: string | null;
+  password: string | null;
+  idleTimeout: number;
+  sslMode: boolean;
+  certificateValidation?: NorthOracleSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
 }
 
 export interface NorthPostgreSQLSettingsConnectionSettings {
@@ -289,6 +308,11 @@ export interface NorthOPCUASettings {
   authentication: NorthOPCUASettingsAuthentication;
 }
 
+export interface NorthOracleSettings {
+  connectionSettings: NorthOracleSettingsConnectionSettings;
+  requestTimeout: number;
+}
+
 export interface NorthPostgreSQLSettings {
   connectionSettings: NorthPostgreSQLSettingsConnectionSettings;
   requestTimeout: number;
@@ -339,6 +363,7 @@ export type NorthSettings =
   | NorthMySQLSettings
   | NorthOIAnalyticsSettings
   | NorthOPCUASettings
+  | NorthOracleSettings
   | NorthPostgreSQLSettings
   | NorthRESTSettings
   | NorthSFTPSettings

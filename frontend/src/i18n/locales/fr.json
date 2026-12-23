@@ -257,6 +257,28 @@
             "database-path": "Chemin de la base de données",
             "lock-timeout": "Délai d'attente du verrou"
           },
+          "oracle": {
+            "connection-settings": {
+              "title": "Paramètres de connexion",
+              "thick-mode": "Mode thick",
+              "oracle-client": "Bibliothèque cliente Oracle",
+              "host": "Hôte",
+              "port": "Port",
+              "connection-timeout": "Délai de connexion",
+              "database": "Base de données",
+              "username": "Nom d'utilisateur",
+              "password": "Mot de passe",
+              "idle-timeout": "Délai d'inactivité des connexions",
+              "ssl-mode": "SSL (TCPS)",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé"
+            },
+            "request-timeout": "Délai de requête"
+          },
           "postgresql": {
             "connection-settings": {
               "title": "Paramètres de connexion",
@@ -3299,6 +3321,7 @@
       "mssql": "Microsoft SQL Server™",
       "mysql": "MySQL® / MariaDB™",
       "sqlite": "SQLite™",
+      "oracle": "Oracle Database™",
       "postgresql": "PostgreSQL",
       "rest": "API REST",
       "sftp": "SFTP"
@@ -3316,6 +3339,7 @@
       "mssql": "Écrire des lignes dans les tables d'une base de données Microsoft SQL Server™",
       "mysql": "Écrire des lignes dans les tables d'une base de données MySQL® ou MariaDB™",
       "sqlite": "Écrire des lignes dans les tables d'un fichier de base de données SQLite™",
+      "oracle": "Écrire des lignes dans les tables d'une base de données Oracle Database™",
       "postgresql": "Écrire des lignes dans les tables d'une base de données PostgreSQL",
       "rest": "Envoyer des données vers un point de terminaison REST",
       "sftp": "Envoyer des fichiers et des données vers un serveur SFTP"

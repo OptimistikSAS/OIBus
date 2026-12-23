@@ -70,9 +70,9 @@ describe('SQL writer', () => {
       const writes = [write(), write({ rows: [[2, 'b']] }), write({ table: 'other' }), write({ rows: [[3, 'c']] })];
       assert.deepStrictEqual(buildSQLStatements(writes, dialect()), {
         statements: [
-          { text: 'insert 2 in measures(id,value)', values: [1, 'a', 2, 'b'] },
-          { text: 'insert 1 in other(id,value)', values: [1, 'a'] },
-          { text: 'insert 1 in measures(id,value)', values: [3, 'c'] }
+          { text: 'insert 2 in measures(id,value)', table: 'measures', columns: ['id', 'value'], values: [1, 'a', 2, 'b'] },
+          { text: 'insert 1 in other(id,value)', table: 'other', columns: ['id', 'value'], values: [1, 'a'] },
+          { text: 'insert 1 in measures(id,value)', table: 'measures', columns: ['id', 'value'], values: [3, 'c'] }
         ],
         skippedRows: 0
       });
@@ -126,7 +126,14 @@ describe('SQL writer', () => {
         upsert([['1', 'x', 'last']])
       ];
       assert.deepStrictEqual(buildSQLStatements(writes, dialect()), {
-        statements: [{ text: 'upsert 2 in measures(a,b,value) by b,a', values: [1, 'y', 'other key', '1', 'x', 'last'] }],
+        statements: [
+          {
+            text: 'upsert 2 in measures(a,b,value) by b,a',
+            table: 'measures',
+            columns: ['a', 'b', 'value'],
+            values: [1, 'y', 'other key', '1', 'x', 'last']
+          }
+        ],
         skippedRows: 1
       });
     });
@@ -139,9 +146,9 @@ describe('SQL writer', () => {
       ];
       const writes = [write({ mode: 'upsert', keyColumns: ['id'], rows }), write({ rows })];
       assert.deepStrictEqual(buildSQLStatements(writes, dialect(), 1).statements, [
-        { text: 'upsert 1 in measures(id,value) by id', values: [2, 'b'] },
-        { text: 'upsert 1 in measures(id,value) by id', values: [1, 'c'] },
-        { text: 'insert 3 in measures(id,value)', values: rows.flat() }
+        { text: 'upsert 1 in measures(id,value) by id', table: 'measures', columns: ['id', 'value'], values: [2, 'b'] },
+        { text: 'upsert 1 in measures(id,value) by id', table: 'measures', columns: ['id', 'value'], values: [1, 'c'] },
+        { text: 'insert 3 in measures(id,value)', table: 'measures', columns: ['id', 'value'], values: rows.flat() }
       ]);
     });
 
