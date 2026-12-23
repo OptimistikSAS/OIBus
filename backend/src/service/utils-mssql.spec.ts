@@ -18,6 +18,7 @@ const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: 
 describe('utils-mssql', () => {
   let MSSQLConnection: typeof UtilsMSSQL.MSSQLConnection;
   let checkServerCertificate: typeof UtilsMSSQL.checkServerCertificate;
+  let isTransientMSSQLError: typeof UtilsMSSQL.isTransientMSSQLError;
 
   let settings: UtilsMSSQL.MSSQLConnectionSettings;
   let connector: ServerTrustConnector;
@@ -25,7 +26,8 @@ describe('utils-mssql', () => {
   let logger: PinoLogger;
   let connection: UtilsMSSQL.MSSQLConnection;
 
-  let pool: Record<'on' | 'connect' | 'close', Mock<(...args: Array<unknown>) => unknown>>;
+  let transaction: Record<'begin' | 'commit' | 'rollback', Mock<(...args: Array<unknown>) => unknown>>;
+  let pool: Record<'on' | 'connect' | 'close' | 'transaction', Mock<(...args: Array<unknown>) => unknown>>;
   let ConnectionPool: Mock<(config: { pool?: unknown }) => unknown>;
   const mssqlExports: Record<string, unknown> = { __esModule: true };
   mssqlExports.default = mssqlExports;
@@ -33,11 +35,21 @@ describe('utils-mssql', () => {
   before(() => {
     mockModule(nodeRequire, 'mssql', mssqlExports);
     mockModule(nodeRequire, './encryption.service', { __esModule: true, encryptionService: new EncryptionServiceMock() });
-    ({ MSSQLConnection, checkServerCertificate } = reloadModule<typeof UtilsMSSQL>(nodeRequire, './utils-mssql'));
+    ({ MSSQLConnection, checkServerCertificate, isTransientMSSQLError } = reloadModule<typeof UtilsMSSQL>(nodeRequire, './utils-mssql'));
   });
 
   beforeEach(() => {
-    pool = { on: mock.fn(), connect: mock.fn(async () => pool), close: mock.fn(async () => undefined) };
+    transaction = {
+      begin: mock.fn(async () => undefined),
+      commit: mock.fn(async () => undefined),
+      rollback: mock.fn(async () => undefined)
+    };
+    pool = {
+      on: mock.fn(),
+      connect: mock.fn(async () => pool),
+      close: mock.fn(async () => undefined),
+      transaction: mock.fn(() => transaction)
+    };
     ConnectionPool = mock.fn(function () {
       return pool;
     });
@@ -93,6 +105,60 @@ describe('utils-mssql', () => {
     await connection.close();
     await connection.close();
     assert.strictEqual(pool.close.mock.callCount(), 2);
+  });
+
+  it('should commit a transaction, keeping the pool', async () => {
+    connection.open();
+    assert.strictEqual(await connection.withTransaction(2000, async () => 'done'), 'done');
+    assert.deepStrictEqual(pool.transaction.mock.calls[0].arguments, [{ requestTimeout: 2000 }]);
+    assert.strictEqual(transaction.commit.mock.callCount(), 1);
+    assert.strictEqual(transaction.rollback.mock.callCount(), 0);
+    assert.strictEqual(pool.close.mock.callCount(), 0);
+  });
+
+  it('should never use again a connection whose transaction failed', async () => {
+    connection.open();
+    const fail = () => connection.withTransaction(2000, () => Promise.reject(new Error('refused')));
+    await assert.rejects(fail(), /refused/);
+    assert.strictEqual(transaction.commit.mock.callCount(), 0);
+    assert.strictEqual(transaction.rollback.mock.callCount(), 1);
+    assert.strictEqual(pool.close.mock.callCount(), 1);
+
+    // The error of the statement is kept when the transaction can't be ended
+    transaction.rollback.mock.mockImplementation(() => Promise.reject(new Error('already ended')));
+    pool.close.mock.mockImplementationOnce(() => Promise.reject(new Error('still open')));
+    await assert.rejects(fail(), /refused/);
+    assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['Error while closing the MSSQL connections: still open']);
+
+    transaction.commit.mock.mockImplementation(() => Promise.reject(new Error('Timeout')));
+    await assert.rejects(
+      connection.withTransaction(2000, async () => undefined),
+      /Timeout/
+    );
+    assert.strictEqual(ConnectionPool.mock.callCount(), 3);
+  });
+
+  it('should tell the errors which may not happen again from the statements refused', () => {
+    const serverError = (number: number, severity: number) => Object.assign(new Error('failure'), { number, class: severity });
+    // A deadlock, a read-only database, a full log, a throttled Azure SQL, its limits reached, a conflict on a memory-optimized table
+    for (const error of [
+      serverError(1205, 13),
+      serverError(3906, 16),
+      serverError(9002, 17),
+      serverError(40501, 20),
+      serverError(10928, 16),
+      serverError(41302, 16)
+    ]) {
+      assert.strictEqual(isTransientMSSQLError(error), true, String(error.number));
+    }
+    // The errors of the client: a timeout, a login refused
+    assert.strictEqual(isTransientMSSQLError(Object.assign(new Error('Timeout'), { code: 'ETIMEOUT', number: undefined })), true);
+    assert.strictEqual(isTransientMSSQLError(Object.assign(new Error('Login failed'), { code: 'ELOGIN' })), true);
+    // A duplicate key, an invalid number, an unknown table, a permission denied
+    for (const error of [serverError(2627, 14), serverError(8114, 16), serverError(208, 16), serverError(229, 14)]) {
+      assert.strictEqual(isTransientMSSQLError(error), false, String(error.number));
+    }
+    assert.strictEqual(isTransientMSSQLError(Object.assign(new Error('failure'), { number: 208 })), false);
   });
 
   it('should log the errors of the pool raised outside a query', async () => {

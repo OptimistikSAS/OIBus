@@ -31,6 +31,10 @@ export type NorthMQTTSettingsQos = (typeof NORTH_M_Q_T_T_SETTINGS_QOSS)[number];
 export const NORTH_M_Q_T_T_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
 export type NorthMQTTSettingsCertificateValidation = (typeof NORTH_M_Q_T_T_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
 
+export const NORTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted', 'none'] as const;
+export type NorthMSSQLSettingsConnectionSettingsCertificateValidation =
+  (typeof NORTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const NORTH_O_I_ANALYTICS_SETTINGS_SPECIFIC_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
 export type NorthOIAnalyticsSettingsSpecificSettingsCertificateValidation =
   (typeof NORTH_O_I_ANALYTICS_SETTINGS_SPECIFIC_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
@@ -85,6 +89,20 @@ export interface NorthMQTTSettingsAuthentication {
   username?: string;
   password?: string | null;
   certificateId?: string | null;
+}
+
+export interface NorthMSSQLSettingsConnectionSettings {
+  host: string;
+  port: number;
+  connectionTimeout: number;
+  database: string;
+  encryption: boolean;
+  certificateValidation?: NorthMSSQLSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
+  username: string | null;
+  password: string | null;
+  domain: string | null;
+  idleTimeout: number;
 }
 
 export interface NorthOIAnalyticsSettingsSpecificSettings {
@@ -224,6 +242,11 @@ export interface NorthMQTTSettings {
   connectTimeout: number;
 }
 
+export interface NorthMSSQLSettings {
+  connectionSettings: NorthMSSQLSettingsConnectionSettings;
+  requestTimeout: number;
+}
+
 export interface NorthOIAnalyticsSettings {
   useOiaModule: boolean;
   timeout: number;
@@ -285,6 +308,7 @@ export type NorthSettings =
   | NorthFileWriterSettings
   | NorthModbusSettings
   | NorthMQTTSettings
+  | NorthMSSQLSettings
   | NorthOIAnalyticsSettings
   | NorthOPCUASettings
   | NorthPostgreSQLSettings

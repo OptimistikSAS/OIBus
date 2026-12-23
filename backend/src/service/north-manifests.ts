@@ -7,6 +7,7 @@ import consoleManifest from '../north/north-console/manifest';
 import fileWriterManifest from '../north/north-file-writer/manifest';
 import modbusManifest from '../north/north-modbus/manifest';
 import mqttManifest from '../north/north-mqtt/manifest';
+import mssqlManifest from '../north/north-mssql/manifest';
 import oianalyticsManifest from '../north/north-oianalytics/manifest';
 import opcuaManifest from '../north/north-opcua/manifest';
 import postgresqlManifest from '../north/north-postgresql/manifest';
@@ -25,5 +26,6 @@ export const northManifestList: Array<NorthConnectorManifest> = [
   modbusManifest,
   mqttManifest,
   azureDataExplorerManifest,
-  postgresqlManifest
+  postgresqlManifest,
+  mssqlManifest
 ];

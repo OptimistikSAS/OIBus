@@ -9,6 +9,7 @@ import type {
   NorthFileWriterSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
+  NorthMSSQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
   NorthPostgreSQLSettings,
@@ -495,6 +496,8 @@ export interface HistoryQueryMQTTNorthDTO extends HistoryQueryNorthTypedDTO<'mqt
 export interface HistoryQueryOIAnalyticsNorthDTO extends HistoryQueryNorthTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** History query north DTO for OPC UA. */
 export interface HistoryQueryOPCUANorthDTO extends HistoryQueryNorthTypedDTO<'opcua', NorthOPCUASettings> {}
+/** History query north DTO for SQL Server. */
+export interface HistoryQueryMSSQLNorthDTO extends HistoryQueryNorthTypedDTO<'mssql', NorthMSSQLSettings> {}
 /** History query north DTO for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
@@ -538,6 +541,7 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryMQTTNorthDTO
     | HistoryQueryOIAnalyticsNorthDTO
     | HistoryQueryOPCUANorthDTO
+    | HistoryQueryMSSQLNorthDTO
     | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
     | HistoryQuerySFTPNorthDTO
@@ -817,6 +821,8 @@ export interface HistoryQueryMQTTNorthCommandDTO extends HistoryQueryNorthComman
 export interface HistoryQueryOIAnalyticsNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** History query north command for OPC UA. */
 export interface HistoryQueryOPCUANorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'opcua', NorthOPCUASettings> {}
+/** History query north command for SQL Server. */
+export interface HistoryQueryMSSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'mssql', NorthMSSQLSettings> {}
 /** History query north command for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
@@ -863,6 +869,7 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryMQTTNorthCommandDTO
     | HistoryQueryOIAnalyticsNorthCommandDTO
     | HistoryQueryOPCUANorthCommandDTO
+    | HistoryQueryMSSQLNorthCommandDTO
     | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO

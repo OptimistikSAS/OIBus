@@ -123,6 +123,7 @@ describe('settings-interface.generator', () => {
       ['opcua', 'NorthOPCUASettings'],
       ['modbus', 'NorthModbusSettings'],
       ['mqtt', 'NorthMQTTSettings'],
+      ['mssql', 'NorthMSSQLSettings'],
       ['postgresql', 'NorthPostgreSQLSettings'],
       ['unknown-connector', '']
     ];

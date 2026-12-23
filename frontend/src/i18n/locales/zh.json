@@ -211,6 +211,28 @@
             "authentication-certificate-id": "用户证书",
             "authentication-certificate-id-missing-warning": "未选择证书：连接器无法连接。请选择或导入用于标识用户的证书，并让服务器信任它。"
           },
+          "mssql": {
+            "connection-settings": {
+              "title": "连接设置",
+              "host": "主机",
+              "port": "端口",
+              "connection-timeout": "连接超时",
+              "database": "数据库",
+              "username": "用户名",
+              "password": "密码",
+              "domain": "域",
+              "encryption": "使用加密",
+              "certificate-validation": {
+                "title": "服务器证书验证",
+                "standard": "标准",
+                "trusted": "受信任的证书",
+                "none": "不验证（不安全）"
+              },
+              "trusted-certificate-id": "受信任的证书",
+              "idle-timeout": "空闲连接超时"
+            },
+            "request-timeout": "请求超时"
+          },
           "postgresql": {
             "connection-settings": {
               "title": "连接设置",
@@ -3250,6 +3272,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "mssql": "Microsoft SQL Server™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
@@ -3264,6 +3287,7 @@
       "mqtt": "发布到 MQTT 代理主题",
       "oianalytics": "将文件和数值发送到 OIAnalytics®",
       "opcua": "将数据写入 OPC UA® 服务器",
+      "mssql": "将行写入 Microsoft SQL Server™ 数据库的表",
       "postgresql": "将行写入 PostgreSQL 数据库的表",
       "rest": "将数据上传到 REST 端点",
       "sftp": "将文件和数据上传到 SFTP 服务器"

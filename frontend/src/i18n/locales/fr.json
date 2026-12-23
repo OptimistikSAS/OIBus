@@ -211,6 +211,28 @@
             "authentication-certificate-id": "Certificat utilisateur",
             "authentication-certificate-id-missing-warning": "Aucun certificat sélectionné : le connecteur ne peut pas se connecter. Sélectionnez ou importez le certificat qui identifie l'utilisateur, et faites-le approuver par le serveur."
           },
+          "mssql": {
+            "connection-settings": {
+              "title": "Paramètres de connexion",
+              "host": "Hôte",
+              "port": "Port",
+              "connection-timeout": "Délai de connexion",
+              "database": "Base de données",
+              "username": "Nom d'utilisateur",
+              "password": "Mot de passe",
+              "domain": "Domaine",
+              "encryption": "Utiliser le chiffrement",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé",
+                "none": "Aucune validation (non sécurisé)"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
+              "idle-timeout": "Délai d'inactivité des connexions"
+            },
+            "request-timeout": "Délai de requête"
+          },
           "postgresql": {
             "connection-settings": {
               "title": "Paramètres de connexion",
@@ -3250,6 +3272,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "mssql": "Microsoft SQL Server™",
       "postgresql": "PostgreSQL",
       "rest": "API REST",
       "sftp": "SFTP"
@@ -3264,6 +3287,7 @@
       "mqtt": "Publier sur les topics d'un broker MQTT",
       "oianalytics": "Envoyer des fichiers et des valeurs à OIAnalytics®",
       "opcua": "Écrire des données sur un serveur OPC UA®",
+      "mssql": "Écrire des lignes dans les tables d'une base de données Microsoft SQL Server™",
       "postgresql": "Écrire des lignes dans les tables d'une base de données PostgreSQL",
       "rest": "Envoyer des données vers un point de terminaison REST",
       "sftp": "Envoyer des fichiers et des données vers un serveur SFTP"

@@ -1,4 +1,4 @@
-import { quoteAnsiIdentifier, splitSchemaTable } from '../service/utils-sql';
+import { quoteAnsiIdentifier, quoteMSSQLIdentifier, splitSchemaTable } from '../service/utils-sql';
 import type { SqlDialect } from './sql-table-discovery';
 
 /** The date formats of the MSSQL date/time column types, as an item tracking instant reads them. */
@@ -9,11 +9,6 @@ const MSSQL_DATE_TIME_TYPES: Record<string, string> = {
   smalldatetime: 'small-date-time',
   date: 'date'
 };
-
-/** `[name]`, embedded closing brackets doubled. */
-function quoteMSSQLIdentifier(identifier: string): string {
-  return `[${identifier.replace(/]/g, ']]')}]`;
-}
 
 /** The tables of MSSQL are schema-qualified (`schema.table`, see `explore()`). */
 export const MSSQL_DIALECT: SqlDialect = {
