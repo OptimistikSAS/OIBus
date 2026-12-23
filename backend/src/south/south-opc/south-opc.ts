@@ -21,6 +21,10 @@ import { loadOpcClassic } from './opc-classic-loader';
 
 const MAX_READ_VALUES = 3600;
 const INTERVAL_READ_DELAY_MS = 200;
+/** Time to connect to the server: DCOM can take more than one minute to give up on a machine that does not answer */
+const CONNECTION_TIMEOUT_MS = 120_000;
+/** Time the server may take to answer one call (a page of a read, a branch of a browse): past it, the connection is given up */
+const REQUEST_TIMEOUT_MS = 300_000;
 
 /**
  * Class SouthOPC - Retrieve data from an OPC Classic (DA/HDA) server.
@@ -112,7 +116,14 @@ export default class SouthOPC
     if (!opcClassic) {
       throw new Error('OPC Classic library not available: the OPC south connector only runs on Windows');
     }
-    return opcClassic.OpcConnection.connect(this.connector.settings.host, this.connector.settings.serverName, this.connector.settings.mode);
+    return opcClassic.OpcConnection.connect(
+      this.connector.settings.host,
+      this.connector.settings.serverName,
+      this.connector.settings.mode,
+      {
+        connectionTimeout: CONNECTION_TIMEOUT_MS
+      }
+    );
   }
 
   /**
@@ -178,7 +189,17 @@ export default class SouthOPC
    */
   private async browse(nodeId: string, recursive: boolean): Promise<Array<OpcNode>> {
     if (this.connection && !this.connector.enabled) {
-      return await this.connection.browse(nodeId, recursive);
+      const connection = this.connection;
+      try {
+        return await connection.browse(nodeId, recursive, { timeout: REQUEST_TIMEOUT_MS });
+      } catch (error: unknown) {
+        // It may be lost for good: the next browse opens a connection of its own
+        if (this.connection === connection) {
+          this.connection = null;
+          await connection.disconnect();
+        }
+        throw error;
+      }
     }
     if (!this.browseConnection) {
       this.browseConnection = this.openBrowseConnection();
@@ -194,7 +215,7 @@ export default class SouthOPC
       throw toExploreError(error, 'connection');
     }
     try {
-      return await connection.browse(nodeId, recursive);
+      return await connection.browse(nodeId, recursive, { timeout: REQUEST_TIMEOUT_MS });
     } catch (error: unknown) {
       if (this.browseConnection === opening) {
         await this.closeBrowseConnection();
@@ -267,7 +288,8 @@ export default class SouthOPC
         aggregate: item.settings.aggregate,
         resampling: item.settings.resampling ?? 'none',
         maxReadValues: MAX_READ_VALUES,
-        intervalReadDelay: INTERVAL_READ_DELAY_MS
+        intervalReadDelay: INTERVAL_READ_DELAY_MS,
+        timeout: REQUEST_TIMEOUT_MS
       });
       const queryDuration = DateTime.now().toMillis() - queryStart;
       return { result: { type: 'record-list', content: toPointRecords(values, [item]) }, connectionDuration, queryDuration };
@@ -304,12 +326,13 @@ export default class SouthOPC
           `Requesting ${groupItems.length} items with aggregate ${aggregate} and resampling ${resampling} between ${startTime} and ${endTime}`
         );
         const startRequest = DateTime.now();
-        const values = await this.connection.read(
-          startTime,
-          endTime,
-          groupItems.map(item => item.settings.nodeId),
-          { aggregate, resampling, maxReadValues: MAX_READ_VALUES, intervalReadDelay: INTERVAL_READ_DELAY_MS }
-        );
+        const values = await this.connection.read(startTime, endTime, Array.from(new Set(groupItems.map(item => item.settings.nodeId))), {
+          aggregate,
+          resampling,
+          maxReadValues: MAX_READ_VALUES,
+          intervalReadDelay: INTERVAL_READ_DELAY_MS,
+          timeout: REQUEST_TIMEOUT_MS
+        });
         const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
 
         const content = toPointRecords(values, groupItems);
@@ -361,7 +384,8 @@ export default class SouthOPC
       this.logger.error(logCtx, `Error while querying the OPC server: ${getErrorMessage(error)}`);
       if (this.isRunAbandoned()) throw error;
       await this.disconnect();
-      if (!this.disconnecting && this.connector.enabled) {
+      // Not when the connector is being stopped since: nothing would close the new connection
+      if (!this.disconnecting && this.connector.enabled && !this.isRunCancelled()) {
         await this.connect();
       }
       throw error;
@@ -448,16 +472,21 @@ function groupByAggregateAndResampling(
 /**
  * The helper returns each value's `nodeId` as the exact OPC item id the read was issued for — OPC
  * Classic items are always exact references (never a mask, unlike PI's `piQuery`) — so mapping it
- * back to the item's own `name` is a plain lookup, no ambiguity to handle.
+ * back to the item's own `name` is a plain lookup. A node read by several items gives a record to each.
  */
 function toPointRecords(values: Array<OpcRawValue>, items: Array<SouthConnectorItemEntity<SouthOPCItemSettings>>): Array<OIBusPointRecord> {
-  const nameByNodeId = new Map(items.map(item => [item.settings.nodeId, item.name]));
-  return values.map(value => ({
-    pointId: nameByNodeId.get(value.nodeId) ?? value.nodeId,
-    timestamp: value.timestamp,
-    value: value.value,
-    quality: value.quality
-  }));
+  const namesByNodeId = new Map<string, Array<string>>();
+  for (const item of items) {
+    namesByNodeId.set(item.settings.nodeId, [...(namesByNodeId.get(item.settings.nodeId) ?? []), item.name]);
+  }
+  return values.flatMap(value =>
+    (namesByNodeId.get(value.nodeId) ?? [value.nodeId]).map(pointId => ({
+      pointId,
+      timestamp: value.timestamp,
+      value: value.value,
+      quality: value.quality
+    }))
+  );
 }
 
 /**

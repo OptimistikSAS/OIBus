@@ -157,7 +157,9 @@ describe('SouthPI', () => {
 
       await south.connect();
 
-      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [{ serverName: undefined, afServerName: undefined }]);
+      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
+        { serverName: undefined, connectionTimeout: 120_000, afServerName: undefined }
+      ]);
       assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'Connecting to the default PI Data Archive'));
       assert.ok(logger.info.mock.calls.some(c => c.arguments[0].includes('Connected to the PI Data Archive PISRV1 (version 3.4.445.688)')));
       assert.strictEqual(connected.mock.calls.length, 1);
@@ -170,7 +172,9 @@ describe('SouthPI', () => {
     it('should connect to the named PI Data Archive', async () => {
       south = createSouth(buildConfiguration({ serverName: ' PISRV2 ' }));
       await south.connect();
-      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [{ serverName: 'PISRV2', afServerName: undefined }]);
+      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
+        { serverName: 'PISRV2', connectionTimeout: 120_000, afServerName: undefined }
+      ]);
       assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'Connecting to the PI Data Archive "PISRV2"'));
     });
 
@@ -359,7 +363,8 @@ describe('SouthPI', () => {
       assert.deepStrictEqual(latestConnection().recordedValues.mock.calls[0].arguments, [
         START,
         END,
-        { points: [{ name: 'SINUSOID' }], queries: [] }
+        { points: [{ name: 'SINUSOID' }], queries: [] },
+        { stallTimeout: 300_000 }
       ]);
       assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
       assert.strictEqual(addContentCallback.mock.calls.length, 0);
@@ -452,7 +457,8 @@ describe('SouthPI', () => {
       assert.deepStrictEqual(latestConnection().recordedValues.mock.calls[0].arguments, [
         START,
         END,
-        { points: [{ name: 'SINUSOID' }, { name: 'CDT158' }], queries: [{ query: 'tag:=BA*' }] }
+        { points: [{ name: 'SINUSOID' }, { name: 'CDT158' }], queries: [{ query: 'tag:=BA*' }] },
+        { stallTimeout: 300_000 }
       ]);
       const records = [
         { pointId: 'item1', timestamp: '2026-01-01T00:10:00.000Z', value: 1.5 },
@@ -532,7 +538,8 @@ describe('SouthPI', () => {
         {
           points: [{ name: 'SINUSOID' }, { name: 'SINUSOID', filter: "'SINUSOID' > 1" }],
           queries: [{ query: 'tag:=BA*' }, { query: 'tag:=BA*', filter: "'BA:ACTIVE.1' = 1" }]
-        }
+        },
+        { stallTimeout: 300_000 }
       ]);
       assert.deepStrictEqual((addContentCallback.mock.calls[0].arguments[1] as OIBusRecordListContent).content, [
         { pointId: 'item1', timestamp: '2026-01-01T00:10:00.000Z', value: 0.5 },
@@ -562,6 +569,73 @@ describe('SouthPI', () => {
       const result = await south.historyQuery([pointItem], START, END);
 
       assert.deepStrictEqual(result.value, { pointId: 'item1', timestamp: END, value: 'true' });
+    });
+
+    for (const lost of [
+      'Not connected',
+      'Read timed out: PI did not give anything for 300000 ms',
+      'PI helper exited unexpectedly (code 1, signal null)'
+    ]) {
+      it(`should connect again when a read finds the connection lost: ${lost}`, async () => {
+        const lostConnection = latestConnection();
+        nextRead = async () => {
+          throw new Error(lost);
+        };
+        await assert.rejects(south.historyQuery([pointItem], START, END), { message: lost });
+        assert.strictEqual(lostConnection.disconnect.mock.calls.length, 1);
+        assert.strictEqual(connections.length, 2);
+
+        nextRead = async () => emptyResult();
+        await south.historyQuery([pointItem], START, END);
+        assert.strictEqual(latestConnection().recordedValues.mock.calls.length, 1);
+      });
+    }
+
+    it('should not connect again when the connector is stopped while a read runs', async () => {
+      const reading = createDeferred<PiReadResult>();
+      nextRead = () => reading.promise;
+      const query = south.historyQuery([pointItem], START, END);
+      await south.disconnect();
+      reading.reject(new Error('PI helper process was stopped'));
+      await assert.rejects(query, { message: 'PI helper process was stopped' });
+      assert.strictEqual(connections.length, 1);
+    });
+
+    it('should not connect again when the connector is stopped while the lost connection is closed', async () => {
+      const state = { items: [pointItem], cancelled: false, abandoned: false };
+      nextRead = async () => {
+        throw new Error('Not connected');
+      };
+      latestConnection().disconnect.mock.mockImplementation(async () => {
+        state.cancelled = true;
+      });
+      await assert.rejects(
+        south['runContext'].run(state, () => south.historyQuery([pointItem], START, END)),
+        { message: 'Not connected' }
+      );
+      assert.strictEqual(connections.length, 1);
+    });
+
+    it('should not connect again a connector not enabled', async () => {
+      south['connector'].enabled = false;
+      nextRead = async () => {
+        throw new Error('Not connected');
+      };
+      try {
+        await assert.rejects(south.historyQuery([pointItem], START, END), { message: 'Not connected' });
+      } finally {
+        south['connector'].enabled = true;
+      }
+      assert.strictEqual(connections.length, 1);
+    });
+
+    it('should keep the connection when the PI Data Archive reports an error, the helper connecting it again', async () => {
+      nextRead = async () => {
+        throw new Error('[-10722] PINET: Timeout on PI RPC or System Call');
+      };
+      await assert.rejects(south.historyQuery([pointItem], START, END));
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 0);
+      assert.strictEqual(connections.length, 1);
     });
 
     it('should reject when the whole read fails', async () => {
@@ -722,7 +796,9 @@ describe('SouthPI', () => {
         metadata: { type: 'PI AF Server' },
         hasChildren: true
       });
-      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [{ serverName: undefined, afServerName: 'AFSRV2' }]);
+      assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
+        { serverName: undefined, connectionTimeout: 120_000, afServerName: 'AFSRV2' }
+      ]);
       assert.strictEqual(latestConnection().afServer.mock.calls.length, 0);
     });
 
@@ -733,7 +809,10 @@ describe('SouthPI', () => {
         { id: pointsNode('OPC', ''), name: 'OPC', metadata: { type: 'Point source', points: 1 }, hasChildren: true },
         { id: pointsNode('R', ''), name: 'R', metadata: { type: 'Point source', points: 2 }, hasChildren: true }
       ]);
-      assert.deepStrictEqual(latestConnection().findPoints.mock.calls[0].arguments, [{ attributes: ['pointsource'] }]);
+      assert.deepStrictEqual(latestConnection().findPoints.mock.calls[0].arguments, [
+        { attributes: ['pointsource'] },
+        { stallTimeout: 300_000 }
+      ]);
     });
 
     it('should name a point source without name', async () => {
@@ -899,6 +978,24 @@ describe('SouthPI', () => {
 
       assert.strictEqual((await south.explore(null)).length, 2);
       assert.strictEqual(connections.length, 1);
+    });
+
+    it('should replace the connection of a connector connected to be explored once it is lost', async () => {
+      south = createSouth({ ...configuration, enabled: false });
+      await south.connect();
+      const lostConnection = latestConnection();
+      const [pointSources] = await south.explore(null);
+      lostConnection.findPoints.mock.mockImplementation(async () => {
+        throw new Error('Not connected');
+      });
+
+      await assert.rejects(south.explore(pointSources.id), { message: 'Not connected' });
+      assert.strictEqual(lostConnection.disconnect.mock.calls.length, 1);
+
+      assert.strictEqual((await south.explore(null)).length, 2);
+      assert.strictEqual(connections.length, 2);
+      await south.disconnect();
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
     });
 
     it('should fail to connect a connector not enabled, without scheduling a reconnection', async () => {
