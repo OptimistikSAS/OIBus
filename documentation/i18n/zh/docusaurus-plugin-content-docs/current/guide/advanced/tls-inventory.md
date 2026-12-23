@@ -63,6 +63,7 @@ OIBus 运行在 Node.js 26 上，使用 OpenSSL 3.5。OIBus 没有在其客户�
 | 南向 ODBC、南向 OLE DB   | 由驱动程序决定 | 由驱动程序决定 | 由驱动程序决定  | 在连接字符串和驱动程序配置中设置（例如 `Encrypt` 和 `TrustServerCertificate`）。只要连接字符串关闭了验证或加密，OIBus 就会发出[警告](./oibus-security.md#connection-strings-weakening-tls)。                                       |
 | 北向 Amazon S3           | Node.js 默认值 | Node.js 默认值 | 标准            | 始终通过 HTTPS 连接 AWS 端点。                                                                                                                                                                                                     |
 | 北向 Azure Data Explorer | Node.js 默认值 | Node.js 默认值 | 标准            | 通过 HTTPS 连接集群 URL。其排队摄取会将数据上传到集群提供的存储 URL，OIBus 的任何设置都无法作用于这些 URL：证书存储中的受信任证书无法覆盖它们。                                                                                    |
+| 北向 PostgreSQL          | Node.js 默认值 | Node.js 默认值 | 标准            | 仅在启用 **SSL** 时使用 TLS；默认禁用。                                                                                                                                                                                            |
 
 ## SSH {#ssh}
 

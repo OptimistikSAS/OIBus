@@ -123,6 +123,7 @@ describe('settings-interface.generator', () => {
       ['opcua', 'NorthOPCUASettings'],
       ['modbus', 'NorthModbusSettings'],
       ['mqtt', 'NorthMQTTSettings'],
+      ['postgresql', 'NorthPostgreSQLSettings'],
       ['unknown-connector', '']
     ];
     for (const [id, expected] of cases) {

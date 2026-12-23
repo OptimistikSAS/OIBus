@@ -380,6 +380,8 @@ export function buildNorthInterfaceName(connectorId: string): string {
       return 'NorthModbusSettings';
     case 'mqtt':
       return 'NorthMQTTSettings';
+    case 'postgresql':
+      return 'NorthPostgreSQLSettings';
   }
   return '';
 }

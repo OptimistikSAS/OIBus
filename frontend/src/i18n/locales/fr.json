@@ -211,6 +211,26 @@
             "authentication-certificate-id": "Certificat utilisateur",
             "authentication-certificate-id-missing-warning": "Aucun certificat sélectionné : le connecteur ne peut pas se connecter. Sélectionnez ou importez le certificat qui identifie l'utilisateur, et faites-le approuver par le serveur."
           },
+          "postgresql": {
+            "connection-settings": {
+              "title": "Paramètres de connexion",
+              "host": "Hôte",
+              "port": "Port",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
+              "connection-timeout": "Délai de connexion",
+              "database": "Base de données",
+              "username": "Nom d'utilisateur",
+              "password": "Mot de passe",
+              "idle-timeout": "Délai d'inactivité des connexions"
+            },
+            "request-timeout": "Délai de requête"
+          },
           "rest": {
             "host": "Hôte",
             "certificate-validation": {
@@ -346,11 +366,13 @@
             "file-to-oianalytics": "Charge utile OIAnalytics",
             "file-to-opcua": "Valeurs OPC UA",
             "file-to-record-list": "Enregistrements",
+            "file-to-sql": "Lignes SQL",
             "record-list-to-file": "Fichier",
             "record-list-to-modbus": "Valeurs Modbus",
             "record-list-to-mqtt": "Charges utiles MQTT",
             "record-list-to-oianalytics": "Charge utile OIAnalytics",
-            "record-list-to-opcua": "Valeurs OPC UA"
+            "record-list-to-opcua": "Valeurs OPC UA",
+            "record-list-to-sql": "Lignes SQL"
           },
           "standard-description": {
             "file-to-file": "Envoie les fichiers tels quels, renommés ou compressés, ou convertit un fichier CSV ou JSON en un autre fichier CSV ou JSON.",
@@ -359,11 +381,13 @@
             "file-to-oianalytics": "Envoie les lignes d'un fichier CSV ou JSON à OIAnalytics comme des valeurs temporelles.",
             "file-to-opcua": "Écrit les valeurs des lignes d'un fichier CSV ou JSON dans des nœuds OPC UA.",
             "file-to-record-list": "Lit les lignes d'un fichier CSV ou JSON comme des enregistrements, avec tous leurs champs.",
+            "file-to-sql": "Écrit chaque ligne d'un fichier CSV ou JSON dans une table d'une base de données.",
             "record-list-to-file": "Écrit les enregistrements dans un fichier CSV ou JSON.",
             "record-list-to-modbus": "Écrit les valeurs des enregistrements dans des bobines et registres Modbus.",
             "record-list-to-mqtt": "Publie chaque enregistrement comme un message MQTT, avec son topic et son contenu.",
             "record-list-to-oianalytics": "Envoie les enregistrements à OIAnalytics comme des valeurs temporelles, avec leur référence, leur horodatage et leur valeur.",
-            "record-list-to-opcua": "Écrit les valeurs des enregistrements dans des nœuds OPC UA."
+            "record-list-to-opcua": "Écrit les valeurs des enregistrements dans des nœuds OPC UA.",
+            "record-list-to-sql": "Écrit chaque enregistrement dans une table d'une base de données."
           },
           "custom": "Personnalisé",
           "no-description": "Pas de description",
@@ -649,6 +673,22 @@
                 "string": "Chaîne",
                 "date-time": "Date/heure"
               }
+            }
+          },
+          "sql-output": {
+            "table": "Table (avec son schéma si besoin : schema.table)",
+            "write-mode": {
+              "title": "Mode d'écriture",
+              "insert": "Insérer",
+              "upsert": "Insérer ou mettre à jour"
+            },
+            "columns": {
+              "title": "Colonnes",
+              "item": "Colonne",
+              "column": "Colonne",
+              "field": "Champ",
+              "is-key": "Clé",
+              "field-process": "Traitement du champ"
             }
           },
           "by-group": "Par groupe",
@@ -3186,7 +3226,8 @@
       "modbus": "Modbus",
       "oianalytics": "Valeurs temporelles OIAnalytics",
       "opcua": "OPC UA",
-      "record-list": "Enregistrements"
+      "record-list": "Enregistrements",
+      "sql": "Lignes SQL"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -3209,6 +3250,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "postgresql": "PostgreSQL",
       "rest": "API REST",
       "sftp": "SFTP"
     },
@@ -3222,6 +3264,7 @@
       "mqtt": "Publier sur les topics d'un broker MQTT",
       "oianalytics": "Envoyer des fichiers et des valeurs à OIAnalytics®",
       "opcua": "Écrire des données sur un serveur OPC UA®",
+      "postgresql": "Écrire des lignes dans les tables d'une base de données PostgreSQL",
       "rest": "Envoyer des données vers un point de terminaison REST",
       "sftp": "Envoyer des fichiers et des données vers un serveur SFTP"
     },

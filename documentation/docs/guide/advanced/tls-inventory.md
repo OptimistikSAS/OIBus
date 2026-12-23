@@ -77,6 +77,7 @@ These clients use TLS with the standard validation of their library, or settings
 | South ODBC, South OLE DB  | Set by the driver   | Set by the driver   | Set by the driver      | Set in the connection string and in the configuration of the driver (for example `Encrypt` and `TrustServerCertificate`). OIBus [warns](./oibus-security.md#connection-strings-weakening-tls) while the connection string turns off the validation or the encryption.   |
 | North Amazon S3           | Defaults of Node.js | Defaults of Node.js | Standard               | Always HTTPS to the endpoints of AWS.                                                                                                                                                                                                                                   |
 | North Azure Data Explorer | Defaults of Node.js | Defaults of Node.js | Standard               | HTTPS to the cluster URL. Its queued ingestion uploads the data to storage URLs the cluster hands out, which no setting of OIBus reaches: a trusted certificate of the store would not cover them.                                                                      |
+| North PostgreSQL          | Defaults of Node.js | Defaults of Node.js | Standard               | TLS only when **SSL** is enabled; it is disabled by default.                                                                                                                                                                                                            |
 
 ## SSH {#ssh}
 

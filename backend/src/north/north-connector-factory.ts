@@ -11,6 +11,7 @@ import type {
   NorthMQTTSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
+  NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSettings,
   NorthSFTPSettings
@@ -35,6 +36,7 @@ import NorthModbus from './north-modbus/north-modbus';
 import NorthMQTT from './north-mqtt/north-mqtt';
 import NorthOIAnalytics from './north-oianalytics/north-oianalytics';
 import NorthOPCUA from './north-opcua/north-opcua';
+import NorthPostgreSQL from './north-postgresql/north-postgresql';
 import NorthREST from './north-rest/north-rest';
 import NorthSFTP from './north-sftp/north-sftp';
 
@@ -68,6 +70,8 @@ export const buildNorth = (
       );
     case 'opcua':
       return new NorthOPCUA(settings as NorthConnectorEntity<NorthOPCUASettings>, orchestrator, certificateService);
+    case 'postgresql':
+      return new NorthPostgreSQL(settings as NorthConnectorEntity<NorthPostgreSQLSettings>, orchestrator, certificateService);
     case 'rest':
       return new NorthREST(settings as NorthConnectorEntity<NorthRESTSettings>, orchestrator, certificateService);
     case 'sftp':

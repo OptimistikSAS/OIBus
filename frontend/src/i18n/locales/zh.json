@@ -211,6 +211,26 @@
             "authentication-certificate-id": "用户证书",
             "authentication-certificate-id-missing-warning": "未选择证书：连接器无法连接。请选择或导入用于标识用户的证书，并让服务器信任它。"
           },
+          "postgresql": {
+            "connection-settings": {
+              "title": "连接设置",
+              "host": "主机",
+              "port": "端口",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "服务器证书验证",
+                "standard": "标准",
+                "trusted": "受信任的证书"
+              },
+              "trusted-certificate-id": "受信任的证书",
+              "connection-timeout": "连接超时",
+              "database": "数据库",
+              "username": "用户名",
+              "password": "密码",
+              "idle-timeout": "空闲连接超时"
+            },
+            "request-timeout": "请求超时"
+          },
           "rest": {
             "host": "主机",
             "certificate-validation": {
@@ -346,11 +366,13 @@
             "file-to-oianalytics": "OIAnalytics 有效载荷",
             "file-to-opcua": "OPC UA 值",
             "file-to-record-list": "记录",
+            "file-to-sql": "SQL 行",
             "record-list-to-file": "文件",
             "record-list-to-modbus": "Modbus 值",
             "record-list-to-mqtt": "MQTT 有效载荷",
             "record-list-to-oianalytics": "OIAnalytics 有效载荷",
-            "record-list-to-opcua": "OPC UA 值"
+            "record-list-to-opcua": "OPC UA 值",
+            "record-list-to-sql": "SQL 行"
           },
           "standard-description": {
             "file-to-file": "按原样发送文件（可重命名或压缩），或将 CSV 或 JSON 文件转换为另一个 CSV 或 JSON 文件。",
@@ -359,11 +381,13 @@
             "file-to-oianalytics": "将 CSV 或 JSON 文件的各行作为时间值发送到 OIAnalytics。",
             "file-to-opcua": "将 CSV 或 JSON 文件各行的值写入 OPC UA 节点。",
             "file-to-record-list": "将 CSV 或 JSON 文件的各行读取为记录，包含其所有字段。",
+            "file-to-sql": "将 CSV 或 JSON 文件的每一行写入数据库的表。",
             "record-list-to-file": "将记录写入 CSV 或 JSON 文件。",
             "record-list-to-modbus": "将记录的值写入 Modbus 线圈和寄存器。",
             "record-list-to-mqtt": "将每条记录作为 MQTT 消息发布，包含其主题和负载。",
             "record-list-to-oianalytics": "将记录作为时间值发送到 OIAnalytics，包含其引用、时间戳和值。",
-            "record-list-to-opcua": "将记录的值写入 OPC UA 节点。"
+            "record-list-to-opcua": "将记录的值写入 OPC UA 节点。",
+            "record-list-to-sql": "将每条记录写入数据库的表。"
           },
           "custom": "自定义",
           "no-description": "无描述",
@@ -649,6 +673,22 @@
                 "string": "字符串",
                 "date-time": "日期时间"
               }
+            }
+          },
+          "sql-output": {
+            "table": "表（如有需要，包含其模式：schema.table）",
+            "write-mode": {
+              "title": "写入模式",
+              "insert": "插入",
+              "upsert": "插入或更新"
+            },
+            "columns": {
+              "title": "列",
+              "item": "列",
+              "column": "列",
+              "field": "字段",
+              "is-key": "键",
+              "field-process": "字段处理"
             }
           },
           "by-group": "按组",
@@ -3186,7 +3226,8 @@
       "modbus": "Modbus",
       "oianalytics": "OIAnalytics 时间值",
       "opcua": "OPC UA",
-      "record-list": "记录"
+      "record-list": "记录",
+      "sql": "SQL 行"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -3209,6 +3250,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
     },
@@ -3222,6 +3264,7 @@
       "mqtt": "发布到 MQTT 代理主题",
       "oianalytics": "将文件和数值发送到 OIAnalytics®",
       "opcua": "将数据写入 OPC UA® 服务器",
+      "postgresql": "将行写入 PostgreSQL 数据库的表",
       "rest": "将数据上传到 REST 端点",
       "sftp": "将文件和数据上传到 SFTP 服务器"
     },

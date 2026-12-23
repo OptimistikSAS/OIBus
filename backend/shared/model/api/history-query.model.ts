@@ -11,6 +11,7 @@ import type {
   NorthMQTTSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
+  NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSFTPSettings
 } from '../connector/north-settings.model';
@@ -494,6 +495,8 @@ export interface HistoryQueryMQTTNorthDTO extends HistoryQueryNorthTypedDTO<'mqt
 export interface HistoryQueryOIAnalyticsNorthDTO extends HistoryQueryNorthTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** History query north DTO for OPC UA. */
 export interface HistoryQueryOPCUANorthDTO extends HistoryQueryNorthTypedDTO<'opcua', NorthOPCUASettings> {}
+/** History query north DTO for PostgreSQL. */
+export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
 export interface HistoryQueryRESTNorthDTO extends HistoryQueryNorthTypedDTO<'rest', NorthRESTSettings> {}
 /** History query north DTO for SFTP file transfer. */
@@ -535,6 +538,7 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryMQTTNorthDTO
     | HistoryQueryOIAnalyticsNorthDTO
     | HistoryQueryOPCUANorthDTO
+    | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
     | HistoryQuerySFTPNorthDTO
   );
@@ -813,6 +817,8 @@ export interface HistoryQueryMQTTNorthCommandDTO extends HistoryQueryNorthComman
 export interface HistoryQueryOIAnalyticsNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** History query north command for OPC UA. */
 export interface HistoryQueryOPCUANorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'opcua', NorthOPCUASettings> {}
+/** History query north command for PostgreSQL. */
+export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
 export interface HistoryQueryRESTNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'rest', NorthRESTSettings> {}
 /** History query north command for SFTP file transfer. */
@@ -857,6 +863,7 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryMQTTNorthCommandDTO
     | HistoryQueryOIAnalyticsNorthCommandDTO
     | HistoryQueryOPCUANorthCommandDTO
+    | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO
   );

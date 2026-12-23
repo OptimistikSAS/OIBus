@@ -64,12 +64,12 @@ sidebar_position: 4
 
 与数据兼容的转换器，建议的转换器排在最前：对于发送到接受文件的北向连接器的文件，为**文件**（按原样发送）；否则为唯一能生成该北向连接器自身格式的标准转换器（例如 OIAnalytics 值、MQTT 有效载荷）；否则为数据直通（**文件**：CSV 文件中的记录）。可用的选项取决于所选南向连接器的类型：
 
-| 南向连接器类型                                                                                                                                      | 兼容的标准转换器                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **OPC UA®、OPC Classic、Modbus、ADS、S7、BACnet、OSIsoft PI、MySQL、PostgreSQL、MSSQL、Oracle、SQLite、MongoDB、ODBC、OLEDB、InfluxDB**（记录列表） | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值       |
-| **MQTT、REST、SFTP、FTP、Folder Scanner、OIAnalytics**（基于文件）                                                                                  | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值 |
-| **OIBus API**                                                                                                                                       | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值 |
-| **OIAnalytics 设定点**（记录列表）                                                                                                                  | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值       |
+| 南向连接器类型                                                                                                                                      | 兼容的标准转换器                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **OPC UA®、OPC Classic、Modbus、ADS、S7、BACnet、OSIsoft PI、MySQL、PostgreSQL、MSSQL、Oracle、SQLite、MongoDB、ODBC、OLEDB、InfluxDB**（记录列表） | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行       |
+| **MQTT、REST、SFTP、FTP、Folder Scanner、OIAnalytics**（基于文件）                                                                                  | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行 |
+| **OIBus API**                                                                                                                                       | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行 |
+| **OIAnalytics 设定点**（记录列表）                                                                                                                  | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行       |
 
 自定义转换器也会显示在此列表中，并且始终由用户命名。所选转换器会在下方显示其作用和选项，并可通过旁边的测试面板试用。添加转换器时，**从其他 North 或历史查询复制**可复用另一个转换器及其选项。
 
@@ -379,6 +379,42 @@ sensor-1,23.8,2024-01-15 11:01:00
 
 ---
 
+#### SQL 行 {#sql-rows}
+
+将每条记录写入为数据库表中的一行，适用于 [PostgreSQL](../north-connectors/postgresql.md) 北向连接器。表的每一列接收一个字段的值。不包含任何所配置字段的记录会被跳过，并记录警告。
+
+##### 设置 {#settings-sql-rows}
+
+| 设置         | 描述                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **表**       | 表的名称，如有需要包含其模式：`schema.table`                                                                                                                                           |
+| **写入模式** | `插入`添加行；`插入或更新`会更新键已在表中的行                                                                                                                                         |
+| **列**       | 要写入的列的列表：**列**的名称、包含其值的**字段**、是否属于标识一行的**键**（供`插入或更新`使用，至少需要一个键列），以及可选的**字段处理**（参见[字段和值的处理](#field-processes)） |
+
+日期以 UTC 的 ISO 日期时间写入。如果列需要其他形式（本地时间、数字等），请在其字段处理中添加**日期时间转换**。操作失败的值写入为空（`NULL`）。
+
+##### 示例 {#example-sql-rows}
+
+表 `measures`，写入模式`插入或更新`，列为 `reference ← pointId`（键）、`measured_at ← timestamp`（键）和 `value ← value`
+
+**输入**
+
+```json
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5 },
+  { "pointId": "plant/temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48 }
+]
+```
+
+**表中的行**
+
+| `reference`   | `measured_at`            | `value` |
+| ------------- | ------------------------ | ------- |
+| `plant/temp1` | `2024-01-15 10:00:00+00` | `23.5`  |
+| `plant/temp2` | `2024-01-15 10:00:00+00` | `48`    |
+
+---
+
 ### 适用于基于文件的南向连接器 {#for-file-and-query-based-south-connectors}
 
 这些转换器处理由 MQTT、REST、SFTP、FTP、Folder Scanner 和 OIAnalytics 等连接器产生的文件或 JSON 有效载荷，以及通过 **OIBus API** 注入的数据。
@@ -548,6 +584,31 @@ valve1/open;true
 
 ---
 
+#### SQL 行 {#sql-rows-from-file}
+
+将文件的每一行写入为数据库表中的一行，与记录列表的 [SQL 行](#sql-rows)转换器相同：在[文件分组](#reading-the-file)之后，其设置相同，只是这些字段是文件中各行的字段。
+
+##### 示例 {#example--sql-rows-from-a-csv-file}
+
+**输入 CSV**，使用 `SEMI_COLON` 分隔符和表头读取
+
+```csv
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+表为 `measures`，写入模式为`插入`，列为 `tag ← tag`、`value ← reading` 和 `measured_at ← date`，后者的字段处理为**日期时间转换**，从字符串（格式 `dd/MM/yyyy HH:mm:ss`，时区 `Europe/Paris`）转换为 ISO 字符串：
+
+**表中的行**
+
+| `tag`   | `measured_at`            | `value` |
+| ------- | ------------------------ | ------- |
+| `temp1` | `2024-01-15 09:00:00+00` | `23.5`  |
+| `temp2` | `2024-01-15 09:00:00+00` | `48`    |
+
+---
+
 #### 文件 {#file-from-file}
 
 默认情况下（文件类型为**任意文件**，文件名为 `@SourceFilename@SourceExtension`），按原样发送文件并保留其名称，发送到需要文件的北向连接器（Azure Blob、Amazon S3、SFTP、REST、File Writer、OIAnalytics……）：北向连接器会将文件复制到其缓存中而不读取它们。Folder Scanner 子文件夹中的文件会保留其文件夹，而 MQTT 南向连接器和 OIBus API 的 JSON 有效载荷由于没有名称，会以随机名称保存为 `.json` 文件。
@@ -678,7 +739,7 @@ OIAnalytics 发送的写回命令是记录列表：每个设定点是一条带�
 
 当没有标准转换器适合您的用例时，您可以使用 JavaScript 或 TypeScript 编写**自定义转换器**。自定义代码运行在一个安全的隔离沙箱中，无法访问主机文件系统、Node.js 模块或网络。
 
-自定义转换器在**自定义转换器**页面（**引擎**页面常规设置中的**自定义转换器**卡片）中创建，随后可在任何北向连接器的转换器选择列表中使用。其**输入类型**为 `file`（文件和有效载荷）或 `record-list`（记录，以及 OIAnalytics 设定点）；其**输出类型**为 `file`、`record-list`、`mqtt`、`opcua`、`modbus` 或 `oianalytics`。
+自定义转换器在**自定义转换器**页面（**引擎**页面常规设置中的**自定义转换器**卡片）中创建，随后可在任何北向连接器的转换器选择列表中使用。其**输入类型**为 `file`（文件和有效载荷）或 `record-list`（记录，以及 OIAnalytics 设定点）；其**输出类型**为 `file`、`record-list`、`mqtt`、`opcua`、`modbus`、`oianalytics` 或 `sql`。
 
 ### 转换函数 {#transform-function}
 
@@ -717,8 +778,9 @@ export function transform(
 
 :::caution 使 `data` 与输出类型匹配；确保 `filename` 是字符串
 
-- 对于**类型化**输出类型（`record-list`、`mqtt`、`oianalytics`、`modbus`、`opcua`），北向连接器会将缓存文件作为 **JSON** 读取——请返回字符串或对象/数组（OIBus 会将其序列化为 JSON）。在这里返回二进制数据将无法解析。
+- 对于**类型化**输出类型（`record-list`、`mqtt`、`oianalytics`、`modbus`、`opcua`、`sql`），北向连接器会将缓存文件作为 **JSON** 读取——请返回字符串或对象/数组（OIBus 会将其序列化为 JSON）。在这里返回二进制数据将无法解析。
 - 对于 **`oianalytics`** 输出类型，`data` 必须采用 OIAnalytics **紧凑格式**（`{ timestamps, values, references }`，三个大小相同的并行数组，参见 [OIAnalytics 有效载荷](#oianalytics-payload)）：OIAnalytics 北向连接器会原样发送。
+- 对于 **`sql`** 输出类型，`data` 必须是写入操作的列表，每个操作对应一个表：`[{ "table": "measures", "mode": "upsert", "columns": ["id", "value"], "keyColumns": ["id"], "rows": [[1, 23.5]] }]`。`mode` 为 `insert` 或 `upsert`，每一行包含所有列的值（文本、数字、布尔值或 `null`）。
 - **二进制**输出（`Uint8Array`/`ArrayBuffer`）用于 **`file`** 输出类型，此时文件类北向连接器（File Writer、S3、Azure、OIAnalytics 文件上传）会原样写入/上传这些字节。
 - 非字符串、非二进制的值如果被 `JSON.stringify` 拒绝（循环结构、`BigInt`）或丢弃（函数），转换会以明确的错误失败，而不会被缓存。
 

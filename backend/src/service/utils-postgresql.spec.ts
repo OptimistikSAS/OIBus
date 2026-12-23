@@ -16,6 +16,8 @@ const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: 
 
 describe('PostgreSQLConnection', () => {
   let PostgreSQLConnection: typeof UtilsPostgreSQL.PostgreSQLConnection;
+  let isTransientPostgreSQLError: typeof UtilsPostgreSQL.isTransientPostgreSQLError;
+  let isRepeatedKeyPostgreSQLError: typeof UtilsPostgreSQL.isRepeatedKeyPostgreSQLError;
 
   let settings: UtilsPostgreSQL.PostgreSQLConnectionSettings;
   let connector: ServerTrustConnector;
@@ -32,7 +34,10 @@ describe('PostgreSQLConnection', () => {
   before(() => {
     mockModule(nodeRequire, 'pg', pgExports);
     mockModule(nodeRequire, './encryption.service', { __esModule: true, encryptionService: new EncryptionServiceMock() });
-    ({ PostgreSQLConnection } = reloadModule<typeof UtilsPostgreSQL>(nodeRequire, './utils-postgresql'));
+    ({ PostgreSQLConnection, isRepeatedKeyPostgreSQLError, isTransientPostgreSQLError } = reloadModule<typeof UtilsPostgreSQL>(
+      nodeRequire,
+      './utils-postgresql'
+    ));
   });
 
   beforeEach(() => {
@@ -137,5 +142,25 @@ describe('PostgreSQLConnection', () => {
       /which is not trusted: test the connection to review its identity/
     );
     assert.deepStrictEqual(refuse.mock.calls[0].arguments, [identity, 'unknown']);
+  });
+
+  it('should tell the errors which may not happen again from the statements refused', () => {
+    const serverError = (code: string) => Object.assign(new Error('failure'), { severity: 'ERROR', code });
+    for (const code of ['08006', '40P01', '40001', '53300', '57P01', '57014', '58030', '55P03', '25006']) {
+      assert.strictEqual(isTransientPostgreSQLError(serverError(code)), true, code);
+    }
+    // The errors of the client: a timeout, a connection lost
+    assert.strictEqual(isTransientPostgreSQLError(new Error('Query read timeout')), true);
+    assert.strictEqual(isTransientPostgreSQLError(Object.assign(new Error('read'), { code: 'ECONNRESET' })), true);
+    // A duplicate key, an empty value refused, an invalid text, an unknown table, a permission denied
+    for (const code of ['23505', '23502', '22P02', '42P01', '42501']) {
+      assert.strictEqual(isTransientPostgreSQLError(serverError(code)), false, code);
+    }
+  });
+
+  it('should tell the rows of a statement updating the same one', () => {
+    assert.strictEqual(isRepeatedKeyPostgreSQLError(Object.assign(new Error('failure'), { severity: 'ERROR', code: '21000' })), true);
+    assert.strictEqual(isRepeatedKeyPostgreSQLError(Object.assign(new Error('failure'), { severity: 'ERROR', code: '23505' })), false);
+    assert.strictEqual(isRepeatedKeyPostgreSQLError(new Error('failure')), false);
   });
 });

@@ -35,6 +35,8 @@ import FileToOPCUATransformer from '../transformers/file/file-to-opcua/file-to-o
 import fileToOpcuaManifest from '../transformers/file/file-to-opcua/manifest';
 import FileToRecordListTransformer from '../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import fileToRecordListManifest from '../transformers/file/file-to-record-list/manifest';
+import FileToSQLTransformer from '../transformers/file/file-to-sql/file-to-sql-transformer';
+import fileToSqlManifest from '../transformers/file/file-to-sql/manifest';
 import OIBusCustomTransformer from '../transformers/oibus-custom-transformer';
 import type OibusTransformer from '../transformers/oibus-transformer';
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
@@ -47,6 +49,8 @@ import recordListToOianalyticsManifest from '../transformers/record-list/record-
 import RecordListToOIAnalyticsTransformer from '../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
 import recordListToOpcuaManifest from '../transformers/record-list/record-list-to-opcua/manifest';
 import RecordListToOPCUATransformer from '../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
+import recordListToSqlManifest from '../transformers/record-list/record-list-to-sql/manifest';
+import RecordListToSQLTransformer from '../transformers/record-list/record-list-to-sql/record-list-to-sql-transformer';
 import type JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { transformerSchema } from '../web-server/controllers/validators/oibus-validation-schema';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
@@ -72,12 +76,14 @@ export const transformerManifestList: Array<TransformerManifest> = [
   fileToFileManifest,
   fileToModbusManifest,
   fileToOpcuaManifest,
+  fileToSqlManifest,
   fileToOianalyticsManifest,
   recordListToFileManifest,
   recordListToModbusManifest,
   recordListToMqttManifest,
   recordListToOianalyticsManifest,
-  recordListToOpcuaManifest
+  recordListToOpcuaManifest,
+  recordListToSqlManifest
 ];
 
 /**
@@ -470,6 +476,9 @@ export const createTransformer = (
       case FileToOPCUATransformer.transformerName: {
         return new FileToOPCUATransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
+      case FileToSQLTransformer.transformerName: {
+        return new FileToSQLTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
+      }
       case FileToOIAnalyticsTransformer.transformerName: {
         return new FileToOIAnalyticsTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
@@ -487,6 +496,9 @@ export const createTransformer = (
       }
       case RecordListToOPCUATransformer.transformerName: {
         return new RecordListToOPCUATransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
+      }
+      case RecordListToSQLTransformer.transformerName: {
+        return new RecordListToSQLTransformer(logger, transformerWithOptions.transformer, transformerWithOptions.options);
       }
 
       default:
@@ -601,6 +613,9 @@ export const getStandardManifest = (functionName: string): OIBusObjectAttribute 
     case fileToOpcuaManifest.id: {
       return fileToOpcuaManifest.settings;
     }
+    case fileToSqlManifest.id: {
+      return fileToSqlManifest.settings;
+    }
     case fileToOianalyticsManifest.id: {
       return fileToOianalyticsManifest.settings;
     }
@@ -618,6 +633,9 @@ export const getStandardManifest = (functionName: string): OIBusObjectAttribute 
     }
     case recordListToOpcuaManifest.id: {
       return recordListToOpcuaManifest.settings;
+    }
+    case recordListToSqlManifest.id: {
+      return recordListToSqlManifest.settings;
     }
     default:
       throw new Error(`Could not find manifest for "${functionName}" transformer`);

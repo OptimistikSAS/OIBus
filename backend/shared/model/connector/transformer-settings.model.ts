@@ -88,6 +88,15 @@ export const TRANSFORMER_FILE_TO_RECORD_LIST_SETTINGS_INPUT_DELIMITERS = [
 ] as const;
 export type TransformerFileToRecordListSettingsInputDelimiter = (typeof TRANSFORMER_FILE_TO_RECORD_LIST_SETTINGS_INPUT_DELIMITERS)[number];
 
+export const TRANSFORMER_FILE_TO_SQL_SETTINGS_INPUT_FILE_TYPES = ['csv', 'json'] as const;
+export type TransformerFileToSqlSettingsInputFileType = (typeof TRANSFORMER_FILE_TO_SQL_SETTINGS_INPUT_FILE_TYPES)[number];
+
+export const TRANSFORMER_FILE_TO_SQL_SETTINGS_INPUT_DELIMITERS = ['DOT', 'SEMI_COLON', 'COLON', 'COMMA', 'SLASH', 'TAB', 'PIPE'] as const;
+export type TransformerFileToSqlSettingsInputDelimiter = (typeof TRANSFORMER_FILE_TO_SQL_SETTINGS_INPUT_DELIMITERS)[number];
+
+export const TRANSFORMER_FILE_TO_SQL_SETTINGS_WRITE_MODES = ['insert', 'upsert'] as const;
+export type TransformerFileToSqlSettingsWriteMode = (typeof TRANSFORMER_FILE_TO_SQL_SETTINGS_WRITE_MODES)[number];
+
 export const TRANSFORMER_RECORD_LIST_TO_FILE_SETTINGS_OUTPUT_FILE_TYPES = ['csv', 'json'] as const;
 export type TransformerRecordListToFileSettingsOutputFileType = (typeof TRANSFORMER_RECORD_LIST_TO_FILE_SETTINGS_OUTPUT_FILE_TYPES)[number];
 
@@ -123,6 +132,9 @@ export type TransformerRecordListToModbusSettingsMappingModbusType =
 
 export const TRANSFORMER_RECORD_LIST_TO_MQTT_SETTINGS_PAYLOADS = ['record', 'value'] as const;
 export type TransformerRecordListToMqttSettingsPayload = (typeof TRANSFORMER_RECORD_LIST_TO_MQTT_SETTINGS_PAYLOADS)[number];
+
+export const TRANSFORMER_RECORD_LIST_TO_SQL_SETTINGS_WRITE_MODES = ['insert', 'upsert'] as const;
+export type TransformerRecordListToSqlSettingsWriteMode = (typeof TRANSFORMER_RECORD_LIST_TO_SQL_SETTINGS_WRITE_MODES)[number];
 
 export interface TransformerFileToFileSettingsInput {
   fileType: TransformerFileToFileSettingsInputFileType;
@@ -216,6 +228,20 @@ export interface TransformerFileToRecordListSettingsInput {
   rowIteratorPath?: string;
 }
 
+export interface TransformerFileToSqlSettingsInput {
+  fileType: TransformerFileToSqlSettingsInputFileType;
+  delimiter?: TransformerFileToSqlSettingsInputDelimiter;
+  hasHeader?: boolean;
+  rowIteratorPath?: string;
+}
+
+export interface TransformerFileToSqlSettingsColumns {
+  column: string;
+  field: string;
+  isKey: boolean;
+  fieldProcess: Array<FieldOperation>;
+}
+
 export interface TransformerRecordListToFileSettingsOutput {
   fileType: TransformerRecordListToFileSettingsOutputFileType;
   encoding: TransformerRecordListToFileSettingsOutputEncoding;
@@ -265,6 +291,13 @@ export interface TransformerRecordListToOpcuaSettingsMapping {
   nodeId: string;
 }
 
+export interface TransformerRecordListToSqlSettingsColumns {
+  column: string;
+  field: string;
+  isKey: boolean;
+  fieldProcess: Array<FieldOperation>;
+}
+
 export interface TransformerFileToFileSettings {
   input: TransformerFileToFileSettingsInput;
   output?: TransformerFileToFileSettingsOutput;
@@ -308,6 +341,13 @@ export interface TransformerFileToRecordListSettings {
   input: TransformerFileToRecordListSettingsInput;
 }
 
+export interface TransformerFileToSqlSettings {
+  input: TransformerFileToSqlSettingsInput;
+  table: string;
+  writeMode: TransformerFileToSqlSettingsWriteMode;
+  columns: Array<TransformerFileToSqlSettingsColumns>;
+}
+
 export interface TransformerRecordListToFileSettings {
   output: TransformerRecordListToFileSettingsOutput;
   filename: string;
@@ -340,6 +380,12 @@ export interface TransformerRecordListToOpcuaSettings {
   mapping: Array<TransformerRecordListToOpcuaSettingsMapping>;
 }
 
+export interface TransformerRecordListToSqlSettings {
+  table: string;
+  writeMode: TransformerRecordListToSqlSettingsWriteMode;
+  columns: Array<TransformerRecordListToSqlSettingsColumns>;
+}
+
 export type TransformerSettings =
   | TransformerFileToFileSettings
   | TransformerFileToModbusSettings
@@ -347,8 +393,10 @@ export type TransformerSettings =
   | TransformerFileToOianalyticsSettings
   | TransformerFileToOpcuaSettings
   | TransformerFileToRecordListSettings
+  | TransformerFileToSqlSettings
   | TransformerRecordListToFileSettings
   | TransformerRecordListToModbusSettings
   | TransformerRecordListToMqttSettings
   | TransformerRecordListToOianalyticsSettings
-  | TransformerRecordListToOpcuaSettings;
+  | TransformerRecordListToOpcuaSettings
+  | TransformerRecordListToSqlSettings;
