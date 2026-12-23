@@ -1,7 +1,7 @@
 import net from 'node:net';
 import tls from 'node:tls';
 
-import type { config, ConnectionPool } from 'mssql';
+import type { config, ConnectionPool, Transaction } from 'mssql';
 import mssql from 'mssql';
 
 import type { OIBusConnectionTestResult } from '../../shared/model/domain/engine.model';
@@ -21,6 +21,28 @@ import { TLS_NOT_ACCEPTED_ERROR_CODE, TlsServerTrust } from './utils-tls';
 const UNREACHABLE_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH'];
 // Timeout of the queries run without their own (connection test, explore, discovery), in ms
 const DEFAULT_REQUEST_TIMEOUT = 15_000;
+
+// The errors which may not happen again although the server gives them the severity of a refused statement (below 17):
+// deadlock, lock timeout, snapshot conflict, database read-only, being restored or on a secondary replica, server shutting
+// down, Azure SQL reconfiguring or at the limits of its resources, transactions conflicting on a memory-optimized table
+const TRANSIENT_ERRORS: ReadonlyArray<number> = [
+  1205, 1222, 3960, 3906, 927, 976, 978, 983, 6005, 49918, 49919, 49920, 10928, 10929, 41301, 41302, 41305, 41325
+];
+// From this severity, the server lacks resources (disk or log full, memory...) or has an error of its own
+const RESOURCES_SEVERITY = 17;
+
+/**
+ * Whether running the same statement later may work: the connection was lost, the request timed out, or the server can't run
+ * it for now. Not when the server refuses the statement or its values.
+ */
+export const isTransientMSSQLError = (error: unknown): boolean => {
+  // Only the errors of the server have a number
+  if (!(error instanceof Error) || !('number' in error) || typeof error.number !== 'number') {
+    return true;
+  }
+  const severity = 'class' in error ? Number(error.class) : 0;
+  return severity >= RESOURCES_SEVERITY || TRANSIENT_ERRORS.includes(error.number);
+};
 
 /** The settings of the connection to a SQL Server, the same for the connectors reading and writing it */
 export interface MSSQLConnectionSettings {
@@ -230,6 +252,32 @@ export class MSSQLConnection {
     }
   }
 
+  /**
+   * Runs `fn` in a transaction, committed once it is done, on a connection of the pool (see `withPool`). When it fails, the
+   * transaction is rolled back and the pool is closed, the next query connecting another one: a connection whose transaction
+   * could not be ended (timeout...) must never be used again, what is written in it afterwards would not be committed.
+   */
+  async withTransaction<T>(requestTimeout: number, fn: (transaction: Transaction) => Promise<T>): Promise<T> {
+    return await this.withPool(async pool => {
+      const transaction = pool.transaction({ requestTimeout });
+      try {
+        await transaction.begin();
+        const result = await fn(transaction);
+        await transaction.commit();
+        return result;
+      } catch (error: unknown) {
+        try {
+          // Gives the connection back to the pool, which would wait for it to close
+          await transaction.rollback();
+        } catch {
+          // Not begun, or already ended by the server: closing the connection cancels what is left
+        }
+        await this.discardPool(pool);
+        throw error;
+      }
+    });
+  }
+
   /** Connects a pool of its own, and reads the number of tables and the version of the server */
   async test(): Promise<OIBusConnectionTestResult> {
     const config = this.createConnectionOptions();
@@ -301,6 +349,15 @@ export class MSSQLConnection {
    */
   private async toConnectionError(error: unknown): Promise<unknown> {
     return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this.connector, error) : error;
+  }
+
+  private async discardPool(pool: ConnectionPool): Promise<void> {
+    this.pool = null;
+    try {
+      await pool.close();
+    } catch (error: unknown) {
+      this.getLogger().warn(`Error while closing the MSSQL connections: ${getErrorMessage(error)}`);
+    }
   }
 
   private connectPool(): Promise<ConnectionPool> {

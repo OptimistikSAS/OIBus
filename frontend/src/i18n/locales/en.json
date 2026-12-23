@@ -454,6 +454,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "mssql": "Microsoft SQL Server™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
@@ -468,6 +469,7 @@
       "mqtt": "Publish to MQTT broker topics",
       "oianalytics": "Send files and values to OIAnalytics®",
       "opcua": "Write data into OPC UA® server",
+      "mssql": "Write rows in the tables of a Microsoft SQL Server™ database",
       "postgresql": "Write rows in the tables of a PostgreSQL database",
       "rest": "Upload data to a REST endpoint",
       "sftp": "Upload files and data to an SFTP server"
@@ -1918,6 +1920,28 @@
             "password": "Password",
             "authentication-certificate-id": "User certificate",
             "authentication-certificate-id-missing-warning": "No certificate selected: the connector cannot connect. Select or import the certificate identifying the user, and have the server trust it."
+          },
+          "mssql": {
+            "connection-settings": {
+              "title": "Connection settings",
+              "host": "Host",
+              "port": "Port",
+              "connection-timeout": "Connection timeout",
+              "database": "Database",
+              "username": "Username",
+              "password": "Password",
+              "domain": "Domain",
+              "encryption": "Use encryption",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate",
+                "none": "No validation (not secure)"
+              },
+              "trusted-certificate-id": "Trusted certificate",
+              "idle-timeout": "Idle connection timeout"
+            },
+            "request-timeout": "Request timeout"
           },
           "postgresql": {
             "connection-settings": {

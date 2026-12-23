@@ -9,6 +9,7 @@ import type {
   NorthFileWriterSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
+  NorthMSSQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
   NorthPostgreSQLSettings,
@@ -224,6 +225,8 @@ export interface NorthConnectorMQTTDTO extends NorthConnectorTypedDTO<'mqtt', No
 export interface NorthConnectorOIAnalyticsDTO extends NorthConnectorTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** North connector configuration for OPC UA. */
 export interface NorthConnectorOPCUADTO extends NorthConnectorTypedDTO<'opcua', NorthOPCUASettings> {}
+/** North connector configuration for SQL Server. */
+export interface NorthConnectorMSSQLDTO extends NorthConnectorTypedDTO<'mssql', NorthMSSQLSettings> {}
 /** North connector configuration for PostgreSQL. */
 export interface NorthConnectorPostgreSQLDTO extends NorthConnectorTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector configuration for the REST API. */
@@ -245,6 +248,7 @@ export type NorthConnectorDTO =
   | NorthConnectorMQTTDTO
   | NorthConnectorOIAnalyticsDTO
   | NorthConnectorOPCUADTO
+  | NorthConnectorMSSQLDTO
   | NorthConnectorPostgreSQLDTO
   | NorthConnectorRESTDTO
   | NorthConnectorSFTPDTO;
@@ -436,6 +440,8 @@ export interface NorthConnectorMQTTCommandDTO extends NorthConnectorCommandTyped
 export interface NorthConnectorOIAnalyticsCommandDTO extends NorthConnectorCommandTypedDTO<'oianalytics', NorthOIAnalyticsSettings> {}
 /** North connector command for OPC UA. */
 export interface NorthConnectorOPCUACommandDTO extends NorthConnectorCommandTypedDTO<'opcua', NorthOPCUASettings> {}
+/** North connector command for SQL Server. */
+export interface NorthConnectorMSSQLCommandDTO extends NorthConnectorCommandTypedDTO<'mssql', NorthMSSQLSettings> {}
 /** North connector command for PostgreSQL. */
 export interface NorthConnectorPostgreSQLCommandDTO extends NorthConnectorCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector command for the REST API. */
@@ -457,6 +463,7 @@ export type NorthConnectorCommandDTO =
   | NorthConnectorMQTTCommandDTO
   | NorthConnectorOIAnalyticsCommandDTO
   | NorthConnectorOPCUACommandDTO
+  | NorthConnectorMSSQLCommandDTO
   | NorthConnectorPostgreSQLCommandDTO
   | NorthConnectorRESTCommandDTO
   | NorthConnectorSFTPCommandDTO;

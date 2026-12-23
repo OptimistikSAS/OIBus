@@ -6,6 +6,8 @@ declare module 'mssql' {
   interface ConnectionPool {
     /** A request whose timeout overrides the request timeout of the pool */
     request(overrides?: { requestTimeout?: number }): Request;
+    /** A transaction whose requests have a timeout overriding the one of the pool */
+    transaction(overrides?: { requestTimeout?: number }): Transaction;
   }
 }
 
