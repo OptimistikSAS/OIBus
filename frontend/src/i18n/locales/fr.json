@@ -98,6 +98,38 @@
             "smb-password": "Mot de passe SMB",
             "smb-domain": "Domaine SMB"
           },
+          "influxdb": {
+            "connection-settings": {
+              "title": "Paramètres de connexion",
+              "version": {
+                "1": "v1 (InfluxDB 1.x)",
+                "2": "v2 (InfluxDB 2.x)",
+                "3": "v3 (InfluxDB 3.x)",
+                "title": "Version"
+              },
+              "certificate-validation": {
+                "title": "Validation du certificat serveur (https)",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
+              "host": "Hôte",
+              "port": "Port",
+              "protocol": {
+                "title": "Protocole",
+                "http": "HTTP",
+                "https": "HTTPS"
+              },
+              "database": "Base de données",
+              "username": "Nom d'utilisateur",
+              "password": "Mot de passe",
+              "url": "URL",
+              "token": "Jeton API",
+              "organisation": "Organisation",
+              "bucket": "Bucket"
+            },
+            "request-timeout": "Délai de requête"
+          },
           "modbus": {
             "host": "Hôte",
             "port": "Port",
@@ -458,12 +490,14 @@
             "file-to-oianalytics": "Charge utile OIAnalytics",
             "file-to-opcua": "Valeurs OPC UA",
             "file-to-record-list": "Enregistrements",
+            "file-to-influxdb": "Points InfluxDB",
             "file-to-sql": "Lignes SQL",
             "record-list-to-file": "Fichier",
             "record-list-to-modbus": "Valeurs Modbus",
             "record-list-to-mqtt": "Charges utiles MQTT",
             "record-list-to-oianalytics": "Charge utile OIAnalytics",
             "record-list-to-opcua": "Valeurs OPC UA",
+            "record-list-to-influxdb": "Points InfluxDB",
             "record-list-to-sql": "Lignes SQL"
           },
           "standard-description": {
@@ -473,12 +507,14 @@
             "file-to-oianalytics": "Envoie les lignes d'un fichier CSV ou JSON à OIAnalytics comme des valeurs temporelles.",
             "file-to-opcua": "Écrit les valeurs des lignes d'un fichier CSV ou JSON dans des nœuds OPC UA.",
             "file-to-record-list": "Lit les lignes d'un fichier CSV ou JSON comme des enregistrements, avec tous leurs champs.",
+            "file-to-influxdb": "Écrit chaque ligne d'un fichier CSV ou JSON comme un point dans InfluxDB.",
             "file-to-sql": "Écrit chaque ligne d'un fichier CSV ou JSON dans une table d'une base de données.",
             "record-list-to-file": "Écrit les enregistrements dans un fichier CSV ou JSON.",
             "record-list-to-modbus": "Écrit les valeurs des enregistrements dans des bobines et registres Modbus.",
             "record-list-to-mqtt": "Publie chaque enregistrement comme un message MQTT, avec son topic et son contenu.",
             "record-list-to-oianalytics": "Envoie les enregistrements à OIAnalytics comme des valeurs temporelles, avec leur référence, leur horodatage et leur valeur.",
             "record-list-to-opcua": "Écrit les valeurs des enregistrements dans des nœuds OPC UA.",
+            "record-list-to-influxdb": "Écrit chaque enregistrement comme un point dans InfluxDB.",
             "record-list-to-sql": "Écrit chaque enregistrement dans une table d'une base de données."
           },
           "custom": "Personnalisé",
@@ -765,6 +801,33 @@
                 "string": "Chaîne",
                 "date-time": "Date/heure"
               }
+            }
+          },
+          "influxdb-output": {
+            "measurement-source": {
+              "title": "Mesure",
+              "fixed": "Nom fixe",
+              "field": "Depuis un champ"
+            },
+            "measurement": "Nom de la mesure",
+            "measurement-field": "Champ de la mesure",
+            "measurement-process": "Traitement de la mesure",
+            "timestamp-field": "Champ d'horodatage",
+            "timestamp-process": "Traitement de l'horodatage",
+            "columns": {
+              "title": "Tags et champs",
+              "item": "Tag ou champ",
+              "name": "Nom dans InfluxDB",
+              "type": {
+                "title": "Type",
+                "tag": "Tag",
+                "number": "Champ (nombre)",
+                "integer": "Champ (entier)",
+                "text": "Champ (texte)",
+                "boolean": "Champ (booléen)"
+              },
+              "field": "Champ de l'enregistrement",
+              "field-process": "Traitement du champ"
             }
           },
           "sql-output": {
@@ -3319,7 +3382,8 @@
       "oianalytics": "Valeurs temporelles OIAnalytics",
       "opcua": "OPC UA",
       "record-list": "Enregistrements",
-      "sql": "Lignes SQL"
+      "sql": "Lignes SQL",
+      "influxdb": "Points InfluxDB"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -3338,6 +3402,7 @@
       "azure-data-explorer": "Azure Data Explorer™",
       "console": "Console",
       "file-writer": "Écriture de fichiers",
+      "influxdb": "InfluxDB",
       "modbus": "Modbus",
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
@@ -3357,6 +3422,7 @@
       "azure-data-explorer": "Ingérer des données dans une table Azure Data Explorer™ (Kusto)",
       "console": "Afficher les noms de fichiers ou les valeurs dans la console (utilisé pour le débogage)",
       "file-writer": "Écrire des fichiers et des données dans le dossier de sortie",
+      "influxdb": "Écrire des points dans une base de données InfluxDB™",
       "modbus": "Écrire dans des registres Modbus sur un automate",
       "mqtt": "Publier sur les topics d'un broker MQTT",
       "oianalytics": "Envoyer des fichiers et des valeurs à OIAnalytics®",

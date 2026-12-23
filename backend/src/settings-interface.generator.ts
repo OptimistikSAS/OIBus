@@ -372,6 +372,8 @@ export function buildNorthInterfaceName(connectorId: string): string {
       return 'NorthOIAnalyticsSettings';
     case 'rest':
       return 'NorthRESTSettings';
+    case 'influxdb':
+      return 'NorthInfluxDBSettings';
     case 'ftp':
       return 'NorthFTPSettings';
     case 'sftp':

@@ -431,7 +431,8 @@
       "oianalytics": "OIAnalytics time values",
       "opcua": "OPC UA",
       "record-list": "Records",
-      "sql": "SQL rows"
+      "sql": "SQL rows",
+      "influxdb": "InfluxDB points"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -450,6 +451,7 @@
       "azure-data-explorer": "Azure Data Explorer™",
       "console": "Console",
       "file-writer": "File writer",
+      "influxdb": "InfluxDB",
       "modbus": "Modbus",
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
@@ -469,6 +471,7 @@
       "azure-data-explorer": "Ingest data into an Azure Data Explorer™ (Kusto) table",
       "console": "Display filenames or values in Console (used for debug)",
       "file-writer": "Write files and data to the output folder",
+      "influxdb": "Write points in an InfluxDB™ database",
       "modbus": "Write in Modbus registers on a PLC",
       "mqtt": "Publish to MQTT broker topics",
       "oianalytics": "Send files and values to OIAnalytics®",
@@ -1816,6 +1819,38 @@
             "smb-password": "SMB password",
             "smb-domain": "SMB domain"
           },
+          "influxdb": {
+            "connection-settings": {
+              "title": "Connection settings",
+              "version": {
+                "title": "Version",
+                "1": "v1 (InfluxDB 1.x)",
+                "2": "v2 (InfluxDB 2.x)",
+                "3": "v3 (InfluxDB 3.x)"
+              },
+              "certificate-validation": {
+                "title": "Server certificate validation (https)",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate",
+              "host": "Host",
+              "port": "Port",
+              "protocol": {
+                "title": "Protocol",
+                "http": "HTTP",
+                "https": "HTTPS"
+              },
+              "database": "Database",
+              "username": "Username",
+              "password": "Password",
+              "url": "URL",
+              "token": "API token",
+              "organisation": "Organisation",
+              "bucket": "Bucket"
+            },
+            "request-timeout": "Request timeout"
+          },
           "modbus": {
             "host": "Host",
             "port": "Port",
@@ -2176,12 +2211,14 @@
             "file-to-oianalytics": "OIAnalytics payload",
             "file-to-opcua": "OPC UA values",
             "file-to-record-list": "Records",
+            "file-to-influxdb": "InfluxDB points",
             "file-to-sql": "SQL rows",
             "record-list-to-file": "File",
             "record-list-to-modbus": "Modbus values",
             "record-list-to-mqtt": "MQTT payloads",
             "record-list-to-oianalytics": "OIAnalytics payload",
             "record-list-to-opcua": "OPC UA values",
+            "record-list-to-influxdb": "InfluxDB points",
             "record-list-to-sql": "SQL rows"
           },
           "standard-description": {
@@ -2191,12 +2228,14 @@
             "file-to-oianalytics": "Sends the rows of a CSV or JSON file to OIAnalytics as time values.",
             "file-to-opcua": "Writes the values of the rows of a CSV or JSON file to OPC UA nodes.",
             "file-to-record-list": "Reads the rows of a CSV or JSON file as records, with all their fields.",
+            "file-to-influxdb": "Writes each row of a CSV or JSON file as a point in InfluxDB.",
             "file-to-sql": "Writes each row of a CSV or JSON file in a table of a database.",
             "record-list-to-file": "Writes the records in a CSV or JSON file.",
             "record-list-to-modbus": "Writes the values of the records to Modbus coils and registers.",
             "record-list-to-mqtt": "Publishes each record as an MQTT message, with its topic and payload.",
             "record-list-to-oianalytics": "Sends the records to OIAnalytics as time values, with their reference, timestamp and value.",
             "record-list-to-opcua": "Writes the values of the records to OPC UA nodes.",
+            "record-list-to-influxdb": "Writes each record as a point in InfluxDB.",
             "record-list-to-sql": "Writes each record in a table of a database."
           },
           "custom": "Custom",
@@ -2483,6 +2522,33 @@
                 "string": "String",
                 "date-time": "Date Time"
               }
+            }
+          },
+          "influxdb-output": {
+            "measurement-source": {
+              "title": "Measurement",
+              "fixed": "Fixed name",
+              "field": "From a field"
+            },
+            "measurement": "Measurement name",
+            "measurement-field": "Measurement field",
+            "measurement-process": "Measurement processing",
+            "timestamp-field": "Timestamp field",
+            "timestamp-process": "Timestamp processing",
+            "columns": {
+              "title": "Tags and fields",
+              "item": "Tag or field",
+              "name": "Name in InfluxDB",
+              "type": {
+                "title": "Type",
+                "tag": "Tag",
+                "number": "Field (number)",
+                "integer": "Field (integer)",
+                "text": "Field (text)",
+                "boolean": "Field (boolean)"
+              },
+              "field": "Record field",
+              "field-process": "Field processing"
             }
           },
           "sql-output": {

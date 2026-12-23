@@ -8,6 +8,7 @@ import type {
   NorthConsoleSettings,
   NorthFileWriterSettings,
   NorthFTPSettings,
+  NorthInfluxDBSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
@@ -512,6 +513,8 @@ export interface HistoryQueryOracleNorthDTO extends HistoryQueryNorthTypedDTO<'o
 export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
 export interface HistoryQueryRESTNorthDTO extends HistoryQueryNorthTypedDTO<'rest', NorthRESTSettings> {}
+/** History query north DTO for InfluxDB. */
+export interface HistoryQueryInfluxDBNorthDTO extends HistoryQueryNorthTypedDTO<'influxdb', NorthInfluxDBSettings> {}
 /** History query north DTO for FTP file transfer. */
 export interface HistoryQueryFTPNorthDTO extends HistoryQueryNorthTypedDTO<'ftp', NorthFTPSettings> {}
 /** History query north DTO for SFTP file transfer. */
@@ -559,6 +562,7 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryOracleNorthDTO
     | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
+    | HistoryQueryInfluxDBNorthDTO
     | HistoryQueryFTPNorthDTO
     | HistoryQuerySFTPNorthDTO
   );
@@ -849,6 +853,8 @@ export interface HistoryQueryOracleNorthCommandDTO extends HistoryQueryNorthComm
 export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
 export interface HistoryQueryRESTNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'rest', NorthRESTSettings> {}
+/** History query north command for InfluxDB. */
+export interface HistoryQueryInfluxDBNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'influxdb', NorthInfluxDBSettings> {}
 /** History query north command for FTP file transfer. */
 export interface HistoryQueryFTPNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'ftp', NorthFTPSettings> {}
 /** History query north command for SFTP file transfer. */
@@ -899,6 +905,7 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryOracleNorthCommandDTO
     | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
+    | HistoryQueryInfluxDBNorthCommandDTO
     | HistoryQueryFTPNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO
   );

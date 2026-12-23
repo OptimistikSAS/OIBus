@@ -3,7 +3,7 @@ import type { OIBusObjectAttribute } from './form.model';
 export const INPUT_TYPES = ['file', 'record-list'] as const;
 export type InputType = (typeof INPUT_TYPES)[number];
 
-export const OUTPUT_TYPES = ['file', 'record-list', 'opcua', 'mqtt', 'modbus', 'oianalytics', 'sql'] as const;
+export const OUTPUT_TYPES = ['file', 'record-list', 'opcua', 'mqtt', 'modbus', 'oianalytics', 'sql', 'influxdb'] as const;
 export type OutputType = (typeof OUTPUT_TYPES)[number];
 
 /**

@@ -8,6 +8,7 @@ import type {
   NorthConsoleSettings,
   NorthFileWriterSettings,
   NorthFTPSettings,
+  NorthInfluxDBSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
@@ -241,6 +242,8 @@ export interface NorthConnectorOracleDTO extends NorthConnectorTypedDTO<'oracle'
 export interface NorthConnectorPostgreSQLDTO extends NorthConnectorTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector configuration for the REST API. */
 export interface NorthConnectorRESTDTO extends NorthConnectorTypedDTO<'rest', NorthRESTSettings> {}
+/** North connector configuration for InfluxDB. */
+export interface NorthConnectorInfluxDBDTO extends NorthConnectorTypedDTO<'influxdb', NorthInfluxDBSettings> {}
 /** North connector configuration for FTP file transfer. */
 export interface NorthConnectorFTPDTO extends NorthConnectorTypedDTO<'ftp', NorthFTPSettings> {}
 /** North connector configuration for SFTP file transfer. */
@@ -266,6 +269,7 @@ export type NorthConnectorDTO =
   | NorthConnectorOracleDTO
   | NorthConnectorPostgreSQLDTO
   | NorthConnectorRESTDTO
+  | NorthConnectorInfluxDBDTO
   | NorthConnectorFTPDTO
   | NorthConnectorSFTPDTO;
 
@@ -468,6 +472,8 @@ export interface NorthConnectorOracleCommandDTO extends NorthConnectorCommandTyp
 export interface NorthConnectorPostgreSQLCommandDTO extends NorthConnectorCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector command for the REST API. */
 export interface NorthConnectorRESTCommandDTO extends NorthConnectorCommandTypedDTO<'rest', NorthRESTSettings> {}
+/** North connector command for InfluxDB. */
+export interface NorthConnectorInfluxDBCommandDTO extends NorthConnectorCommandTypedDTO<'influxdb', NorthInfluxDBSettings> {}
 /** North connector command for FTP file transfer. */
 export interface NorthConnectorFTPCommandDTO extends NorthConnectorCommandTypedDTO<'ftp', NorthFTPSettings> {}
 /** North connector command for SFTP file transfer. */
@@ -493,5 +499,6 @@ export type NorthConnectorCommandDTO =
   | NorthConnectorOracleCommandDTO
   | NorthConnectorPostgreSQLCommandDTO
   | NorthConnectorRESTCommandDTO
+  | NorthConnectorInfluxDBCommandDTO
   | NorthConnectorFTPCommandDTO
   | NorthConnectorSFTPCommandDTO;

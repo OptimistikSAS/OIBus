@@ -1,5 +1,4 @@
 import https from 'node:https';
-import net from 'node:net';
 import tls from 'node:tls';
 
 import { credentials as grpcCredentials } from '@grpc/grpc-js';
@@ -26,15 +25,13 @@ import { encryptionService } from '../../service/encryption.service';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import { getErrorMessage, getQueryTimeVariablesUsage, logQuery, workUnitLogCtx } from '../../service/utils';
-import { TlsServerTrust, type TlsTrust } from '../../service/utils-tls';
+import { createInfluxDBServerTrust, getInfluxDBHttpsUrl } from '../../service/utils-influxdb';
+import type { TlsServerTrust, TlsTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthHistoryQuery } from '../south-interface';
 
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
-
-// Time given to the server to present its certificate, as long as the ping of the v1 connection test
-const PROBE_TIMEOUT_MS = 5000;
 
 /**
  * The HTTP agent of the requests of the v1 and v2 clients to an `https://` server, validating its certificate with the trust
@@ -105,18 +102,11 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
-    this.tlsServerTrust = new TlsServerTrust(
-      () => ({
-        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
-        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
-      }),
+    this.tlsServerTrust = createInfluxDBServerTrust(
+      () => this.connector.settings.connectionSettings,
       () => this.formServerIdentity,
       certificateService,
-      () => {
-        const url = this.getHttpsUrl();
-        return url ? { url, defaultPort: 443, proxy: null, timeoutMs: PROBE_TIMEOUT_MS } : null;
-      },
-      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+      this
     );
   }
 
@@ -132,15 +122,6 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     return this.tlsServerTrust.status(presented);
   }
 
-  /** The URL of the server when it is reached over TLS, `null` otherwise: the host, port and protocol of v1, the URL of v2 and v3 */
-  private getHttpsUrl(): string | null {
-    const { version, host, port, protocol, url } = this.connector.settings.connectionSettings;
-    if (version === '1') {
-      return protocol === 'https' ? `https://${net.isIPv6(host!) ? `[${host}]` : host}:${port}` : null;
-    }
-    return url && /^https:\/\//i.test(url) ? url : null;
-  }
-
   /**
    * The error of a request: when the certificate of the server does not validate, the certificate it presents is kept as
    * pending, for a user to review and trust it, and the error tells how to. When the client does not tell why the request
@@ -151,7 +132,11 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     if (await this.tlsServerTrust.refuseIfNotTrusted(error)) {
       return toServerNotTrustedError(this, error);
     }
-    if (!causeUnknown || !this.getHttpsUrl() || Date.now() - this.lastUnknownCauseProbe < PROBE_INTERVAL_MS) {
+    if (
+      !causeUnknown ||
+      !getInfluxDBHttpsUrl(this.connector.settings.connectionSettings) ||
+      Date.now() - this.lastUnknownCauseProbe < PROBE_INTERVAL_MS
+    ) {
       return error;
     }
     this.lastUnknownCauseProbe = Date.now();
@@ -471,7 +456,9 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
   /** The v2 client, validating the certificate of an `https://` server with the trust of the connector */
   private createV2Client(token: string): InfluxDB {
     const { url } = this.connector.settings.connectionSettings;
-    const transportOptions = this.getHttpsUrl() ? { agent: toHttpsAgent(this.tlsServerTrust.tls()) } : undefined;
+    const transportOptions = getInfluxDBHttpsUrl(this.connector.settings.connectionSettings)
+      ? { agent: toHttpsAgent(this.tlsServerTrust.tls()) }
+      : undefined;
     return new InfluxDB({ url: url!, token, transportOptions });
   }
 
@@ -479,6 +466,6 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
   private createV3Client(): InfluxDBClient {
     const { url, database, token } = this.connector.settings.connectionSettings;
     const build = () => new InfluxDBClient({ host: url!, token: token ? encryptionService.decryptText(token) : '', database: database! });
-    return this.getHttpsUrl() ? withGrpcTlsTrust(this.tlsServerTrust.tls(), build) : build();
+    return getInfluxDBHttpsUrl(this.connector.settings.connectionSettings) ? withGrpcTlsTrust(this.tlsServerTrust.tls(), build) : build();
   }
 }

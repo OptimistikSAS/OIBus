@@ -1,4 +1,10 @@
-import type { NorthAzureBlobSettings, NorthMQTTSettings, NorthRESTSettings, NorthSettings } from '../connector/north-settings.model';
+import type {
+  NorthAzureBlobSettings,
+  NorthInfluxDBSettings,
+  NorthMQTTSettings,
+  NorthRESTSettings,
+  NorthSettings
+} from '../connector/north-settings.model';
 import type {
   SouthInfluxDBSettings,
   SouthMongoDBSettings,
@@ -23,7 +29,7 @@ const restSendsCredentialsInClear = (settings: Pick<SouthRestSettings | NorthRES
  * Whether an InfluxDB connector authenticates without TLS: version 1 with a username or a password over the `http`
  * protocol (its default), versions 2 and 3 with a token on an `http://` URL
  */
-const influxDBSendsCredentialsInClear = (settings: Pick<SouthInfluxDBSettings, 'connectionSettings'>): boolean => {
+const influxDBSendsCredentialsInClear = (settings: Pick<SouthInfluxDBSettings | NorthInfluxDBSettings, 'connectionSettings'>): boolean => {
   const connection = settings.connectionSettings;
   if (!connection) {
     return false;
@@ -101,8 +107,8 @@ export const southSendsCredentialsInClear = (type: string, settings: SouthSettin
 };
 
 /**
- * Whether a North connector sends its credentials without TLS (see `southSendsCredentialsInClear`): an MQTT or a REST
- * connector, or an Azure Blob connector with a SAS token on an `http://` custom URL. The other types are not checked.
+ * Whether a North connector sends its credentials without TLS (see `southSendsCredentialsInClear`): an MQTT, a REST or an
+ * InfluxDB connector, or an Azure Blob connector with a SAS token on an `http://` custom URL. The other types are not checked.
  */
 export const northSendsCredentialsInClear = (type: string, settings: NorthSettings | null | undefined): boolean => {
   if (!settings) {
@@ -113,6 +119,8 @@ export const northSendsCredentialsInClear = (type: string, settings: NorthSettin
       return mqttSendsCredentialsInClear(settings as NorthMQTTSettings);
     case 'rest':
       return restSendsCredentialsInClear(settings as NorthRESTSettings);
+    case 'influxdb':
+      return influxDBSendsCredentialsInClear(settings as NorthInfluxDBSettings);
     case 'azure-blob':
       return azureBlobSendsCredentialsInClear(settings as NorthAzureBlobSettings);
     default:

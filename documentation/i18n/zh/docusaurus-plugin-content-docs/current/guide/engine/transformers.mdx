@@ -64,12 +64,12 @@ sidebar_position: 4
 
 与数据兼容的转换器，建议的转换器排在最前：对于发送到接受文件的北向连接器的文件，为**文件**（按原样发送）；否则为唯一能生成该北向连接器自身格式的标准转换器（例如 OIAnalytics 值、MQTT 有效载荷）；否则为数据直通（**文件**：CSV 文件中的记录）。可用的选项取决于所选南向连接器的类型：
 
-| 南向连接器类型                                                                                                                                      | 兼容的标准转换器                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **OPC UA®、OPC Classic、Modbus、ADS、S7、BACnet、OSIsoft PI、MySQL、PostgreSQL、MSSQL、Oracle、SQLite、MongoDB、ODBC、OLEDB、InfluxDB**（记录列表） | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行       |
-| **MQTT、REST、SFTP、FTP、Folder Scanner、OIAnalytics**（基于文件）                                                                                  | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行 |
-| **OIBus API**                                                                                                                                       | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行 |
-| **OIAnalytics 设定点**（记录列表）                                                                                                                  | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行       |
+| 南向连接器类型                                                                                                                                      | 兼容的标准转换器                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **OPC UA®、OPC Classic、Modbus、ADS、S7、BACnet、OSIsoft PI、MySQL、PostgreSQL、MSSQL、Oracle、SQLite、MongoDB、ODBC、OLEDB、InfluxDB**（记录列表） | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行、InfluxDB 数据点       |
+| **MQTT、REST、SFTP、FTP、Folder Scanner、OIAnalytics**（基于文件）                                                                                  | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行、InfluxDB 数据点 |
+| **OIBus API**                                                                                                                                       | 文件、记录、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行、InfluxDB 数据点 |
+| **OIAnalytics 设定点**（记录列表）                                                                                                                  | 文件、MQTT 有效载荷、Modbus 值、OIAnalytics 有效载荷、OPCUA 值、SQL 行、InfluxDB 数据点       |
 
 自定义转换器也会显示在此列表中，并且始终由用户命名。所选转换器会在下方显示其作用和选项，并可通过旁边的测试面板试用。添加转换器时，**从其他 North 或历史查询复制**可复用另一个转换器及其选项。
 
@@ -379,6 +379,49 @@ sensor-1,23.8,2024-01-15 11:01:00
 
 ---
 
+#### InfluxDB 数据点 {#influxdb-points}
+
+将每条记录写入为一个数据点，适用于 [InfluxDB](../north-connectors/influxdb.md) 北向连接器。没有时间、没有测量或不包含任何所配置字段的记录会被跳过，并记录警告。
+
+##### 设置 {#settings-influxdb-points}
+
+| 设置           | 描述                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **测量**       | `固定名称`，使用其**测量名称**；或`从字段读取`，使用**测量字段**和可选的**测量处理**                                                                                    |
+| **时间戳字段** | 包含数据点时间的字段：ISO 日期时间。对于其他格式，请在**时间戳处理**中添加到 ISO 字符串的**日期时间转换**                                                               |
+| **标签和字段** | 数据点的标签和字段列表：**InfluxDB 中的名称**、**类型**、包含其值的**记录字段**，以及可选的**字段处理**（参见[字段和值的处理](#field-processes)）。至少有一个不能是标签 |
+
+- **标签**是标识数据点所属序列的索引文本，例如传感器的引用或其单位。测量、标签和时间都相同的两个数据点是同一个数据点，后一个会替换前一个：请将区分记录的内容（例如
+  `pointId`）映射到标签或测量。
+- **字段（数字）**是默认类型，写为浮点数。包含数字的文本会被转换：许多南向连接器（例如 OPC UA 和 Modbus）以文本形式提供其值。
+- **字段（整数）**是四舍五入后写为整数的数字，适用于已具有该类型的字段或较大的整数。
+- **字段（文本）**写为文本，日期写为 ISO 字符串。
+- **字段（布尔值）**为 `true` 或 `false`，从布尔值、`1` 或 `0` 或其文本读取。
+
+空值不会写入其数据点；无法转换为其字段类型的值也不会写入，并记录警告。InfluxDB 会保持字段第一个值的类型：请在写入之前选择。标签和字段都不能命名为 `time`。
+
+##### 示例 {#example-influxdb-points}
+
+测量 `measures`，时间戳字段 `timestamp`，`reference ← pointId`（标签）、`unit ← unit`（标签）和 `value ← value`（数字）
+
+**输入**
+
+```json
+[
+  { "pointId": "temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "unit": "°C" },
+  { "pointId": "temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48, "unit": "°C" }
+]
+```
+
+**写入的数据点**，采用 line protocol 格式
+
+```text
+measures,reference=temp1,unit=°C value=23.5 1705312800000
+measures,reference=temp2,unit=°C value=48 1705312800000
+```
+
+---
+
 #### SQL 行 {#sql-rows}
 
 将每条记录写入为数据库表中的一行，适用于 [PostgreSQL](../north-connectors/postgresql.md)、[SQL Server](../north-connectors/mssql.md)、[MySQL/MariaDB](../north-connectors/mysql.md)、[Oracle](../north-connectors/oracle.md) 和 [SQLite](../north-connectors/sqlite.md) 北向连接器。表的每一列接收一个字段的值。不包含任何所配置字段的记录会被跳过，并记录警告。
@@ -580,6 +623,32 @@ valve1/open;true
 
 ```json
 [{ "nodeId": "ns=1;s=Valve1", "value": true }]
+```
+
+---
+
+#### InfluxDB 数据点 {#influxdb-points-from-file}
+
+将文件的每一行写入为一个数据点，与记录列表的 [InfluxDB 数据点](#influxdb-points)转换器相同：在[文件分组](#reading-the-file)之后，其设置相同，只是这些字段是文件中各行的字段。
+
+##### 示例 {#example--influxdb-points-from-a-csv-file}
+
+**输入 CSV**，使用 `SEMI_COLON` 分隔符和表头读取
+
+```csv
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+测量从字段 `tag` 读取，`value ← reading`（数字），时间戳字段为 `date`，其处理为从字符串（格式 `dd/MM/yyyy HH:mm:ss`，时区
+`Europe/Paris`）到 ISO 字符串的**日期时间转换**：
+
+**写入的数据点**，采用 line protocol 格式
+
+```text
+temp1 value=23.5 1705309200000
+temp2 value=48 1705309200000
 ```
 
 ---

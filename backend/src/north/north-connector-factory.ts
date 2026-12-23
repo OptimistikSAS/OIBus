@@ -8,6 +8,7 @@ import type {
   NorthConsoleSettings,
   NorthFileWriterSettings,
   NorthFTPSettings,
+  NorthInfluxDBSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
@@ -38,6 +39,7 @@ import type NorthConnector from './north-connector';
 import NorthConsole from './north-console/north-console';
 import NorthFileWriter from './north-file-writer/north-file-writer';
 import NorthFTP from './north-ftp/north-ftp';
+import NorthInfluxDB from './north-influxdb/north-influxdb';
 import NorthModbus from './north-modbus/north-modbus';
 import NorthMQTT from './north-mqtt/north-mqtt';
 import NorthMSSQL from './north-mssql/north-mssql';
@@ -92,6 +94,8 @@ export const buildNorth = (
       return new NorthPostgreSQL(settings as NorthConnectorEntity<NorthPostgreSQLSettings>, orchestrator, certificateService);
     case 'rest':
       return new NorthREST(settings as NorthConnectorEntity<NorthRESTSettings>, orchestrator, certificateService);
+    case 'influxdb':
+      return new NorthInfluxDB(settings as NorthConnectorEntity<NorthInfluxDBSettings>, orchestrator, certificateService);
     case 'ftp':
       return new NorthFTP(settings as NorthConnectorEntity<NorthFTPSettings>, orchestrator, certificateService);
     case 'sftp':
