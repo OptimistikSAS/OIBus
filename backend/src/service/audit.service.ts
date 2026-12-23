@@ -35,6 +35,9 @@ function strip(entity: Record<string, unknown> | null): Record<string, unknown> 
 
 // Lists of items in the snapshots: of a connector, a history query, a group, or a transformer and what it leaves out
 const ITEM_LISTS = ['items', 'excludedItems'];
+// Fields leading to these lists. The other ones are left as they are: settings and options can have lists of their own, whose
+// ids are not unique and whose order matters
+const ITEM_LIST_PARENTS = ['transformers', 'northTransformers', 'source', 'group'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -49,7 +52,7 @@ const toComparedItem = (item: Record<string, unknown>): string =>
   JSON.stringify(isRecord(item.group) ? { ...item, group: item.group.id } : item);
 
 /**
- * Remove from both snapshots of an update, at every level, the items which are the same in both: a connector can have
+ * Remove from both snapshots of an update, its transformers included, the items which are the same in both: a connector can have
  * thousands of them, recorded twice each time one of its settings changes otherwise. Their number is recorded in
  * `itemsUnchanged` (or `excludedItemsUnchanged`), to tell that they are left out.
  */
@@ -64,10 +67,10 @@ function omitUnchangedItems(previousState: unknown, newState: unknown): void {
   if (!isRecord(previousState) || !isRecord(newState)) return;
   for (const [key, newValue] of Object.entries(newState)) {
     const previousValue = previousState[key];
-    if (!ITEM_LISTS.includes(key) || !Array.isArray(previousValue) || !Array.isArray(newValue)) {
+    if (ITEM_LIST_PARENTS.includes(key)) {
       omitUnchangedItems(previousValue, newValue);
-      continue;
     }
+    if (!ITEM_LISTS.includes(key) || !Array.isArray(previousValue) || !Array.isArray(newValue)) continue;
     const newItems = byId(newValue);
     const unchangedIds = new Set<unknown>();
     for (const [id, previousItem] of byId(previousValue)) {
