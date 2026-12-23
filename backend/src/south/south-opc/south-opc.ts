@@ -21,10 +21,6 @@ import { loadOpcClassic } from './opc-classic-loader';
 
 const MAX_READ_VALUES = 3600;
 const INTERVAL_READ_DELAY_MS = 200;
-/** Time to connect to the server: DCOM can take more than one minute to give up on a machine that does not answer */
-const CONNECTION_TIMEOUT_MS = 120_000;
-/** Time the server may take to answer one call (a page of a read, a branch of a browse): past it, the connection is given up */
-const REQUEST_TIMEOUT_MS = 300_000;
 
 /**
  * Class SouthOPC - Retrieve data from an OPC Classic (DA/HDA) server.
@@ -121,7 +117,7 @@ export default class SouthOPC
       this.connector.settings.serverName,
       this.connector.settings.mode,
       {
-        connectionTimeout: CONNECTION_TIMEOUT_MS
+        connectionTimeout: this.connector.settings.connectionTimeout
       }
     );
   }
@@ -191,7 +187,7 @@ export default class SouthOPC
     if (this.connection && !this.connector.enabled) {
       const connection = this.connection;
       try {
-        return await connection.browse(nodeId, recursive, { timeout: REQUEST_TIMEOUT_MS });
+        return await connection.browse(nodeId, recursive, { timeout: this.connector.settings.readTimeout });
       } catch (error: unknown) {
         // It may be lost for good: the next browse opens a connection of its own
         if (this.connection === connection) {
@@ -215,7 +211,7 @@ export default class SouthOPC
       throw toExploreError(error, 'connection');
     }
     try {
-      return await connection.browse(nodeId, recursive, { timeout: REQUEST_TIMEOUT_MS });
+      return await connection.browse(nodeId, recursive, { timeout: this.connector.settings.readTimeout });
     } catch (error: unknown) {
       if (this.browseConnection === opening) {
         await this.closeBrowseConnection();
@@ -289,7 +285,7 @@ export default class SouthOPC
         resampling: item.settings.resampling ?? 'none',
         maxReadValues: MAX_READ_VALUES,
         intervalReadDelay: INTERVAL_READ_DELAY_MS,
-        timeout: REQUEST_TIMEOUT_MS
+        timeout: this.connector.settings.readTimeout
       });
       const queryDuration = DateTime.now().toMillis() - queryStart;
       return { result: { type: 'record-list', content: toPointRecords(values, [item]) }, connectionDuration, queryDuration };
@@ -331,7 +327,7 @@ export default class SouthOPC
           resampling,
           maxReadValues: MAX_READ_VALUES,
           intervalReadDelay: INTERVAL_READ_DELAY_MS,
-          timeout: REQUEST_TIMEOUT_MS
+          timeout: this.connector.settings.readTimeout
         });
         const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
 

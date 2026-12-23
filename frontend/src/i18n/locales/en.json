@@ -2641,6 +2641,8 @@
           },
           "opc": {
             "retry-interval": "Retry interval",
+            "connection-timeout": "Connection timeout",
+            "read-timeout": "Read timeout",
             "host": "Server host",
             "server-name": "Server name",
             "mode": {
@@ -2720,7 +2722,9 @@
           "osisoft-pi": {
             "server-name": "PI Data Archive (empty: default server)",
             "af-server-name": "PI AF Server to explore (empty: default server)",
-            "retry-interval": "Retry interval"
+            "retry-interval": "Retry interval",
+            "connection-timeout": "Connection timeout",
+            "read-timeout": "Read timeout"
           },
           "postgresql": {
             "connection-settings": {

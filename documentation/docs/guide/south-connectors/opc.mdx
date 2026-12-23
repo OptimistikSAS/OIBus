@@ -71,12 +71,19 @@ platforms and with security built in. See the [OPC UA connector](./opcua.mdx) fo
 
 ## Specific Settings {#specific-settings}
 
-| Setting        | Description                             | Example Value             |
-| -------------- | --------------------------------------- | ------------------------- |
-| Retry interval | Time (ms) before connection retry       | 10000                     |
-| Server host    | Host of the OPC server, seen from OIBus | `localhost` or IP address |
-| Server name    | OPC server name (ProgID)                | `Matrikon.OPC.Simulation` |
-| Mode           | Data access mode (DA or HDA)            | `HDA`                     |
+| Setting            | Description                                                                      | Example Value             |
+| ------------------ | -------------------------------------------------------------------------------- | ------------------------- |
+| Retry interval     | Time (ms) before connection retry                                                | 10000                     |
+| Connection timeout | Maximum time (ms) to connect to the server. Default: `120000`.                   | `120000`                  |
+| Read timeout       | Maximum time (ms) the server may take to answer each request. Default: `300000`. | `300000`                  |
+| Server host        | Host of the OPC server, seen from OIBus                                          | `localhost` or IP address |
+| Server name        | OPC server name (ProgID)                                                         | `Matrikon.OPC.Simulation` |
+| Mode               | Data access mode (DA or HDA)                                                     | `HDA`                     |
+
+:::note Timeouts
+The history of a long period is read in several requests: the **Read timeout** applies to each of them, not to the whole
+read. It also applies to each request of **Explore**. Past it, OIBus closes the connection and opens a new one.
+:::
 
 ## Group Settings {#group-settings}
 

@@ -61,7 +61,7 @@ const buildConfiguration = (settings: Partial<SouthPISettings> = {}): SouthConne
   type: 'osisoft-pi',
   description: 'my test connector',
   enabled: true,
-  settings: { serverName: null, retryInterval: 1000, afServerName: null, ...settings },
+  settings: { serverName: null, retryInterval: 1000, afServerName: null, connectionTimeout: 20_000, readTimeout: 40_000, ...settings },
   groups: [],
   items: [pointItem, sameSourceItem, otherPointItem, queryItem],
   createdBy: '',
@@ -158,7 +158,7 @@ describe('SouthPI', () => {
       await south.connect();
 
       assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
-        { serverName: undefined, connectionTimeout: 120_000, afServerName: undefined }
+        { serverName: undefined, connectionTimeout: 20_000, afServerName: undefined }
       ]);
       assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'Connecting to the default PI Data Archive'));
       assert.ok(logger.info.mock.calls.some(c => c.arguments[0].includes('Connected to the PI Data Archive PISRV1 (version 3.4.445.688)')));
@@ -173,7 +173,7 @@ describe('SouthPI', () => {
       south = createSouth(buildConfiguration({ serverName: ' PISRV2 ' }));
       await south.connect();
       assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
-        { serverName: 'PISRV2', connectionTimeout: 120_000, afServerName: undefined }
+        { serverName: 'PISRV2', connectionTimeout: 20_000, afServerName: undefined }
       ]);
       assert.ok(logger.debug.mock.calls.some(c => c.arguments[0] === 'Connecting to the PI Data Archive "PISRV2"'));
     });
@@ -364,7 +364,7 @@ describe('SouthPI', () => {
         START,
         END,
         { points: [{ name: 'SINUSOID' }], queries: [] },
-        { stallTimeout: 300_000 }
+        { stallTimeout: 40_000 }
       ]);
       assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
       assert.strictEqual(addContentCallback.mock.calls.length, 0);
@@ -458,7 +458,7 @@ describe('SouthPI', () => {
         START,
         END,
         { points: [{ name: 'SINUSOID' }, { name: 'CDT158' }], queries: [{ query: 'tag:=BA*' }] },
-        { stallTimeout: 300_000 }
+        { stallTimeout: 40_000 }
       ]);
       const records = [
         { pointId: 'item1', timestamp: '2026-01-01T00:10:00.000Z', value: 1.5 },
@@ -539,7 +539,7 @@ describe('SouthPI', () => {
           points: [{ name: 'SINUSOID' }, { name: 'SINUSOID', filter: "'SINUSOID' > 1" }],
           queries: [{ query: 'tag:=BA*' }, { query: 'tag:=BA*', filter: "'BA:ACTIVE.1' = 1" }]
         },
-        { stallTimeout: 300_000 }
+        { stallTimeout: 40_000 }
       ]);
       assert.deepStrictEqual((addContentCallback.mock.calls[0].arguments[1] as OIBusRecordListContent).content, [
         { pointId: 'item1', timestamp: '2026-01-01T00:10:00.000Z', value: 0.5 },
@@ -797,7 +797,7 @@ describe('SouthPI', () => {
         hasChildren: true
       });
       assert.deepStrictEqual(piExports.PiConnection.connect.mock.calls[0].arguments, [
-        { serverName: undefined, connectionTimeout: 120_000, afServerName: 'AFSRV2' }
+        { serverName: undefined, connectionTimeout: 20_000, afServerName: 'AFSRV2' }
       ]);
       assert.strictEqual(latestConnection().afServer.mock.calls.length, 0);
     });
@@ -811,7 +811,7 @@ describe('SouthPI', () => {
       ]);
       assert.deepStrictEqual(latestConnection().findPoints.mock.calls[0].arguments, [
         { attributes: ['pointsource'] },
-        { stallTimeout: 300_000 }
+        { stallTimeout: 40_000 }
       ]);
     });
 

@@ -581,6 +581,8 @@ export interface SouthOLEDBSettings {
 
 export interface SouthOPCSettings {
   retryInterval: number;
+  connectionTimeout: number;
+  readTimeout: number;
   host: string;
   serverName: string;
   mode: SouthOPCSettingsMode;
@@ -610,6 +612,8 @@ export interface SouthPISettings {
   serverName: string | null;
   retryInterval: number;
   afServerName: string | null;
+  connectionTimeout: number;
+  readTimeout: number;
 }
 
 export interface SouthPostgreSQLSettings {

@@ -84,6 +84,58 @@ const manifest: SouthConnectorManifest = {
           columns: 8,
           displayInViewMode: false
         }
+      },
+      {
+        type: 'number',
+        key: 'connectionTimeout',
+        translationKey: 'configuration.oibus.manifest.south.osisoft-pi.connection-timeout',
+        unit: 'ms',
+        defaultValue: 120000,
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          },
+          {
+            type: 'MINIMUM',
+            arguments: ['100']
+          },
+          {
+            type: 'MAXIMUM',
+            arguments: ['3600000']
+          }
+        ],
+        displayProperties: {
+          row: 2,
+          columns: 4,
+          displayInViewMode: false
+        }
+      },
+      {
+        type: 'number',
+        key: 'readTimeout',
+        translationKey: 'configuration.oibus.manifest.south.osisoft-pi.read-timeout',
+        unit: 'ms',
+        defaultValue: 300000,
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          },
+          {
+            type: 'MINIMUM',
+            arguments: ['100']
+          },
+          {
+            type: 'MAXIMUM',
+            arguments: ['3600000']
+          }
+        ],
+        displayProperties: {
+          row: 2,
+          columns: 4,
+          displayInViewMode: false
+        }
       }
     ]
   },

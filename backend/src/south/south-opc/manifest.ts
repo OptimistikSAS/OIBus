@@ -60,6 +60,58 @@ const manifest: SouthConnectorManifest = {
         }
       },
       {
+        type: 'number',
+        key: 'connectionTimeout',
+        translationKey: 'configuration.oibus.manifest.south.opc.connection-timeout',
+        unit: 'ms',
+        defaultValue: 120000,
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          },
+          {
+            type: 'MINIMUM',
+            arguments: ['100']
+          },
+          {
+            type: 'MAXIMUM',
+            arguments: ['3600000']
+          }
+        ],
+        displayProperties: {
+          row: 0,
+          columns: 3,
+          displayInViewMode: false
+        }
+      },
+      {
+        type: 'number',
+        key: 'readTimeout',
+        translationKey: 'configuration.oibus.manifest.south.opc.read-timeout',
+        unit: 'ms',
+        defaultValue: 300000,
+        validators: [
+          {
+            type: 'REQUIRED',
+            arguments: []
+          },
+          {
+            type: 'MINIMUM',
+            arguments: ['100']
+          },
+          {
+            type: 'MAXIMUM',
+            arguments: ['3600000']
+          }
+        ],
+        displayProperties: {
+          row: 0,
+          columns: 3,
+          displayInViewMode: false
+        }
+      },
+      {
         type: 'string',
         key: 'host',
         defaultValue: 'localhost',

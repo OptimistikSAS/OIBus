@@ -39,6 +39,7 @@ import {
   toRecordListTransformerOptions,
   upgrade,
   usesRemoteAgent,
+  withConnectionAndReadTimeouts,
   withoutOdbcAgentSettings,
   withoutOpcAgentSettings,
   withoutPiAgentSettings,
@@ -1845,13 +1846,28 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
-        [opcSettings, { retryInterval: 1000, requestTimeout: 2000, maxParallelRun: 1 }]
+        [
+          { ...opcSettings, connectionTimeout: 120_000, readTimeout: 300_000 },
+          { retryInterval: 1000, requestTimeout: 2000, maxParallelRun: 1 }
+        ]
       );
-      assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings, opcSettings);
+      assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings, {
+        ...opcSettings,
+        connectionTimeout: 120_000,
+        readTimeout: 300_000
+      });
     });
 
     it('leaves settings without the agent URL untouched', () => {
       assert.deepStrictEqual(withoutOpcAgentSettings({ retryInterval: 1000, host: 'h' }), { retryInterval: 1000, host: 'h' });
+    });
+  });
+
+  describe('OPC and PI timeouts', () => {
+    it('keeps the timeouts already set', () => {
+      const settings = { retryInterval: 1000, connectionTimeout: 5000, readTimeout: 6000 };
+      assert.deepStrictEqual(withConnectionAndReadTimeouts(settings), settings);
+      assert.deepStrictEqual(withConnectionAndReadTimeouts({ readTimeout: 6000 }), { connectionTimeout: 120_000, readTimeout: 6000 });
     });
   });
 
@@ -1877,7 +1893,10 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
-        [{ ...oledbSettings, maxParallelRun: 1 }, { retryInterval: 1000 }]
+        [
+          { ...oledbSettings, maxParallelRun: 1 },
+          { retryInterval: 1000, connectionTimeout: 120_000, readTimeout: 300_000 }
+        ]
       );
       assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings, {
         ...oledbSettings,
@@ -1911,12 +1930,17 @@ describe('4.0.0 config upgrade', () => {
 
       assert.deepStrictEqual(
         (config.southConnectors as Array<JsonObject>).map(south => (south.settings as JsonObject).settings),
-        [{ retryInterval: 10000, serverName: null, afServerName: null }, { retryInterval: 1000 }]
+        [
+          { retryInterval: 10000, serverName: null, afServerName: null, connectionTimeout: 120_000, readTimeout: 300_000 },
+          { retryInterval: 1000, connectionTimeout: 120_000, readTimeout: 300_000 }
+        ]
       );
       assert.deepStrictEqual(((config.historyQueries as Array<JsonObject>)[0].settings as JsonObject).southSettings, {
         retryInterval: 10000,
         serverName: null,
-        afServerName: null
+        afServerName: null,
+        connectionTimeout: 120_000,
+        readTimeout: 300_000
       });
     });
 
