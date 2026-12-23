@@ -1,4 +1,4 @@
-import { quoteAnsiIdentifier, quoteMSSQLIdentifier, splitSchemaTable } from '../service/utils-sql';
+import { quoteAnsiIdentifier, quoteMSSQLIdentifier, quoteMySQLIdentifier, splitSchemaTable } from '../service/utils-sql';
 import type { SqlDialect } from './sql-table-discovery';
 
 /** The date formats of the MSSQL date/time column types, as an item tracking instant reads them. */
@@ -19,11 +19,6 @@ export const MSSQL_DIALECT: SqlDialect = {
   quoteColumn: quoteMSSQLIdentifier,
   dateTimeType: columnType => MSSQL_DATE_TIME_TYPES[columnType.toLowerCase()] ?? null
 };
-
-/** `` `name` ``, embedded backticks doubled. */
-function quoteMySQLIdentifier(identifier: string): string {
-  return `\`${identifier.replace(/`/g, '``')}\``;
-}
 
 /** The tables of the database the connector reads, by name (see `explore()`). */
 export const MYSQL_DIALECT: SqlDialect = {

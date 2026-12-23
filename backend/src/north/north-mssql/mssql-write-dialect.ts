@@ -1,4 +1,4 @@
-import { quoteMSSQLIdentifier, splitSchemaTable } from '../../service/utils-sql';
+import { quoteMSSQLIdentifier, splitSchemaTable, toDecimalText } from '../../service/utils-sql';
 import type { SQLWriteDialect } from '../sql-writer';
 
 // The order of the rows in the temporary table of an upsert
@@ -17,21 +17,6 @@ const toRows = (columnCount: number, rowCount: number, numbered: boolean): strin
     const values = Array.from({ length: columnCount }, (_column, index) => `@p${row * columnCount + index + 1}`);
     return `(${(numbered ? [...values, row] : values).join(', ')})`;
   }).join(', ');
-
-/**
- * A number without exponent, which SQL Server only converts from a text to its floating-point types: 1.2e-7 is refused by a
- * decimal column, 0.00000012 is not.
- */
-export function toDecimalText(value: number): string {
-  const match = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(String(value));
-  if (!match) {
-    return String(value);
-  }
-  const [, sign, integer, fraction = '', exponentText] = match;
-  const exponent = Number(exponentText);
-  const digits = integer + fraction;
-  return exponent < 0 ? `${sign}0.${'0'.repeat(-exponent - 1)}${digits}` : `${sign}${digits.padEnd(exponent + 1, '0')}`;
-}
 
 export const MSSQL_WRITE_DIALECT: SQLWriteDialect = {
   // 2100, two of them being the statement and the declaration of its parameters

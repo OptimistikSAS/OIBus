@@ -8,11 +8,13 @@ import fileWriterManifest from '../north/north-file-writer/manifest';
 import modbusManifest from '../north/north-modbus/manifest';
 import mqttManifest from '../north/north-mqtt/manifest';
 import mssqlManifest from '../north/north-mssql/manifest';
+import mysqlManifest from '../north/north-mysql/manifest';
 import oianalyticsManifest from '../north/north-oianalytics/manifest';
 import opcuaManifest from '../north/north-opcua/manifest';
 import postgresqlManifest from '../north/north-postgresql/manifest';
 import restManifest from '../north/north-rest/manifest';
 import sftpManifest from '../north/north-sftp/manifest';
+import sqliteManifest from '../north/north-sqlite/manifest';
 
 export const northManifestList: Array<NorthConnectorManifest> = [
   consoleManifest,
@@ -27,5 +29,7 @@ export const northManifestList: Array<NorthConnectorManifest> = [
   mqttManifest,
   azureDataExplorerManifest,
   postgresqlManifest,
-  mssqlManifest
+  mssqlManifest,
+  mysqlManifest,
+  sqliteManifest
 ];

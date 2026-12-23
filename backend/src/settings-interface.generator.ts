@@ -382,6 +382,10 @@ export function buildNorthInterfaceName(connectorId: string): string {
       return 'NorthMQTTSettings';
     case 'mssql':
       return 'NorthMSSQLSettings';
+    case 'mysql':
+      return 'NorthMySQLSettings';
+    case 'sqlite':
+      return 'NorthSQLiteSettings';
     case 'postgresql':
       return 'NorthPostgreSQLSettings';
   }

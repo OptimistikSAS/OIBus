@@ -79,6 +79,7 @@ These clients use TLS with the standard validation of their library, or settings
 | North Azure Data Explorer | Defaults of Node.js | Defaults of Node.js | Standard               | HTTPS to the cluster URL. Its queued ingestion uploads the data to storage URLs the cluster hands out, which no setting of OIBus reaches: a trusted certificate of the store would not cover them.                                                                      |
 | North PostgreSQL          | Defaults of Node.js | Defaults of Node.js | Standard               | TLS only when **SSL** is enabled; it is disabled by default.                                                                                                                                                                                                            |
 | North MSSQL               | TLS 1.2             | Defaults of Node.js | Standard               | **Use encryption** is enabled by default; without it, the login crosses the network in clear too. A third validation, **No validation**, labelled not secure, accepts any certificate. TDS 8 (`strict` encryption) is not used.                                         |
+| North MySQL / MariaDB     | Defaults of Node.js | Defaults of Node.js | Standard               | **SSL** is enabled by default.                                                                                                                                                                                                                                          |
 
 ## SSH {#ssh}
 

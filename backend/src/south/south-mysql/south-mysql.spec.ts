@@ -171,6 +171,7 @@ describe('SouthMySQL', () => {
       default: class {}
     });
 
+    reloadModule(nodeRequire, '../../service/utils-mysql');
     SouthMySQL = reloadModule<{ default: typeof SouthMySQLClass }>(nodeRequire, './south-mysql').default;
   });
 
@@ -781,12 +782,12 @@ describe('SouthMySQL', () => {
     it('should connect without TLS, reading no certificate', async () => {
       const south = build({ sslMode: false });
 
-      assert.strictEqual(south.createConnectionOptions().ssl, undefined);
+      assert.strictEqual(south['connection'].createConnectionOptions().ssl, undefined);
       assert.strictEqual(await south.retrieveServerIdentity(), null);
     });
 
     it('should validate the certificate of the server with the standard validation, its host name included', () => {
-      const ssl = build({ sslMode: true }).createConnectionOptions().ssl as TlsTrust & { verifyIdentity: boolean };
+      const ssl = build({ sslMode: true })['connection'].createConnectionOptions().ssl as TlsTrust & { verifyIdentity: boolean };
 
       assert.strictEqual(ssl.ca, undefined);
       assert.strictEqual(ssl.verifyIdentity, true);
@@ -797,7 +798,7 @@ describe('SouthMySQL', () => {
       certificateService.getTrustedCertificate.mock.mockImplementation(() => ({ ...testData.certificates.list[0], certificate: pem }));
       const south = build({ sslMode: true, certificateValidation: 'trusted', trustedCertificateId: 'trustedId' });
 
-      assert.deepStrictEqual((south.createConnectionOptions().ssl as TlsTrust).ca, [pem]);
+      assert.deepStrictEqual((south['connection'].createConnectionOptions().ssl as TlsTrust).ca, [pem]);
       assert.deepStrictEqual(certificateService.getTrustedCertificate.mock.calls[0].arguments, ['trustedId']);
     });
 
@@ -806,7 +807,7 @@ describe('SouthMySQL', () => {
         throw certificateError();
       });
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
       assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
@@ -818,7 +819,7 @@ describe('SouthMySQL', () => {
         throw certificateError();
       });
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(
         south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
@@ -835,7 +836,7 @@ describe('SouthMySQL', () => {
         end: mock.fn()
       }));
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
       await south.connect();
 
       await assert.rejects(
@@ -849,7 +850,7 @@ describe('SouthMySQL', () => {
     it('should tell what to check when the certificate of the server cannot be read', async () => {
       const south = build({ sslMode: true });
       const failWith = (code: string, message: string) =>
-        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => {
+        mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => {
           throw Object.assign(new Error(message), { code });
         });
 
@@ -867,7 +868,7 @@ describe('SouthMySQL', () => {
     it('should read the certificate of the server after its greeting', () => {
       const south = build({ sslMode: true, host: '::1', port: 3307 });
 
-      assert.deepStrictEqual(south['tlsServerTrust']['getProbeTarget'](), {
+      assert.deepStrictEqual(south['connection'].tlsServerTrust['getProbeTarget'](), {
         url: 'mysql://[::1]:3307',
         defaultPort: 3306,
         proxy: null,

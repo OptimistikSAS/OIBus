@@ -10,12 +10,14 @@ import type {
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
+  NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSettings,
-  NorthSFTPSettings
+  NorthSFTPSettings,
+  NorthSQLiteSettings
 } from '../../shared/model/connector/north-settings.model';
 
 import { migrateNorthCache } from '../migration/migration-service';
@@ -36,11 +38,13 @@ import NorthFileWriter from './north-file-writer/north-file-writer';
 import NorthModbus from './north-modbus/north-modbus';
 import NorthMQTT from './north-mqtt/north-mqtt';
 import NorthMSSQL from './north-mssql/north-mssql';
+import NorthMySQL from './north-mysql/north-mysql';
 import NorthOIAnalytics from './north-oianalytics/north-oianalytics';
 import NorthOPCUA from './north-opcua/north-opcua';
 import NorthPostgreSQL from './north-postgresql/north-postgresql';
 import NorthREST from './north-rest/north-rest';
 import NorthSFTP from './north-sftp/north-sftp';
+import NorthSQLite from './north-sqlite/north-sqlite';
 
 export const buildNorth = (
   settings: NorthConnectorEntity<NorthSettings>,
@@ -74,6 +78,10 @@ export const buildNorth = (
       return new NorthOPCUA(settings as NorthConnectorEntity<NorthOPCUASettings>, orchestrator, certificateService);
     case 'mssql':
       return new NorthMSSQL(settings as NorthConnectorEntity<NorthMSSQLSettings>, orchestrator, certificateService);
+    case 'mysql':
+      return new NorthMySQL(settings as NorthConnectorEntity<NorthMySQLSettings>, orchestrator, certificateService);
+    case 'sqlite':
+      return new NorthSQLite(settings as NorthConnectorEntity<NorthSQLiteSettings>, orchestrator);
     case 'postgresql':
       return new NorthPostgreSQL(settings as NorthConnectorEntity<NorthPostgreSQLSettings>, orchestrator, certificateService);
     case 'rest':

@@ -233,6 +233,30 @@
             },
             "request-timeout": "请求超时"
           },
+          "mysql": {
+            "connection-settings": {
+              "title": "连接设置",
+              "host": "主机",
+              "port": "端口",
+              "connection-timeout": "连接超时",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "服务器证书验证",
+                "standard": "标准",
+                "trusted": "受信任的证书"
+              },
+              "trusted-certificate-id": "受信任的证书",
+              "database": "数据库",
+              "username": "用户名",
+              "password": "密码",
+              "idle-timeout": "空闲连接超时"
+            },
+            "request-timeout": "请求超时"
+          },
+          "sqlite": {
+            "database-path": "数据库路径",
+            "lock-timeout": "锁等待超时"
+          },
           "postgresql": {
             "connection-settings": {
               "title": "连接设置",
@@ -3273,6 +3297,8 @@
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
       "mssql": "Microsoft SQL Server™",
+      "mysql": "MySQL® / MariaDB™",
+      "sqlite": "SQLite™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
@@ -3288,6 +3314,8 @@
       "oianalytics": "将文件和数值发送到 OIAnalytics®",
       "opcua": "将数据写入 OPC UA® 服务器",
       "mssql": "将行写入 Microsoft SQL Server™ 数据库的表",
+      "mysql": "将行写入 MySQL® 或 MariaDB™ 数据库的表",
+      "sqlite": "将行写入 SQLite™ 数据库文件的表",
       "postgresql": "将行写入 PostgreSQL 数据库的表",
       "rest": "将数据上传到 REST 端点",
       "sftp": "将文件和数据上传到 SFTP 服务器"

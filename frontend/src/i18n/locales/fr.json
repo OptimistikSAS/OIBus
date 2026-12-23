@@ -233,6 +233,30 @@
             },
             "request-timeout": "Délai de requête"
           },
+          "mysql": {
+            "connection-settings": {
+              "title": "Paramètres de connexion",
+              "host": "Hôte",
+              "port": "Port",
+              "connection-timeout": "Délai de connexion",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Validation du certificat serveur",
+                "standard": "Standard",
+                "trusted": "Certificat approuvé"
+              },
+              "trusted-certificate-id": "Certificat approuvé",
+              "database": "Base de données",
+              "username": "Nom d'utilisateur",
+              "password": "Mot de passe",
+              "idle-timeout": "Délai d'inactivité des connexions"
+            },
+            "request-timeout": "Délai de requête"
+          },
+          "sqlite": {
+            "database-path": "Chemin de la base de données",
+            "lock-timeout": "Délai d'attente du verrou"
+          },
           "postgresql": {
             "connection-settings": {
               "title": "Paramètres de connexion",
@@ -3273,6 +3297,8 @@
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
       "mssql": "Microsoft SQL Server™",
+      "mysql": "MySQL® / MariaDB™",
+      "sqlite": "SQLite™",
       "postgresql": "PostgreSQL",
       "rest": "API REST",
       "sftp": "SFTP"
@@ -3288,6 +3314,8 @@
       "oianalytics": "Envoyer des fichiers et des valeurs à OIAnalytics®",
       "opcua": "Écrire des données sur un serveur OPC UA®",
       "mssql": "Écrire des lignes dans les tables d'une base de données Microsoft SQL Server™",
+      "mysql": "Écrire des lignes dans les tables d'une base de données MySQL® ou MariaDB™",
+      "sqlite": "Écrire des lignes dans les tables d'un fichier de base de données SQLite™",
       "postgresql": "Écrire des lignes dans les tables d'une base de données PostgreSQL",
       "rest": "Envoyer des données vers un point de terminaison REST",
       "sftp": "Envoyer des fichiers et des données vers un serveur SFTP"
