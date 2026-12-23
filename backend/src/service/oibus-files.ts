@@ -4,7 +4,8 @@ import path from 'node:path';
 
 // Relative to the data folder, which is the working directory of OIBus
 const REFUSED_DATABASES = ['oibus.db', 'crypto.db', 'cache/cache.db'];
-// certs is only left by OIBus 3, when its certificate could not be imported. The drivers run their executables from helpers
+// certs is only left by OIBus 3, when its certificate could not be imported. The drivers run their executables from helpers,
+// here or next to the OIBus binary (see driver-helpers.ts)
 const REFUSED_FOLDERS = ['cache', 'certs', 'helpers'];
 const READ_ONLY_DATABASES = ['logs/logs.db', 'logs/metrics.db'];
 // See init-file.ts
@@ -126,7 +127,9 @@ export class OIBusFiles {
 }
 
 const getRefusedFolders = (): Array<Entry> =>
-  [...REFUSED_FOLDERS, getUpdateBackupFolder()].map(folder => getEntry(toRealPath(path.resolve(folder))));
+  [...REFUSED_FOLDERS, path.resolve(path.dirname(process.execPath), 'helpers'), getUpdateBackupFolder()].map(folder =>
+    getEntry(toRealPath(path.resolve(folder)))
+  );
 
 /**
  * The launcher runs <installation folder>/binaries/oibus, and copies the data folder there during an update

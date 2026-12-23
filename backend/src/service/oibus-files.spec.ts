@@ -184,6 +184,17 @@ describe('OIBusFiles', () => {
       assert.strictEqual(await isPrivateFolder('../update'), true);
     });
 
+    it('should recognize the helpers of the Windows drivers next to the executable, wherever it is', async () => {
+      for (const folder of ['binaries', 'bin']) {
+        install(folder);
+        process.chdir(path.join(testFolder, folder));
+        assert.strictEqual(await isPrivateFolder('helpers'), true, folder);
+        process.chdir(dataFolder);
+        assert.strictEqual(await isPrivateFolder(`../${folder}/helpers`), true, folder);
+        assert.strictEqual(await getUsage(`../${folder}/helpers/oibus-pi/helper.exe`), 'private', folder);
+      }
+    });
+
     it('should ignore the folder of the executable when it is not the one of the launcher', async () => {
       install('bin');
       for (const folder of ['../bin', '../update']) {
