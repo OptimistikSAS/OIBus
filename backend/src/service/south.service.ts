@@ -1116,27 +1116,27 @@ export default class SouthService {
     }
   }
 
-  async enableItem(southId: string, itemId: string): Promise<void> {
+  async enableItem(southId: string, itemId: string, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId)!;
     const southItem = this.findItemById(southId, itemId);
-    this.southConnectorRepository.enableItem(southItem.id);
+    this.southConnectorRepository.enableItem(southId, southItem.id, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
   }
 
-  async disableItem(southId: string, itemId: string): Promise<void> {
+  async disableItem(southId: string, itemId: string, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId)!;
     const southItem = this.findItemById(southId, itemId);
-    this.southConnectorRepository.disableItem(southItem.id);
+    this.southConnectorRepository.disableItem(southId, southItem.id, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
   }
 
-  async enableItems(southId: string, itemIds: Array<string>): Promise<void> {
+  async enableItems(southId: string, itemIds: Array<string>, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId);
     for (const itemId of itemIds) {
       const southItem = this.findItemById(southId, itemId);
-      this.southConnectorRepository.enableItem(southItem.id);
+      this.southConnectorRepository.enableItem(southId, southItem.id, updatedBy);
     }
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);
@@ -1150,12 +1150,12 @@ export default class SouthService {
     await this.engine.reloadSouthItems(southConnector);
   }
 
-  async disableItems(southId: string, itemIds: Array<string>): Promise<void> {
+  async disableItems(southId: string, itemIds: Array<string>, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId);
 
     for (const itemId of itemIds) {
       const southItem = this.findItemById(southId, itemId);
-      this.southConnectorRepository.disableItem(southItem.id);
+      this.southConnectorRepository.disableItem(southId, southItem.id, updatedBy);
     }
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems(southConnector);

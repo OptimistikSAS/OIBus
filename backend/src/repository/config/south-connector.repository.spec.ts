@@ -656,10 +656,29 @@ describe('SouthConnectorRepository', () => {
   });
 
   it('should disable and enable item', () => {
-    repository.disableItem(testData.south.list[0].items[0].id);
-    assert.strictEqual(repository.findItemById(testData.south.list[0].id, testData.south.list[0].items[0].id)!.enabled, false);
-    repository.enableItem(testData.south.list[0].items[0].id);
-    assert.strictEqual(repository.findItemById(testData.south.list[0].id, testData.south.list[0].items[0].id)!.enabled, true);
+    const southId = testData.south.list[0].id;
+    const itemId = testData.south.list[0].items[0].id;
+    const itemUpdates = () => recorded().filter(isAudit('south_item', 'UPDATE'));
+
+    repository.disableItem(southId, itemId, 'disableUser');
+    assert.strictEqual(repository.findItemById(southId, itemId)!.enabled, false);
+    assert.strictEqual(repository.findItemById(southId, itemId)!.updatedBy, 'disableUser');
+    repository.enableItem(southId, itemId, 'enableUser');
+    assert.strictEqual(repository.findItemById(southId, itemId)!.enabled, true);
+
+    assert.deepStrictEqual(
+      itemUpdates().map(([, id, , previous, next, userId]) => [id, previous!.enabled, next!.enabled, userId]),
+      [
+        [itemId, true, false, 'disableUser'],
+        [itemId, false, true, 'enableUser']
+      ]
+    );
+
+    // Nothing to change, nor to record
+    repository.enableItem(southId, itemId, 'otherUser');
+    repository.disableItem(southId, 'unknown', 'otherUser');
+    assert.strictEqual(itemUpdates().length, 2);
+    assert.strictEqual(repository.findItemById(southId, itemId)!.updatedBy, 'enableUser');
   });
 
   it('should clear a workflow-set disabled_reason on manual enable/disable', () => {
@@ -669,11 +688,11 @@ describe('SouthConnectorRepository', () => {
     assert.strictEqual(repository.findItemById(southId, itemId)!.disabledReason, 'No longer found by discovery');
 
     // A person's own manual disable/enable is not the workflow's reason — clear it either way.
-    repository.disableItem(itemId);
+    repository.disableItem(southId, itemId, 'user');
     assert.strictEqual(repository.findItemById(southId, itemId)!.disabledReason, null);
 
     repository.disableItemWithReason(southId, itemId, 'No longer found by discovery', 'workflowUser');
-    repository.enableItem(itemId);
+    repository.enableItem(southId, itemId, 'user');
     assert.strictEqual(repository.findItemById(southId, itemId)!.disabledReason, null);
     assert.strictEqual(repository.findItemById(southId, itemId)!.enabled, true);
   });

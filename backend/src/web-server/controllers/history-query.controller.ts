@@ -300,7 +300,7 @@ export class HistoryQueryController extends Controller {
   @SuccessResponse(204, 'No Content')
   async enableItem(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.enableItem(historyId, itemId);
+    await historyQueryService.enableItem(historyId, itemId, request.user.id);
   }
 
   /**
@@ -312,7 +312,7 @@ export class HistoryQueryController extends Controller {
   @SuccessResponse(204, 'No Content')
   async disableItem(@Path() historyId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.disableItem(historyId, itemId);
+    await historyQueryService.disableItem(historyId, itemId, request.user.id);
   }
 
   /**
@@ -328,7 +328,7 @@ export class HistoryQueryController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.enableItems(historyId, command.itemIds);
+    await historyQueryService.enableItems(historyId, command.itemIds, request.user.id);
   }
 
   /**
@@ -344,7 +344,7 @@ export class HistoryQueryController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.disableItems(historyId, command.itemIds);
+    await historyQueryService.disableItems(historyId, command.itemIds, request.user.id);
   }
 
   /**

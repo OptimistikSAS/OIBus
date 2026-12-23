@@ -295,7 +295,7 @@ export class SouthConnectorController extends Controller {
   @SuccessResponse(204, 'No Content')
   async enableItem(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.enableItem(southId, itemId);
+    await southService.enableItem(southId, itemId, request.user.id);
   }
 
   /**
@@ -307,7 +307,7 @@ export class SouthConnectorController extends Controller {
   @SuccessResponse(204, 'No Content')
   async disableItem(@Path() southId: string, @Path() itemId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.disableItem(southId, itemId);
+    await southService.disableItem(southId, itemId, request.user.id);
   }
 
   /**
@@ -323,7 +323,7 @@ export class SouthConnectorController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.enableItems(southId, command.itemIds);
+    await southService.enableItems(southId, command.itemIds, request.user.id);
   }
 
   /**
@@ -339,7 +339,7 @@ export class SouthConnectorController extends Controller {
     @Request() request: CustomExpressRequest
   ): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.disableItems(southId, command.itemIds);
+    await southService.disableItems(southId, command.itemIds, request.user.id);
   }
 
   /**
