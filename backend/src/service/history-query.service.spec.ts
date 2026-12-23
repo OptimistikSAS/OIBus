@@ -1049,25 +1049,33 @@ describe('History Query service', () => {
   });
 
   it('should enable an item', async () => {
-    await service.enableItem(testData.historyQueries.list[0].id, testData.historyQueries.list[0].items[0].id);
+    await service.enableItem(testData.historyQueries.list[0].id, testData.historyQueries.list[0].items[0].id, 'userTest');
 
     assert.deepStrictEqual(historyQueryRepository.findItemById.mock.calls[0].arguments, [
       testData.historyQueries.list[0].id,
       testData.historyQueries.list[0].items[0].id
     ]);
-    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[0].arguments, [testData.historyQueries.list[0].items[0].id]);
+    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[0].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[0].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });
 
   it('should disable an item', async () => {
-    await service.disableItem(testData.historyQueries.list[0].id, testData.historyQueries.list[0].items[0].id);
+    await service.disableItem(testData.historyQueries.list[0].id, testData.historyQueries.list[0].items[0].id, 'userTest');
 
     assert.deepStrictEqual(historyQueryRepository.findItemById.mock.calls[0].arguments, [
       testData.historyQueries.list[0].id,
       testData.historyQueries.list[0].items[0].id
     ]);
-    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[0].arguments, [testData.historyQueries.list[0].items[0].id]);
+    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[0].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[0].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });
@@ -1084,10 +1092,18 @@ describe('History Query service', () => {
       )
     );
 
-    await service.enableItems(historyQueryId, itemIds);
+    await service.enableItems(historyQueryId, itemIds, 'userTest');
 
-    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[0].arguments, [testData.historyQueries.list[0].items[0].id]);
-    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[1].arguments, [testData.historyQueries.list[0].items[1].id]);
+    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[0].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[0].id,
+      'userTest'
+    ]);
+    assert.deepStrictEqual(historyQueryRepository.enableItem.mock.calls[1].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[1].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });
@@ -1103,10 +1119,18 @@ describe('History Query service', () => {
       )
     );
 
-    await service.disableItems(historyQueryId, itemIds);
+    await service.disableItems(historyQueryId, itemIds, 'userTest');
 
-    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[0].arguments, [testData.historyQueries.list[0].items[0].id]);
-    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[1].arguments, [testData.historyQueries.list[0].items[1].id]);
+    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[0].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[0].id,
+      'userTest'
+    ]);
+    assert.deepStrictEqual(historyQueryRepository.disableItem.mock.calls[1].arguments, [
+      testData.historyQueries.list[0].id,
+      testData.historyQueries.list[0].items[1].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });

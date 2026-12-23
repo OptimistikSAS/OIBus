@@ -700,10 +700,26 @@ describe('HistoryQueryRepository', () => {
   it('should disable and enable item', () => {
     const historyId = testData.historyQueries.list[1].id;
     const itemId = testData.historyQueries.list[1].items[0].id;
-    repository.disableItem(itemId);
+    const itemUpdates = () => recorded().filter(isAudit('history_query_item', 'UPDATE'));
+
+    repository.disableItem(historyId, itemId, 'disableUser');
     assert.strictEqual(repository.findItemById(historyId, itemId)!.enabled, false);
-    repository.enableItem(itemId);
+    assert.strictEqual(repository.findItemById(historyId, itemId)!.updatedBy, 'disableUser');
+    repository.enableItem(historyId, itemId, 'enableUser');
     assert.strictEqual(repository.findItemById(historyId, itemId)!.enabled, true);
+
+    assert.deepStrictEqual(
+      itemUpdates().map(([, id, , previous, next, userId]) => [id, previous!.enabled, next!.enabled, userId]),
+      [
+        [itemId, true, false, 'disableUser'],
+        [itemId, false, true, 'enableUser']
+      ]
+    );
+
+    // Nothing to change, nor to record
+    repository.enableItem(historyId, itemId, 'otherUser');
+    repository.disableItem(historyId, 'unknown', 'otherUser');
+    assert.strictEqual(itemUpdates().length, 2);
   });
 
   it('should save all items without deleting previous items (deleteItemsNotPresent=false)', () => {

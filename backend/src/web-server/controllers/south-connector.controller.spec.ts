@@ -327,7 +327,7 @@ describe('SouthConnectorController', () => {
     await controller.enableItem(southId, itemId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.enableItem.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.enableItem.mock.calls[0].arguments, [southId, itemId]);
+    assert.deepStrictEqual(southService.enableItem.mock.calls[0].arguments, [southId, itemId, 'test']);
   });
 
   it('should disable a south connector item', async () => {
@@ -338,7 +338,7 @@ describe('SouthConnectorController', () => {
     await controller.disableItem(southId, itemId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.disableItem.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.disableItem.mock.calls[0].arguments, [southId, itemId]);
+    assert.deepStrictEqual(southService.disableItem.mock.calls[0].arguments, [southId, itemId, 'test']);
   });
 
   it('should enable a list of items', async () => {
@@ -349,7 +349,7 @@ describe('SouthConnectorController', () => {
     await controller.enableItems(southId, { itemIds }, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.enableItems.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.enableItems.mock.calls[0].arguments, [southId, itemIds]);
+    assert.deepStrictEqual(southService.enableItems.mock.calls[0].arguments, [southId, itemIds, 'test']);
   });
 
   it('should disable a list of items', async () => {
@@ -360,7 +360,7 @@ describe('SouthConnectorController', () => {
     await controller.disableItems(southId, { itemIds }, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(southService.disableItems.mock.calls.length, 1);
-    assert.deepStrictEqual(southService.disableItems.mock.calls[0].arguments, [southId, itemIds]);
+    assert.deepStrictEqual(southService.disableItems.mock.calls[0].arguments, [southId, itemIds, 'test']);
   });
 
   it('should delete a list of items', async () => {

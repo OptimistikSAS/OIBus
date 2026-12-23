@@ -2207,25 +2207,33 @@ describe('South Service', () => {
   });
 
   it('should enable an item', async () => {
-    await service.enableItem(testData.south.list[0].id, testData.south.list[0].items[0].id);
+    await service.enableItem(testData.south.list[0].id, testData.south.list[0].items[0].id, 'userTest');
 
     assert.deepStrictEqual(southConnectorRepository.findItemById.mock.calls[0].arguments, [
       testData.south.list[0].id,
       testData.south.list[0].items[0].id
     ]);
-    assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[0].arguments, [testData.south.list[0].items[0].id]);
+    assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[0].arguments, [
+      testData.south.list[0].id,
+      testData.south.list[0].items[0].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
   });
 
   it('should disable an item', async () => {
-    await service.disableItem(testData.south.list[0].id, testData.south.list[0].items[0].id);
+    await service.disableItem(testData.south.list[0].id, testData.south.list[0].items[0].id, 'userTest');
 
     assert.deepStrictEqual(southConnectorRepository.findItemById.mock.calls[0].arguments, [
       testData.south.list[0].id,
       testData.south.list[0].items[0].id
     ]);
-    assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[0].arguments, [testData.south.list[0].items[0].id]);
+    assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[0].arguments, [
+      testData.south.list[0].id,
+      testData.south.list[0].items[0].id,
+      'userTest'
+    ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
   });
@@ -2243,19 +2251,35 @@ describe('South Service', () => {
     });
 
     it('should enable multiple south items', async () => {
-      await service.enableItems(testData.south.list[0].id, itemIds);
+      await service.enableItems(testData.south.list[0].id, itemIds, 'userTest');
 
-      assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[0].arguments, [testData.south.list[0].items[0].id]);
-      assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[1].arguments, [testData.south.list[0].items[1].id]);
+      assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[0].arguments, [
+        testData.south.list[0].id,
+        testData.south.list[0].items[0].id,
+        'userTest'
+      ]);
+      assert.deepStrictEqual(southConnectorRepository.enableItem.mock.calls[1].arguments, [
+        testData.south.list[0].id,
+        testData.south.list[0].items[1].id,
+        'userTest'
+      ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
       assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
     });
 
     it('should disable multiple south items', async () => {
-      await service.disableItems(testData.south.list[0].id, itemIds);
+      await service.disableItems(testData.south.list[0].id, itemIds, 'userTest');
 
-      assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[0].arguments, [testData.south.list[0].items[0].id]);
-      assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[1].arguments, [testData.south.list[0].items[1].id]);
+      assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[0].arguments, [
+        testData.south.list[0].id,
+        testData.south.list[0].items[0].id,
+        'userTest'
+      ]);
+      assert.deepStrictEqual(southConnectorRepository.disableItem.mock.calls[1].arguments, [
+        testData.south.list[0].id,
+        testData.south.list[0].items[1].id,
+        'userTest'
+      ]);
       assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
       assert.deepStrictEqual(engine.reloadSouthItems.mock.calls[0].arguments, [testData.south.list[0]]);
     });

@@ -706,28 +706,28 @@ export default class HistoryQueryService {
     await this.engine.reloadHistoryQuery(historyQuery, false);
   }
 
-  async enableItem(historyId: string, itemId: string): Promise<void> {
+  async enableItem(historyId: string, itemId: string, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
     const item = this.findItemById(historyId, itemId);
-    this.historyQueryRepository.enableItem(item.id);
+    this.historyQueryRepository.enableItem(historyId, item.id, updatedBy);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.reloadHistoryQuery(historyQuery, false);
   }
 
-  async disableItem(historyId: string, itemId: string): Promise<void> {
+  async disableItem(historyId: string, itemId: string, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
     const item = this.findItemById(historyId, itemId);
-    this.historyQueryRepository.disableItem(item.id);
+    this.historyQueryRepository.disableItem(historyId, item.id, updatedBy);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.reloadHistoryQuery(historyQuery, false);
   }
 
-  async enableItems(historyId: string, itemIds: Array<string>): Promise<void> {
+  async enableItems(historyId: string, itemIds: Array<string>, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
 
     for (const itemId of itemIds) {
       const item = this.findItemById(historyId, itemId);
-      this.historyQueryRepository.enableItem(item.id);
+      this.historyQueryRepository.enableItem(historyId, item.id, updatedBy);
     }
 
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
@@ -742,11 +742,11 @@ export default class HistoryQueryService {
     await this.engine.reloadHistoryQuery(historyQuery, false);
   }
 
-  async disableItems(historyId: string, itemIds: Array<string>): Promise<void> {
+  async disableItems(historyId: string, itemIds: Array<string>, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
     for (const itemId of itemIds) {
       const item = this.findItemById(historyId, itemId);
-      this.historyQueryRepository.disableItem(item.id);
+      this.historyQueryRepository.disableItem(historyId, item.id, updatedBy);
     }
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.reloadHistoryQuery(historyQuery, false);

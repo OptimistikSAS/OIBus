@@ -792,14 +792,33 @@ export default class SouthConnectorRepository {
   // Both clear disabled_reason: whatever workflow-diagnosed reason an item may have carried, a
   // person's own manual enable/disable is not that — see disableItemWithReason() below for the one
   // that sets it.
-  enableItem(id: string): void {
-    const query = `UPDATE ${SOUTH_ITEMS_TABLE} SET enabled = 1, disabled_reason = NULL WHERE id = ?;`;
-    this.database.prepare(query).run(id);
+  enableItem(southConnectorId: string, itemId: string, updatedBy: string): void {
+    this.setItemEnabled(southConnectorId, itemId, true, updatedBy);
   }
 
-  disableItem(id: string): void {
-    const query = `UPDATE ${SOUTH_ITEMS_TABLE} SET enabled = 0, disabled_reason = NULL WHERE id = ?;`;
-    this.database.prepare(query).run(id);
+  disableItem(southConnectorId: string, itemId: string, updatedBy: string): void {
+    this.setItemEnabled(southConnectorId, itemId, false, updatedBy);
+  }
+
+  private setItemEnabled(southConnectorId: string, itemId: string, enabled: boolean, updatedBy: string): void {
+    const before = this.findItemById(southConnectorId, itemId);
+    if (!before || (before.enabled === enabled && !before.disabledReason)) return;
+    const southType = this.findSouthType(southConnectorId);
+    const transaction = this.database.transaction(() => {
+      this.database
+        .prepare(
+          `UPDATE ${SOUTH_ITEMS_TABLE} SET enabled = ?, disabled_reason = NULL, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(+enabled, updatedBy, itemId);
+      this.auditService.record(
+        'south_item',
+        itemId,
+        'UPDATE',
+        ...redactAuditSnapshots(before, this.findItemById(southConnectorId, itemId), entity => this.redactAuditItem(entity, southType)),
+        updatedBy
+      );
+    });
+    transaction();
   }
 
   /**

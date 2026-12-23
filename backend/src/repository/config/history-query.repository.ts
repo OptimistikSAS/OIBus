@@ -759,14 +759,36 @@ export default class HistoryQueryRepository {
     transaction();
   }
 
-  enableItem(id: string): void {
-    const query = `UPDATE ${HISTORY_ITEMS_TABLE} SET enabled = 1 WHERE id = ?;`;
-    this.database.prepare(query).run(id);
+  enableItem(historyId: string, itemId: string, updatedBy: string): void {
+    this.setItemEnabled(historyId, itemId, true, updatedBy);
   }
 
-  disableItem(id: string): void {
-    const query = `UPDATE ${HISTORY_ITEMS_TABLE} SET enabled = 0 WHERE id = ?;`;
-    this.database.prepare(query).run(id);
+  disableItem(historyId: string, itemId: string, updatedBy: string): void {
+    this.setItemEnabled(historyId, itemId, false, updatedBy);
+  }
+
+  private setItemEnabled(historyId: string, itemId: string, enabled: boolean, updatedBy: string): void {
+    const before = this.findItemById(historyId, itemId);
+    if (!before || before.enabled === enabled) return;
+    // Not `findHistoryById`, which reads all the items: this can be called for each of them
+    const { southType } = this.database
+      .prepare<[string], { southType: string }>(`SELECT south_type AS southType FROM ${HISTORY_QUERIES_TABLE} WHERE id = ?;`)
+      .get(historyId)!;
+    const transaction = this.database.transaction(() => {
+      this.database
+        .prepare(
+          `UPDATE ${HISTORY_ITEMS_TABLE} SET enabled = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(+enabled, updatedBy, itemId);
+      this.auditService.record(
+        'history_query_item',
+        itemId,
+        'UPDATE',
+        ...redactAuditSnapshots(before, this.findItemById(historyId, itemId), entity => this.redactItem(entity, southType)),
+        updatedBy
+      );
+    });
+    transaction();
   }
 
   private findTransformersForHistory(historyId: string): Array<HistoryTransformerWithOptions> {

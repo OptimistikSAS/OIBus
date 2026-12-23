@@ -291,7 +291,7 @@ describe('HistoryQueryController', () => {
     await controller.enableItem(historyId, itemId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.enableItem.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.enableItem.mock.calls[0].arguments, [historyId, itemId]);
+    assert.deepStrictEqual(historyQueryService.enableItem.mock.calls[0].arguments, [historyId, itemId, 'test']);
   });
 
   it('should disable a history query item', async () => {
@@ -302,7 +302,7 @@ describe('HistoryQueryController', () => {
     await controller.disableItem(historyId, itemId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.disableItem.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.disableItem.mock.calls[0].arguments, [historyId, itemId]);
+    assert.deepStrictEqual(historyQueryService.disableItem.mock.calls[0].arguments, [historyId, itemId, 'test']);
   });
 
   it('should enable a list of history query items', async () => {
@@ -313,7 +313,7 @@ describe('HistoryQueryController', () => {
     await controller.enableItems(historyId, { itemIds }, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.enableItems.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.enableItems.mock.calls[0].arguments, [historyId, itemIds]);
+    assert.deepStrictEqual(historyQueryService.enableItems.mock.calls[0].arguments, [historyId, itemIds, 'test']);
   });
 
   it('should disable a list of history query items', async () => {
@@ -324,7 +324,7 @@ describe('HistoryQueryController', () => {
     await controller.disableItems(historyId, { itemIds }, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.disableItems.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.disableItems.mock.calls[0].arguments, [historyId, itemIds]);
+    assert.deepStrictEqual(historyQueryService.disableItems.mock.calls[0].arguments, [historyId, itemIds, 'test']);
   });
 
   it('should delete a list of history query items', async () => {
