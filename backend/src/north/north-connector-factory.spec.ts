@@ -50,6 +50,7 @@ describe('North Connector Factory', () => {
     ['sqlite', 'NorthSQLite', './north-sqlite/north-sqlite', makeMock('sqlite')],
     ['postgresql', 'NorthPostgreSQL', './north-postgresql/north-postgresql', makeMock('postgresql')],
     ['rest', 'NorthREST', './north-rest/north-rest', makeMock('rest')],
+    ['ftp', 'NorthFTP', './north-ftp/north-ftp', makeMock('ftp')],
     ['sftp', 'NorthSFTP', './north-sftp/north-sftp', makeMock('sftp')]
   ];
 

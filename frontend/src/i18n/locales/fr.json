@@ -368,6 +368,30 @@
             },
             "success-code": "Code de succès attendu"
           },
+          "ftp": {
+            "host": "Hôte",
+            "port": "Port",
+            "encryption": {
+              "title": "Chiffrement",
+              "none": "Aucun (FTP en clair)",
+              "explicit": "FTPS explicite (AUTH TLS)",
+              "implicit": "FTPS implicite"
+            },
+            "certificate-validation": {
+              "title": "Validation du certificat serveur",
+              "standard": "Standard",
+              "trusted": "Certificat approuvé"
+            },
+            "trusted-certificate-id": "Certificat approuvé",
+            "authentication": {
+              "title": "Authentification",
+              "none": "Aucune",
+              "password": "Nom d'utilisateur/Mot de passe"
+            },
+            "username": "Nom d'utilisateur",
+            "password": "Mot de passe",
+            "remote-folder": "Dossier distant"
+          },
           "sftp": {
             "host": "Hôte",
             "port": "Port",
@@ -3324,6 +3348,7 @@
       "oracle": "Oracle Database™",
       "postgresql": "PostgreSQL",
       "rest": "API REST",
+      "ftp": "FTP",
       "sftp": "SFTP"
     },
     "oibus-north-type-description": {
@@ -3342,6 +3367,7 @@
       "oracle": "Écrire des lignes dans les tables d'une base de données Oracle Database™",
       "postgresql": "Écrire des lignes dans les tables d'une base de données PostgreSQL",
       "rest": "Envoyer des données vers un point de terminaison REST",
+      "ftp": "Envoyer des fichiers et des données vers un serveur FTP",
       "sftp": "Envoyer des fichiers et des données vers un serveur SFTP"
     },
     "oibus-south-category": {

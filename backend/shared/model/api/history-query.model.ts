@@ -7,6 +7,7 @@ import type {
   NorthAzureDataExplorerSettings,
   NorthConsoleSettings,
   NorthFileWriterSettings,
+  NorthFTPSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
@@ -511,6 +512,8 @@ export interface HistoryQueryOracleNorthDTO extends HistoryQueryNorthTypedDTO<'o
 export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
 export interface HistoryQueryRESTNorthDTO extends HistoryQueryNorthTypedDTO<'rest', NorthRESTSettings> {}
+/** History query north DTO for FTP file transfer. */
+export interface HistoryQueryFTPNorthDTO extends HistoryQueryNorthTypedDTO<'ftp', NorthFTPSettings> {}
 /** History query north DTO for SFTP file transfer. */
 export interface HistoryQuerySFTPNorthDTO extends HistoryQueryNorthTypedDTO<'sftp', NorthSFTPSettings> {}
 
@@ -556,6 +559,7 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryOracleNorthDTO
     | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
+    | HistoryQueryFTPNorthDTO
     | HistoryQuerySFTPNorthDTO
   );
 
@@ -845,6 +849,8 @@ export interface HistoryQueryOracleNorthCommandDTO extends HistoryQueryNorthComm
 export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
 export interface HistoryQueryRESTNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'rest', NorthRESTSettings> {}
+/** History query north command for FTP file transfer. */
+export interface HistoryQueryFTPNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'ftp', NorthFTPSettings> {}
 /** History query north command for SFTP file transfer. */
 export interface HistoryQuerySFTPNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'sftp', NorthSFTPSettings> {}
 
@@ -893,6 +899,7 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryOracleNorthCommandDTO
     | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
+    | HistoryQueryFTPNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO
   );
 

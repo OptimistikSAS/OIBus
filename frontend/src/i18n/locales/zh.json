@@ -368,6 +368,30 @@
             },
             "success-code": "预期成功代码"
           },
+          "ftp": {
+            "host": "主机",
+            "port": "端口",
+            "encryption": {
+              "title": "加密",
+              "none": "无（明文 FTP）",
+              "explicit": "显式 FTPS（AUTH TLS）",
+              "implicit": "隐式 FTPS"
+            },
+            "certificate-validation": {
+              "title": "服务器证书验证",
+              "standard": "标准",
+              "trusted": "受信任的证书"
+            },
+            "trusted-certificate-id": "受信任的证书",
+            "authentication": {
+              "title": "认证",
+              "none": "无",
+              "password": "用户名/密码"
+            },
+            "username": "用户名",
+            "password": "密码",
+            "remote-folder": "远程文件夹"
+          },
           "sftp": {
             "host": "主机",
             "port": "端口",
@@ -3324,6 +3348,7 @@
       "oracle": "Oracle Database™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
+      "ftp": "FTP",
       "sftp": "SFTP"
     },
     "oibus-north-type-description": {
@@ -3342,6 +3367,7 @@
       "oracle": "将行写入 Oracle Database™ 数据库的表",
       "postgresql": "将行写入 PostgreSQL 数据库的表",
       "rest": "将数据上传到 REST 端点",
+      "ftp": "将文件和数据上传到 FTP 服务器",
       "sftp": "将文件和数据上传到 SFTP 服务器"
     },
     "oibus-south-category": {

@@ -460,6 +460,7 @@
       "oracle": "Oracle Database™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
+      "ftp": "FTP",
       "sftp": "SFTP"
     },
     "oibus-north-type-description": {
@@ -478,6 +479,7 @@
       "oracle": "Write rows in the tables of an Oracle Database™",
       "postgresql": "Write rows in the tables of a PostgreSQL database",
       "rest": "Upload data to a REST endpoint",
+      "ftp": "Upload files and data to an FTP server",
       "sftp": "Upload files and data to an SFTP server"
     },
     "oibus-south-category": {
@@ -2083,6 +2085,30 @@
               "value": "HTTP header value"
             },
             "success-code": "Expected success code"
+          },
+          "ftp": {
+            "host": "Host",
+            "port": "Port",
+            "encryption": {
+              "title": "Encryption",
+              "none": "None (plain FTP)",
+              "explicit": "Explicit FTPS (AUTH TLS)",
+              "implicit": "Implicit FTPS"
+            },
+            "certificate-validation": {
+              "title": "Server certificate validation",
+              "standard": "Standard",
+              "trusted": "Trusted certificate"
+            },
+            "trusted-certificate-id": "Trusted certificate",
+            "authentication": {
+              "title": "Authentication",
+              "none": "None",
+              "password": "Username/Password"
+            },
+            "username": "Username",
+            "password": "Password",
+            "remote-folder": "Remote folder"
           },
           "sftp": {
             "host": "Host",
