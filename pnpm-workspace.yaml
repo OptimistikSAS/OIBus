@@ -29,6 +29,9 @@ overrides:
   odbc>node-addon-api: 4.3.0
   # azure-kusto-data asks for the exact 4.13.1, whose @azure/msal-node has a known vulnerability
   azure-kusto-data>@azure/identity: ^4.14.1
+  # only used by the documentation. The Redoc theme (docusaurus-theme-redoc 2.5.1) defines process.env.DEBUG as undefined,
+  # which the debug package assigns: from 5.113.0, webpack writes "(void 0) = ...", a syntax error failing the build
+  webpack: 5.112.2
 
 # Dependencies allowed to run their install scripts; any other is skipped
 allowBuilds:
