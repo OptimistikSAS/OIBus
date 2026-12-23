@@ -107,11 +107,16 @@ vérifier que le compte peut lire ses points. Voir [Dépannage](#troubleshooting
 | PI Data Archive                  | Nom du PI Data Archive dans la [table des serveurs connus](#known-servers-table). Vide : le PI Data Archive par défaut de cette table.                                                                                               | `MYPISERVER`      |
 | Intervalle de nouvelle tentative | Temps en millisecondes à attendre avant de retenter la connexion. Par défaut : `10000`.                                                                                                                                              | `10000`           |
 | PI AF Server à explorer          | Nom du PI AF Server dans la [table des serveurs connus](#known-servers-table), utilisé seulement pour [explorer](#exploring-the-pi-system) sa hiérarchie d'actifs. Vide : le PI AF Server par défaut de cette table, s'il y en a un. | `MYAFSERVER`      |
+| Délai de connexion               | Temps maximum en millisecondes pour se connecter au PI Data Archive, et au PI AF Server. Par défaut : `120000`.                                                                                                                      | `120000`          |
+| Délai de lecture                 | Temps maximum en millisecondes pendant lequel PI peut ne rien envoyer. Par défaut : `300000`.                                                                                                                                        | `300000`          |
 
 :::note Connexion
 OIBus se connecte au démarrage du connecteur, et réessaie toutes les **Intervalle de nouvelle tentative** millisecondes
 jusqu'à y parvenir. Si la connexion au PI Data Archive est perdue, la lecture en cours échoue et la suivante se
 reconnecte.
+
+Une longue lecture ou exploration se poursuit tant que PI envoie des données. Quand PI n'envoie rien pendant le **Délai
+de lecture**, OIBus ferme la connexion et en ouvre une nouvelle.
 :::
 
 ## Paramètres de groupe {#group-settings}

@@ -71,12 +71,20 @@ les plateformes et avec une sécurité intégrée. Voir le [connecteur OPC UA](.
 
 ## Paramètres spécifiques {#specific-settings}
 
-| Paramètre                        | Description                                      | Exemple de valeur         |
-| -------------------------------- | ------------------------------------------------ | ------------------------- |
-| Intervalle de nouvelle tentative | Temps (ms) avant nouvelle tentative de connexion | 10000                     |
-| Hôte du serveur                  | Hôte du serveur OPC, vu depuis OIBus             | `localhost` ou adresse IP |
-| Nom du serveur                   | Nom du serveur OPC (ProgID)                      | `Matrikon.OPC.Simulation` |
-| Mode                             | Mode d'accès aux données (DA ou HDA)             | `HDA`                     |
+| Paramètre                        | Description                                                                                       | Exemple de valeur         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------- |
+| Intervalle de nouvelle tentative | Temps (ms) avant nouvelle tentative de connexion                                                  | 10000                     |
+| Délai de connexion               | Temps maximum (ms) pour se connecter au serveur. Par défaut : `120000`.                           | `120000`                  |
+| Délai de lecture                 | Temps maximum (ms) que le serveur peut mettre à répondre à chaque requête. Par défaut : `300000`. | `300000`                  |
+| Hôte du serveur                  | Hôte du serveur OPC, vu depuis OIBus                                                              | `localhost` ou adresse IP |
+| Nom du serveur                   | Nom du serveur OPC (ProgID)                                                                       | `Matrikon.OPC.Simulation` |
+| Mode                             | Mode d'accès aux données (DA ou HDA)                                                              | `HDA`                     |
+
+:::note Délais
+L'historique d'une longue période est lu en plusieurs requêtes : le **Délai de lecture** s'applique à chacune d'elles,
+et non à toute la lecture. Il s'applique aussi à chaque requête de l'exploration. Une fois ce délai dépassé, OIBus ferme
+la connexion et en ouvre une nouvelle.
+:::
 
 ## Paramètres du groupe {#group-settings}
 

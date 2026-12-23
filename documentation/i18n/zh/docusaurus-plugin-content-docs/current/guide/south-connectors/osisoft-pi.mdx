@@ -94,10 +94,14 @@ PI AF Client 中的 **AF SDK**。OIBus 不包含任何 AVEVA 软件：按下文�
 | PI Data Archive       | [已知服务器表](#known-servers-table)中的 PI Data Archive 名称。留空：使用该表中的默认 PI Data Archive。                                                     | `MYPISERVER` |
 | 重试间隔              | 重试连接前等待的时间（毫秒）。默认：`10000`。                                                                                                               | `10000`      |
 | 要浏览的 PI AF Server | [已知服务器表](#known-servers-table)中的 PI AF Server 名称，仅用于[浏览](#exploring-the-pi-system)其资产层级。留空：使用该表中的默认 PI AF Server（如有）。 | `MYAFSERVER` |
+| 连接超时              | 连接 PI Data Archive 和 PI AF Server 的最长时间（毫秒）。默认：`120000`。                                                                                   | `120000`     |
+| 读取超时              | PI 不发送任何数据的最长时间（毫秒）。默认：`300000`。                                                                                                       | `300000`     |
 
 :::note 连接
 OIBus 在连接器启动时进行连接，并每隔 **重试间隔** 重试，直到成功。如果与 PI Data Archive 的连接中断，正在进行的读取
 会失败，下一次读取将重新连接。
+
+只要 PI 持续发送数据，长时间的读取或浏览就会继续。如果 PI 在**读取超时**内没有发送任何数据，OIBus 会关闭连接并打开新的连接。
 :::
 
 ## 分组设置 {#group-settings}
