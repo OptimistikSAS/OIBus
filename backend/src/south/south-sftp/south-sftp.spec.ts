@@ -819,7 +819,7 @@ describe('SouthSFTP', () => {
         const limitedItem = { ...item, settings: { ...item.settings, maxFiles: 1 } };
         mock.method(south, 'listFiles', async () => [createFile('a.csv', 1000), createFile('b.csv', 1000), createFile('c.csv', 1000)]);
         addContentCallback.mock.mockImplementationOnce(async () => {
-          throw new FileNotKeptError('a.csv', 'ENAMETOOLONG');
+          throw new FileNotKeptError('a.csv', 'EACCES');
         });
         sftpClient.stat.mock.mockImplementation(async () => toStats(createFile('b.csv', 1000)));
         await south.directQuery([limitedItem]);

@@ -121,15 +121,17 @@ describe('content queue', () => {
     );
   });
 
-  it('should tell that only this file is concerned when its name is too long', async () => {
+  it('should keep a file whose name leaves no room for the id', async () => {
     await initContentQueueFolder(queueFolder, logger);
-    const source = path.join(folder, `${'a'.repeat(246)}.csv`);
-    await fs.writeFile(source, 'content');
+    for (const name of [`${'a'.repeat(246)}.csv`, `${'文'.repeat(82)}.csv`]) {
+      const source = path.join(folder, name);
+      await fs.writeFile(source, 'content');
 
-    await assert.rejects(
-      keepQueuedFile(source, queueFolder),
-      (error: Error) => error instanceof FileNotKeptError && /ENAMETOOLONG/.test(error.message)
-    );
+      const kept = await keepQueuedFile(source, queueFolder);
+
+      assert.strictEqual(await fs.readFile(kept.path, 'utf8'), 'content');
+      assert.ok(path.basename(kept.path).endsWith(`-${name.slice(-60)}`));
+    }
   });
 
   it('should remove a kept file once every north released it', async () => {

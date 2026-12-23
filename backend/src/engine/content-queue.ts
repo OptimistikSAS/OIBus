@@ -33,6 +33,17 @@ export const initContentQueueFolder = async (folder: string, logger: ILogger): P
   await fs.mkdir(folder, { recursive: true });
 };
 
+/**
+ * The name of a kept file: `<random id>-<name of the file>`. The file systems limit a name to 255 bytes or characters: only the
+ * end of a name the id would make too long is kept, the cache having the full one (see DataStreamEngine.addContent).
+ */
+const getKeptFileName = (filePath: string): string => {
+  const name = path.basename(filePath);
+  // A character takes 4 bytes at most
+  const keptName = Buffer.byteLength(name) > 240 ? Array.from(name).slice(-60).join('') : name;
+  return `${generateRandomId(10)}-${keptName}`;
+};
+
 /** Opens the file: on Windows, `fs.access` checks neither the permissions of the file nor whether another program locks it */
 const isReadable = async (filePath: string): Promise<boolean> => {
   try {
@@ -47,10 +58,10 @@ const isReadable = async (filePath: string): Promise<boolean> => {
  * Keep a file of a south in the queue folder until every north has cached it: a hard link, which costs no copy, or a
  * copy when the file cannot be linked (another volume, a file system without hard links...). Returns the kept file and
  * its size, counted by the norths against their maximum storage size (see NorthConnector.queueContent). Throws a
- * FileNotKeptError when only this file is concerned.
+ * FileNotKeptError when only this file is concerned: it cannot be read.
  */
 export const keepQueuedFile = async (filePath: string, folder: string): Promise<{ path: string; size: number }> => {
-  const keptFile = path.join(folder, `${generateRandomId(10)}-${path.basename(filePath)}`);
+  const keptFile = path.join(folder, getKeptFileName(filePath));
   try {
     await fs.link(filePath, keptFile);
   } catch {
@@ -59,9 +70,8 @@ export const keepQueuedFile = async (filePath: string, folder: string): Promise<
     } catch (error: unknown) {
       // What was copied before a full disk for example: the south sends the file again later
       await fs.rm(keptFile, { force: true }).catch(() => undefined);
-      const { code, message } = error as NodeJS.ErrnoException;
-      // The id added to the name of the file makes it too long for the file system
-      if (code === 'ENAMETOOLONG' || !(await isReadable(filePath))) {
+      const { message } = error as Error;
+      if (!(await isReadable(filePath))) {
         throw new FileNotKeptError(filePath, message);
       }
       throw new Error(`Could not keep the file "${filePath}" to cache it: ${message}`);
