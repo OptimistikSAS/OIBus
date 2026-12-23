@@ -97,7 +97,7 @@
     "pino-socket": "8.0.0",
     "pino-syslog": "4.0.0",
     "reflect-metadata": "0.2.2",
-    "ssh2": "1.17.0",
+    "ssh2": "2.0.0",
     "ssh2-sftp-client": "13.0.1",
     "thread-stream": "4.2.1",
     "typescript": "6.0.3",
