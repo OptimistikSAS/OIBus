@@ -49,8 +49,8 @@ rem Not inside a ( ) block: %DELETE_DATA% would be expanded when the block is re
 rem set /p runs - and the ")" of the prompt would close the block.
 if not defined DATA_DIR goto REMOVE_SERVICE
 rem The Windows drivers (OLE DB, OPC Classic, PI) extract their helper executable from the OIBus
-rem binary into helpers\ at each start: program files rather than data, removed even when the
-rem data is kept.
+rem binary into binaries\helpers, or into the data folder when the account of the service cannot
+rem write there: program files rather than data, removed even when the data is kept.
 if exist "%DATA_DIR%\helpers" rd /s /q "%DATA_DIR%\helpers"
 set "DELETE_DATA="
 set /p DELETE_DATA=Do you wish to remove all data for service %SERVICE_NAME% (cache, logs...)? (y/N)

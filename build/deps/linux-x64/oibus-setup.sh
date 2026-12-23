@@ -185,7 +185,6 @@ if [[ -f "$my_data_directory/oibus.db" ]]; then
       rm -rf "$conf_path/archive"
       rm -rf "$conf_path/logs"
       rm -rf "$conf_path/certs"
-      rm -rf "$conf_path/helpers"
       # The rollback journals an interrupted write leaves next to the databases, and the part of an init file that
       # could not be applied, which may hold secrets
       rm -f "$conf_path/oibus.db-journal" "$conf_path/crypto.db-journal" "$conf_path/oibus.init.failed.json"

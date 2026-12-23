@@ -140,8 +140,9 @@ import TabItem from '@theme/TabItem';
     </div>
     3. You will be asked whether to remove all data (cache, error, archive, logs, certs, the
        configuration/credentials databases and the init files) for this instance. Answering anything other than
-       **Yes** leaves the data folder untouched, except the `helpers` folder (OIBus extracts the helpers of the
-       Windows drivers into it at each start), which is always removed:
+       **Yes** leaves the data folder untouched, except the `helpers` folder, which is always removed. This folder
+       only exists when the account of the service can't write in `binaries`, where OIBus normally extracts the
+       helpers of the Windows drivers:
     <div style={{ textAlign: 'center' }}>
       ![Uninstaller step 2](@site/static/img/guide/installation/win_uninstall/2.png)
     </div>
@@ -260,8 +261,8 @@ import TabItem from '@theme/TabItem';
 
     You will be asked whether to remove all data (cache, error, archive, logs, certs, the
     configuration/credentials databases and the init files). Answering anything other than `Y`/`y` leaves the data
-    folder untouched, except the `helpers` folder (OIBus extracts the helpers of the Windows drivers into it at each
-    start), which is always removed.
+    folder untouched, except the `helpers` folder, which is always removed. This folder only exists when the account
+    of the service can't write in `binaries`, where OIBus normally extracts the helpers of the Windows drivers.
 
     :::caution
     Choosing to remove all data permanently deletes your configuration, credentials, and logs.

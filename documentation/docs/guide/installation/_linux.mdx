@@ -176,10 +176,9 @@ current OIBus will be permanently erased. (y/N)
 ```
 
 Answering `Y`/`y` removes the `cache`, `error`, `archive`, `logs`, and `certs` folders along with the
-`oibus.db` and `crypto.db` files and the init files, then the data folder itself if nothing else is left in it. The
-`helpers` folder is removed whatever the answer. This also removes the instance from the machine-wide registry, so
-its folders can be reused by a new instance afterward. Last, the script removes itself, and the installation folder
-if nothing else is left in it.
+`oibus.db` and `crypto.db` files and the init files, then the data folder itself if nothing else is left in it.
+This also removes the instance from the machine-wide registry, so its folders can be reused by a new instance
+afterward. Last, the script removes itself, and the installation folder if nothing else is left in it.
 
 :::caution
 Choosing to remove all data permanently deletes your configuration, credentials, and logs.

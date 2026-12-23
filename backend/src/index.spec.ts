@@ -105,6 +105,7 @@ describe('index.ts bootstrap()', () => {
   let cleanupServiceMock: ReturnType<typeof makeServiceMock>;
   let metricsHistoryServiceMock: ReturnType<typeof makeServiceMock>;
   let oianalyticsRegistrationServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
+  let prepareDriverHelpersMock: ReturnType<typeof mock.fn>;
   let createOwnerOnlyFileMock: ReturnType<typeof mock.fn>;
   let initFileServiceMock: { start: ReturnType<typeof mock.fn>; stop: ReturnType<typeof mock.fn> };
   let prepareInitFileMock: ReturnType<typeof mock.fn>;
@@ -153,6 +154,9 @@ describe('index.ts bootstrap()', () => {
       readInitConfig: () => ({ adminUsername: 'from-environment' }),
       getOIBusInfo: () => ({})
     });
+
+    prepareDriverHelpersMock = mock.fn(async () => undefined);
+    mockModule(nodeRequire, './service/driver-helpers', { __esModule: true, prepareDriverHelpers: prepareDriverHelpersMock });
 
     reachedServerListener = null;
     mockModule(nodeRequire, './service/utils-tls', {
@@ -555,39 +559,10 @@ describe('index.ts bootstrap()', () => {
     });
   });
 
-  describe('helper extract folders', () => {
-    const variables = ['OIBUS_OLEDB_EXTRACT_DIR', 'OIBUS_OPC_CLASSIC_EXTRACT_DIR', 'OIBUS_PI_EXTRACT_DIR'];
-    const saved: Record<string, string | undefined> = {};
-
-    beforeEach(() => {
-      for (const variable of variables) {
-        saved[variable] = process.env[variable];
-        delete process.env[variable];
-      }
-    });
-
-    afterEach(() => {
-      for (const variable of variables) {
-        if (saved[variable] === undefined) delete process.env[variable];
-        else process.env[variable] = saved[variable];
-      }
-    });
-
-    it('points the Windows drivers to the helpers folder of the data folder', async () => {
-      setupMocks(fakeEngineSettings, fakeCryptoSettings);
-      await indexMod.bootstrap();
-      for (const variable of variables) {
-        assert.equal(process.env[variable], path.resolve('helpers'), variable);
-      }
-    });
-
-    it('keeps a folder already set', async () => {
-      process.env.OIBUS_PI_EXTRACT_DIR = 'C:\\OIBus\\helpers';
-      setupMocks(fakeEngineSettings, fakeCryptoSettings);
-      await indexMod.bootstrap();
-      assert.equal(process.env.OIBUS_PI_EXTRACT_DIR, 'C:\\OIBus\\helpers');
-      assert.equal(process.env.OIBUS_OLEDB_EXTRACT_DIR, path.resolve('helpers'));
-    });
+  it('prepares the folder of the helpers of the Windows drivers', async () => {
+    setupMocks(fakeEngineSettings, fakeCryptoSettings);
+    await indexMod.bootstrap();
+    assert.equal(prepareDriverHelpersMock.mock.calls.length, 1);
   });
 
   it('SIGINT handler stops all services', async () => {

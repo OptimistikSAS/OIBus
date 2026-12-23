@@ -460,21 +460,36 @@ begin
   end;
 end;
 
-// Kills every OIBus process still running from AppDir. Top of the tree first: nssm restarts a
-// dead launcher, and the launcher restarts a dead oibus.exe. Returns False if some survive.
+// Counts the OIBus processes running from AppDir, killing them if Kill is set. Top of the tree first: nssm restarts a
+// dead launcher, and the launcher restarts a dead oibus.exe. The helpers of the Windows drivers (binaries\helpers) stop
+// after OIBus: one waiting for its server can still be running.
+function OIBusProcessesInFolder(Wmi: Variant; const AppDir: String; Kill: Boolean): Integer;
+var
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  SetArrayLength(Names, 6);
+  Names[0] := 'nssm.exe';
+  Names[1] := 'oibus-launcher.exe';
+  Names[2] := 'oibus.exe';
+  Names[3] := 'OIBusOleDbWindows.exe';
+  Names[4] := 'OIBusOpcClassicWindows.exe';
+  Names[5] := 'OIBusPiWindows.exe';
+  Result := 0;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    Result := Result + ProcessesInFolder(Wmi, Names[I], AppDir, Kill);
+end;
+
+// Kills every OIBus process still running from AppDir. Returns False if some survive.
 function KillProcessesInFolder(Wmi: Variant; const AppDir: String): Boolean;
 var
   I: Integer;
 begin
   Result := True;
-  ProcessesInFolder(Wmi, 'nssm.exe', AppDir, True);
-  ProcessesInFolder(Wmi, 'oibus-launcher.exe', AppDir, True);
-  ProcessesInFolder(Wmi, 'oibus.exe', AppDir, True);
+  OIBusProcessesInFolder(Wmi, AppDir, True);
   for I := 1 to ProcessKillTimeoutSec * 2 do
   begin
-    if ProcessesInFolder(Wmi, 'nssm.exe', AppDir, False)
-       + ProcessesInFolder(Wmi, 'oibus-launcher.exe', AppDir, False)
-       + ProcessesInFolder(Wmi, 'oibus.exe', AppDir, False) = 0 then Exit;
+    if OIBusProcessesInFolder(Wmi, AppDir, False) = 0 then Exit;
     Sleep(500);
   end;
   Result := False;
@@ -1024,8 +1039,9 @@ begin
   if FileExists(AddBackslash(DataDir) + Name) then DeleteFile(AddBackslash(DataDir) + Name);
 end;
 
-// The Windows drivers (OLE DB, OPC Classic, PI) extract their helper executable from the OIBus binary into helpers\ at
-// each start: program files rather than data, removed on uninstall even when the data is kept.
+// The Windows drivers (OLE DB, OPC Classic, PI) extract their helper executable from the OIBus binary into binaries\helpers,
+// removed with the binaries, or into the data folder when the account of the service cannot write there: program files
+// rather than data, removed on uninstall even when the data is kept.
 procedure DeleteHelpersDir(const DataDir: String);
 begin
   DeleteDataFolder(DataDir, 'helpers');

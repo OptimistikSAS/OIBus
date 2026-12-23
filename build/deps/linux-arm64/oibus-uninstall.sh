@@ -68,11 +68,6 @@ if [[ -f "$dir/go.sh" ]]; then
 fi
 # Left by a remote update interrupted before the launcher cleaned them up
 rm -f "$dir/oibus-launcher_backup" "$dir/update.json"
-# The helpers the drivers extract from the OIBus binary at each start: program files rather than data, removed even when
-# the data is kept
-if [[ -d "$data_directory/helpers" ]]; then
-  sudo rm -rf "$data_directory/helpers"
-fi
 
 # Remove OIBus Data
 read -rp "Do you wish to remove all OIBus data (cache, logs...)? All data, credentials and logs about your current OIBus will be permanently erased. (y/N) " delete_data
