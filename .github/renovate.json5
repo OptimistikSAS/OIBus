@@ -76,6 +76,15 @@
       "enabled": false
     },
 
+    // ── webpack (documentation) ───────────────────────────────────────────
+    // Held at 5.112.2 by an override (pnpm-workspace.yaml): from 5.113.0, the documentation no longer
+    // builds with docusaurus-theme-redoc 2.5.1, and no CI test builds it before a release. Remove both
+    // once a newer theme no longer defines process.env.DEBUG.
+    {
+      "matchDepNames": ["webpack"],
+      "enabled": false
+    },
+
     // ── AWS / Azure SDKs ──────────────────────────────────────────────────
     // @aws-sdk/* and @smithy/* form a monorepo; group them together.
     {
