@@ -17640,6 +17640,7 @@
 					"oianalytics",
 					"mssql",
 					"mysql",
+					"oracle",
 					"postgresql",
 					"rest",
 					"sftp",
@@ -21471,6 +21472,319 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"NorthOracleSettingsConnectionSettingsCertificateValidation": {
+				"type": "string",
+				"enum": [
+					"standard",
+					"trusted"
+				]
+			},
+			"NorthOracleSettingsConnectionSettings": {
+				"properties": {
+					"thickMode": {
+						"type": "boolean"
+					},
+					"oracleClient": {
+						"type": "string"
+					},
+					"host": {
+						"type": "string"
+					},
+					"port": {
+						"type": "number",
+						"format": "double"
+					},
+					"connectionTimeout": {
+						"type": "number",
+						"format": "double"
+					},
+					"database": {
+						"type": "string"
+					},
+					"username": {
+						"type": "string",
+						"nullable": true
+					},
+					"password": {
+						"type": "string",
+						"nullable": true
+					},
+					"idleTimeout": {
+						"type": "number",
+						"format": "double"
+					},
+					"sslMode": {
+						"type": "boolean"
+					},
+					"certificateValidation": {
+						"$ref": "#/components/schemas/NorthOracleSettingsConnectionSettingsCertificateValidation"
+					},
+					"trustedCertificateId": {
+						"type": "string",
+						"nullable": true
+					}
+				},
+				"required": [
+					"thickMode",
+					"host",
+					"port",
+					"connectionTimeout",
+					"database",
+					"username",
+					"password",
+					"idleTimeout",
+					"sslMode"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"NorthOracleSettings": {
+				"properties": {
+					"connectionSettings": {
+						"$ref": "#/components/schemas/NorthOracleSettingsConnectionSettings"
+					},
+					"requestTimeout": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"connectionSettings",
+					"requestTimeout"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"NorthConnectorOracleDTO": {
+				"description": "North connector configuration for Oracle.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The unique identifier of the entity.",
+						"example": "entity123"
+					},
+					"createdBy": {
+						"$ref": "#/components/schemas/UserInfo",
+						"description": "The user who created the entity."
+					},
+					"updatedBy": {
+						"$ref": "#/components/schemas/UserInfo",
+						"description": "The user who last updated the entity."
+					},
+					"createdAt": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "The date and time when the entity was created.",
+						"example": "2023-10-31T12:34:56.789Z"
+					},
+					"updatedAt": {
+						"$ref": "#/components/schemas/Instant",
+						"description": "The date and time when the entity was last updated.",
+						"example": "2023-10-31T13:45:00.123Z"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name of the North connector.",
+						"example": "Debug Console Output"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"oracle"
+						],
+						"nullable": false,
+						"description": "The type of the North connector.",
+						"example": "console"
+					},
+					"description": {
+						"type": "string",
+						"description": "The description of the North connector.",
+						"example": "Outputs data to console for debugging purposes"
+					},
+					"enabled": {
+						"type": "boolean",
+						"description": "Whether the North connector is enabled.",
+						"example": true
+					},
+					"settings": {
+						"$ref": "#/components/schemas/NorthOracleSettings",
+						"description": "The settings specific to the North connector type."
+					},
+					"caching": {
+						"properties": {
+							"archive": {
+								"properties": {
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the archive folder. When reached, the oldest archive files are removed. 0 means no limit.",
+										"example": 0
+									},
+									"retentionDuration": {
+										"type": "number",
+										"format": "double",
+										"description": "The duration (in ms) to retain archived files.",
+										"example": 0
+									},
+									"enabled": {
+										"type": "boolean",
+										"description": "Whether archiving is enabled.",
+										"example": false
+									}
+								},
+								"required": [
+									"maxSize",
+									"retentionDuration",
+									"enabled"
+								],
+								"type": "object",
+								"description": "The archive configuration for caching."
+							},
+							"error": {
+								"properties": {
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the error folder. When reached, the oldest error files are removed. 0 means no limit.",
+										"example": 0
+									},
+									"retentionDuration": {
+										"type": "number",
+										"format": "double",
+										"description": "The duration (in ms) to retain error files.",
+										"example": 86400000
+									},
+									"retryCount": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum number of retry attempts.",
+										"example": 0
+									},
+									"retryInterval": {
+										"type": "number",
+										"format": "double",
+										"description": "The interval (in ms) between retry attempts.",
+										"example": 1000
+									}
+								},
+								"required": [
+									"maxSize",
+									"retentionDuration",
+									"retryCount",
+									"retryInterval"
+								],
+								"type": "object",
+								"description": "The error handling configuration for caching."
+							},
+							"throttling": {
+								"properties": {
+									"maxQueuedContentSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is written to disk, transformed once the queue is empty.",
+										"example": 64
+									},
+									"maxQueuedContents": {
+										"type": "number",
+										"format": "double",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\nwritten to disk, transformed once the queue is empty.",
+										"example": 100
+									},
+									"maxNumberOfElements": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum number of elements in the cache before sending.",
+										"example": 100
+									},
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the cache folder. When reached, new content is discarded. 0 means no limit.",
+										"example": 1048576
+									},
+									"runMinDelay": {
+										"type": "number",
+										"format": "double",
+										"description": "The minimum delay (in ms) between runs.",
+										"example": 100
+									}
+								},
+								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
+									"maxNumberOfElements",
+									"maxSize",
+									"runMinDelay"
+								],
+								"type": "object",
+								"description": "The throttling configuration for caching."
+							},
+							"trigger": {
+								"properties": {
+									"numberOfFiles": {
+										"type": "number",
+										"format": "double",
+										"description": "The number of files to trigger a send.",
+										"example": 1
+									},
+									"numberOfElements": {
+										"type": "number",
+										"format": "double",
+										"description": "The number of elements to trigger a send.",
+										"example": 1
+									},
+									"scanMode": {
+										"$ref": "#/components/schemas/ScanModeDTO",
+										"description": "The scan mode configuration."
+									}
+								},
+								"required": [
+									"numberOfFiles",
+									"numberOfElements",
+									"scanMode"
+								],
+								"type": "object",
+								"description": "The trigger configuration for caching."
+							}
+						},
+						"required": [
+							"archive",
+							"error",
+							"throttling",
+							"trigger"
+						],
+						"type": "object",
+						"description": "The caching configuration for the North connector."
+					},
+					"transformers": {
+						"items": {
+							"$ref": "#/components/schemas/TransformerDTOWithOptions"
+						},
+						"type": "array",
+						"description": "The list of transformers applied to the data."
+					},
+					"serverTrust": {
+						"$ref": "#/components/schemas/ServerTrustDTO",
+						"description": "The trust of the connector in the identity of its server, for the connectors which check it: the entry of the\ncertificate store its settings select."
+					}
+				},
+				"required": [
+					"id",
+					"createdBy",
+					"updatedBy",
+					"createdAt",
+					"updatedAt",
+					"name",
+					"type",
+					"description",
+					"enabled",
+					"settings",
+					"caching",
+					"transformers",
+					"serverTrust"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"NorthPostgreSQLSettingsConnectionSettingsCertificateValidation": {
 				"type": "string",
 				"enum": [
@@ -22530,6 +22844,9 @@
 					},
 					{
 						"$ref": "#/components/schemas/NorthConnectorSQLiteDTO"
+					},
+					{
+						"$ref": "#/components/schemas/NorthConnectorOracleDTO"
 					},
 					{
 						"$ref": "#/components/schemas/NorthConnectorPostgreSQLDTO"
@@ -25234,6 +25551,216 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"NorthConnectorOracleCommandDTO": {
+				"description": "North connector command for Oracle.",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "The name of the North connector.",
+						"example": "Debug Console Output"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"oracle"
+						],
+						"nullable": false,
+						"description": "The type of the North connector.",
+						"example": "console"
+					},
+					"description": {
+						"type": "string",
+						"description": "The description of the North connector.",
+						"example": "Outputs data to console for debugging purposes"
+					},
+					"enabled": {
+						"type": "boolean",
+						"description": "Whether the North connector is enabled.",
+						"example": true
+					},
+					"settings": {
+						"$ref": "#/components/schemas/NorthOracleSettings",
+						"description": "The settings specific to the North connector type."
+					},
+					"caching": {
+						"properties": {
+							"archive": {
+								"properties": {
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the archive folder. When reached, the oldest archive files are removed. 0 means no limit.",
+										"example": 0
+									},
+									"retentionDuration": {
+										"type": "number",
+										"format": "double",
+										"description": "The duration (in ms) to retain archived files.",
+										"example": 0
+									},
+									"enabled": {
+										"type": "boolean",
+										"description": "Whether archiving is enabled.",
+										"example": false
+									}
+								},
+								"required": [
+									"maxSize",
+									"retentionDuration",
+									"enabled"
+								],
+								"type": "object",
+								"description": "The archive configuration for caching."
+							},
+							"error": {
+								"properties": {
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the error folder. When reached, the oldest error files are removed. 0 means no limit.",
+										"example": 0
+									},
+									"retentionDuration": {
+										"type": "number",
+										"format": "double",
+										"description": "The duration (in ms) to retain error files.",
+										"example": 86400000
+									},
+									"retryCount": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum number of retry attempts.",
+										"example": 0
+									},
+									"retryInterval": {
+										"type": "number",
+										"format": "double",
+										"description": "The interval (in ms) between retry attempts.",
+										"example": 1000
+									}
+								},
+								"required": [
+									"maxSize",
+									"retentionDuration",
+									"retryCount",
+									"retryInterval"
+								],
+								"type": "object",
+								"description": "The error handling configuration for caching."
+							},
+							"throttling": {
+								"properties": {
+									"maxQueuedContentSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The most memory (in MiB) held by the contents waiting in the queue of the north to be cached: the content received\nwhile the queue is full is written to disk, transformed once the queue is empty.",
+										"example": 64
+									},
+									"maxQueuedContents": {
+										"type": "number",
+										"format": "double",
+										"description": "The most contents waiting in the queue of the north to be cached: the content received while the queue is full is\nwritten to disk, transformed once the queue is empty.",
+										"example": 100
+									},
+									"maxNumberOfElements": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum number of elements in the cache before sending.",
+										"example": 100
+									},
+									"maxSize": {
+										"type": "number",
+										"format": "double",
+										"description": "The maximum size (in MB) of the cache folder. When reached, new content is discarded. 0 means no limit.",
+										"example": 1048576
+									},
+									"runMinDelay": {
+										"type": "number",
+										"format": "double",
+										"description": "The minimum delay (in ms) between runs.",
+										"example": 100
+									}
+								},
+								"required": [
+									"maxQueuedContentSize",
+									"maxQueuedContents",
+									"maxNumberOfElements",
+									"maxSize",
+									"runMinDelay"
+								],
+								"type": "object",
+								"description": "The throttling configuration for caching."
+							},
+							"trigger": {
+								"properties": {
+									"numberOfFiles": {
+										"type": "number",
+										"format": "double",
+										"description": "The number of files to trigger a send.",
+										"example": 1
+									},
+									"numberOfElements": {
+										"type": "number",
+										"format": "double",
+										"description": "The number of elements to trigger a send.",
+										"example": 1
+									},
+									"scanModeName": {
+										"type": "string",
+										"nullable": true,
+										"description": "The name of the scan mode. Used to select a scan mode when its ID is unavailable",
+										"example": null
+									},
+									"scanModeId": {
+										"type": "string",
+										"description": "The ID of the scan mode.",
+										"example": "scanModeId1"
+									}
+								},
+								"required": [
+									"numberOfFiles",
+									"numberOfElements",
+									"scanModeName",
+									"scanModeId"
+								],
+								"type": "object",
+								"description": "The trigger configuration for caching."
+							}
+						},
+						"required": [
+							"archive",
+							"error",
+							"throttling",
+							"trigger"
+						],
+						"type": "object",
+						"description": "The caching configuration for the North connector."
+					},
+					"transformers": {
+						"items": {
+							"$ref": "#/components/schemas/TransformerCommandDTOWithOptions"
+						},
+						"type": "array",
+						"description": "The list of transformers to apply to the data.",
+						"example": []
+					},
+					"serverTrust": {
+						"$ref": "#/components/schemas/ServerTrustCommandDTO",
+						"description": "The identity of its server trusted in the form of the connector, after a connection test: added to the certificate\nstore and selected in the settings. Omitted, the settings select the entry of the store trusted."
+					}
+				},
+				"required": [
+					"name",
+					"type",
+					"description",
+					"enabled",
+					"settings",
+					"caching",
+					"transformers"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"NorthConnectorPostgreSQLCommandDTO": {
 				"description": "North connector command for PostgreSQL.",
 				"properties": {
@@ -25901,6 +26428,9 @@
 					},
 					{
 						"$ref": "#/components/schemas/NorthConnectorSQLiteCommandDTO"
+					},
+					{
+						"$ref": "#/components/schemas/NorthConnectorOracleCommandDTO"
 					},
 					{
 						"$ref": "#/components/schemas/NorthConnectorPostgreSQLCommandDTO"
@@ -29427,6 +29957,27 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"HistoryQueryOracleNorthDTO": {
+				"description": "History query north DTO for Oracle.",
+				"properties": {
+					"northType": {
+						"type": "string",
+						"enum": [
+							"oracle"
+						],
+						"nullable": false
+					},
+					"northSettings": {
+						"$ref": "#/components/schemas/NorthOracleSettings"
+					}
+				},
+				"required": [
+					"northType",
+					"northSettings"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"HistoryQueryPostgreSQLNorthDTO": {
 				"description": "History query north DTO for PostgreSQL.",
 				"properties": {
@@ -29605,6 +30156,9 @@
 							},
 							{
 								"$ref": "#/components/schemas/HistoryQuerySQLiteNorthDTO"
+							},
+							{
+								"$ref": "#/components/schemas/HistoryQueryOracleNorthDTO"
 							},
 							{
 								"$ref": "#/components/schemas/HistoryQueryPostgreSQLNorthDTO"

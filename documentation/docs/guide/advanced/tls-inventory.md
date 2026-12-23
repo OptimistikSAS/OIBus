@@ -80,6 +80,7 @@ These clients use TLS with the standard validation of their library, or settings
 | North PostgreSQL          | Defaults of Node.js | Defaults of Node.js | Standard               | TLS only when **SSL** is enabled; it is disabled by default.                                                                                                                                                                                                            |
 | North MSSQL               | TLS 1.2             | Defaults of Node.js | Standard               | **Use encryption** is enabled by default; without it, the login crosses the network in clear too. A third validation, **No validation**, labelled not secure, accepts any certificate. TDS 8 (`strict` encryption) is not used.                                         |
 | North MySQL / MariaDB     | Defaults of Node.js | Defaults of Node.js | Standard               | **SSL** is enabled by default.                                                                                                                                                                                                                                          |
+| North Oracle              | Defaults of Node.js | Defaults of Node.js | Standard               | **SSL (TCPS)** is disabled by default: the listener of the database must be configured for it. In thick mode, the Oracle Client validates the certificate with its own wallet, and these settings do not apply.                                                         |
 
 ## SSH {#ssh}
 

@@ -11,6 +11,7 @@ import mssqlManifest from '../north/north-mssql/manifest';
 import mysqlManifest from '../north/north-mysql/manifest';
 import oianalyticsManifest from '../north/north-oianalytics/manifest';
 import opcuaManifest from '../north/north-opcua/manifest';
+import oracleManifest from '../north/north-oracle/manifest';
 import postgresqlManifest from '../north/north-postgresql/manifest';
 import restManifest from '../north/north-rest/manifest';
 import sftpManifest from '../north/north-sftp/manifest';
@@ -31,5 +32,6 @@ export const northManifestList: Array<NorthConnectorManifest> = [
   postgresqlManifest,
   mssqlManifest,
   mysqlManifest,
-  sqliteManifest
+  sqliteManifest,
+  oracleManifest
 ];

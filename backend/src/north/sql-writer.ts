@@ -18,6 +18,9 @@ export interface SQLWriteDialect {
 
 export interface SQLStatement {
   text: string;
+  table: string;
+  columns: Array<string>;
+  /** The values of the columns of each row, row by row */
   values: Array<OIBusSQLValue>;
 }
 
@@ -114,6 +117,8 @@ export function buildSQLStatements(
           mode === 'upsert'
             ? dialect.upsert(table, columns, keyColumns, statementRows.length)
             : dialect.insert(table, columns, statementRows.length),
+        table,
+        columns,
         values: statementRows.flat().map(toParameter)
       });
     }

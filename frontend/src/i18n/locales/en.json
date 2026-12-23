@@ -457,6 +457,7 @@
       "mssql": "Microsoft SQL Server™",
       "mysql": "MySQL® / MariaDB™",
       "sqlite": "SQLite™",
+      "oracle": "Oracle Database™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
@@ -474,6 +475,7 @@
       "mssql": "Write rows in the tables of a Microsoft SQL Server™ database",
       "mysql": "Write rows in the tables of a MySQL® or MariaDB™ database",
       "sqlite": "Write rows in the tables of a SQLite™ database file",
+      "oracle": "Write rows in the tables of an Oracle Database™",
       "postgresql": "Write rows in the tables of a PostgreSQL database",
       "rest": "Upload data to a REST endpoint",
       "sftp": "Upload files and data to an SFTP server"
@@ -1970,6 +1972,28 @@
           "sqlite": {
             "database-path": "Database path",
             "lock-timeout": "Lock timeout"
+          },
+          "oracle": {
+            "connection-settings": {
+              "title": "Connection settings",
+              "thick-mode": "Thick mode",
+              "oracle-client": "Oracle Client Library",
+              "host": "Host",
+              "port": "Port",
+              "connection-timeout": "Connection timeout",
+              "database": "Database",
+              "username": "Username",
+              "password": "Password",
+              "idle-timeout": "Idle connection timeout",
+              "ssl-mode": "SSL (TCPS)",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate"
+            },
+            "request-timeout": "Request timeout"
           },
           "postgresql": {
             "connection-settings": {

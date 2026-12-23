@@ -13,6 +13,7 @@ import type {
   NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
+  NorthOracleSettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
   NorthSFTPSettings,
@@ -233,6 +234,8 @@ export interface NorthConnectorMSSQLDTO extends NorthConnectorTypedDTO<'mssql', 
 export interface NorthConnectorMySQLDTO extends NorthConnectorTypedDTO<'mysql', NorthMySQLSettings> {}
 /** North connector configuration for SQLite. */
 export interface NorthConnectorSQLiteDTO extends NorthConnectorTypedDTO<'sqlite', NorthSQLiteSettings> {}
+/** North connector configuration for Oracle. */
+export interface NorthConnectorOracleDTO extends NorthConnectorTypedDTO<'oracle', NorthOracleSettings> {}
 /** North connector configuration for PostgreSQL. */
 export interface NorthConnectorPostgreSQLDTO extends NorthConnectorTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector configuration for the REST API. */
@@ -257,6 +260,7 @@ export type NorthConnectorDTO =
   | NorthConnectorMSSQLDTO
   | NorthConnectorMySQLDTO
   | NorthConnectorSQLiteDTO
+  | NorthConnectorOracleDTO
   | NorthConnectorPostgreSQLDTO
   | NorthConnectorRESTDTO
   | NorthConnectorSFTPDTO;
@@ -454,6 +458,8 @@ export interface NorthConnectorMSSQLCommandDTO extends NorthConnectorCommandType
 export interface NorthConnectorMySQLCommandDTO extends NorthConnectorCommandTypedDTO<'mysql', NorthMySQLSettings> {}
 /** North connector command for SQLite. */
 export interface NorthConnectorSQLiteCommandDTO extends NorthConnectorCommandTypedDTO<'sqlite', NorthSQLiteSettings> {}
+/** North connector command for Oracle. */
+export interface NorthConnectorOracleCommandDTO extends NorthConnectorCommandTypedDTO<'oracle', NorthOracleSettings> {}
 /** North connector command for PostgreSQL. */
 export interface NorthConnectorPostgreSQLCommandDTO extends NorthConnectorCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector command for the REST API. */
@@ -478,6 +484,7 @@ export type NorthConnectorCommandDTO =
   | NorthConnectorMSSQLCommandDTO
   | NorthConnectorMySQLCommandDTO
   | NorthConnectorSQLiteCommandDTO
+  | NorthConnectorOracleCommandDTO
   | NorthConnectorPostgreSQLCommandDTO
   | NorthConnectorRESTCommandDTO
   | NorthConnectorSFTPCommandDTO;

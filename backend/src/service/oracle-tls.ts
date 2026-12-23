@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type tls from 'node:tls';
 
-import type { TlsTrust } from '../../service/utils-tls';
-import { connectWithTlsTrust } from '../../service/utils-tls';
+import type { TlsTrust } from './utils-tls';
+import { connectWithTlsTrust } from './utils-tls';
 
 /** The trust of the connector whose connections the thin mode of oracledb opens (see `withOracleTlsTrust`) */
 const trustOfConnections = new AsyncLocalStorage<{ trust: TlsTrust; host: string }>();

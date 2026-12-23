@@ -66,6 +66,7 @@ OIBus 运行在 Node.js 26 上，使用 OpenSSL 3.5。OIBus 没有在其客户�
 | 北向 PostgreSQL          | Node.js 默认值 | Node.js 默认值 | 标准            | 仅在启用 **SSL** 时使用 TLS；默认禁用。                                                                                                                                                                                            |
 | 北向 MSSQL               | TLS 1.2        | Node.js 默认值 | 标准            | 默认启用**使用加密**；不启用时，登录过程也以明文在网络上传输。第三种验证方式**不验证**被标记为不安全，接受任何证书。不使用 TDS 8（`strict` 加密）。                                                                                |
 | 北向 MySQL / MariaDB     | Node.js 默认值 | Node.js 默认值 | 标准            | **SSL** 默认启用。                                                                                                                                                                                                                 |
+| 北向 Oracle              | Node.js 默认值 | Node.js 默认值 | 标准            | **SSL (TCPS)** 默认禁用：必须为此配置数据库的监听器。在 thick 模式下，Oracle Client 使用其自身的 wallet 验证证书，这些设置不适用。                                                                                                 |
 
 ## SSH {#ssh}
 

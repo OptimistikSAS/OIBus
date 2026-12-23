@@ -168,7 +168,7 @@ describe('SouthOracle', () => {
   before(() => {
     mockModule(nodeRequire, '../../service/utils', utilsExports);
     mockModule(nodeRequire, 'oracledb', oracledbExports);
-    mockModule(nodeRequire, './oracle-tls', oracleTlsExports);
+    mockModule(nodeRequire, '../../service/oracle-tls', oracleTlsExports);
     mockModule(nodeRequire, '../../service/encryption.service', {
       __esModule: true,
       encryptionService: new EncryptionServiceMock()
@@ -178,6 +178,7 @@ describe('SouthOracle', () => {
       default: class {}
     });
 
+    reloadModule(nodeRequire, '../../service/utils-oracle');
     SouthOracle = reloadModule<{ default: typeof SouthOracleClass }>(nodeRequire, './south-oracle').default;
   });
 
@@ -866,7 +867,7 @@ describe('SouthOracle', () => {
     it('should keep the certificate refused at a test as pending, and tell how to trust it', async () => {
       refuseConnections(tlsError('DEPTH_ZERO_SELF_SIGNED_CERT'));
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(south.testConnection(), /which is not trusted: test the connection to review its identity/);
       assert.deepStrictEqual(south.getPendingServerIdentity(), { identity, status: 'unknown' });
@@ -885,7 +886,7 @@ describe('SouthOracle', () => {
     it('should keep the certificate refused by a query as pending', async () => {
       refuseConnections(tlsError('DEPTH_ZERO_SELF_SIGNED_CERT'));
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
 
       await assert.rejects(
         south.queryData(items[0], '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z'),
@@ -903,7 +904,7 @@ describe('SouthOracle', () => {
       }));
       oracledbExports.createPool = createPool;
       const south = build({ sslMode: true });
-      mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => identity);
+      mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => identity);
       await south.connect();
 
       await assert.rejects(
@@ -920,7 +921,7 @@ describe('SouthOracle', () => {
     it('should tell what to check when the certificate of the server cannot be read', async () => {
       const south = build({ sslMode: true });
       const failWith = (code: string, message: string) =>
-        mock.method(south['tlsServerTrust'], 'retrieveServerIdentity', async () => {
+        mock.method(south['connection'].tlsServerTrust, 'retrieveServerIdentity', async () => {
           throw Object.assign(new Error(message), { code });
         });
 
@@ -954,17 +955,20 @@ describe('SouthOracle', () => {
     });
 
     it('should read the certificate of the server with TCPS, in thin mode only', () => {
-      assert.deepStrictEqual(build({ sslMode: true, host: '::1', port: 2484 })['tlsServerTrust']['getProbeTarget'](), {
+      assert.deepStrictEqual(build({ sslMode: true, host: '::1', port: 2484 })['connection'].tlsServerTrust['getProbeTarget'](), {
         url: 'tcps://[::1]:2484',
         defaultPort: 2484,
         proxy: null,
         timeoutMs: 1000
       });
-      assert.strictEqual(build({ sslMode: true, connectionTimeout: 0 })['tlsServerTrust']['getProbeTarget']()!.timeoutMs, 15_000);
+      assert.strictEqual(
+        build({ sslMode: true, connectionTimeout: 0 })['connection'].tlsServerTrust['getProbeTarget']()!.timeoutMs,
+        15_000
+      );
 
       // the Oracle Client validates the certificate in thick mode, with its own wallet
       oracledbExports.thin = false;
-      assert.strictEqual(build({ sslMode: true })['tlsServerTrust']['getProbeTarget'](), null);
+      assert.strictEqual(build({ sslMode: true })['connection'].tlsServerTrust['getProbeTarget'](), null);
     });
   });
 });

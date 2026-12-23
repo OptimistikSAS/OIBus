@@ -384,6 +384,8 @@ export function buildNorthInterfaceName(connectorId: string): string {
       return 'NorthMSSQLSettings';
     case 'mysql':
       return 'NorthMySQLSettings';
+    case 'oracle':
+      return 'NorthOracleSettings';
     case 'sqlite':
       return 'NorthSQLiteSettings';
     case 'postgresql':
