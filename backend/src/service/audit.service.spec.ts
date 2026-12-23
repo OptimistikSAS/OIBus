@@ -190,6 +190,41 @@ describe('Audit Service', () => {
       assert.deepStrictEqual(recordedStates({ items: [item('item1')] }, null), [{ items: [item('item1')] }, null]);
     });
 
+    it('should leave the lists of the settings and options as they are, even when they look like items', () => {
+      const states = [
+        {
+          settings: { items: [item('item1')] },
+          transformers: [
+            {
+              id: 't1',
+              options: {
+                items: [
+                  { id: 1, v: 'a' },
+                  { id: 1, v: 'b' }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          settings: { items: [item('item1')] },
+          transformers: [
+            {
+              id: 't1',
+              options: {
+                items: [
+                  { id: 1, v: 'c' },
+                  { id: 1, v: 'b' }
+                ]
+              }
+            }
+          ]
+        }
+      ];
+
+      assert.deepStrictEqual(recordedStates(states[0], states[1]), states);
+    });
+
     it('should record the elements without id, and not alter the entities', () => {
       const previousEntity = { items: ['text', { name: 'no id' }, item('item1')], settings: { items: null } };
       const newEntity = { items: ['text', { name: 'no id' }, item('item1')], settings: { items: [item('item1')] } };
