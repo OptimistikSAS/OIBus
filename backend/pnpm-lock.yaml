@@ -255,14 +255,14 @@ importers:
         version: 8.76.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
     optionalDependencies:
       '@oibus/oledb':
-        specifier: 1.0.0
-        version: 1.0.0
+        specifier: 1.0.1
+        version: 1.0.1
       '@oibus/opc-classic':
-        specifier: 1.0.0
-        version: 1.0.0
+        specifier: 1.0.1
+        version: 1.0.1
       '@oibus/pi':
-        specifier: 1.0.0
-        version: 1.0.0
+        specifier: 1.0.1
+        version: 1.0.1
       odbc:
         specifier: 2.6.0
         version: 2.6.0(supports-color@7.2.0)
@@ -900,18 +900,18 @@ packages:
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
 
-  '@oibus/oledb@1.0.0':
-    resolution: {integrity: sha512-we4VER1na0Df3mGTIIyAwpdiEpDUXBVw8HMInpMJRDzQWXDVhg18Gzp+nWhiBD1l88e/PQ3A3aN2Vl0htdbgrA==}
+  '@oibus/oledb@1.0.1':
+    resolution: {integrity: sha512-k0wB1yWy1jyfkeOGTP3TB3L9LZuLc1JqDi9Ka+0ZJ0+qOIaGIHSlV0+VmdS2XMbf+bX8vfmhTFwBi88zMQkYcg==}
     engines: {node: '>=26'}
     os: [win32]
 
-  '@oibus/opc-classic@1.0.0':
-    resolution: {integrity: sha512-CGK/ZCG0Np7QHfutbgSnaV57TqIrfLnlRKfzoV5Q747LXYa4kQ9NSCBpP2O1WfOvtcHBYySXmqXaYE/c5HprWA==}
+  '@oibus/opc-classic@1.0.1':
+    resolution: {integrity: sha512-F/O8Miy/ryGrKAQMnKYgDcGCjKmsCNwvYN/siczjP9Rep9kUBo3HuFyhfm2+mT3j8Q6bvaXkh6EW2sC+8QH1YQ==}
     engines: {node: '>=26'}
     os: [win32]
 
-  '@oibus/pi@1.0.0':
-    resolution: {integrity: sha512-GOitFP4L8tyeXb1oAj7ZbGeel5foVScznKLOJ6q8KtKvlnpt/q5FDxiLnx3c8ruLPyLBY6WyWeK+kpfktJAiQA==}
+  '@oibus/pi@1.0.1':
+    resolution: {integrity: sha512-BANSPSlwCHvX111Ug1EV7FTq/LPwHeJ+aUW5GtjhfPyiWSnpzZ/2fkoLb5sTXSUPMN4Tk0meuEt5P/SUKkxtyw==}
     engines: {node: '>=26'}
     os: [win32]
 
@@ -4776,13 +4776,13 @@ snapshots:
 
   '@nodable/entities@3.1.0': {}
 
-  '@oibus/oledb@1.0.0':
+  '@oibus/oledb@1.0.1':
     optional: true
 
-  '@oibus/opc-classic@1.0.0':
+  '@oibus/opc-classic@1.0.1':
     optional: true
 
-  '@oibus/pi@1.0.0':
+  '@oibus/pi@1.0.1':
     optional: true
 
   '@peculiar/asn1-asym-key@2.11.1':

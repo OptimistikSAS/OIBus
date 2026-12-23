@@ -106,9 +106,9 @@
     "yazl": "3.3.1"
   },
   "optionalDependencies": {
-    "@oibus/oledb": "1.0.0",
-    "@oibus/opc-classic": "1.0.0",
-    "@oibus/pi": "1.0.0",
+    "@oibus/oledb": "1.0.1",
+    "@oibus/opc-classic": "1.0.1",
+    "@oibus/pi": "1.0.1",
     "odbc": "2.6.0"
   },
   "devDependencies": {
