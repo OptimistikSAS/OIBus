@@ -43,7 +43,7 @@ import {
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type SouthService from './south.service';
-import type { SouthItemGroupChange, SouthItemReferences } from './south.service';
+import type { SouthItemReferences } from './south.service';
 import { southManifestList } from './south-manifests';
 
 const ZERO_COUNTS: WorkflowRunCounts = {
@@ -83,10 +83,9 @@ interface LocalAct {
   southId: string;
   workflow: ConfigurationWorkflowEntity;
   actingUser: string;
-  connectorType: string;
+  connectorType: OIBusSouthType;
   itemFieldKinds: Record<string, ItemFieldKind>;
   counts: WorkflowRunCounts;
-  updatedItems: Array<SouthItemGroupChange>;
   /** Whether items were saved or disabled, so that the engine must reload the items of the south */
   changed: boolean;
 }
@@ -242,13 +241,13 @@ export default class ConfigurationWorkflowRunService {
         // numeric setting, ...) instead of the raw string every mapping expression is written as.
         const connectorType = this.engine.getSouth(southId).south.connectorConfiguration.type;
         const itemFieldKinds = buildItemFieldKinds(connectorType);
-        const act: LocalAct = { southId, workflow, actingUser, connectorType, itemFieldKinds, counts, updatedItems: [], changed: false };
+        const act: LocalAct = { southId, workflow, actingUser, connectorType, itemFieldKinds, counts, changed: false };
         try {
           await this.actLocal(act, eligibleByKey, entries);
         } finally {
           // What was saved before a failure is applied too
           if (act.changed) {
-            await this.southService.applyItemChanges(southId, act.updatedItems);
+            await this.southService.applyItemChanges(southId);
           }
         }
       }
@@ -479,7 +478,11 @@ export default class ConfigurationWorkflowRunService {
           continue; // Nothing to act on, not even a metadata-snapshot refresh.
         }
         references ??= this.southService.getItemReferences(act.southId);
-        batch.push(await this.prepareRecord(act, references, key, record, previous));
+        const preparedRecord = await this.prepareRecord(act, references, key, record, previous);
+        if (!preparedRecord) {
+          continue;
+        }
+        batch.push(preparedRecord);
         if (batch.length === ACT_BATCH_SIZE) {
           saveBatch();
           await setImmediate();
@@ -505,26 +508,51 @@ export default class ConfigurationWorkflowRunService {
     }
   }
 
+  /** @returns null when the item to update was deleted during the run: the next run creates it again */
   private async prepareRecord(
     act: LocalAct,
     references: SouthItemReferences,
     key: string,
     record: OIBusRecord,
     previous: ItemPointMetadataEntity | null
-  ): Promise<PreparedRecord> {
+  ): Promise<PreparedRecord | null> {
     const resolved = coerceResolvedItemFields(resolveFieldMapping(record, act.workflow.itemFieldMapping!), act.itemFieldKinds);
     // Re-discovered entry: update the item this workflow previously created for it.
     const existingItem = previous ? this.southConnectorRepository.findItemById(act.southId, previous.southItemId) : null;
     if (previous && !existingItem) {
-      throw new NotFoundError(`Item "${previous.southItemId}" not found`);
+      return null;
     }
     const command = buildItemCommand(resolved, existingItem, act.connectorType);
     const item = await this.southService.prepareItem(references, command, existingItem, act.actingUser);
     return { key, record, previous, existingItem, item };
   }
 
+  /** Saves a batch, or its records one by one when one of them is refused, so that the ones before it are saved */
   private saveRecords(act: LocalAct, preparedRecords: Array<PreparedRecord>): void {
     if (preparedRecords.length === 0) return;
+    try {
+      this.saveRecordsInTransaction(act, preparedRecords);
+    } catch (error: unknown) {
+      if (preparedRecords.length === 1) throw error;
+      for (const preparedRecord of preparedRecords) {
+        // Without the id given by the save which was rolled back: the item would be updated instead of created
+        const item = preparedRecord.existingItem ? preparedRecord.item : { ...preparedRecord.item, id: '' };
+        this.saveRecords(act, [{ ...preparedRecord, item }]);
+      }
+      return;
+    }
+    // Counted once the transaction is committed: a failure saves none of them
+    act.changed = true;
+    const updatedItems = preparedRecords.flatMap(({ existingItem, item }) =>
+      existingItem ? [{ before: existingItem, afterGroupId: item.group?.id ?? null }] : []
+    );
+    act.counts.updatedCount += updatedItems.length;
+    act.counts.createdCount += preparedRecords.length - updatedItems.length;
+    // Not at the end of the run: the south can be reloaded with these items in the meantime
+    this.southService.carryOverTrackedInstant({ id: act.southId, type: act.connectorType }, updatedItems);
+  }
+
+  private saveRecordsInTransaction(act: LocalAct, preparedRecords: Array<PreparedRecord>): void {
     this.database.transaction(() => {
       for (const { key, record, previous, item } of preparedRecords) {
         this.southConnectorRepository.saveItem(act.southId, item);
@@ -542,16 +570,6 @@ export default class ConfigurationWorkflowRunService {
         }
       }
     })();
-    // Counted once the transaction is committed: a failure saves none of them
-    act.changed = true;
-    for (const { existingItem, item } of preparedRecords) {
-      if (existingItem) {
-        act.counts.updatedCount++;
-        act.updatedItems.push({ before: existingItem, afterGroupId: item.group?.id ?? null });
-      } else {
-        act.counts.createdCount++;
-      }
-    }
   }
 
   private orphanPoints(act: LocalAct, points: Array<ItemPointMetadataEntity>): void {
@@ -562,7 +580,8 @@ export default class ConfigurationWorkflowRunService {
         // An item only auto-disables once *all* of its entries have orphaned - re-querying after marking
         // this one lets a single findBySouthItemId check cover the (now-only) 1:1 case cleanly too.
         const siblings = this.itemPointMetadataRepository.findBySouthItemId(point.southItemId);
-        if (siblings.every(sibling => sibling.status === 'orphaned')) {
+        // There is none left when the item was deleted during the run.
+        if (siblings.length > 0 && siblings.every(sibling => sibling.status === 'orphaned')) {
           this.southConnectorRepository.disableItemWithReason(
             act.southId,
             point.southItemId,

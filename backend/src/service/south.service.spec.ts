@@ -1891,7 +1891,7 @@ describe('South Service', () => {
 
   it('should apply the items saved by a workflow with a single reload', async () => {
     const southId = testData.south.list[0].id;
-    await service.applyItemChanges(southId, []);
+    await service.applyItemChanges(southId);
 
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(
@@ -2173,15 +2173,14 @@ describe('South Service', () => {
       ]);
     });
 
-    it("should carry over the group's tracked instant when a workflow takes the item out of its group", async () => {
+    it("should carry over the group's tracked instant when a workflow takes the item out of its group", () => {
       const groupCache = buildGroupCache(group.id);
       southCacheRepository.getGroupLastValue.mock.mockImplementation(() => groupCache);
 
-      await service.applyItemChanges(southConnector.id, [{ before: existingItem, afterGroupId: null }]);
+      service.carryOverTrackedInstant(southConnector, [{ before: existingItem, afterGroupId: null }]);
 
       assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 1);
       assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls[0].arguments[1].trackedInstant, groupCache.trackedInstant);
-      assert.strictEqual(engine.reloadSouthItems.mock.calls.length, 1);
     });
 
     it('should give a group which has not tracked any instant the one of the former group of an item moving to it', async () => {

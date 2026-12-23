@@ -953,13 +953,8 @@ export default class SouthService {
   /**
    * Applies the items a workflow run saved, all at once: the engine reads every item of the south again, whatever the number
    * of items that changed.
-   *
-   * @param updatedItems the updated items as they were, with the group they are in now
    */
-  async applyItemChanges(southId: string, updatedItems: Array<SouthItemGroupChange>): Promise<void> {
-    if (updatedItems.length > 0) {
-      this.carryOverTrackedInstant({ id: southId, type: this.southConnectorRepository.findSouthType(southId)! }, updatedItems);
-    }
+  async applyItemChanges(southId: string): Promise<void> {
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.reloadSouthItems({ id: southId });
   }
@@ -1101,7 +1096,7 @@ export default class SouthService {
    *
    * No-op for `SOUTH_SINGLE_ITEMS` connectors, whose items always have their own row.
    */
-  private carryOverTrackedInstant(
+  carryOverTrackedInstant(
     southConnector: Pick<SouthConnectorEntity<SouthSettings, SouthItemSettings>, 'id' | 'type'>,
     items: Array<SouthItemGroupChange>
   ): void {
