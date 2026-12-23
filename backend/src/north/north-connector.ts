@@ -1241,6 +1241,11 @@ export default abstract class NorthConnector<T extends NorthSettings> {
     });
   }
 
+  /** Whether a transformer applies to the content of this source: it is dropped otherwise */
+  usesContentOf(source: CacheMetadataSource): boolean {
+    return this.findTransformer(source) !== undefined;
+  }
+
   private findTransformer(metadataSource: CacheMetadataSource): NorthTransformerWithOptions | undefined {
     const lookup = this.getTransformerLookup();
 

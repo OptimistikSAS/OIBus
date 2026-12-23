@@ -462,6 +462,30 @@ describe('SouthFolderScanner', () => {
         assert.strictEqual(sendFile.mock.calls.length, 2);
       });
 
+      it('should not remove a file which has changed since the folder was listed', async () => {
+        south['listFilesRecursively'] = mock.fn(async () => ['file1.csv']);
+        // Changed while it is sent
+        sendFile.mock.mockImplementationOnce(async () => {
+          mtimeMs = MTIME + 1000;
+        });
+        assert.deepStrictEqual(await scan(), []);
+        assert.strictEqual(unlink.mock.calls.length, 0);
+
+        // Changed between the listing and the new attempt to remove it
+        storedValue = [{ filename: 'file1.csv', modifiedTime: MTIME, unremovedSize: 1024 }];
+        const dates = [MTIME, MTIME + 1000];
+        mock.method(fs, 'stat', async (filePath: string) => ({
+          mtimeMs: (path.basename(filePath) === 'file1.csv' && dates.shift()) || MTIME + 1000,
+          size: fileSize
+        }));
+        await scan();
+        assert.strictEqual(unlink.mock.calls.length, 0);
+
+        await scan();
+        assert.strictEqual(sendFile.mock.calls.length, 2);
+        assert.strictEqual(unlink.mock.calls.length, 1);
+      });
+
       it('should not remove a file no North could cache, and remember the ones sent before it', async () => {
         configuration.items[0].settings.preserveFiles = true;
         sendFile.mock.mockImplementation(async (_item, filename) => {

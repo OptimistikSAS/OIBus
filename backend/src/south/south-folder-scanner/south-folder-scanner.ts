@@ -471,8 +471,8 @@ export default class SouthFolderScanner
   }
 
   /**
-   * Remove a file which has been sent. When the removal fails, the file is remembered: the next scans only try again to remove
-   * it, unless it has changed.
+   * Remove a file which has been sent, unless it has changed since the folder was listed: the next scan sends it again. When the
+   * removal fails, the file is remembered: the next scans only try again to remove it, unless it has changed.
    */
   private async removeFile(
     item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
@@ -481,6 +481,11 @@ export default class SouthFolderScanner
   ): Promise<void> {
     const filePath = path.resolve(this.connector.settings.inputFolder, filename);
     try {
+      const { mtimeMs, size } = await fs.stat(filePath);
+      if (mtimeMs !== stats.mtimeMs || size !== stats.size) {
+        this.logger.debug(workUnitLogCtx([item]), `File "${filePath}" has changed since it was listed. It is not removed`);
+        return;
+      }
       await fs.unlink(filePath);
       filesPreserved.forget(filename);
     } catch (unlinkError: unknown) {

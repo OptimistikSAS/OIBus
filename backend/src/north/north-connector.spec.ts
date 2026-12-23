@@ -2350,6 +2350,15 @@ describe('NorthConnector', () => {
     assert.strictEqual(found?.id, 'setpoint1');
   });
 
+  it('should tell whether a transformer applies to the content of a source', () => {
+    setConnectorTransformers([timeValuesTransformer('t1', 'tr1', { south: { id: 'southX' }, items: [{ id: 'i1', name: 'point-1' }] })]);
+    const from = (southId: string, itemId: string) =>
+      north.usesContentOf({ source: 'south', southId, items: [{ id: itemId }] } as CacheMetadataSource);
+    assert.strictEqual(from('southX', 'i1'), true);
+    assert.strictEqual(from('southX', 'i2'), false);
+    assert.strictEqual(from('southY', 'i1'), false);
+  });
+
   it('should return undefined from findTransformer for an unhandled metadata source', () => {
     setConnectorTransformers([]);
     const found = north['findTransformer']({ source: 'unknown-source' } as unknown as CacheMetadataSource);

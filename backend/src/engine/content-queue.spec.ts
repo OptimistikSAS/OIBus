@@ -12,6 +12,7 @@ import {
   keepQueuedFile,
   releaseQueuedFileAfter
 } from './content-queue';
+import FileNotKeptError from './file-not-kept-error';
 
 const exists = (file: string) =>
   fs.access(file).then(
@@ -99,7 +100,14 @@ describe('content queue', () => {
       throw new Error('ENOSPC: no space left on device');
     });
 
-    await assert.rejects(keepQueuedFile(path.join(folder, 'file.csv'), queueFolder), /ENOSPC/);
+    const source = path.join(folder, 'file.csv');
+    await fs.writeFile(source, 'content');
+
+    // A full disk concerns every file, not only this one
+    await assert.rejects(
+      keepQueuedFile(source, queueFolder),
+      (error: Error) => !(error instanceof FileNotKeptError) && /ENOSPC/.test(error.message)
+    );
 
     assert.deepStrictEqual(await fs.readdir(queueFolder), []);
   });
@@ -107,7 +115,21 @@ describe('content queue', () => {
   it('should fail when the file of the south does not exist', async () => {
     await initContentQueueFolder(queueFolder, logger);
 
-    await assert.rejects(keepQueuedFile(path.join(folder, 'missing.csv'), queueFolder), { code: 'ENOENT' });
+    await assert.rejects(
+      keepQueuedFile(path.join(folder, 'missing.csv'), queueFolder),
+      (error: Error) => error instanceof FileNotKeptError && /ENOENT/.test(error.message)
+    );
+  });
+
+  it('should tell that only this file is concerned when its name is too long', async () => {
+    await initContentQueueFolder(queueFolder, logger);
+    const source = path.join(folder, `${'a'.repeat(246)}.csv`);
+    await fs.writeFile(source, 'content');
+
+    await assert.rejects(
+      keepQueuedFile(source, queueFolder),
+      (error: Error) => error instanceof FileNotKeptError && /ENAMETOOLONG/.test(error.message)
+    );
   });
 
   it('should remove a kept file once every north released it', async () => {
