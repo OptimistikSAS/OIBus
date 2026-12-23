@@ -38,6 +38,10 @@ const POINT_ATTRIBUTES = ['descriptor', 'engunits', 'pointtype', 'pointsource'];
 const WILDCARDS = /[*?]/;
 /** How long the point names of the point sources PI cannot filter on are kept, from the listing of the point sources */
 const UNFILTERED_SOURCE_POINTS_TTL = 5 * 60_000;
+/** Time to connect to the PI Data Archive, and to the PI AF Server */
+const CONNECTION_TIMEOUT_MS = 120_000;
+/** How long PI may go without giving anything before a request, and its connection, are given up: a long request goes on as long as it does */
+const REQUEST_OPTIONS = { stallTimeout: 300_000 };
 /**
  * The errors of a connection lost, from `@oibus/pi`: closed, its helper process stopped or restarted (a new one does not
  * know the connection), or a request timed out (the helper still runs it)
@@ -224,10 +228,10 @@ export default class SouthPI
         return [];
       }
       if (parentId === AF_NODE_ID) {
-        return (await connection.afChildren(null)).map(toAfEntry);
+        return (await connection.afChildren(null, REQUEST_OPTIONS)).map(toAfEntry);
       }
       if (parentId.startsWith(AF_PATH_NODE_PREFIX)) {
-        return (await connection.afChildren(parentId.slice(AF_PATH_NODE_PREFIX.length))).map(toAfEntry);
+        return (await connection.afChildren(parentId.slice(AF_PATH_NODE_PREFIX.length), REQUEST_OPTIONS)).map(toAfEntry);
       }
       throw new Error(`Unknown node "${parentId}"`);
     });
@@ -259,7 +263,7 @@ export default class SouthPI
       const wholeSystem = nodeIds === null;
       for (const nodeId of nodeIds ?? [PI_NODE_ID, ...((await this.findAfServer(connection)) ? [AF_NODE_ID] : [])]) {
         if (nodeId === PI_NODE_ID) {
-          addPointRecords(records, await connection.findPoints({ attributes: POINT_ATTRIBUTES }));
+          addPointRecords(records, await connection.findPoints({ attributes: POINT_ATTRIBUTES }, REQUEST_OPTIONS));
         } else if (nodeId.startsWith(POINTS_NODE_PREFIX)) {
           const { source, prefix } = parsePointsNodeId(nodeId);
           addPointRecords(records, await this.findSourcePoints(connection, source, prefix, POINT_ATTRIBUTES));
@@ -275,7 +279,7 @@ export default class SouthPI
       }
 
       if (pointNames.length > 0) {
-        const points = await connection.findPoints({ names: pointNames, attributes: POINT_ATTRIBUTES });
+        const points = await connection.findPoints({ names: pointNames, attributes: POINT_ATTRIBUTES }, REQUEST_OPTIONS);
         const found = new Set(points.map(point => point.name.toUpperCase()));
         const notFound = pointNames.filter(name => !found.has(name.toUpperCase()));
         if (notFound.length > 0) {
@@ -287,7 +291,7 @@ export default class SouthPI
       if (afPaths.length > 0) {
         let result: AfAttributesResult;
         try {
-          result = await connection.afAttributes(afPaths);
+          result = await connection.afAttributes(afPaths, REQUEST_OPTIONS);
         } catch (error: unknown) {
           if (!wholeSystem) {
             throw error;
@@ -373,7 +377,7 @@ export default class SouthPI
   private async explorePointSources(connection: PiConnection): Promise<Array<SouthConnectorExploreEntry>> {
     const counts = new Map<string, number>();
     const unfiltered = new Map<string, Array<string>>();
-    for (const point of await connection.findPoints({ attributes: ['pointsource'] })) {
+    for (const point of await connection.findPoints({ attributes: ['pointsource'] }, REQUEST_OPTIONS)) {
       const source = point.attributes.pointsource ?? '';
       counts.set(source, (counts.get(source) ?? 0) + 1);
       if (!isFilterableSource(source)) {
@@ -399,7 +403,7 @@ export default class SouthPI
   private async explorePoints(connection: PiConnection, source: string, prefix: string): Promise<Array<SouthConnectorExploreEntry>> {
     const names = (await this.findSourcePoints(connection, source, prefix, [])).map(point => point.name);
     if (names.length <= MAX_EXPLORE_POINTS) {
-      const points = names.length > 0 ? await connection.findPoints({ names, attributes: POINT_ATTRIBUTES }) : [];
+      const points = names.length > 0 ? await connection.findPoints({ names, attributes: POINT_ATTRIBUTES }, REQUEST_OPTIONS) : [];
       return points.sort((a, b) => a.name.localeCompare(b.name)).map(toPointEntry);
     }
 
@@ -413,7 +417,8 @@ export default class SouthPI
       const group = name.slice(0, prefix.length + 1).toUpperCase();
       groups.set(group, (groups.get(group) ?? 0) + 1);
     }
-    const points = prefixPoints.length > 0 ? await connection.findPoints({ names: prefixPoints, attributes: POINT_ATTRIBUTES }) : [];
+    const points =
+      prefixPoints.length > 0 ? await connection.findPoints({ names: prefixPoints, attributes: POINT_ATTRIBUTES }, REQUEST_OPTIONS) : [];
     return [
       ...points.map(toPointEntry),
       ...Array.from(groups.entries())
@@ -446,11 +451,14 @@ export default class SouthPI
     if (cached) {
       return cached.filter(name => name.toUpperCase().startsWith(upperPrefix)).map(name => ({ name, attributes: { pointsource: source } }));
     }
-    const points = await connection.findPoints({
-      nameFilter: prefix && !WILDCARDS.test(prefix) ? `${prefix}*` : '*',
-      sourceFilter: isFilterableSource(source) ? source : '*',
-      attributes: Array.from(new Set(['pointsource', ...attributes]))
-    });
+    const points = await connection.findPoints(
+      {
+        nameFilter: prefix && !WILDCARDS.test(prefix) ? `${prefix}*` : '*',
+        sourceFilter: isFilterableSource(source) ? source : '*',
+        attributes: Array.from(new Set(['pointsource', ...attributes]))
+      },
+      REQUEST_OPTIONS
+    );
     return points.filter(point => (point.attributes.pointsource ?? '') === source && point.name.toUpperCase().startsWith(upperPrefix));
   }
 
@@ -477,7 +485,17 @@ export default class SouthPI
    */
   private async browse<T>(run: (connection: PiConnection) => Promise<T>): Promise<T> {
     if (this.connection && !this.connector.enabled) {
-      return await run(this.connection);
+      const connection = this.connection;
+      try {
+        return await run(connection);
+      } catch (error: unknown) {
+        // Lost for good: the next browse opens a connection of its own
+        if (this.connection === connection && isConnectionLost(error)) {
+          this.connection = null;
+          await connection.disconnect();
+        }
+        throw error;
+      }
     }
     if (this.disconnecting) {
       throw toExploreError(new Error('The connector is disconnecting'), 'connection');
@@ -534,6 +552,9 @@ export default class SouthPI
   /**
    * Reads the recorded values of the items between startTime and endTime (both included) and sends them to the cache
    * as record-list content.
+   *
+   * The helper connects a PI Data Archive that dropped the connection again by itself. A read that finds the connection
+   * to the helper lost (it stopped, or the read timed out) opens a new one: the next reads would all fail otherwise.
    */
   async historyQuery(
     items: Array<SouthConnectorItemEntity<SouthPIItemSettings>>,
@@ -547,7 +568,23 @@ export default class SouthPI
     this.logger.debug(logCtx, `Requesting ${items.length} items between ${startTime} and ${endTime}`);
 
     const startRequest = DateTime.now();
-    const { records, maxInstant, warnings } = await this.readRecords(this.connection, items, startTime, endTime);
+    const connection = this.connection;
+    let result: Awaited<ReturnType<typeof this.readRecords>>;
+    try {
+      result = await this.readRecords(connection, items, startTime, endTime);
+    } catch (error: unknown) {
+      // Not when the connector was stopped, or connected again, in the meantime: the connection is not this read's any more
+      if (isConnectionLost(error) && this.connection === connection && !this.isRunAbandoned()) {
+        this.logger.warn(logCtx, `Connection to the PI Data Archive lost, connecting again: ${getErrorMessage(error)}`);
+        await this.disconnect();
+        // Not when the connector is being stopped since: nothing would close the new connection
+        if (!this.disconnecting && this.connector.enabled && !this.isRunCancelled()) {
+          await this.connect();
+        }
+      }
+      throw error;
+    }
+    const { records, maxInstant, warnings } = result;
     for (const warning of warnings) {
       this.logger.warn(logCtx, warning);
     }
@@ -591,7 +628,7 @@ export default class SouthPI
       query => query.query
     );
 
-    const result = await connection.recordedValues(startTime, endTime, { points, queries });
+    const result = await connection.recordedValues(startTime, endTime, { points, queries }, REQUEST_OPTIONS);
 
     const warnings: Array<string> = [];
     if (result.notFound.length > 0) {
@@ -651,6 +688,7 @@ export default class SouthPI
     this.logger.debug(serverName ? `Connecting to the PI Data Archive "${serverName}"` : 'Connecting to the default PI Data Archive');
     return pi.PiConnection.connect({
       serverName: serverName || undefined,
+      connectionTimeout: CONNECTION_TIMEOUT_MS,
       afServerName: this.connector.settings.afServerName?.trim() || undefined
     });
   }

@@ -9,7 +9,15 @@ import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type * as OpcClassicLoaderType from './opc-classic-loader';
-import type { IOpcClassic, OpcConnection, OpcHdaReadOptions, OpcNode, OpcRawValue, OpcServerInfo } from './opc-classic-loader';
+import type {
+  IOpcClassic,
+  OpcConnection,
+  OpcConnectOptions,
+  OpcHdaReadOptions,
+  OpcNode,
+  OpcRawValue,
+  OpcServerInfo
+} from './opc-classic-loader';
 import type SouthOpcClass from './south-opc';
 
 const nodeRequire = require;
@@ -112,7 +120,9 @@ describe('South OPC', () => {
     return connection;
   };
   const createOpcClassicMocks = () => ({
-    OpcConnection: { connect: mock.fn(async (_host: string, _serverName: string, _mode: string) => createConnection()) }
+    OpcConnection: {
+      connect: mock.fn(async (_host: string, _serverName: string, _mode: string, _options?: OpcConnectOptions) => createConnection())
+    }
   });
   const opcClassicExports = createOpcClassicMocks();
   const createLoaderMocks = () => ({
@@ -160,7 +170,8 @@ describe('South OPC', () => {
     assert.deepStrictEqual(opcClassicExports.OpcConnection.connect.mock.calls[0].arguments, [
       'localhost',
       'Matrikon.OPC.Simulation',
-      'hda'
+      'hda',
+      { connectionTimeout: 120_000 }
     ]);
     assert.ok(logger.info.mock.calls.some(c => c.arguments[0].includes('Connected to the OPC server Matrikon Inc (v1.9.8629)')));
 
@@ -312,6 +323,41 @@ describe('South OPC', () => {
     );
   });
 
+  it('should not connect again when the connector is stopped while the failed connection is closed', async () => {
+    await south.connect();
+    const state = { items: configuration.items, cancelled: false, abandoned: false };
+    latestConnection().read.mock.mockImplementation(async () => {
+      throw new Error('read failed');
+    });
+    latestConnection().disconnect.mock.mockImplementation(async () => {
+      state.cancelled = true;
+    });
+    await assert.rejects(
+      south['runContext'].run(state, () => south.historyQuery(configuration.items, '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z')),
+      { message: 'read failed' }
+    );
+    assert.strictEqual(opcClassicExports.OpcConnection.connect.mock.calls.length, 1);
+  });
+
+  it('should read a node once and give its values to each item reading it', async () => {
+    const items = [
+      buildItem('id1', 'item1', { nodeId: 'Random.Int1', aggregate: 'raw', resampling: 'none' }),
+      buildItem('id2', 'item2', { nodeId: 'Random.Int1', aggregate: 'raw', resampling: 'none' })
+    ];
+    south = createSouth(buildConfiguration(items));
+    await south.connect();
+    latestConnection().read.mock.mockImplementation(async () => [rawValue('Random.Int1', '2020-02-01T00:00:00.000Z', '1')]);
+    const addContent = mock.method(south, 'addContent', async () => undefined);
+
+    await south.historyQuery(items, '2020-01-01T00:00:00.000Z', '2022-01-01T00:00:00.000Z');
+
+    assert.deepStrictEqual(latestConnection().read.mock.calls[0].arguments[2], ['Random.Int1']);
+    assert.deepStrictEqual(addContent.mock.calls[0].arguments[0], {
+      type: 'record-list',
+      content: ['item1', 'item2'].map(pointId => ({ pointId, timestamp: '2020-02-01T00:00:00.000Z', value: '1', quality: '0xC0' }))
+    });
+  });
+
   it('should read the items grouped by aggregate and resampling, tracking the max instant of all groups', async () => {
     const startTime = '2020-01-01T00:00:00.000Z';
     const endTime = '2022-01-01T00:00:00.000Z';
@@ -334,9 +380,14 @@ describe('South OPC', () => {
           startTime,
           endTime,
           ['Random.Int1', 'Random.Int2'],
-          { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200 }
+          { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
         ],
-        [startTime, endTime, ['Triangle.Real8'], { aggregate: 'average', resampling: '10s', maxReadValues: 3600, intervalReadDelay: 200 }]
+        [
+          startTime,
+          endTime,
+          ['Triangle.Real8'],
+          { aggregate: 'average', resampling: '10s', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
+        ]
       ]
     );
     assert.deepStrictEqual(result, {
@@ -535,7 +586,7 @@ describe('South OPC', () => {
       startTime,
       endTime,
       ['Random.Int1'],
-      { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200 }
+      { aggregate: 'raw', resampling: 'none', maxReadValues: 3600, intervalReadDelay: 200, timeout: 300_000 }
     ]);
     assert.strictEqual(connection.disconnect.mock.calls.length, 1);
     assert.deepStrictEqual(result, {
@@ -621,8 +672,8 @@ describe('South OPC', () => {
       assert.deepStrictEqual(
         connections[1].browse.mock.calls.map(call => call.arguments),
         [
-          ['', false],
-          ['Simulation Items¥', false]
+          ['', false, { timeout: 300_000 }],
+          ['Simulation Items¥', false, { timeout: 300_000 }]
         ]
       );
     });
@@ -634,6 +685,23 @@ describe('South OPC', () => {
       assert.strictEqual((await south.explore(null)).length, 3);
       assert.strictEqual(connections.length, 1);
       assert.strictEqual(latestConnection().browse.mock.calls.length, 1);
+    });
+
+    it('should replace the connection of a connector connected to be explored once a browse fails', async () => {
+      south = createSouth({ ...configuration, enabled: false });
+      await south.connect();
+      const lostConnection = latestConnection();
+      lostConnection.browse.mock.mockImplementation(async () => {
+        throw new Error('Not connected');
+      });
+
+      await assert.rejects(south.explore(null), { message: 'Not connected' });
+      assert.strictEqual(lostConnection.disconnect.mock.calls.length, 1);
+
+      assert.strictEqual((await south.explore(null)).length, 3);
+      assert.strictEqual(connections.length, 2);
+      await south.disconnect();
+      assert.strictEqual(latestConnection().disconnect.mock.calls.length, 1);
     });
 
     it('should fail to connect a connector not enabled, without scheduling a reconnection', async () => {
@@ -729,7 +797,7 @@ describe('South OPC', () => {
         { id: 'Alarm.Level', name: 'Level', path: 'Alarm/Level', nodeId: 'Alarm.Level' },
         { id: '@ClientCount', name: '@ClientCount', path: '@ClientCount', nodeId: '@ClientCount' }
       ]);
-      assert.deepStrictEqual(latestConnection().browse.mock.calls[0].arguments, ['', true]);
+      assert.deepStrictEqual(latestConnection().browse.mock.calls[0].arguments, ['', true, { timeout: 300_000 }]);
     });
 
     it('should discover the items under a root node', async () => {

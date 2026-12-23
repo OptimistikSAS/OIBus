@@ -64,21 +64,28 @@ export interface AfAttributesResult {
   errors: Array<{ path: string; error: string }>;
 }
 
+export interface PiRequestOptions {
+  /** Time of the whole request, in ms */
+  timeout?: number;
+  /** Time PI may go without giving anything, in ms, however long the whole request takes */
+  stallTimeout?: number;
+}
+
 export interface PiConnection {
   readonly info: PiServerInfo;
   recordedValues(
     startTime: string,
     endTime: string,
     request: { points?: Array<{ name: string; filter?: string }>; queries?: Array<{ query: string; filter?: string }> },
-    options?: { pageSize?: number; timeout?: number }
+    options?: PiRequestOptions & { pageSize?: number }
   ): Promise<PiReadResult>;
   findPoints(
     request: { names?: Array<string>; nameFilter?: string; sourceFilter?: string; attributes?: Array<string> },
-    options?: { timeout?: number }
+    options?: PiRequestOptions
   ): Promise<Array<PiPoint>>;
   afServer(): Promise<{ name: string } | null>;
-  afChildren(path: string | null, options?: { timeout?: number }): Promise<Array<AfNode>>;
-  afAttributes(paths: Array<string>, options?: { timeout?: number }): Promise<AfAttributesResult>;
+  afChildren(path: string | null, options?: PiRequestOptions): Promise<Array<AfNode>>;
+  afAttributes(paths: Array<string>, options?: PiRequestOptions): Promise<AfAttributesResult>;
   disconnect(): Promise<void>;
 }
 

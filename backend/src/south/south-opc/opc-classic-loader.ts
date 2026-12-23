@@ -24,7 +24,17 @@ export interface OpcRawValue {
   quality: string;
 }
 
-export interface OpcHdaReadOptions {
+export interface OpcConnectOptions {
+  /** Time to connect to the server, in ms */
+  connectionTimeout?: number;
+}
+
+export interface OpcRequestOptions {
+  /** Time the server may take to answer, in ms: each time, for a request made of several calls (pages of an HDA read, branches of a browse) */
+  timeout?: number;
+}
+
+export interface OpcHdaReadOptions extends OpcRequestOptions {
   aggregate?: string;
   resampling?: string;
   maxReadValues?: number;
@@ -47,13 +57,13 @@ export interface OpcConnection {
   readonly serverInfo: OpcServerInfo;
   read(startTime: string, endTime: string, nodeIds: Array<string>, options?: OpcHdaReadOptions): Promise<Array<OpcRawValue>>;
   /** The children of `nodeId` (`''` for the root), and their own descendants with `recursive` */
-  browse(nodeId: string, recursive: boolean): Promise<Array<OpcNode>>;
+  browse(nodeId: string, recursive: boolean, options?: OpcRequestOptions): Promise<Array<OpcNode>>;
   disconnect(): Promise<void>;
 }
 
 export interface IOpcClassic {
   OpcConnection: {
-    connect(host: string, serverName: string, mode: OpcMode): Promise<OpcConnection>;
+    connect(host: string, serverName: string, mode: OpcMode, options?: OpcConnectOptions): Promise<OpcConnection>;
   };
 }
 
