@@ -121,6 +121,23 @@ describe('applyFieldOperations', () => {
     assert.throws(() => apply(new Date('nope'), { type: 'datetime', inputType: 'iso-string', outputType: 'unix-epoch' }), /invalid date/);
   });
 
+  it('should only read an ISO string which does not have the input format when it is a valid date', () => {
+    const operation = {
+      type: 'datetime',
+      inputType: 'string',
+      inputFormat: 'dd/MM/yyyy',
+      inputTimezone: 'UTC',
+      outputType: 'iso-string'
+    } as const;
+
+    assert.strictEqual(apply('2026-02-28T10:00:00.000Z', operation), '2026-02-28T10:00:00.000Z');
+    for (const inputType of ['string', 'iso-string'] as const) {
+      for (const value of ['2026-02-30T10:00:00.000Z', '2026-13-45T25:61:00.000Z']) {
+        assert.throws(() => apply(value, { ...operation, inputType }), /is not a valid date time/);
+      }
+    }
+  });
+
   it('should throw when a date time conversion can not apply', () => {
     assert.throws(
       () => apply('not a date', { type: 'datetime', inputType: 'iso-string', outputType: 'unix-epoch' }),
