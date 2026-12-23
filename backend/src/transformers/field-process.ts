@@ -184,7 +184,7 @@ function convertFieldDatetime(value: string | number | boolean | Date, operation
   if (operation.inputType === 'string' && (!operation.inputFormat || !operation.inputTimezone)) {
     throw new Error('the input format and timezone are required to read a date time string');
   }
-  const converted = convertDateTimeToInstant(operation.inputType === 'string' ? String(value) : value, {
+  let converted = convertDateTimeToInstant(operation.inputType === 'string' ? String(value) : value, {
     type: operation.inputType,
     timezone: operation.inputTimezone,
     format: operation.inputFormat,
@@ -192,8 +192,8 @@ function convertFieldDatetime(value: string | number | boolean | Date, operation
   });
   // A date read by the parser of the CSV files (when it has an offset) or by a database driver may come as its ISO string: it
   // does not have the format of the source anymore, and is an instant
-  if (!converted && typeof value === 'string' && ISO_INSTANT.test(value)) {
-    return formatOperationInstant(value, operation);
+  if (!converted && operation.inputType === 'string' && typeof value === 'string' && ISO_INSTANT.test(value)) {
+    converted = convertDateTimeToInstant(value, { type: 'iso-string' });
   }
   // An unparsable ISO string or formatted string converts to no instant at all
   if (!converted) {
