@@ -33,6 +33,61 @@ function strip(entity: Record<string, unknown> | null): Record<string, unknown> 
   return stripTrackingFields(rest) as Record<string, unknown>;
 }
 
+// Lists of items in the snapshots: of a connector, a history query, a group, or a transformer and what it leaves out
+const ITEM_LISTS = ['items', 'excludedItems'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const byId = (elements: Array<unknown>): Map<unknown, Record<string, unknown>> =>
+  new Map(elements.filter(isRecord).flatMap(element => (element.id ? [[element.id, element]] : [])));
+
+/**
+ * The state of an item to compare. A change of its group (its name, its settings…) is recorded for the group: only moving the
+ * item to another group is a change of the item.
+ */
+const toComparedItem = (item: Record<string, unknown>): string =>
+  JSON.stringify(isRecord(item.group) ? { ...item, group: item.group.id } : item);
+
+/**
+ * Remove from both snapshots of an update, at every level, the items which are the same in both: a connector can have
+ * thousands of them, recorded twice each time one of its settings changes otherwise. Their number is recorded in
+ * `itemsUnchanged` (or `excludedItemsUnchanged`), to tell that they are left out.
+ */
+function omitUnchangedItems(previousState: unknown, newState: unknown): void {
+  if (Array.isArray(previousState) && Array.isArray(newState)) {
+    const previousElements = byId(previousState);
+    for (const [id, element] of byId(newState)) {
+      omitUnchangedItems(previousElements.get(id), element);
+    }
+    return;
+  }
+  if (!isRecord(previousState) || !isRecord(newState)) return;
+  for (const [key, newValue] of Object.entries(newState)) {
+    const previousValue = previousState[key];
+    if (!ITEM_LISTS.includes(key) || !Array.isArray(previousValue) || !Array.isArray(newValue)) {
+      omitUnchangedItems(previousValue, newValue);
+      continue;
+    }
+    const newItems = byId(newValue);
+    const unchangedIds = new Set<unknown>();
+    for (const [id, previousItem] of byId(previousValue)) {
+      const newItem = newItems.get(id);
+      if (newItem && toComparedItem(previousItem) === toComparedItem(newItem)) {
+        unchangedIds.add(id);
+      }
+    }
+    if (unchangedIds.size === 0) continue;
+    const isChanged = (item: unknown) => !isRecord(item) || !unchangedIds.has(item.id);
+    for (const [state, items] of [
+      [previousState, previousValue],
+      [newState, newValue]
+    ] as const) {
+      state[key] = items.filter(isChanged);
+      state[`${key}Unchanged`] = unchangedIds.size;
+    }
+  }
+}
+
 /**
  * Value recorded in place of a secret (password, token, key…) whose value changed. Secrets are never stored in the
  * audit trail, but this marker lets users know a secret was modified (or set on creation).
@@ -128,7 +183,11 @@ export default class AuditService {
     userId: string
   ): void {
     if (NON_AUDITABLE_USER_IDS.has(userId)) return;
-    this.auditRepository.record(entityType, entityId, action, strip(previousEntity), strip(newEntity), userId, currentApiTokenName(userId));
+    // New structures, which can be altered
+    const previousState = strip(previousEntity);
+    const newState = strip(newEntity);
+    omitUnchangedItems(previousState, newState);
+    this.auditRepository.record(entityType, entityId, action, previousState, newState, userId, currentApiTokenName(userId));
   }
 
   search(searchParams: AuditSearchParam): Page<AuditLog> {
