@@ -822,16 +822,17 @@ describe('DataStreamEngine', () => {
         throw new Error('no space left');
       });
 
-      await assert.rejects(engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []), {
-        name: 'FileNotKeptError',
-        message: 'Could not keep the file "/input/file.csv" to cache it: no space left'
-      });
+      await assert.rejects(
+        engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []),
+        new Error('no space left')
+      );
 
       assert.strictEqual(queueContent.mock.calls.length, 0);
     });
 
-    it('should tell the South when the cache of every North is too full for its file', async () => {
+    it('should tell the South when the cache of every North using its file is too full', async () => {
       await engine.start(northList, [], []);
+      const usesContentOf = [mockedNorth1, mockedNorth2].map(north => mock.method(north, 'usesContentOf', () => true));
       const maxSize = 1000 * 1024 * 1024 * 1024;
       const cacheSizes = [maxSize, maxSize];
       [mockedNorth1, mockedNorth2].forEach((north, index) => {
@@ -861,6 +862,14 @@ describe('DataStreamEngine', () => {
       await flushPromises();
       assert.strictEqual(mockedNorth1.cacheContent.mock.calls.length, 0);
       assert.strictEqual(mockedNorth2.cacheContent.mock.calls.length, 1);
+
+      // The second one takes it too, but has no transformer for it
+      usesContentOf[1].mock.mockImplementation(() => false);
+      await assert.rejects(engine.addContent('south-1', file, '2023-01-01', []), /their cache is full/);
+
+      // No North uses it: nothing to wait for
+      usesContentOf[0].mock.mockImplementation(() => false);
+      await engine.addContent('south-1', file, '2023-01-01', []);
     });
   });
 

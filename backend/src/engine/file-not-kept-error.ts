@@ -1,6 +1,7 @@
 /**
- * Thrown to a south when its file could not be read or copied to be cached (see DataStreamEngine.addContent). Only this file is
- * concerned: a south sending several ones can go on with the others, without removing this one from its source.
+ * Thrown to a south when its file cannot be kept to be cached because of the file itself, not readable or with too long a name
+ * (see keepQueuedFile). The others are not concerned: a south sending several ones goes on with them, without removing this one
+ * from its source. The other errors, a full disk for example, concern every file.
  */
 export default class FileNotKeptError extends Error {
   constructor(filePath: string, reason: string) {

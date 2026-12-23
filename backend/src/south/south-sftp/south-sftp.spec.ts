@@ -15,6 +15,7 @@ import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { SouthItemSettings, SouthSFTPItemSettings, SouthSFTPSettings } from '../../../shared/model/connector/south-settings.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import FileNotKeptError from '../../engine/file-not-kept-error';
 import type { Certificate } from '../../model/certificate.model';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
@@ -811,6 +812,23 @@ describe('SouthSFTP', () => {
         mock.method(south, 'listFiles', async () => [createFile('a.csv', 1000), createFile('b.csv', 1000)]);
         await south.directQuery([limitedItem]);
         assert.strictEqual(addContentCallback.mock.calls.length, 1);
+      });
+
+      it('should leave a file which cannot be kept on the server, and send the others', async () => {
+        storedValue = null;
+        const limitedItem = { ...item, settings: { ...item.settings, maxFiles: 1 } };
+        mock.method(south, 'listFiles', async () => [createFile('a.csv', 1000), createFile('b.csv', 1000), createFile('c.csv', 1000)]);
+        addContentCallback.mock.mockImplementationOnce(async () => {
+          throw new FileNotKeptError('a.csv', 'ENAMETOOLONG');
+        });
+        sftpClient.stat.mock.mockImplementation(async () => toStats(createFile('b.csv', 1000)));
+        await south.directQuery([limitedItem]);
+        assert.strictEqual(addContentCallback.mock.calls.length, 2);
+        assert.deepStrictEqual(
+          sftpClient.delete.mock.calls.map(call => call.arguments[0]),
+          ['input/b.csv']
+        );
+        assert.strictEqual(logger.error.mock.calls.length, 1);
       });
 
       it('should remember the files already sent when the next one fails', async () => {

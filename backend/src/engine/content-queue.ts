@@ -5,6 +5,7 @@ import type { OIBusContent } from '../../shared/model/common/content.model';
 
 import type { ILogger } from '../model/logger.model';
 import { generateRandomId } from '../service/utils';
+import FileNotKeptError from './file-not-kept-error';
 
 /**
  * The folder of the files on disk handed by the souths and waiting in the queues of the norths (see
@@ -32,10 +33,21 @@ export const initContentQueueFolder = async (folder: string, logger: ILogger): P
   await fs.mkdir(folder, { recursive: true });
 };
 
+/** Opens the file: on Windows, `fs.access` checks neither the permissions of the file nor whether another program locks it */
+const isReadable = async (filePath: string): Promise<boolean> => {
+  try {
+    await (await fs.open(filePath, 'r')).close();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Keep a file of a south in the queue folder until every north has cached it: a hard link, which costs no copy, or a
  * copy when the file cannot be linked (another volume, a file system without hard links...). Returns the kept file and
- * its size, counted by the norths against their maximum storage size (see NorthConnector.queueContent).
+ * its size, counted by the norths against their maximum storage size (see NorthConnector.queueContent). Throws a
+ * FileNotKeptError when only this file is concerned.
  */
 export const keepQueuedFile = async (filePath: string, folder: string): Promise<{ path: string; size: number }> => {
   const keptFile = path.join(folder, `${generateRandomId(10)}-${path.basename(filePath)}`);
@@ -47,7 +59,12 @@ export const keepQueuedFile = async (filePath: string, folder: string): Promise<
     } catch (error: unknown) {
       // What was copied before a full disk for example: the south sends the file again later
       await fs.rm(keptFile, { force: true }).catch(() => undefined);
-      throw error;
+      const { code, message } = error as NodeJS.ErrnoException;
+      // The id added to the name of the file makes it too long for the file system
+      if (code === 'ENAMETOOLONG' || !(await isReadable(filePath))) {
+        throw new FileNotKeptError(filePath, message);
+      }
+      throw new Error(`Could not keep the file "${filePath}" to cache it: ${message}`);
     }
   }
   const { size } = await fs.stat(keptFile);

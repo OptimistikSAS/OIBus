@@ -13,6 +13,7 @@ import type { OIBusConnectionTestResult } from '../../../shared/model/domain/eng
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
 
+import FileNotKeptError from '../../engine/file-not-kept-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
@@ -390,11 +391,16 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
           break;
         }
 
-        sizeRetrieved += fileSize;
-        fileCount++;
         try {
           await this.getFile(file, item, filesPreserved);
+          sizeRetrieved += fileSize;
+          fileCount++;
         } catch (error: unknown) {
+          // It stays on the server, and must not prevent the others from being sent
+          if (error instanceof FileNotKeptError) {
+            this.logger.error(logCtx, error.message);
+            continue;
+          }
           if (!this.isRunAbandoned()) {
             this.saveSentFiles(item, filesPreserved);
             throw error;

@@ -88,8 +88,9 @@ Un fichier d'un connecteur South est conservé dans le dossier `cache/queue` du 
 connecteur North l'ait mis en cache : le connecteur South supprime ou déplace son propre fichier dès qu'il est mis en
 file. Les fichiers en attente dans sa file comptent dans la **Taille maximale de stockage** d'un connecteur North : un
 nouveau fichier est abandonné, avec le même avertissement, dès que son cache et les fichiers en attente l'atteignent.
-Quand aucun connecteur North ne prend le fichier, le connecteur South le laisse à sa source et l'envoie de nouveau lors
-d'un prochain scan. Un fichier pris par au moins un connecteur North n'est pas envoyé de nouveau aux autres.
+Quand aucun des connecteurs North qui utilisent le fichier ne le prend, le connecteur South le laisse à sa source et
+l'envoie de nouveau lors d'un prochain scan. Un fichier pris par au moins l'un d'eux n'est pas envoyé de nouveau aux
+autres.
 
 Quand OIBus s'arrête ou redémarre (y compris un redémarrage depuis l'interface web ou OIAnalytics, une mise à jour ou un
 import de configuration), les connecteurs North écrivent sur disque le contenu en attente dans leur file, et le contenu
