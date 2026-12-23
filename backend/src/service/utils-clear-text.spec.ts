@@ -3,11 +3,13 @@ import { describe, it } from 'node:test';
 
 import type {
   NorthAzureBlobSettings,
+  NorthFTPSettings,
   NorthInfluxDBSettings,
   NorthMQTTSettings,
   NorthRESTSettings
 } from '../../shared/model/connector/north-settings.model';
 import type {
+  SouthFTPSettings,
   SouthInfluxDBSettings,
   SouthMongoDBSettings,
   SouthMQTTSettings,
@@ -167,6 +169,18 @@ describe('Clear text utils', () => {
       });
       assert.strictEqual(northSendsCredentialsInClear('influxdb', north(v1.connectionSettings)), true);
       assert.strictEqual(northSendsCredentialsInClear('influxdb', north({ ...v2.connectionSettings, url: 'https://influx:8086' })), false);
+    });
+
+    it('should tell the FTP connectors with credentials over plain FTP', () => {
+      const connection = { host: 'ftp', port: 21, authentication: 'password', username: 'user', password: 'encrypted' } as const;
+      const south: SouthFTPSettings = { ...connection, encryption: 'none', retryInterval: 1000 };
+      const north: NorthFTPSettings = { ...connection, encryption: 'none', remoteFolder: '/' };
+      assert.strictEqual(southSendsCredentialsInClear('ftp', south), true);
+      assert.strictEqual(southSendsCredentialsInClear('ftp', { ...south, encryption: 'explicit' }), false);
+      assert.strictEqual(northSendsCredentialsInClear('ftp', north), true);
+      assert.strictEqual(northSendsCredentialsInClear('ftp', { ...north, encryption: 'implicit' }), false);
+      assert.strictEqual(northSendsCredentialsInClear('ftp', { ...north, authentication: 'none' }), false);
+      assert.strictEqual(northSendsCredentialsInClear('ftp', { ...north, username: '', password: null }), false);
     });
 
     it('should tell the MongoDB connectors with credentials on a connection without TLS', () => {

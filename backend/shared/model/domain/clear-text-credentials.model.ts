@@ -1,11 +1,13 @@
 import type {
   NorthAzureBlobSettings,
+  NorthFTPSettings,
   NorthInfluxDBSettings,
   NorthMQTTSettings,
   NorthRESTSettings,
   NorthSettings
 } from '../connector/north-settings.model';
 import type {
+  SouthFTPSettings,
   SouthInfluxDBSettings,
   SouthMongoDBSettings,
   SouthMQTTSettings,
@@ -39,6 +41,11 @@ const influxDBSendsCredentialsInClear = (settings: Pick<SouthInfluxDBSettings | 
   }
   return isClearTextUrl(connection.url) && !!connection.token;
 };
+
+/** Whether an FTP connector authenticates with a username or a password over plain FTP, without FTPS */
+const ftpSendsCredentialsInClear = (
+  settings: Pick<SouthFTPSettings | NorthFTPSettings, 'encryption' | 'authentication' | 'username' | 'password'>
+): boolean => settings.encryption === 'none' && settings.authentication === 'password' && (!!settings.username || !!settings.password);
 
 /**
  * Whether a MongoDB connection string connects with TLS: `tls=true` or `ssl=true` (its legacy alias), the last one written
@@ -85,8 +92,8 @@ const azureBlobSendsCredentialsInClear = (
 /**
  * Whether a South connector sends its credentials without TLS, so they cross the network in clear: an MQTT connector
  * with a username or a password on an `mqtt://`, `ws://` or `tcp://` URL, a REST connector with authentication on an
- * `http://` host, an InfluxDB connector with credentials over HTTP, a MongoDB connector with credentials on a connection
- * string without TLS. The other types are not checked.
+ * `http://` host, an InfluxDB connector with credentials over HTTP, an FTP connector with credentials over plain FTP, a
+ * MongoDB connector with credentials on a connection string without TLS. The other types are not checked.
  */
 export const southSendsCredentialsInClear = (type: string, settings: SouthSettings | null | undefined): boolean => {
   if (!settings) {
@@ -99,6 +106,8 @@ export const southSendsCredentialsInClear = (type: string, settings: SouthSettin
       return restSendsCredentialsInClear(settings as SouthRestSettings);
     case 'influxdb':
       return influxDBSendsCredentialsInClear(settings as SouthInfluxDBSettings);
+    case 'ftp':
+      return ftpSendsCredentialsInClear(settings as SouthFTPSettings);
     case 'mongodb':
       return mongoDBSendsCredentialsInClear(settings as SouthMongoDBSettings);
     default:
@@ -107,8 +116,8 @@ export const southSendsCredentialsInClear = (type: string, settings: SouthSettin
 };
 
 /**
- * Whether a North connector sends its credentials without TLS (see `southSendsCredentialsInClear`): an MQTT, a REST or an
- * InfluxDB connector, or an Azure Blob connector with a SAS token on an `http://` custom URL. The other types are not checked.
+ * Whether a North connector sends its credentials without TLS (see `southSendsCredentialsInClear`): an MQTT, a REST, an
+ * InfluxDB or an FTP connector, or an Azure Blob connector with a SAS token on an `http://` custom URL. The other types are not checked.
  */
 export const northSendsCredentialsInClear = (type: string, settings: NorthSettings | null | undefined): boolean => {
   if (!settings) {
@@ -121,6 +130,8 @@ export const northSendsCredentialsInClear = (type: string, settings: NorthSettin
       return restSendsCredentialsInClear(settings as NorthRESTSettings);
     case 'influxdb':
       return influxDBSendsCredentialsInClear(settings as NorthInfluxDBSettings);
+    case 'ftp':
+      return ftpSendsCredentialsInClear(settings as NorthFTPSettings);
     case 'azure-blob':
       return azureBlobSendsCredentialsInClear(settings as NorthAzureBlobSettings);
     default:

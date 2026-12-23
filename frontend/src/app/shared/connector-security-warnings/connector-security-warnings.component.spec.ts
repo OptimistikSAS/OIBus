@@ -57,7 +57,7 @@ describe('ConnectorSecurityWarningsComponent', () => {
       .element(tester.warnings)
       .toHaveTextContent(
         'This connector sends its credentials without TLS, so they cross the network in clear: use a URL with TLS (https://, ' +
-          'mqtts://, wss://), or tls=true in a MongoDB connection string, unless the network is trusted. How to fix it'
+          'mqtts://, wss://), FTPS in an FTP connector, or tls=true in a MongoDB connection string, unless the network is trusted. How to fix it'
       );
     await expect
       .element(tester.warnings.getByRole('link', { name: 'How to fix it' }))
