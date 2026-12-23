@@ -102,6 +102,19 @@ describe('SQL writer', () => {
       );
     });
 
+    it('should start another statement before the values are too long, with at least one row in each', () => {
+      const rows = ['aa', 'bb', 'cccccccc', 'd'].map(value => [1, value]);
+      const { statements } = buildSQLStatements([write({ rows })], { ...dialect(), maxValuesLength: 6 });
+      assert.deepStrictEqual(
+        statements.map(({ values }) => values),
+        [
+          [1, 'aa', 1, 'bb'],
+          [1, 'cccccccc'],
+          [1, 'd']
+        ]
+      );
+    });
+
     it('should update each key once, with its last row, and skip the rows without key', () => {
       const upsert = (rows: OIBusSQLWrite['rows']) => write({ mode: 'upsert', columns: ['a', 'b', 'value'], keyColumns: ['b', 'a'], rows });
       const writes = [

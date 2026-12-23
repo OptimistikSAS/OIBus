@@ -30,7 +30,9 @@ export const OIBUS_NORTH_TYPES = [
   'mqtt',
   'modbus',
   'postgresql',
-  'mssql'
+  'mssql',
+  'mysql',
+  'sqlite'
 ] as const;
 
 /**

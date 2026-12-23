@@ -7,6 +7,8 @@ const MAX_ROWS_PER_STATEMENT = 1_000;
 export interface SQLWriteDialect {
   /** The most parameters a statement takes */
   maxParameters: number;
+  /** The length of the values from which a statement takes no more rows, for the databases refusing the big ones */
+  maxValuesLength?: number;
   insert(table: string, columns: Array<string>, rowCount: number): string;
   /** Add the rows, or update the ones whose key columns are already in the table. Never given the same key twice. */
   upsert(table: string, columns: Array<string>, keyColumns: Array<string>, rowCount: number): string;
@@ -106,8 +108,7 @@ export function buildSQLStatements(
     }
     const maxRows = mode === 'upsert' ? maxRowsPerUpsert : MAX_ROWS_PER_STATEMENT;
     const rowsPerStatement = Math.max(1, Math.min(maxRows, Math.floor(dialect.maxParameters / columns.length)));
-    for (let i = 0; i < rows.length; i += rowsPerStatement) {
-      const statementRows = rows.slice(i, i + rowsPerStatement);
+    for (const statementRows of splitRows(rows, rowsPerStatement, dialect.maxValuesLength ?? Infinity)) {
       statements.push({
         text:
           mode === 'upsert'
@@ -118,6 +119,24 @@ export function buildSQLStatements(
     }
   }
   return { statements, skippedRows };
+}
+
+/** The rows of each statement: at least one, whatever its length */
+function splitRows(rows: Array<Array<OIBusSQLValue>>, maxRows: number, maxLength: number): Array<Array<Array<OIBusSQLValue>>> {
+  const statements: Array<Array<Array<OIBusSQLValue>>> = [];
+  let length = 0;
+  for (const row of rows) {
+    const rowLength = row.reduce<number>((sum, value) => sum + String(value).length, 0);
+    const last = statements.at(-1);
+    if (!last || last.length === maxRows || length + rowLength > maxLength) {
+      statements.push([row]);
+      length = rowLength;
+    } else {
+      last.push(row);
+      length += rowLength;
+    }
+  }
+  return statements;
 }
 
 function mergeWrites(writes: ReadonlyArray<OIBusSQLWrite>): Array<OIBusSQLWrite> {

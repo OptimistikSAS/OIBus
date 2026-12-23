@@ -10,11 +10,13 @@ import type {
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
+  NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
-  NorthSFTPSettings
+  NorthSFTPSettings,
+  NorthSQLiteSettings
 } from '../connector/north-settings.model';
 import type { ScanModeDTO } from './scan-mode.model';
 import type { ServerTrustCommandDTO, ServerTrustDTO } from './server-identity.model';
@@ -227,6 +229,10 @@ export interface NorthConnectorOIAnalyticsDTO extends NorthConnectorTypedDTO<'oi
 export interface NorthConnectorOPCUADTO extends NorthConnectorTypedDTO<'opcua', NorthOPCUASettings> {}
 /** North connector configuration for SQL Server. */
 export interface NorthConnectorMSSQLDTO extends NorthConnectorTypedDTO<'mssql', NorthMSSQLSettings> {}
+/** North connector configuration for MySQL and MariaDB. */
+export interface NorthConnectorMySQLDTO extends NorthConnectorTypedDTO<'mysql', NorthMySQLSettings> {}
+/** North connector configuration for SQLite. */
+export interface NorthConnectorSQLiteDTO extends NorthConnectorTypedDTO<'sqlite', NorthSQLiteSettings> {}
 /** North connector configuration for PostgreSQL. */
 export interface NorthConnectorPostgreSQLDTO extends NorthConnectorTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector configuration for the REST API. */
@@ -249,6 +255,8 @@ export type NorthConnectorDTO =
   | NorthConnectorOIAnalyticsDTO
   | NorthConnectorOPCUADTO
   | NorthConnectorMSSQLDTO
+  | NorthConnectorMySQLDTO
+  | NorthConnectorSQLiteDTO
   | NorthConnectorPostgreSQLDTO
   | NorthConnectorRESTDTO
   | NorthConnectorSFTPDTO;
@@ -442,6 +450,10 @@ export interface NorthConnectorOIAnalyticsCommandDTO extends NorthConnectorComma
 export interface NorthConnectorOPCUACommandDTO extends NorthConnectorCommandTypedDTO<'opcua', NorthOPCUASettings> {}
 /** North connector command for SQL Server. */
 export interface NorthConnectorMSSQLCommandDTO extends NorthConnectorCommandTypedDTO<'mssql', NorthMSSQLSettings> {}
+/** North connector command for MySQL and MariaDB. */
+export interface NorthConnectorMySQLCommandDTO extends NorthConnectorCommandTypedDTO<'mysql', NorthMySQLSettings> {}
+/** North connector command for SQLite. */
+export interface NorthConnectorSQLiteCommandDTO extends NorthConnectorCommandTypedDTO<'sqlite', NorthSQLiteSettings> {}
 /** North connector command for PostgreSQL. */
 export interface NorthConnectorPostgreSQLCommandDTO extends NorthConnectorCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector command for the REST API. */
@@ -464,6 +476,8 @@ export type NorthConnectorCommandDTO =
   | NorthConnectorOIAnalyticsCommandDTO
   | NorthConnectorOPCUACommandDTO
   | NorthConnectorMSSQLCommandDTO
+  | NorthConnectorMySQLCommandDTO
+  | NorthConnectorSQLiteCommandDTO
   | NorthConnectorPostgreSQLCommandDTO
   | NorthConnectorRESTCommandDTO
   | NorthConnectorSFTPCommandDTO;

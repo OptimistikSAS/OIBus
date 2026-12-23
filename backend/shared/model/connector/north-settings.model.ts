@@ -35,6 +35,10 @@ export const NORTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATION
 export type NorthMSSQLSettingsConnectionSettingsCertificateValidation =
   (typeof NORTH_M_S_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
 
+export const NORTH_MY_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthMySQLSettingsConnectionSettingsCertificateValidation =
+  (typeof NORTH_MY_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const NORTH_O_I_ANALYTICS_SETTINGS_SPECIFIC_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
 export type NorthOIAnalyticsSettingsSpecificSettingsCertificateValidation =
   (typeof NORTH_O_I_ANALYTICS_SETTINGS_SPECIFIC_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
@@ -102,6 +106,19 @@ export interface NorthMSSQLSettingsConnectionSettings {
   username: string | null;
   password: string | null;
   domain: string | null;
+  idleTimeout: number;
+}
+
+export interface NorthMySQLSettingsConnectionSettings {
+  host: string;
+  port: number;
+  connectionTimeout: number;
+  sslMode: boolean;
+  certificateValidation?: NorthMySQLSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
+  database: string;
+  username: string | null;
+  password: string | null;
   idleTimeout: number;
 }
 
@@ -247,6 +264,11 @@ export interface NorthMSSQLSettings {
   requestTimeout: number;
 }
 
+export interface NorthMySQLSettings {
+  connectionSettings: NorthMySQLSettingsConnectionSettings;
+  requestTimeout: number;
+}
+
 export interface NorthOIAnalyticsSettings {
   useOiaModule: boolean;
   timeout: number;
@@ -300,6 +322,11 @@ export interface NorthSFTPSettings {
   remoteFolder: string;
 }
 
+export interface NorthSQLiteSettings {
+  databasePath: string;
+  lockTimeout: number;
+}
+
 export type NorthSettings =
   | NorthAmazonS3Settings
   | NorthAzureBlobSettings
@@ -309,8 +336,10 @@ export type NorthSettings =
   | NorthModbusSettings
   | NorthMQTTSettings
   | NorthMSSQLSettings
+  | NorthMySQLSettings
   | NorthOIAnalyticsSettings
   | NorthOPCUASettings
   | NorthPostgreSQLSettings
   | NorthRESTSettings
-  | NorthSFTPSettings;
+  | NorthSFTPSettings
+  | NorthSQLiteSettings;

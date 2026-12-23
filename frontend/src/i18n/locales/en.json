@@ -455,6 +455,8 @@
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
       "mssql": "Microsoft SQL Server™",
+      "mysql": "MySQL® / MariaDB™",
+      "sqlite": "SQLite™",
       "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
@@ -470,6 +472,8 @@
       "oianalytics": "Send files and values to OIAnalytics®",
       "opcua": "Write data into OPC UA® server",
       "mssql": "Write rows in the tables of a Microsoft SQL Server™ database",
+      "mysql": "Write rows in the tables of a MySQL® or MariaDB™ database",
+      "sqlite": "Write rows in the tables of a SQLite™ database file",
       "postgresql": "Write rows in the tables of a PostgreSQL database",
       "rest": "Upload data to a REST endpoint",
       "sftp": "Upload files and data to an SFTP server"
@@ -1942,6 +1946,30 @@
               "idle-timeout": "Idle connection timeout"
             },
             "request-timeout": "Request timeout"
+          },
+          "mysql": {
+            "connection-settings": {
+              "title": "Connection settings",
+              "host": "Host",
+              "port": "Port",
+              "connection-timeout": "Connection timeout",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate",
+              "database": "Database",
+              "username": "Username",
+              "password": "Password",
+              "idle-timeout": "Idle connection timeout"
+            },
+            "request-timeout": "Request timeout"
+          },
+          "sqlite": {
+            "database-path": "Database path",
+            "lock-timeout": "Lock timeout"
           },
           "postgresql": {
             "connection-settings": {

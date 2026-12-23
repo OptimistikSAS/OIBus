@@ -1,7 +1,5 @@
-import net from 'node:net';
-
 import { DateTime } from 'luxon';
-import mysql from 'mysql2/promise';
+import type mysql from 'mysql2/promise';
 
 import type { OIBusContent, OIBusRecord } from '../../../shared/model/common/content.model';
 import type { Instant } from '../../../shared/model/common/types';
@@ -17,28 +15,22 @@ import type {
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
-import { encryptionService } from '../../service/encryption.service';
-import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
   extractDiscoveryQuery,
   formatInstant,
   generateReplacementParameters,
-  getErrorMessage,
   getSqlQueryTimeVariablesUsage,
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
-import { TLS_NOT_ACCEPTED_ERROR_CODE, TlsServerTrust } from '../../service/utils-tls';
+import { MySQLConnection } from '../../service/utils-mysql';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { MYSQL_DIALECT } from '../sql-dialects';
 import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
-import { toMySQLSslOptions } from './mysql-tls';
 
-// The codes of the errors of a server not reached: the host or the port to check
-const UNREACHABLE_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH'];
 // Upper bound of maxParallelRun, as in the manifest.
 const MAX_PARALLEL_RUN_CEILING = 8;
 
@@ -52,12 +44,7 @@ export default class SouthMySQL
   extends SouthConnector<SouthMySQLSettings, SouthMySQLItemSettings>
   implements SouthHistoryQuery, SouthExplore, SouthConfigurationDiscovery
 {
-  // Connection pool shared by the queries while the connector runs, sized to getMaxParallelRun(). Its connections are
-  // opened on demand. Null when the connector is not running: the queries of a test then open their own connection.
-  private pool: mysql.Pool | null = null;
-  private poolEnabled = false;
-
-  private readonly certificateService: CertificateService;
+  private readonly connection: MySQLConnection;
 
   constructor(
     connector: SouthConnectorEntity<SouthMySQLSettings, SouthMySQLItemSettings>,
@@ -72,229 +59,41 @@ export default class SouthMySQL
     certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
-    this.certificateService = certificateService;
-    this.tlsServerTrust = new TlsServerTrust(
-      () => ({
-        certificateValidation: this.connector.settings.connectionSettings.certificateValidation ?? 'standard',
-        trustedCertificateId: this.connector.settings.connectionSettings.trustedCertificateId
-      }),
+    this.connection = new MySQLConnection(
+      () => this.connector.settings.connectionSettings,
+      () => this.getMaxParallelRun(),
       () => this.formServerIdentity,
-      this.certificateService,
-      () => {
-        const { sslMode, host, port, connectionTimeout } = this.connector.settings.connectionSettings;
-        if (!sslMode) {
-          return null;
-        }
-        return {
-          url: `mysql://${net.isIPv6(host) ? `[${host}]` : host}:${port}`,
-          defaultPort: 3306,
-          proxy: null,
-          timeoutMs: connectionTimeout,
-          startTls: 'mysql'
-        };
-      },
-      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+      certificateService,
+      this
     );
   }
 
-  /** The validation of the certificate of the server, with TLS (`sslMode`) (see `TlsServerTrust`) */
-  private readonly tlsServerTrust: TlsServerTrust;
-
-  /** The identity the server presents, read before connecting: its errors tell what to check, as the connection's do */
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    try {
-      return await this.tlsServerTrust.retrieveServerIdentity();
-    } catch (error: unknown) {
-      const code = (error as { code?: unknown }).code;
-      if (typeof code === 'string' && UNREACHABLE_ERROR_CODES.includes(code)) {
-        throw new Error(`Please check host and port. ${getErrorMessage(error)}`, { cause: error });
-      }
-      if (code === TLS_NOT_ACCEPTED_ERROR_CODE) {
-        throw new Error(
-          `The server does not accept TLS connections: enable TLS on the server, or turn SSL off. ${getErrorMessage(error)}`,
-          { cause: error }
-        );
-      }
-      throw error;
-    }
+    return await this.connection.retrieveServerIdentity();
   }
 
   /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
   getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
-    return this.tlsServerTrust.status(presented);
-  }
-
-  /**
-   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
-   * as pending, for a user to review and trust it, and the error tells how to
-   */
-  private async toConnectionError(error: unknown): Promise<unknown> {
-    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
-  }
-
-  createConnectionOptions(): mysql.ConnectionOptions {
-    const settings = this.connector.settings.connectionSettings;
-    return {
-      host: settings.host,
-      port: settings.port,
-      user: settings.username || undefined,
-      password: settings.password ? encryptionService.decryptText(settings.password) : undefined,
-      database: settings.database,
-      connectTimeout: settings.connectionTimeout,
-      timezone: 'Z',
-      // validated with the trust of the connector, the standard validation without trusted certificate
-      ...(settings.sslMode ? { ssl: toMySQLSslOptions(this.tlsServerTrust.tls(), settings.host) } : {})
-    };
+    return this.connection.tlsServerTrust.status(presented);
   }
 
   override async connect(): Promise<void> {
-    this.poolEnabled = true;
+    this.connection.open();
     await super.connect();
   }
 
   override async disconnect(): Promise<void> {
-    this.poolEnabled = false;
-    const pool = this.pool;
-    this.pool = null;
-    if (pool) {
-      await pool.end();
-    }
+    await this.connection.close();
     await super.disconnect();
   }
 
-  /** Each work-unit queries on its own connection of the pool (see withConnection). */
+  /** Each work-unit queries on its own connection of the pool (see `MySQLConnection.withConnection`). */
   protected override getMaxParallelRun(): number {
     return Math.max(1, Math.min(this.connector.settings.maxParallelRun, MAX_PARALLEL_RUN_CEILING));
   }
 
-  /**
-   * Runs `fn` on a connection of the pool of the running connector, or on a connection of its own closed afterwards when
-   * the connector is not running (e.g. testing an item).
-   */
-  private async withConnection<T>(fn: (connection: mysql.Connection) => Promise<T>): Promise<T> {
-    if (!this.poolEnabled) {
-      let connection: mysql.Connection;
-      try {
-        connection = await mysql.createConnection(this.createConnectionOptions());
-      } catch (error: unknown) {
-        throw await this.toConnectionError(error);
-      }
-      try {
-        return await fn(connection);
-      } finally {
-        await connection.end();
-      }
-    }
-    this.pool ??= this.createPool();
-    let connection: mysql.PoolConnection;
-    try {
-      connection = await this.pool.getConnection();
-    } catch (error: unknown) {
-      throw await this.toConnectionError(error);
-    }
-    try {
-      return await fn(connection);
-    } finally {
-      connection.release();
-    }
-  }
-
-  private createPool(): mysql.Pool {
-    const maxConnections = this.getMaxParallelRun();
-    return mysql.createPool({
-      ...this.createConnectionOptions(),
-      connectionLimit: maxConnections,
-      maxIdle: maxConnections,
-      idleTimeout: this.connector.settings.connectionSettings.idleTimeout,
-      // Keeps the idle connections from being dropped silently by the network
-      enableKeepAlive: true
-    });
-  }
-
   override async testConnection(): Promise<OIBusConnectionTestResult> {
-    const config = this.createConnectionOptions();
-    let connection;
-    try {
-      connection = await mysql.createConnection(config);
-      await connection.ping();
-    } catch (error: unknown) {
-      if (connection) {
-        await connection.end();
-      }
-      const connectionError = await this.toConnectionError(error);
-      if (connectionError !== error) {
-        throw connectionError;
-      }
-
-      switch ((error as { code: string }).code) {
-        case 'ETIMEDOUT':
-        case 'ECONNREFUSED':
-          throw new Error(`Please check host and port. ${getErrorMessage(error)}`);
-
-        case 'HANDSHAKE_NO_SSL_SUPPORT':
-          throw new Error(
-            `The server does not accept TLS connections: enable TLS on the server, or turn SSL off. ${getErrorMessage(error)}`
-          );
-
-        case 'ER_SECURE_TRANSPORT_REQUIRED':
-          throw new Error(`The server only accepts TLS connections: turn SSL on. ${getErrorMessage(error)}`);
-
-        // caching_sha2_password (the default of MySQL 8) sends the password encrypted with the key of the server, not
-        // retrieved without TLS
-        case 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED':
-          throw new Error(`The server authenticates this user with caching_sha2_password: turn SSL on. ${getErrorMessage(error)}`);
-
-        case 'ER_ACCESS_DENIED_ERROR':
-          throw new Error(`Please check username and password. ${getErrorMessage(error)}`);
-
-        case 'ER_DBACCESS_DENIED_ERROR':
-          throw new Error(
-            `User "${this.connector.settings.connectionSettings.username}" does not have access to database "${this.connector.settings.connectionSettings.database}". ${getErrorMessage(error)}`
-          );
-
-        case 'ER_BAD_DB_ERROR':
-          throw new Error(`Database "${this.connector.settings.connectionSettings.database}" does not exist. ${getErrorMessage(error)}`);
-
-        default:
-          throw new Error(`Unexpected error. ${getErrorMessage(error)}`);
-      }
-    }
-
-    let table_count;
-    try {
-      const [rows] = await connection.execute<Array<mysql.RowDataPacket>>(`
-        SELECT COUNT(*) AS table_count
-        FROM information_schema.TABLES AS TABLES
-        WHERE table_schema = DATABASE()
-          AND table_type = 'BASE TABLE'
-      `);
-      table_count = rows[0]?.table_count ?? 0;
-    } catch (error: unknown) {
-      await connection.end();
-      throw new Error(
-        `Unable to read tables in database "${this.connector.settings.connectionSettings.database}". ${getErrorMessage(error)}`
-      );
-    }
-
-    if (table_count === 0) {
-      await connection.end();
-      throw new Error(`Database "${this.connector.settings.connectionSettings.database}" has no tables`);
-    }
-
-    const items: Array<{ key: string; value: string }> = [{ key: 'Tables', value: String(table_count) }];
-
-    try {
-      const [versionRows] = await connection.execute<Array<mysql.RowDataPacket>>(`SELECT VERSION() AS version`);
-      const version = versionRows[0]?.version;
-      if (version) {
-        items.unshift({ key: 'Version', value: String(version) });
-      }
-    } catch {
-      // Version info not available
-    }
-
-    await connection.end();
-    return { items };
+    return await this.connection.test();
   }
 
   override async testItem(
@@ -385,7 +184,7 @@ export default class SouthMySQL
     logQuery(item.settings.query, mysqlStartTime, mysqlEndTime, this.logger, workUnitLogCtx([item]));
 
     const params = generateReplacementParameters(item.settings.query, mysqlStartTime, mysqlEndTime);
-    return await this.withConnection(async connection => {
+    return await this.connection.withConnection(async connection => {
       const [data] = await connection.execute({
         sql: item.settings.query.replace(/@StartTime/g, '?').replace(/@EndTime/g, '?'),
         values: params,
@@ -402,7 +201,7 @@ export default class SouthMySQL
    * @param parentId - a table name to list the columns of, or null to list the tables
    */
   async explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>> {
-    return await this.withConnection(async connection =>
+    return await this.connection.withConnection(async connection =>
       withTableSelect(
         parentId,
         parentId === null ? await this.exploreTables(connection) : await this.exploreColumns(connection, parentId),
@@ -464,7 +263,7 @@ export default class SouthMySQL
       return discoverTables(parentId => this.explore(parentId), nodeIds, MYSQL_DIALECT, extractCombine(scope));
     }
     const query = extractDiscoveryQuery(scope);
-    return await this.withConnection(async connection => {
+    return await this.connection.withConnection(async connection => {
       const [data] = await connection.execute(query);
       return data as Array<OIBusRecord>;
     });

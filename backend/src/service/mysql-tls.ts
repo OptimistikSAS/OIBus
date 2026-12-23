@@ -1,8 +1,8 @@
 import type { SslOptions } from 'mysql2';
 import { Connection } from 'mysql2';
 
-import type { TlsTrust } from '../../service/utils-tls';
-import { connectWithTlsTrust } from '../../service/utils-tls';
+import type { TlsTrust } from './utils-tls';
+import { connectWithTlsTrust } from './utils-tls';
 
 /** The trust of the connector, carried by the SSL options of its connections (see `toMySQLSslOptions`) */
 const TLS_TRUST = Symbol('tlsTrust');

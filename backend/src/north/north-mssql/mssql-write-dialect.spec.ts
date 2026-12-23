@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { MSSQL_WRITE_DIALECT, toDecimalText } from './mssql-write-dialect';
+import { MSSQL_WRITE_DIALECT } from './mssql-write-dialect';
 
 describe('SQL Server write dialect', () => {
   it('should insert rows, the names being quoted', () => {
@@ -40,22 +40,5 @@ describe('SQL Server write dialect', () => {
       'false',
       '1.5'
     ]);
-  });
-
-  it('should write the numbers without exponent', () => {
-    const numbers: Array<[number, string]> = [
-      [0, '0'],
-      [-12.5, '-12.5'],
-      // 1e999 in a JSON file: refused by SQL Server
-      [Infinity, 'Infinity'],
-      [1.2e-7, '0.00000012'],
-      [-1e-7, '-0.0000001'],
-      [1e21, '1000000000000000000000'],
-      [-1.25e22, '-12500000000000000000000']
-    ];
-    for (const [value, text] of numbers) {
-      assert.strictEqual(toDecimalText(value), text);
-      assert.strictEqual(Number(text), value);
-    }
   });
 });

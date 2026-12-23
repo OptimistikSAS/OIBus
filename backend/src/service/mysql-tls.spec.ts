@@ -5,11 +5,11 @@ import { after, before, describe, it } from 'node:test';
 import { Connection } from 'mysql2';
 import mysql from 'mysql2/promise';
 
-import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from '../../service/utils-server-identity';
-import { isCertificateError, REFUSE_EVERY_CERTIFICATE, type TlsTrust, toTlsTrust } from '../../service/utils-tls';
-import { createTestCertificate, type TestCertificate } from '../../tests/utils/certificate-utils';
-import { type FakeMySQLServerState, startFakeMySQLServer } from '../../tests/utils/fake-mysql-server';
+import { createTestCertificate, type TestCertificate } from '../tests/utils/certificate-utils';
+import { type FakeMySQLServerState, startFakeMySQLServer } from '../tests/utils/fake-mysql-server';
 import { toMySQLSslOptions } from './mysql-tls';
+import { type RevocationSource, SERVER_REVOKED_ERROR_CODE } from './utils-server-identity';
+import { isCertificateError, REFUSE_EVERY_CERTIFICATE, type TlsTrust, toTlsTrust } from './utils-tls';
 
 /** The store revoking these certificates */
 const revoking = (...revoked: Array<TestCertificate>): RevocationSource => ({

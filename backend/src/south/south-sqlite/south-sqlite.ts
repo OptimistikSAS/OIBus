@@ -1,6 +1,3 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-
 import db from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
@@ -16,7 +13,7 @@ import type {
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import { assertNotOIBusFile, isReadOnlyOIBusFile } from '../../service/oibus-files';
+import { isReadOnlyOIBusFile } from '../../service/oibus-files';
 import type { QueryTimeVariablesUsage } from '../../service/utils';
 import {
   convertDateTimeToInstant,
@@ -27,6 +24,7 @@ import {
   workUnitLogCtx
 } from '../../service/utils';
 import { quoteAnsiIdentifier } from '../../service/utils-sql';
+import { resolveSQLitePath, testSQLiteDatabase } from '../../service/utils-sqlite';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { SQLITE_DIALECT } from '../sql-dialects';
@@ -57,57 +55,7 @@ export default class SouthSQLite
   }
 
   override async testConnection(): Promise<OIBusConnectionTestResult> {
-    const dbPath = this.getDatabasePath();
-
-    try {
-      await fs.access(dbPath, fs.constants.F_OK);
-    } catch (error: unknown) {
-      throw new Error(`Access error on "${dbPath}". ${(error as Error).message}`);
-    }
-
-    const database = db(dbPath, { readonly: isReadOnlyOIBusFile(dbPath) });
-    let result;
-    let table_count;
-    try {
-      result = database
-        .prepare(
-          `SELECT COUNT(*) AS table_count
-           FROM sqlite_master
-           WHERE type = 'table'`
-        )
-        .all() as Array<{ table_count: number }>;
-      table_count = result[0]?.table_count ?? 0;
-    } catch (error: unknown) {
-      database.close();
-      throw new Error(`Unable to query system table. ${(error as Error).message}`);
-    }
-
-    if (table_count === 0) {
-      database.close();
-      throw new Error(`Database "${dbPath}" has no tables`);
-    }
-
-    const items: Array<{ key: string; value: string }> = [{ key: 'Tables', value: String(table_count) }];
-
-    try {
-      const versionResult = database.prepare(`SELECT sqlite_version() AS version`).all() as Array<{ version: string }>;
-      if (versionResult[0]?.version) {
-        items.unshift({ key: 'SQLite Version', value: versionResult[0].version });
-      }
-    } catch {
-      // Version info not available
-    }
-
-    database.close();
-
-    try {
-      const stat = await fs.stat(dbPath);
-      items.push({ key: 'File Size', value: `${(stat.size / 1024).toFixed(1)} KB` });
-    } catch {
-      // File stat not critical
-    }
-
-    return { items };
+    return await testSQLiteDatabase(this.getDatabasePath());
   }
 
   override async testItem(
@@ -260,14 +208,8 @@ export default class SouthSQLite
     return updatedStartTime;
   }
 
-  /**
-   * Get the path of the target SQLite database, and refuse the files used by OIBus itself.
-   * The path is trimmed because better-sqlite3 does it when it opens the file: the path checked must be the one opened.
-   */
   private getDatabasePath(): string {
-    const dbPath = path.resolve(this.connector.settings.databasePath).trim();
-    assertNotOIBusFile(dbPath);
-    return dbPath;
+    return resolveSQLitePath(this.connector.settings.databasePath);
   }
 
   /**

@@ -13,7 +13,7 @@ describe('northManifestList', () => {
   });
 
   it('contains one manifest per registered north connector', () => {
-    assert.equal(northManifestList.length, 13);
+    assert.equal(northManifestList.length, 15);
   });
 
   it('contains only manifests with a non-empty unique id', () => {
@@ -40,7 +40,9 @@ describe('northManifestList', () => {
       'modbus',
       'mqtt',
       'postgresql',
-      'mssql'
+      'mssql',
+      'mysql',
+      'sqlite'
     ]) {
       assert.ok(ids.includes(expected), `expected northManifestList to include '${expected}'`);
     }

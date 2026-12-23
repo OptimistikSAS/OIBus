@@ -65,6 +65,7 @@ OIBus 运行在 Node.js 26 上，使用 OpenSSL 3.5。OIBus 没有在其客户�
 | 北向 Azure Data Explorer | Node.js 默认值 | Node.js 默认值 | 标准            | 通过 HTTPS 连接集群 URL。其排队摄取会将数据上传到集群提供的存储 URL，OIBus 的任何设置都无法作用于这些 URL：证书存储中的受信任证书无法覆盖它们。                                                                                    |
 | 北向 PostgreSQL          | Node.js 默认值 | Node.js 默认值 | 标准            | 仅在启用 **SSL** 时使用 TLS；默认禁用。                                                                                                                                                                                            |
 | 北向 MSSQL               | TLS 1.2        | Node.js 默认值 | 标准            | 默认启用**使用加密**；不启用时，登录过程也以明文在网络上传输。第三种验证方式**不验证**被标记为不安全，接受任何证书。不使用 TDS 8（`strict` 加密）。                                                                                |
+| 北向 MySQL / MariaDB     | Node.js 默认值 | Node.js 默认值 | 标准            | **SSL** 默认启用。                                                                                                                                                                                                                 |
 
 ## SSH {#ssh}
 

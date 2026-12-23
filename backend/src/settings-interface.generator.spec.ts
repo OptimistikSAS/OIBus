@@ -124,6 +124,8 @@ describe('settings-interface.generator', () => {
       ['modbus', 'NorthModbusSettings'],
       ['mqtt', 'NorthMQTTSettings'],
       ['mssql', 'NorthMSSQLSettings'],
+      ['mysql', 'NorthMySQLSettings'],
+      ['sqlite', 'NorthSQLiteSettings'],
       ['postgresql', 'NorthPostgreSQLSettings'],
       ['unknown-connector', '']
     ];

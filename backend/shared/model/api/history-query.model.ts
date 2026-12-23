@@ -10,11 +10,13 @@ import type {
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
+  NorthMySQLSettings,
   NorthOIAnalyticsSettings,
   NorthOPCUASettings,
   NorthPostgreSQLSettings,
   NorthRESTSettings,
-  NorthSFTPSettings
+  NorthSFTPSettings,
+  NorthSQLiteSettings
 } from '../connector/north-settings.model';
 import type { OIBusSouthType } from '../connector/south-manifest.model';
 import type {
@@ -498,6 +500,10 @@ export interface HistoryQueryOIAnalyticsNorthDTO extends HistoryQueryNorthTypedD
 export interface HistoryQueryOPCUANorthDTO extends HistoryQueryNorthTypedDTO<'opcua', NorthOPCUASettings> {}
 /** History query north DTO for SQL Server. */
 export interface HistoryQueryMSSQLNorthDTO extends HistoryQueryNorthTypedDTO<'mssql', NorthMSSQLSettings> {}
+/** History query north DTO for MySQL and MariaDB. */
+export interface HistoryQueryMySQLNorthDTO extends HistoryQueryNorthTypedDTO<'mysql', NorthMySQLSettings> {}
+/** History query north DTO for SQLite. */
+export interface HistoryQuerySQLiteNorthDTO extends HistoryQueryNorthTypedDTO<'sqlite', NorthSQLiteSettings> {}
 /** History query north DTO for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthDTO extends HistoryQueryNorthTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north DTO for the REST API. */
@@ -542,6 +548,8 @@ export type HistoryQueryDTO = BaseEntity &
     | HistoryQueryOIAnalyticsNorthDTO
     | HistoryQueryOPCUANorthDTO
     | HistoryQueryMSSQLNorthDTO
+    | HistoryQueryMySQLNorthDTO
+    | HistoryQuerySQLiteNorthDTO
     | HistoryQueryPostgreSQLNorthDTO
     | HistoryQueryRESTNorthDTO
     | HistoryQuerySFTPNorthDTO
@@ -823,6 +831,10 @@ export interface HistoryQueryOIAnalyticsNorthCommandDTO extends HistoryQueryNort
 export interface HistoryQueryOPCUANorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'opcua', NorthOPCUASettings> {}
 /** History query north command for SQL Server. */
 export interface HistoryQueryMSSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'mssql', NorthMSSQLSettings> {}
+/** History query north command for MySQL and MariaDB. */
+export interface HistoryQueryMySQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'mysql', NorthMySQLSettings> {}
+/** History query north command for SQLite. */
+export interface HistoryQuerySQLiteNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'sqlite', NorthSQLiteSettings> {}
 /** History query north command for PostgreSQL. */
 export interface HistoryQueryPostgreSQLNorthCommandDTO extends HistoryQueryNorthCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** History query north command for the REST API. */
@@ -870,6 +882,8 @@ export type HistoryQueryCommandDTO = HistoryQueryCommandCommonDTO &
     | HistoryQueryOIAnalyticsNorthCommandDTO
     | HistoryQueryOPCUANorthCommandDTO
     | HistoryQueryMSSQLNorthCommandDTO
+    | HistoryQueryMySQLNorthCommandDTO
+    | HistoryQuerySQLiteNorthCommandDTO
     | HistoryQueryPostgreSQLNorthCommandDTO
     | HistoryQueryRESTNorthCommandDTO
     | HistoryQuerySFTPNorthCommandDTO
