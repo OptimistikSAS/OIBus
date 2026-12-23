@@ -13,6 +13,7 @@ import type {
   SouthItemSettings
 } from '../../../shared/model/connector/south-settings.model';
 
+import FileNotKeptError from '../../engine/file-not-kept-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { OIBusFiles } from '../../service/oibus-files';
@@ -398,6 +399,114 @@ describe('SouthFolderScanner', () => {
         });
         // Nothing is returned, so the stored list does not change
         await assert.rejects(south.directQuery(configuration.items), /ETIMEDOUT/);
+      });
+    });
+
+    describe('when a file cannot be removed or sent', () => {
+      const MTIME = 1600000000000;
+      let storedValue: unknown;
+      let mtimeMs: number;
+
+      // Same as a scan of the connector, which stores the returned value if the query does not fail
+      const scan = async () => {
+        storedValue = JSON.parse(JSON.stringify(await south.directQuery(configuration.items)));
+        return storedValue;
+      };
+      const sentFiles = () => sendFile.mock.calls.map(call => call.arguments[1]);
+
+      beforeEach(() => {
+        storedValue = null;
+        mtimeMs = MTIME;
+        mock.method(
+          fs,
+          'stat',
+          mock.fn(async () => ({ mtimeMs, size: fileSize }))
+        );
+        southCacheRepository.getItemLastValue.mock.mockImplementation(() => ({
+          itemId: 'id1',
+          groupId: null,
+          queryTime: null,
+          trackedInstant: null,
+          value: storedValue
+        }));
+        southCacheRepository.saveItemLastValue.mock.mockImplementation((_connectorId, command) => {
+          storedValue = JSON.parse(JSON.stringify(command.value));
+        });
+      });
+
+      it('should not send again a file which could not be removed, and only retry to remove it', async () => {
+        unlink.mock.mockImplementation(async filePath => {
+          if (String(filePath).endsWith('file1.csv')) throw new Error('EPERM');
+        });
+        assert.deepStrictEqual(await scan(), [{ filename: 'file1.csv', modifiedTime: MTIME, unremovedSize: 1024 }]);
+        south['listFilesRecursively'] = mock.fn(async () => ['file1.csv']);
+        await scan();
+        assert.deepStrictEqual(sentFiles(), ['file1.csv', 'file2.csv']);
+        assert.strictEqual(unlink.mock.calls.length, 3);
+
+        unlink.mock.mockImplementation(async () => undefined);
+        assert.deepStrictEqual(await scan(), []);
+        assert.strictEqual(unlink.mock.calls.length, 4);
+        assert.strictEqual(sendFile.mock.calls.length, 2);
+      });
+
+      it('should send again a file which could not be removed once it has changed', async () => {
+        south['listFilesRecursively'] = mock.fn(async () => ['file1.csv']);
+        unlink.mock.mockImplementation(async () => {
+          throw new Error('EPERM');
+        });
+        await scan();
+        mtimeMs = MTIME + 1000;
+        await scan();
+        await scan();
+        assert.strictEqual(sendFile.mock.calls.length, 2);
+      });
+
+      it('should not remove a file no North could cache, and remember the ones sent before it', async () => {
+        configuration.items[0].settings.preserveFiles = true;
+        sendFile.mock.mockImplementation(async (_item, filename) => {
+          if (filename === 'file2.csv') throw new Error('cache is full');
+        });
+        await assert.rejects(scan(), /cache is full/);
+        assert.deepStrictEqual(storedValue, [{ filename: 'file1.csv', modifiedTime: MTIME }]);
+
+        configuration.items[0].settings.preserveFiles = false;
+        await assert.rejects(scan(), /cache is full/);
+        assert.deepStrictEqual(
+          unlink.mock.calls.map(call => path.basename(String(call.arguments[0]))),
+          ['file1.csv']
+        );
+      });
+
+      it('should leave a file which cannot be read, and send the others', async () => {
+        configuration.items[0].settings.maxFiles = 1;
+        sendFile.mock.mockImplementation(async (_item, filename) => {
+          if (filename === 'file1.csv') throw new FileNotKeptError(filename, 'EACCES');
+        });
+
+        assert.deepStrictEqual(await scan(), []);
+
+        assert.deepStrictEqual(sentFiles(), ['file1.csv', 'file2.csv']);
+        assert.deepStrictEqual(
+          unlink.mock.calls.map(call => path.basename(String(call.arguments[0]))),
+          ['file2.csv']
+        );
+        assert.strictEqual(logger.error.mock.calls.length, 1);
+      });
+
+      it('should keep the files already sent when the connector stops during a failure', async () => {
+        configuration.items[0].settings.preserveFiles = true;
+        const run = { items: configuration.items, cancelled: false, abandoned: false };
+        sendFile.mock.mockImplementation(async (_item, filename) => {
+          if (filename === 'file1.csv') return;
+          run.abandoned = true;
+          throw new Error('stopped');
+        });
+
+        const result = await south['runContext'].run(run, () => south.directQuery(configuration.items));
+
+        assert.deepStrictEqual(result, [{ filename: 'file1.csv', modifiedTime: MTIME }]);
+        assert.strictEqual(southCacheRepository.saveItemLastValue.mock.calls.length, 0);
       });
     });
 

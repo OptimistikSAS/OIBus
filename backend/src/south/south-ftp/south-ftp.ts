@@ -530,11 +530,15 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     downloadedState: RemoteFileState | null
   ): Promise<void> {
     const logCtx = workUnitLogCtx([item]);
-    await this.addContent({ type: 'file', filePath: resultingFile }, queryTime, [item]);
     try {
-      await fs.unlink(resultingFile);
-    } catch (unlinkError: unknown) {
-      this.logger.error(logCtx, `Error while removing file "${resultingFile}": ${getErrorMessage(unlinkError)}`);
+      // When it fails, the file stays on the server: the next scan sends it again
+      await this.addContent({ type: 'file', filePath: resultingFile }, queryTime, [item]);
+    } finally {
+      try {
+        await fs.unlink(resultingFile);
+      } catch (unlinkError: unknown) {
+        this.logger.error(logCtx, `Error while removing file "${resultingFile}": ${getErrorMessage(unlinkError)}`);
+      }
     }
 
     if (item.settings.preserveFiles) {

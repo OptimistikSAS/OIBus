@@ -42,7 +42,13 @@ export const keepQueuedFile = async (filePath: string, folder: string): Promise<
   try {
     await fs.link(filePath, keptFile);
   } catch {
-    await fs.copyFile(filePath, keptFile);
+    try {
+      await fs.copyFile(filePath, keptFile);
+    } catch (error: unknown) {
+      // What was copied before a full disk for example: the south sends the file again later
+      await fs.rm(keptFile, { force: true }).catch(() => undefined);
+      throw error;
+    }
   }
   const { size } = await fs.stat(keptFile);
   return { path: keptFile, size };

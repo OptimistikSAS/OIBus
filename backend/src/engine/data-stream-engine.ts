@@ -74,6 +74,7 @@ import {
   keepQueuedFile,
   releaseQueuedFileAfter
 } from './content-queue';
+import FileNotKeptError from './file-not-kept-error';
 import type HistoryQuery from './history-query';
 import { buildHistoryQuery, createHistoryQueryOrchestrator, deleteHistoryQueryCache, initHistoryQueryCache } from './history-query-factory';
 
@@ -914,7 +915,8 @@ export default class DataStreamEngine {
    * Method called by South connectors to add content to the appropriate Norths: queued for every enabled North (see
    * `NorthConnector.queueContent`), the South only waits for the content to be queued, not for the Norths to cache it.
    * A file on disk is kept in the queue folder until every North has cached it: the South removes or moves its file once
-   * this returns.
+   * this returns. It throws when the file cannot be kept, or when no North takes it (their caches are full): the South must
+   * then leave the file at its source, to send it again later. A file taken by some of the Norths only is not sent again.
    */
   async addContent(
     southId: string,
@@ -947,8 +949,7 @@ export default class DataStreamEngine {
       try {
         keptFile = await keepQueuedFile(data.filePath!, this.contentQueueFolder);
       } catch (error: unknown) {
-        this._logger.error(`Could not keep the file "${data.filePath}" to cache it: ${(error as Error).message}`);
-        return;
+        throw new FileNotKeptError(data.filePath!, (error as Error).message);
       }
       // The name of the file of the South is still used for the cache
       content = { type: 'file', filePath: keptFile.path, filename: data.filename ?? path.basename(data.filePath!) };
@@ -956,8 +957,10 @@ export default class DataStreamEngine {
       done = releaseQueuedFileAfter(keptFile.path, norths.length, this._logger);
     }
     const size = estimateContentSize(content);
-    for (const north of norths) {
-      north.queueContent({ data: content, source, size, fileSize, done });
+    // Every North is given the content, whether the others take it or not
+    const taken = norths.filter(north => north.queueContent({ data: content, source, size, fileSize, done }));
+    if (taken.length === 0 && data.type === 'file' && data.content === undefined) {
+      throw new Error(`No North connector can cache the file "${data.filename ?? path.basename(data.filePath!)}": their cache is full`);
     }
   }
 

@@ -25,6 +25,7 @@ import type {
   SouthConnectorItemTestingSettings
 } from '../../../shared/model/domain/south-connector.model';
 
+import FileNotKeptError from '../../engine/file-not-kept-error';
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
@@ -398,8 +399,20 @@ export default class SouthFolderScanner
       }
     }
 
+    // Already sent by a previous scan, which could not remove them. This is done before any file is sent, which can take long:
+    // a file could change in the meantime, and would be removed without being sent.
+    const filesToRemove = new Set(
+      item.settings.preserveFiles
+        ? []
+        : matchedFiles.filter(({ filename, stats }) => filesPreserved.isUnremoved(filename, stats.mtimeMs, stats.size))
+    );
+    for (const file of filesToRemove) {
+      if (this.isRunCancelled()) break;
+      await this.removeFile(item, file, filesPreserved);
+    }
+
     const refusedFiles: Array<string> = [];
-    for (const file of matchedFiles) {
+    for (const file of matchedFiles.filter(file => !filesToRemove.has(file))) {
       // The files already sent are saved, and the others are retrieved at the next start
       if (this.isRunCancelled()) {
         this.logger.debug(logCtx, 'Connector is stopping. Skipping remaining files');
@@ -425,17 +438,27 @@ export default class SouthFolderScanner
         break;
       }
 
+      try {
+        await this.sendFile(item, file.filename, startRequest.toUTC().toISO());
+      } catch (error: unknown) {
+        // It stays in the folder: the next scan sends it again
+        if (error instanceof FileNotKeptError) {
+          this.logger.error(logCtx, error.message);
+          continue;
+        }
+        if (!this.isRunAbandoned()) {
+          this.saveSentFiles(item, filesPreserved);
+          throw error;
+        }
+        this.logger.debug(logCtx, `Connector stopped while sending "${file.filename}": ${getErrorMessage(error)}`);
+        break;
+      }
       sizeRetrieved += file.stats.size;
       fileCount++;
-      await this.sendFile(item, file.filename, startRequest.toUTC().toISO());
 
       // Delete the original file if preserveFile is not set
       if (!item.settings.preserveFiles) {
-        try {
-          await fs.unlink(filePath);
-        } catch (unlinkError) {
-          this.logger.error(logCtx, `Error while removing "${filePath}": ${getErrorMessage(unlinkError)}`);
-        }
+        await this.removeFile(item, file, filesPreserved);
       } else {
         this.logger.debug(logCtx, `Upsert handled file "${file.filename}" with modify time ${file.stats.mtimeMs}`);
         filesPreserved.setModifiedTime(file.filename, file.stats.mtimeMs);
@@ -445,6 +468,36 @@ export default class SouthFolderScanner
       this.logger.warn(logCtx, `Files used by OIBus itself are neither sent nor deleted: ${refusedFiles.join(', ')}`);
     }
     return filesPreserved.toStoredValue();
+  }
+
+  /**
+   * Remove a file which has been sent. When the removal fails, the file is remembered: the next scans only try again to remove
+   * it, unless it has changed.
+   */
+  private async removeFile(
+    item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>,
+    { filename, stats }: { filename: string; stats: Stats },
+    filesPreserved: PreservedFiles
+  ): Promise<void> {
+    const filePath = path.resolve(this.connector.settings.inputFolder, filename);
+    try {
+      await fs.unlink(filePath);
+      filesPreserved.forget(filename);
+    } catch (unlinkError: unknown) {
+      this.logger.error(workUnitLogCtx([item]), `Error while removing "${filePath}": ${getErrorMessage(unlinkError)}`);
+      filesPreserved.setUnremoved(filename, stats.mtimeMs, stats.size);
+    }
+  }
+
+  /** Save the files already sent by a scan which fails, otherwise the next one would send them again */
+  private saveSentFiles(item: SouthConnectorItemEntity<SouthFolderScannerItemSettings>, filesPreserved: PreservedFiles): void {
+    this.southCacheRepository.saveItemLastValue(this.connector.id, {
+      groupId: null,
+      itemId: item.id,
+      queryTime: DateTime.now().toUTC().toISO()!,
+      value: filesPreserved.toStoredValue(),
+      trackedInstant: null
+    });
   }
 
   /**

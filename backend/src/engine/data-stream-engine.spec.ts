@@ -814,7 +814,7 @@ describe('DataStreamEngine', () => {
       assert.strictEqual(queueContent.mock.calls[0].arguments[0].fileSize, 0);
     });
 
-    it('should log an error and queue nothing when a file cannot be kept', async () => {
+    it('should tell the South, and queue nothing, when a file cannot be kept', async () => {
       await engine.start(northList, [], []);
       mockedNorth1.isEnabled.mock.mockImplementation(() => true);
       const queueContent = mock.method(mockedNorth1, 'queueContent', (_content: QueuedContent) => true);
@@ -822,10 +822,45 @@ describe('DataStreamEngine', () => {
         throw new Error('no space left');
       });
 
-      await engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []);
+      await assert.rejects(engine.addContent('south-1', { type: 'file', filePath: '/input/file.csv' }, '2023-01-01', []), {
+        name: 'FileNotKeptError',
+        message: 'Could not keep the file "/input/file.csv" to cache it: no space left'
+      });
 
       assert.strictEqual(queueContent.mock.calls.length, 0);
-      assert.ok(loggedError('Could not keep the file "/input/file.csv" to cache it: no space left'));
+    });
+
+    it('should tell the South when the cache of every North is too full for its file', async () => {
+      await engine.start(northList, [], []);
+      const maxSize = 1000 * 1024 * 1024 * 1024;
+      const cacheSizes = [maxSize, maxSize];
+      [mockedNorth1, mockedNorth2].forEach((north, index) => {
+        north.isEnabled.mock.mockImplementation(() => true);
+        north['logger'] = logger;
+        north['cacheService'] = createMock<CacheService>({
+          getCacheContentSizes: () => ({ cache: cacheSizes[index], error: 0, archive: 0 })
+        });
+        const { caching } = north['connector'];
+        north['connector'] = {
+          ...north['connector'],
+          caching: { ...caching, throttling: { ...caching.throttling, maxSize: 1 } }
+        };
+      });
+      const file: OIBusContent = { type: 'file', filePath: '/input/file.csv' };
+
+      await assert.rejects(
+        engine.addContent('south-1', file, '2023-01-01', []),
+        new Error('No North connector can cache the file "file.csv": their cache is full')
+      );
+      // The kept file is released by both
+      assert.strictEqual(releaseQueuedFile.mock.calls.length, 2);
+
+      // Taken by the second one: the South must not send it again
+      cacheSizes[1] = 0;
+      await engine.addContent('south-1', file, '2023-01-01', []);
+      await flushPromises();
+      assert.strictEqual(mockedNorth1.cacheContent.mock.calls.length, 0);
+      assert.strictEqual(mockedNorth2.cacheContent.mock.calls.length, 1);
     });
   });
 

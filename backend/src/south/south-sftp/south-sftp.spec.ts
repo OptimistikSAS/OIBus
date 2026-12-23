@@ -728,6 +728,8 @@ describe('SouthSFTP', () => {
         });
         await assert.rejects(scan([createFile('a.csv', 1000)]), /cache error/);
         assert.strictEqual(sftpClient.delete.mock.calls.length, 0);
+        // The downloaded copy is not left in the temporary folder
+        assert.strictEqual(unlink.mock.calls.length, 1);
 
         assert.deepStrictEqual(await scan([createFile('a.csv', 1000)]), []);
         assert.strictEqual(sftpClient.delete.mock.calls.length, 1);
