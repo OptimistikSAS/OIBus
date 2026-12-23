@@ -28,7 +28,8 @@ export const OIBUS_NORTH_TYPES = [
   'rest',
   'opcua',
   'mqtt',
-  'modbus'
+  'modbus',
+  'postgresql'
 ] as const;
 
 /**

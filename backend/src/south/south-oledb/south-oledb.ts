@@ -28,17 +28,11 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
+import { splitSchemaTable } from '../../service/utils-sql';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { oleDbDialect } from '../sql-dialects';
-import {
-  discoverTables,
-  extractCombine,
-  extractNodeIds,
-  splitSchemaTable,
-  toColumnExploreEntry,
-  withTableSelect
-} from '../sql-table-discovery';
+import { discoverTables, extractCombine, extractNodeIds, toColumnExploreEntry, withTableSelect } from '../sql-table-discovery';
 import type { OleDbColumnType, OleDbConnection, OleDbQueryResult, OleDbTableColumn, OleDbTableReference } from './oledb-loader';
 import { loadOleDb } from './oledb-loader';
 

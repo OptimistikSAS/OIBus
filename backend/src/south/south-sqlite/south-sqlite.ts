@@ -26,10 +26,11 @@ import {
   logQuery,
   workUnitLogCtx
 } from '../../service/utils';
+import { quoteAnsiIdentifier } from '../../service/utils-sql';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthExplore, SouthHistoryQuery } from '../south-interface';
 import { SQLITE_DIALECT } from '../sql-dialects';
-import { discoverTables, extractCombine, extractNodeIds, quoteAnsiIdentifier, withTableSelect } from '../sql-table-discovery';
+import { discoverTables, extractCombine, extractNodeIds, withTableSelect } from '../sql-table-discovery';
 
 /**
  * Class SouthSQLite - Retrieve data from SQLite databases and send the resulting rows as record-list

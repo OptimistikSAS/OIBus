@@ -17,6 +17,34 @@ import { TlsServerTrust } from './utils-tls';
 // Timeout of the queries run without their own (connection test, explore, discovery), in ms
 const DEFAULT_REQUEST_TIMEOUT = 15_000;
 
+// Classes of the errors the server gives when it can't run a statement for now: connection, transaction rolled back (deadlock...),
+// resources (too many connections, disk full...), operator intervention (shutdown, cancelled...), system
+const TRANSIENT_ERROR_CLASSES: ReadonlyArray<string> = ['08', '40', '53', '57', '58'];
+// A lock not available, and a server in read-only mode (a standby after a failover)
+const TRANSIENT_ERRORS: ReadonlyArray<string> = ['55P03', '25006'];
+
+// A row updated twice by the same INSERT ... ON CONFLICT DO UPDATE (cardinality violation)
+const REPEATED_KEY_ERROR = '21000';
+
+/** The code (SQLSTATE) of an error of the server, null for the errors of the client: they have no severity */
+const getServerErrorCode = (error: unknown): string | null =>
+  error instanceof Error && 'severity' in error && 'code' in error ? String(error.code) : null;
+
+/** Whether the server refuses a statement because several of its rows update the same one */
+export const isRepeatedKeyPostgreSQLError = (error: unknown): boolean => getServerErrorCode(error) === REPEATED_KEY_ERROR;
+
+/**
+ * Whether running the same statement later may work: the connection was lost, the query timed out, or the server can't run it
+ * for now. Not when the server refuses the statement or its values.
+ */
+export const isTransientPostgreSQLError = (error: unknown): boolean => {
+  const code = getServerErrorCode(error);
+  if (code === null) {
+    return true;
+  }
+  return TRANSIENT_ERROR_CLASSES.includes(code.slice(0, 2)) || TRANSIENT_ERRORS.includes(code);
+};
+
 /** The settings of the connection to a PostgreSQL server, the same for the connectors reading and writing it */
 export interface PostgreSQLConnectionSettings {
   host: string;

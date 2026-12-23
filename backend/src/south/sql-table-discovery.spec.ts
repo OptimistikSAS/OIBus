@@ -3,14 +3,13 @@ import { describe, it, mock } from 'node:test';
 
 import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
+import { quoteAnsiIdentifier } from '../service/utils-sql';
 import type { SqlDialect } from './sql-table-discovery';
 import {
   buildTableQuery,
   discoverTables,
   extractCombine,
   extractNodeIds,
-  quoteAnsiIdentifier,
-  splitSchemaTable,
   SQL_TABLE_RECORD_FIELDS,
   toColumnExploreEntry,
   withTableSelect
@@ -117,15 +116,6 @@ describe('discoverTables', () => {
 });
 
 describe('SQL table discovery helpers', () => {
-  it('should quote ANSI identifiers, doubling embedded quotes', () => {
-    assert.strictEqual(quoteAnsiIdentifier('my "table"'), '"my ""table"""');
-  });
-
-  it('should split a schema-qualified table id on its first dot', () => {
-    assert.deepStrictEqual(splitSchemaTable('dbo.my.table'), { schema: 'dbo', table: 'my.table' });
-    assert.deepStrictEqual(splitSchemaTable('table'), { schema: '', table: 'table' });
-  });
-
   it('should list a column under its table, leaving out what it does not have', () => {
     assert.deepStrictEqual(toColumnExploreEntry('t', { name: 'c', type: null, nullable: true, primaryKey: false, defaultValue: null }), {
       id: 't.c',

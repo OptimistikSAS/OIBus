@@ -30,6 +30,8 @@ import FileToOPCUATransformer from '../transformers/file/file-to-opcua/file-to-o
 import fileToOpcuaManifest from '../transformers/file/file-to-opcua/manifest';
 import FileToRecordListTransformer from '../transformers/file/file-to-record-list/file-to-record-list-transformer';
 import fileToRecordListManifest from '../transformers/file/file-to-record-list/manifest';
+import FileToSQLTransformer from '../transformers/file/file-to-sql/file-to-sql-transformer';
+import fileToSqlManifest from '../transformers/file/file-to-sql/manifest';
 import type OibusTransformer from '../transformers/oibus-transformer';
 // Import transformer manifests
 import recordListToFileManifest from '../transformers/record-list/record-list-to-file/manifest';
@@ -43,6 +45,8 @@ import recordListToOianalyticsManifest from '../transformers/record-list/record-
 import RecordListToOIAnalyticsTransformer from '../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
 import recordListToOpcuaManifest from '../transformers/record-list/record-list-to-opcua/manifest';
 import RecordListToOPCUATransformer from '../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
+import recordListToSqlManifest from '../transformers/record-list/record-list-to-sql/manifest';
+import RecordListToSQLTransformer from '../transformers/record-list/record-list-to-sql/record-list-to-sql-transformer';
 import JoiValidator from '../web-server/controllers/validators/joi.validator';
 import { encryptionService } from './encryption.service';
 import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
@@ -528,6 +532,7 @@ describe('Transformer Service', () => {
       );
 
     const expectedClasses: Array<[string, abstract new (...args: Array<never>) => unknown]> = [
+      ['file-to-sql', FileToSQLTransformer],
       ['file-to-mqtt', FileToMQTTTransformer],
       ['file-to-record-list', FileToRecordListTransformer],
       ['file-to-file', FileToFileTransformer],
@@ -536,6 +541,7 @@ describe('Transformer Service', () => {
       ['file-to-oianalytics', FileToOIAnalyticsTransformer],
       ['record-list-to-file', RecordListToFileTransformer],
       ['record-list-to-modbus', RecordListToModbusTransformer],
+      ['record-list-to-sql', RecordListToSQLTransformer],
       ['record-list-to-mqtt', RecordListToMQTTTransformer],
       ['record-list-to-oianalytics', RecordListToOIAnalyticsTransformer],
       ['record-list-to-opcua', RecordListToOPCUATransformer]
@@ -1075,6 +1081,7 @@ describe('Transformer Service', () => {
   });
 
   it('should get standard manifest', () => {
+    assert.deepStrictEqual(getStandardManifest('file-to-sql'), fileToSqlManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-mqtt'), fileToMqttManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-record-list'), fileToRecordListManifest.settings);
     assert.deepStrictEqual(getStandardManifest('file-to-file'), fileToFileManifest.settings);
@@ -1083,6 +1090,7 @@ describe('Transformer Service', () => {
     assert.deepStrictEqual(getStandardManifest('file-to-oianalytics'), fileToOianalyticsManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-file'), recordListToFileManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-modbus'), recordListToModbusManifest.settings);
+    assert.deepStrictEqual(getStandardManifest('record-list-to-sql'), recordListToSqlManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-mqtt'), recordListToMqttManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-oianalytics'), recordListToOianalyticsManifest.settings);
     assert.deepStrictEqual(getStandardManifest('record-list-to-opcua'), recordListToOpcuaManifest.settings);

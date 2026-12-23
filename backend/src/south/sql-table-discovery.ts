@@ -1,6 +1,8 @@
 import type { OIBusRecord } from '../../shared/model/common/content.model';
 import type { SouthConnectorExploreEntry } from '../../shared/model/domain/south-connector.model';
 
+import { splitSchemaTable } from '../service/utils-sql';
+
 /** How a SQL connector writes the names of its tables and columns, and reads its date/time columns. */
 export interface SqlDialect {
   /** The quoted reference of a table, from its explore entry id: `[dbo].[logs]`, `"logs"`... */
@@ -307,15 +309,4 @@ export function withTableSelect(
 /** The nodes checked in the Explore modal, when the discovery scope is made of them rather than a query. */
 export function extractNodeIds(scope: Record<string, unknown>): Array<string> | null {
   return Array.isArray(scope.nodeIds) ? scope.nodeIds.filter((nodeId): nodeId is string => typeof nodeId === 'string') : null;
-}
-
-/** `"name"`, embedded quotes doubled - the ANSI SQL quoting of SQLite, PostgreSQL and Oracle. */
-export function quoteAnsiIdentifier(identifier: string): string {
-  return `"${identifier.replace(/"/g, '""')}"`;
-}
-
-/** A `schema.table` explore entry id, split on its first dot (a schema name rarely holds one). */
-export function splitSchemaTable(tableId: string): { schema: string; table: string } {
-  const dotIndex = tableId.indexOf('.');
-  return dotIndex === -1 ? { schema: '', table: tableId } : { schema: tableId.slice(0, dotIndex), table: tableId.slice(dotIndex + 1) };
 }

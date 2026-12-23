@@ -15,16 +15,26 @@ import FileToMQTTTransformer from '../../transformers/file/file-to-mqtt/file-to-
 import FileToOIAnalyticsTransformer from '../../transformers/file/file-to-oianalytics/file-to-oianalytics-transformer';
 import FileToOPCUATransformer from '../../transformers/file/file-to-opcua/file-to-opcua-transformer';
 import FileToRecordListTransformer from '../../transformers/file/file-to-record-list/file-to-record-list-transformer';
+import FileToSQLTransformer from '../../transformers/file/file-to-sql/file-to-sql-transformer';
 import RecordListToFileTransformer from '../../transformers/record-list/record-list-to-file/record-list-to-file-transformer';
 import RecordListToModbusTransformer from '../../transformers/record-list/record-list-to-modbus/record-list-to-modbus-transformer';
 import RecordListToMQTTTransformer from '../../transformers/record-list/record-list-to-mqtt/record-list-to-mqtt-transformer';
 import RecordListToOIAnalyticsTransformer from '../../transformers/record-list/record-list-to-oianalytics/record-list-to-oianalytics-transformer';
 import RecordListToOPCUATransformer from '../../transformers/record-list/record-list-to-opcua/record-list-to-opcua-transformer';
+import RecordListToSQLTransformer from '../../transformers/record-list/record-list-to-sql/record-list-to-sql-transformer';
 import TransformerRepository from './transformer.repository';
 
 const TEST_DB_PATH = 'src/tests/test-config-transformer.db';
 
 const standardTransformers: Array<StandardTransformer> = [
+  {
+    id: 'recordListToSql',
+    inputType: 'record-list',
+    functionName: RecordListToSQLTransformer.transformerName,
+    outputType: 'sql',
+    type: 'standard'
+  },
+  { id: 'fileToSql', inputType: 'file', functionName: FileToSQLTransformer.transformerName, outputType: 'sql', type: 'standard' },
   { id: 'csvToMqtt', inputType: 'file', functionName: FileToMQTTTransformer.transformerName, outputType: 'mqtt', type: 'standard' },
   {
     id: 'csvToRecordList',
@@ -270,11 +280,11 @@ describe('TransformerRepository', () => {
 
   it('should properly search transformers and page them', () => {
     const result = repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 0 });
-    assert.strictEqual(result.totalElements, 14);
+    assert.strictEqual(result.totalElements, 16);
     // 10 per page
     assert.strictEqual(result.content.length, 10);
     assert.strictEqual(result.totalPages, 2);
-    assert.strictEqual(repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 1 }).content.length, 4);
+    assert.strictEqual(repository.search({ type: undefined, inputType: undefined, outputType: undefined, page: 1 }).content.length, 6);
   });
 
   it('should search with only type filter', () => {

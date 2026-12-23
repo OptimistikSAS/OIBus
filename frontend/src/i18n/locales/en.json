@@ -430,7 +430,8 @@
       "modbus": "Modbus",
       "oianalytics": "OIAnalytics time values",
       "opcua": "OPC UA",
-      "record-list": "Records"
+      "record-list": "Records",
+      "sql": "SQL rows"
     },
     "oibus-transformer-language": {
       "javascript": "JavaScript",
@@ -453,6 +454,7 @@
       "mqtt": "MQTT",
       "oianalytics": "OIAnalytics®",
       "opcua": "OPC UA®",
+      "postgresql": "PostgreSQL",
       "rest": "REST API",
       "sftp": "SFTP"
     },
@@ -466,6 +468,7 @@
       "mqtt": "Publish to MQTT broker topics",
       "oianalytics": "Send files and values to OIAnalytics®",
       "opcua": "Write data into OPC UA® server",
+      "postgresql": "Write rows in the tables of a PostgreSQL database",
       "rest": "Upload data to a REST endpoint",
       "sftp": "Upload files and data to an SFTP server"
     },
@@ -1916,6 +1919,26 @@
             "authentication-certificate-id": "User certificate",
             "authentication-certificate-id-missing-warning": "No certificate selected: the connector cannot connect. Select or import the certificate identifying the user, and have the server trust it."
           },
+          "postgresql": {
+            "connection-settings": {
+              "title": "Connection settings",
+              "host": "Host",
+              "port": "Port",
+              "ssl-mode": "SSL",
+              "certificate-validation": {
+                "title": "Server certificate validation",
+                "standard": "Standard",
+                "trusted": "Trusted certificate"
+              },
+              "trusted-certificate-id": "Trusted certificate",
+              "connection-timeout": "Connection timeout",
+              "database": "Database",
+              "username": "Username",
+              "password": "Password",
+              "idle-timeout": "Idle connection timeout"
+            },
+            "request-timeout": "Request timeout"
+          },
           "rest": {
             "host": "Host",
             "certificate-validation": {
@@ -2051,11 +2074,13 @@
             "file-to-oianalytics": "OIAnalytics payload",
             "file-to-opcua": "OPC UA values",
             "file-to-record-list": "Records",
+            "file-to-sql": "SQL rows",
             "record-list-to-file": "File",
             "record-list-to-modbus": "Modbus values",
             "record-list-to-mqtt": "MQTT payloads",
             "record-list-to-oianalytics": "OIAnalytics payload",
-            "record-list-to-opcua": "OPC UA values"
+            "record-list-to-opcua": "OPC UA values",
+            "record-list-to-sql": "SQL rows"
           },
           "standard-description": {
             "file-to-file": "Sends the files as they are, renamed or compressed, or converts a CSV or JSON file into another CSV or JSON file.",
@@ -2064,11 +2089,13 @@
             "file-to-oianalytics": "Sends the rows of a CSV or JSON file to OIAnalytics as time values.",
             "file-to-opcua": "Writes the values of the rows of a CSV or JSON file to OPC UA nodes.",
             "file-to-record-list": "Reads the rows of a CSV or JSON file as records, with all their fields.",
+            "file-to-sql": "Writes each row of a CSV or JSON file in a table of a database.",
             "record-list-to-file": "Writes the records in a CSV or JSON file.",
             "record-list-to-modbus": "Writes the values of the records to Modbus coils and registers.",
             "record-list-to-mqtt": "Publishes each record as an MQTT message, with its topic and payload.",
             "record-list-to-oianalytics": "Sends the records to OIAnalytics as time values, with their reference, timestamp and value.",
-            "record-list-to-opcua": "Writes the values of the records to OPC UA nodes."
+            "record-list-to-opcua": "Writes the values of the records to OPC UA nodes.",
+            "record-list-to-sql": "Writes each record in a table of a database."
           },
           "custom": "Custom",
           "no-description": "No description",
@@ -2354,6 +2381,22 @@
                 "string": "String",
                 "date-time": "Date Time"
               }
+            }
+          },
+          "sql-output": {
+            "table": "Table (with its schema if needed: schema.table)",
+            "write-mode": {
+              "title": "Write mode",
+              "insert": "Insert",
+              "upsert": "Insert or update"
+            },
+            "columns": {
+              "title": "Columns",
+              "item": "Column",
+              "column": "Column",
+              "field": "Field",
+              "is-key": "Key",
+              "field-process": "Field processing"
             }
           },
           "by-group": "By group",

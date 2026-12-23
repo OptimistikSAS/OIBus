@@ -55,6 +55,10 @@ export const NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS = [
 ] as const;
 export type NorthOPCUASettingsSecurityPolicy = (typeof NORTH_O_P_C_U_A_SETTINGS_SECURITY_POLICYS)[number];
 
+export const NORTH_POSTGRE_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthPostgreSQLSettingsConnectionSettingsCertificateValidation =
+  (typeof NORTH_POSTGRE_S_Q_L_SETTINGS_CONNECTION_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
 export const NORTH_R_E_S_T_SETTINGS_AUTHENTICATION_TYPES = ['none', 'basic', 'bearer', 'api-key'] as const;
 export type NorthRESTSettingsAuthenticationType = (typeof NORTH_R_E_S_T_SETTINGS_AUTHENTICATION_TYPES)[number];
 
@@ -103,6 +107,19 @@ export interface NorthOPCUASettingsAuthentication {
   username?: string;
   password?: string | null;
   certificateId?: string | null;
+}
+
+export interface NorthPostgreSQLSettingsConnectionSettings {
+  host: string;
+  port: number;
+  sslMode: boolean;
+  certificateValidation?: NorthPostgreSQLSettingsConnectionSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
+  database: string;
+  connectionTimeout: number;
+  username: string | null;
+  password: string | null;
+  idleTimeout: number;
 }
 
 export interface NorthRESTSettingsAuthentication {
@@ -227,6 +244,11 @@ export interface NorthOPCUASettings {
   authentication: NorthOPCUASettingsAuthentication;
 }
 
+export interface NorthPostgreSQLSettings {
+  connectionSettings: NorthPostgreSQLSettingsConnectionSettings;
+  requestTimeout: number;
+}
+
 export interface NorthRESTSettings {
   host: string;
   certificateValidation: NorthRESTSettingsCertificateValidation;
@@ -265,5 +287,6 @@ export type NorthSettings =
   | NorthMQTTSettings
   | NorthOIAnalyticsSettings
   | NorthOPCUASettings
+  | NorthPostgreSQLSettings
   | NorthRESTSettings
   | NorthSFTPSettings;

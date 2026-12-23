@@ -100,12 +100,12 @@ a North connector accepting files, otherwise the only standard transformer produ
 (e.g. OIAnalytics values, MQTT payloads), otherwise the passthrough of the data (**File**: records in a CSV file). The
 available choices depend on the type of South connector chosen:
 
-| South connector type                                                                                                                                  | Compatible standard transformers                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values          |
-| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                   | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
-| **OIBus API**                                                                                                                                         | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values |
-| **OIAnalytics Setpoint** (record list)                                                                                                                | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values          |
+| South connector type                                                                                                                                  | Compatible standard transformers                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **OPC UA®, OPC Classic, Modbus, ADS, S7, BACnet, OSIsoft PI, MySQL, PostgreSQL, MSSQL, Oracle, SQLite, MongoDB, ODBC, OLEDB, InfluxDB** (record list) | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows          |
+| **MQTT, REST, SFTP, FTP, Folder Scanner, OIAnalytics** (file-based)                                                                                   | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows |
+| **OIBus API**                                                                                                                                         | File, Records, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows |
+| **OIAnalytics Setpoint** (record list)                                                                                                                | File, MQTT payloads, Modbus values, OIAnalytics payload, OPCUA values, SQL rows          |
 
 Custom transformers are also shown in this list and are always named by the user. The chosen transformer shows what it
 does and its options under it, tried out with the test panel beside them. To add a transformer, **Copy from another North
@@ -460,6 +460,45 @@ Mapping: `plant/temp1 → ns=1;s=Temperature`, `plant/valve1 → ns=1;s=Valve1`
 
 ---
 
+#### SQL rows {#sql-rows}
+
+Writes each record as a row of a database table, for the [PostgreSQL](../north-connectors/postgresql.md) North connector.
+Each column of the table receives the value of a field. The records without any of the fields are skipped, with a warning.
+
+##### Settings {#settings-sql-rows}
+
+| Setting        | Description                                                                                                                                                                                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Table**      | Name of the table, with its schema if needed: `schema.table`                                                                                                                                                                                                                                              |
+| **Write mode** | `Insert` adds the rows; `Insert or update` updates the rows whose key is already in the table                                                                                                                                                                                                             |
+| **Columns**    | List of the columns written: the name of the **Column**, the **Field** holding its value, whether it is part of the **Key** identifying a row (used by `Insert or update`, which needs at least one key column), and an optional **Field processing** (see [Field and value processes](#field-processes)) |
+
+A date is written as an ISO date time, in UTC. For a column expecting something else (a local time, a number...), add a
+**Date time conversion** to its field processing. A value an operation fails on is written empty (`NULL`).
+
+##### Example {#example-sql-rows}
+
+Table `measures`, write mode `Insert or update`, columns `reference ← pointId` (key), `measured_at ← timestamp` (key) and
+`value ← value`
+
+**Input**
+
+```json
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5 },
+  { "pointId": "plant/temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48 }
+]
+```
+
+**Rows of the table**
+
+| `reference`   | `measured_at`            | `value` |
+| ------------- | ------------------------ | ------- |
+| `plant/temp1` | `2024-01-15 10:00:00+00` | `23.5`  |
+| `plant/temp2` | `2024-01-15 10:00:00+00` | `48`    |
+
+---
+
 ### For file-based South connectors {#for-file-and-query-based-south-connectors}
 
 These transformers process files or JSON payloads produced by connectors such as MQTT, REST, SFTP, FTP, Folder
@@ -647,6 +686,34 @@ mapping `valve1 → ns=1;s=Valve1`:
 
 ---
 
+#### SQL rows {#sql-rows-from-file}
+
+Writes each row of the file as a row of a database table, as the [SQL rows](#sql-rows) transformer of the record lists:
+after the [File group](#reading-the-file), its settings are the same, the fields being the ones of the rows of the file.
+
+##### Example {#example--sql-rows-from-a-csv-file}
+
+**Input CSV**, read with a `SEMI_COLON` delimiter and a header
+
+```csv
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+With the table `measures`, the write mode `Insert`, and the columns `tag ← tag`, `value ← reading` and
+`measured_at ← date`, whose field processing is a **Date time conversion** from a string (format `dd/MM/yyyy HH:mm:ss`, time
+zone `Europe/Paris`) to an ISO string:
+
+**Rows of the table**
+
+| `tag`   | `measured_at`            | `value` |
+| ------- | ------------------------ | ------- |
+| `temp1` | `2024-01-15 09:00:00+00` | `23.5`  |
+| `temp2` | `2024-01-15 09:00:00+00` | `48`    |
+
+---
+
 #### File {#file-from-file}
 
 By default (file type **Any file**, filename `@SourceFilename@SourceExtension`), sends the files as they are, keeping their
@@ -823,7 +890,7 @@ modules, or the network.
 
 Custom transformers are created in the **Custom Transformers** page (the **Custom Transformers** card in the general
 settings of the **Engine** page) and are then available in the transformer selection list of any North connector. Their **input type** is `file` (files and payloads) or `record-list`
-(records, and the OIAnalytics setpoints); their **output type** is `file`, `record-list`, `mqtt`, `opcua`, `modbus` or `oianalytics`.
+(records, and the OIAnalytics setpoints); their **output type** is `file`, `record-list`, `mqtt`, `opcua`, `modbus`, `oianalytics` or `sql`.
 
 The page lists the custom transformers, searched by name or description, filtered by input type, output type, language
 and usage (used or unused), and sorted by name or update date; the search, the filters and the transformer shown are
@@ -871,12 +938,14 @@ according to its content type. `data` is handled by kind:
 
 :::caution Match `data` to the output type; keep `filename` a string
 
-- For **typed** output types (`record-list`, `mqtt`, `oianalytics`, `modbus`, `opcua`) the North reads
+- For **typed** output types (`record-list`, `mqtt`, `oianalytics`, `modbus`, `opcua`, `sql`) the North reads
   the cache file as **JSON** — return a string or an object/array (which OIBus serializes to JSON).
   Returning binary here will not parse.
 - For the **`oianalytics`** output type, `data` must be in the OIAnalytics **compact format**
   (`{ timestamps, values, references }`, three parallel arrays of the same size, see
   [OIAnalytics payload](#oianalytics-payload)): the OIAnalytics North sends it as it is.
+- For the **`sql`** output type, `data` must be a list of writes, each one in a table: `[{ "table": "measures", "mode": "upsert", "columns": ["id", "value"], "keyColumns": ["id"], "rows": [[1, 23.5]] }]`. The `mode` is
+  `insert` or `upsert`, and each row holds the value (text, number, boolean or `null`) of every column.
 - **Binary** output (`Uint8Array`/`ArrayBuffer`) is for the **`file`** output type, where file Norths
   (File Writer, S3, Azure, OIAnalytics file upload) write/upload the bytes untouched.
 - A non-string, non-binary value that `JSON.stringify` rejects (a circular structure, a `BigInt`) or

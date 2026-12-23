@@ -44,6 +44,7 @@ describe('North Connector Factory', () => {
     ['modbus', 'NorthModbus', './north-modbus/north-modbus', makeMock('modbus')],
     ['mqtt', 'NorthMQTT', './north-mqtt/north-mqtt', makeMock('mqtt')],
     ['opcua', 'NorthOPCUA', './north-opcua/north-opcua', makeMock('opcua')],
+    ['postgresql', 'NorthPostgreSQL', './north-postgresql/north-postgresql', makeMock('postgresql')],
     ['rest', 'NorthREST', './north-rest/north-rest', makeMock('rest')],
     ['sftp', 'NorthSFTP', './north-sftp/north-sftp', makeMock('sftp')]
   ];
