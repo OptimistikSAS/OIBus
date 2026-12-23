@@ -33,7 +33,8 @@ export const OIBUS_NORTH_TYPES = [
   'mssql',
   'mysql',
   'sqlite',
-  'oracle'
+  'oracle',
+  'ftp'
 ] as const;
 
 /**

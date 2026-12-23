@@ -1,10 +1,7 @@
 import fs from 'node:fs/promises';
-import net from 'node:net';
 import { PassThrough } from 'node:stream';
-import tls from 'node:tls';
 
-import type { AccessOptions, FileInfo } from 'basic-ftp';
-import { Client as FTPClient } from 'basic-ftp';
+import type { Client as FTPClient, FileInfo } from 'basic-ftp';
 import { DateTime } from 'luxon';
 
 import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
@@ -19,20 +16,12 @@ import type { Instant } from '../../model/types';
 import { OIBusTestingError } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
-import { encryptionService } from '../../service/encryption.service';
 import { PreservedFiles } from '../../service/preserved-files';
-import { toServerNotTrustedError } from '../../service/server-trust.utils';
 import { checkAge, getErrorMessage, readDisplayedFile, workUnitLogCtx } from '../../service/utils';
+import { FTPConnection } from '../../service/utils-ftp';
 import { resolveLocalFile } from '../../service/utils-local-file';
-import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthDirectQuery } from '../south-interface';
-
-// The timeout of basic-ftp, given to the probe reading the certificate of the server, in ms
-const CONNECTION_TIMEOUT = 30_000;
-// The anonymous login of a connector without authentication (the defaults of basic-ftp)
-const ANONYMOUS_USER = 'anonymous';
-const ANONYMOUS_PASSWORD = 'guest';
 
 /** Size and modification date given by the server for a file, null when it does not support the command */
 interface RemoteFileState {
@@ -41,12 +30,10 @@ interface RemoteFileState {
 }
 
 /**
- * Class SouthFTP - Retrieve files from a remote FTP instance, over plain FTP or FTPS: TLS negotiated on the connection
- * (explicit, `AUTH TLS`) or from its start (implicit). With FTPS, the certificate of the server is validated like the other
- * TLS connectors (see `TlsServerTrust`), and basic-ftp protects the data connections too (`PROT P`), reusing the TLS session
- * of the control connection, as most servers require.
+ * Class SouthFTP - Retrieve files from a remote FTP instance, over plain FTP or FTPS (see `FTPConnection`)
  */
 export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPItemSettings> implements SouthDirectQuery {
+  private readonly connection: FTPConnection;
   private client: FTPClient | null = null;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
@@ -64,65 +51,21 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     certificateService: CertificateService
   ) {
     super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
-    this.tlsServerTrust = new TlsServerTrust(
-      () => ({
-        certificateValidation: this.connector.settings.certificateValidation ?? 'standard',
-        trustedCertificateId: this.connector.settings.trustedCertificateId
-      }),
+    this.connection = new FTPConnection(
+      () => this.connector.settings,
       () => this.formServerIdentity,
       certificateService,
-      () => {
-        const { encryption, host, port } = this.connector.settings;
-        if (encryption !== 'explicit' && encryption !== 'implicit') {
-          return null;
-        }
-        const address = net.isIPv6(host) ? `[${host}]` : host;
-        return encryption === 'explicit'
-          ? { url: `ftp://${address}:${port}`, defaultPort: 21, proxy: null, timeoutMs: CONNECTION_TIMEOUT, startTls: 'ftp' }
-          : { url: `ftps://${address}:${port}`, defaultPort: 990, proxy: null, timeoutMs: CONNECTION_TIMEOUT };
-      },
-      (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
+      this
     );
   }
 
-  /** The validation of the certificate of the server, with FTPS (see `TlsServerTrust`) */
-  private readonly tlsServerTrust: TlsServerTrust;
-
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
-    return await this.tlsServerTrust.retrieveServerIdentity();
+    return await this.connection.tlsServerTrust.retrieveServerIdentity();
   }
 
   /** Whether the certificate the server presents validates (see `testConnectionWithServerIdentity`) */
   override getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus {
-    return this.tlsServerTrust.status(presented);
-  }
-
-  /**
-   * The error of a connection: when the certificate of the server does not validate, the certificate it presents is kept
-   * as pending, for a user to review and trust it, and the error tells how to
-   */
-  private async toConnectionError(error: unknown): Promise<unknown> {
-    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
-  }
-
-  /**
-   * Opens the connection of this client to the server, the error telling how to trust a certificate refused, or which port
-   * the encryption usually uses when the connection failed on the port of the other one
-   */
-  private async access(client: FTPClient): Promise<void> {
-    try {
-      await client.access(this.createConnectionOptions());
-    } catch (error: unknown) {
-      const connectionError = await this.toConnectionError(error);
-      const { encryption, port } = this.connector.settings;
-      if (connectionError === error && encryption === 'implicit' && port === 21) {
-        throw new Error(`${getErrorMessage(error)}. Implicit FTPS servers usually listen on port 990, not 21`);
-      }
-      if (connectionError === error && encryption === 'explicit' && port === 990) {
-        throw new Error(`${getErrorMessage(error)}. Port 990 is usually the port of implicit FTPS, explicit FTPS using port 21`);
-      }
-      throw connectionError;
-    }
+    return this.connection.tlsServerTrust.status(presented);
   }
 
   /**
@@ -137,9 +80,8 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     }
     try {
       this.logger.debug(`Connecting to FTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
-      const client = new FTPClient();
       const connectStart = DateTime.now().toMillis();
-      await this.access(client);
+      const client = await this.connection.open();
       const connectDuration = DateTime.now().toMillis() - connectStart;
       this.client = client;
       this.logger.info(`Connected to FTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectDuration} ms`);
@@ -176,38 +118,20 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     // Fully local client, opened and closed within this method — must never touch the connector's
     // own persistent `this.client`, so testing a connector's settings can never tear down a live
     // connection that connector is currently using.
-    const client = new FTPClient();
+    let client: FTPClient | null = null;
     try {
       this.logger.debug(`Connecting to FTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await this.access(client);
+      client = await this.connection.open();
       this.logger.info(
         `Connected to FTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${DateTime.now().toMillis() - connectStart} ms`
       );
-      return {
-        items: [
-          { key: 'Host', value: `${this.connector.settings.host}:${this.connector.settings.port}` },
-          { key: 'Encryption', value: this.describeEncryption(client) },
-          {
-            key: 'Username',
-            value: this.connector.settings.authentication === 'none' ? ANONYMOUS_USER : this.connector.settings.username || ''
-          }
-        ]
-      };
+      return { items: this.connection.describe(client) };
     } catch (error: unknown) {
       throw new Error(`Access error on "${this.connector.settings.host}:${this.connector.settings.port}": ${getErrorMessage(error)}`);
     } finally {
-      client.close();
+      client?.close();
     }
-  }
-
-  /** The encryption of the connection of this client: none, or FTPS with the version of TLS negotiated */
-  private describeEncryption(client: FTPClient): string {
-    const socket = client.ftp?.socket;
-    if (!(socket instanceof tls.TLSSocket)) {
-      return 'None';
-    }
-    return `${this.connector.settings.encryption === 'implicit' ? 'Implicit' : 'Explicit'} FTPS (${socket.getProtocol() ?? 'TLS'})`;
   }
 
   override async testItem(
@@ -215,11 +139,11 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
     testingSettings: SouthConnectorItemTestingSettings
   ): Promise<SouthConnectorItemQueryResult> {
     // Fully local client, opened and closed within this method — see testConnection() above for why.
-    const client = new FTPClient();
+    let client: FTPClient | null = null;
     try {
       this.logger.debug(`Connecting to FTP server ${this.connector.settings.host}:${this.connector.settings.port}`);
       const connectStart = DateTime.now().toMillis();
-      await this.access(client);
+      client = await this.connection.open();
       const connectionDuration = DateTime.now().toMillis() - connectStart;
       this.logger.info(
         `Connected to FTP server ${this.connector.settings.host}:${this.connector.settings.port} in ${connectionDuration} ms`
@@ -273,7 +197,7 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
         queryDuration
       };
     } finally {
-      client.close();
+      client?.close();
     }
   }
 
@@ -606,28 +530,5 @@ export default class SouthFTP extends SouthConnector<SouthFTPSettings, SouthFTPI
       value: filesPreserved.toStoredValue(),
       trackedInstant: null
     });
-  }
-
-  /**
-   * The options of the connection: plain FTP, or FTPS, explicit (`AUTH TLS` on the connection) or implicit (TLS from its
-   * start), the certificate of the server being validated as the settings tell. basic-ftp gives the same TLS options to the
-   * data connections, resuming the TLS session of the control connection.
-   */
-  createConnectionOptions(): AccessOptions {
-    const { host, port, authentication, username, password, encryption } = this.connector.settings;
-    // without authentication, the anonymous login (basic-ftp only applies it when given no user at all)
-    const options: AccessOptions =
-      authentication === 'none'
-        ? { host, port, user: ANONYMOUS_USER, password: ANONYMOUS_PASSWORD }
-        : { host, port, user: username || '', password: password ? encryptionService.decryptText(password) : '' };
-    switch (encryption) {
-      case 'explicit':
-        // a copy: basic-ftp adds the host to the options it is given
-        return { ...options, secure: true, secureOptions: { ...this.tlsServerTrust.tls() } };
-      case 'implicit':
-        return { ...options, secure: 'implicit', secureOptions: { ...this.tlsServerTrust.tls() } };
-      default:
-        return { ...options, secure: false };
-    }
   }
 }

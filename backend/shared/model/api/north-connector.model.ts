@@ -7,6 +7,7 @@ import type {
   NorthAzureDataExplorerSettings,
   NorthConsoleSettings,
   NorthFileWriterSettings,
+  NorthFTPSettings,
   NorthModbusSettings,
   NorthMQTTSettings,
   NorthMSSQLSettings,
@@ -240,6 +241,8 @@ export interface NorthConnectorOracleDTO extends NorthConnectorTypedDTO<'oracle'
 export interface NorthConnectorPostgreSQLDTO extends NorthConnectorTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector configuration for the REST API. */
 export interface NorthConnectorRESTDTO extends NorthConnectorTypedDTO<'rest', NorthRESTSettings> {}
+/** North connector configuration for FTP file transfer. */
+export interface NorthConnectorFTPDTO extends NorthConnectorTypedDTO<'ftp', NorthFTPSettings> {}
 /** North connector configuration for SFTP file transfer. */
 export interface NorthConnectorSFTPDTO extends NorthConnectorTypedDTO<'sftp', NorthSFTPSettings> {}
 
@@ -263,6 +266,7 @@ export type NorthConnectorDTO =
   | NorthConnectorOracleDTO
   | NorthConnectorPostgreSQLDTO
   | NorthConnectorRESTDTO
+  | NorthConnectorFTPDTO
   | NorthConnectorSFTPDTO;
 
 export interface NorthConnectorCommandTypedDTO<T extends OIBusNorthType, S> {
@@ -464,6 +468,8 @@ export interface NorthConnectorOracleCommandDTO extends NorthConnectorCommandTyp
 export interface NorthConnectorPostgreSQLCommandDTO extends NorthConnectorCommandTypedDTO<'postgresql', NorthPostgreSQLSettings> {}
 /** North connector command for the REST API. */
 export interface NorthConnectorRESTCommandDTO extends NorthConnectorCommandTypedDTO<'rest', NorthRESTSettings> {}
+/** North connector command for FTP file transfer. */
+export interface NorthConnectorFTPCommandDTO extends NorthConnectorCommandTypedDTO<'ftp', NorthFTPSettings> {}
 /** North connector command for SFTP file transfer. */
 export interface NorthConnectorSFTPCommandDTO extends NorthConnectorCommandTypedDTO<'sftp', NorthSFTPSettings> {}
 
@@ -487,4 +493,5 @@ export type NorthConnectorCommandDTO =
   | NorthConnectorOracleCommandDTO
   | NorthConnectorPostgreSQLCommandDTO
   | NorthConnectorRESTCommandDTO
+  | NorthConnectorFTPCommandDTO
   | NorthConnectorSFTPCommandDTO;

@@ -16,6 +16,15 @@ export type NorthAzureDataExplorerSettingsAuthentication = (typeof NORTH_AZURE_D
 export const NORTH_AZURE_DATA_EXPLORER_SETTINGS_DATA_FORMATS = ['csv', 'json', 'multijson'] as const;
 export type NorthAzureDataExplorerSettingsDataFormat = (typeof NORTH_AZURE_DATA_EXPLORER_SETTINGS_DATA_FORMATS)[number];
 
+export const NORTH_F_T_P_SETTINGS_ENCRYPTIONS = ['none', 'explicit', 'implicit'] as const;
+export type NorthFTPSettingsEncryption = (typeof NORTH_F_T_P_SETTINGS_ENCRYPTIONS)[number];
+
+export const NORTH_F_T_P_SETTINGS_CERTIFICATE_VALIDATIONS = ['standard', 'trusted'] as const;
+export type NorthFTPSettingsCertificateValidation = (typeof NORTH_F_T_P_SETTINGS_CERTIFICATE_VALIDATIONS)[number];
+
+export const NORTH_F_T_P_SETTINGS_AUTHENTICATIONS = ['none', 'password'] as const;
+export type NorthFTPSettingsAuthentication = (typeof NORTH_F_T_P_SETTINGS_AUTHENTICATIONS)[number];
+
 export const NORTH_MODBUS_SETTINGS_ADDRESS_OFFSETS = ['modbus', 'jbus'] as const;
 export type NorthModbusSettingsAddressOffset = (typeof NORTH_MODBUS_SETTINGS_ADDRESS_OFFSETS)[number];
 
@@ -255,6 +264,18 @@ export interface NorthFileWriterSettings {
   domain?: string | null;
 }
 
+export interface NorthFTPSettings {
+  host: string;
+  port: number;
+  encryption: NorthFTPSettingsEncryption;
+  certificateValidation?: NorthFTPSettingsCertificateValidation;
+  trustedCertificateId?: string | null;
+  authentication: NorthFTPSettingsAuthentication;
+  username?: string | null;
+  password?: string | null;
+  remoteFolder: string;
+}
+
 export interface NorthModbusSettings {
   host: string;
   port: number;
@@ -357,6 +378,7 @@ export type NorthSettings =
   | NorthAzureDataExplorerSettings
   | NorthConsoleSettings
   | NorthFileWriterSettings
+  | NorthFTPSettings
   | NorthModbusSettings
   | NorthMQTTSettings
   | NorthMSSQLSettings
