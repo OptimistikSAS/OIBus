@@ -97,6 +97,112 @@ describe('Audit Service', () => {
     assert.strictEqual(entity.items[0].createdBy, 'user1');
   });
 
+  describe('items of an update', () => {
+    const recordedStates = (previousEntity: Record<string, unknown> | null, newEntity: Record<string, unknown> | null) => {
+      service.record('south_connector', 'south1', 'UPDATE', previousEntity, newEntity, 'user1');
+      return auditRepository.record.mock.calls.at(-1)!.arguments.slice(3, 5);
+    };
+    const item = (id: string, overrides: Record<string, unknown> = {}) => ({
+      id,
+      name: `name ${id}`,
+      settings: { address: id },
+      ...overrides
+    });
+
+    it('should only record the items added, changed or removed, with the number of the others', () => {
+      const states = recordedStates(
+        { name: 'south', items: [item('kept1'), item('removed'), item('changed'), item('kept2')] },
+        {
+          name: 'renamed south',
+          items: [item('kept2'), item('kept1'), item('changed', { settings: { address: 'other' } }), item('added')]
+        }
+      );
+
+      assert.deepStrictEqual(states, [
+        { name: 'south', items: [item('removed'), item('changed')], itemsUnchanged: 2 },
+        { name: 'renamed south', items: [item('changed', { settings: { address: 'other' } }), item('added')], itemsUnchanged: 2 }
+      ]);
+    });
+
+    it('should not record an item whose tracking fields or group settings alone changed, but one moved to another group', () => {
+      const states = recordedStates(
+        {
+          items: [
+            item('item1', { updatedAt: '2020-01-01T00:00:00.000Z', group: { id: 'group1', name: 'group' } }),
+            item('item2', { group: { id: 'group1', name: 'group' } }),
+            item('item3', { group: null })
+          ]
+        },
+        {
+          items: [
+            item('item1', { updatedAt: '2020-01-02T00:00:00.000Z', group: { id: 'group1', name: 'renamed group' } }),
+            item('item2', { group: { id: 'group2', name: 'group' } }),
+            item('item3', { group: { id: 'group1', name: 'renamed group' } })
+          ]
+        }
+      );
+
+      assert.deepStrictEqual(states, [
+        { items: [item('item2', { group: { id: 'group1', name: 'group' } }), item('item3', { group: null })], itemsUnchanged: 1 },
+        {
+          items: [
+            item('item2', { group: { id: 'group2', name: 'group' } }),
+            item('item3', { group: { id: 'group1', name: 'renamed group' } })
+          ],
+          itemsUnchanged: 1
+        }
+      ]);
+    });
+
+    it('should leave out the unchanged items of the transformers, and the ones they exclude', () => {
+      const transformer = (id: string, items: Array<unknown>, excludedItems: Array<unknown>) => ({
+        id,
+        source: { type: 'south', items, excludedItems }
+      });
+      const states = recordedStates(
+        {
+          transformers: [transformer('removed', [item('item1')], []), transformer('kept', [item('item1')], [item('item2'), item('item3')])]
+        },
+        { transformers: [transformer('kept', [item('item1')], [item('item3')]), transformer('added', [item('item1')], [])] }
+      );
+
+      assert.deepStrictEqual(states, [
+        {
+          transformers: [
+            transformer('removed', [item('item1')], []),
+            {
+              id: 'kept',
+              source: { type: 'south', items: [], excludedItems: [item('item2')], itemsUnchanged: 1, excludedItemsUnchanged: 1 }
+            }
+          ]
+        },
+        {
+          transformers: [
+            { id: 'kept', source: { type: 'south', items: [], excludedItems: [], itemsUnchanged: 1, excludedItemsUnchanged: 1 } },
+            transformer('added', [item('item1')], [])
+          ]
+        }
+      ]);
+    });
+
+    it('should record every item of a created or deleted entity', () => {
+      assert.deepStrictEqual(recordedStates(null, { items: [item('item1')] }), [null, { items: [item('item1')] }]);
+      assert.deepStrictEqual(recordedStates({ items: [item('item1')] }, null), [{ items: [item('item1')] }, null]);
+    });
+
+    it('should record the elements without id, and not alter the entities', () => {
+      const previousEntity = { items: ['text', { name: 'no id' }, item('item1')], settings: { items: null } };
+      const newEntity = { items: ['text', { name: 'no id' }, item('item1')], settings: { items: [item('item1')] } };
+
+      assert.deepStrictEqual(recordedStates(previousEntity, newEntity), [
+        { items: ['text', { name: 'no id' }], itemsUnchanged: 1, settings: { items: null } },
+        { items: ['text', { name: 'no id' }], itemsUnchanged: 1, settings: { items: [item('item1')] } }
+      ]);
+      assert.strictEqual(previousEntity.items.length, 3);
+      assert.strictEqual(newEntity.items.length, 3);
+    });
+  });
+
   it('should not call the repository when the userId is "system"', () => {
     service.record('south_connector', 'id1', 'CREATE', null, { name: 'my south' }, 'system');
 

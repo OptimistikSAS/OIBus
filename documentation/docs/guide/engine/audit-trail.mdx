@@ -27,6 +27,10 @@ Engine settings are audited per section, matching what is edited on the Engine p
 **web server**, **transformations**, **proxy server**, and **logging and audit**. Each entry only contains the settings of its section,
 and saving a section without any change does not record anything.
 
+When a connector, a history query, a group or a transformer is updated, its snapshots only list the items added, changed
+or removed. The number of the other items is given by `itemsUnchanged`. The snapshots of a `Create` or a `Delete` list all
+the items.
+
 Secrets (passwords, tokens, private keys…) are never recorded in the audit trail. When a secret is modified — or
 set on creation — its value is replaced by `<changed>` in the **After** snapshot, so you can still see that it
 changed.

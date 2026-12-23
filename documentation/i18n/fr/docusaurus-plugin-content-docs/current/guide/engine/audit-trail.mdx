@@ -28,6 +28,10 @@ Les paramètres du moteur sont audités par section, comme ils sont modifiés su
 généraux**, **serveur web**, **transformations**, **serveur proxy**, et **journalisation et audit**. Chaque entrée ne contient que les
 paramètres de sa section, et enregistrer une section sans modification n'ajoute aucune entrée.
 
+Lorsqu'un connecteur, une requête d'historique, un groupe ou un transformateur est modifié, ses instantanés ne listent
+que les éléments ajoutés, modifiés ou supprimés. Le nombre des autres éléments est indiqué par `itemsUnchanged`. Les
+instantanés d'un `Create` ou d'un `Delete` listent tous les éléments.
+
 Les secrets (mots de passe, jetons, clés privées…) ne sont jamais enregistrés dans la piste d'audit. Lorsqu'un secret
 est modifié — ou défini à la création — sa valeur est remplacée par `<changed>` dans l'instantané **Après**, pour
 indiquer qu'il a changé.
