@@ -44,6 +44,10 @@ application qui lit ce dossier doit ignorer les fichiers `.tmp` : il peut en res
 le fichier soit envoyé à nouveau. L'utilisateur doit avoir le droit de renommer les fichiers du dossier et, pour remplacer un
 fichier, de les supprimer.
 
+Certains serveurs refusent de renommer un fichier avec le nom d'un fichier existant. Le fichier existant est alors d'abord renommé,
+avec un nom finissant aussi par `.tmp`, puis supprimé une fois le nouveau en place. S'il ne peut pas être supprimé, il reste sous ce
+nom, avec un avertissement dans les logs.
+
 ## Erreurs {#errors}
 
 - Tant que le serveur est injoignable, refuse l'authentification ou ne peut pas stocker le fichier pour le moment (une réponse

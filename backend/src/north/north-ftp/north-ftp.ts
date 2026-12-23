@@ -82,13 +82,14 @@ export default class NorthFTP extends NorthConnector<NorthFTPSettings> {
 
   /**
    * Upload the file, on a connection of its own, under a temporary name: it only gets its name once complete, so that an
-   * application reading the folder never takes a file cut by an error for a complete one. As long as the server can't be reached, or can't store it for now, the
-   * content is kept and sent again; what the server refuses is retried as many times as configured.
+   * application reading the folder never takes a file cut by an error for a complete one. As long as the server can't be
+   * reached, or can't store it for now, the content is kept and sent again; what the server refuses is retried as many times
+   * as configured.
    */
   async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const { remoteFolder } = this.connector.settings;
-    // The file is named by its transformer (see the filename of the file transformers)
-    // without control characters, which basic-ftp refuses whatever the attempt
+    // The file is named by its transformer (see the filename of the file transformers), without the control characters, which
+    // basic-ftp refuses whatever the attempt
     const filename = path.basename(cacheMetadata.contentFile).replace(/\p{Cc}/gu, '-');
     const temporaryName = `${filename}.tmp`;
     // The content may fail to open before its upload starts: its error is then thrown when it is read
@@ -138,16 +139,44 @@ export default class NorthFTP extends NorthConnector<NorthFTPSettings> {
     this.logger.debug(`File "${cacheMetadata.contentFile}" sent into "${remoteFolder}" remote folder as "${filename}"`);
   }
 
-  /** Give its name to a file uploaded, replacing the file which has it: some servers only rename to a name which is free */
+  /**
+   * Give its name to a file uploaded, replacing the file which has it. Some servers only rename to a name which is free: the
+   * previous file is then set aside, and only deleted once the new one has its name, so that a refusal never loses it.
+   */
   private async rename(client: FTPClient, from: string, to: string): Promise<void> {
+    let refusal: unknown;
     try {
       await client.rename(from, to);
+      return;
     } catch (error: unknown) {
       if (!isRefused(error)) {
         throw error;
       }
-      await client.remove(to, true);
+      refusal = error;
+    }
+
+    // A name never used, as the server would also refuse the one of a file left by a previous attempt
+    const previous = `${to}.${Date.now()}.tmp`;
+    try {
+      await client.rename(to, previous);
+    } catch (error: unknown) {
+      // There is no file to replace, or files can't be renamed: the first refusal is the one worth reporting
+      throw isRefused(error) ? refusal : error;
+    }
+    try {
       await client.rename(from, to);
+    } catch (error: unknown) {
+      try {
+        await client.rename(previous, to);
+      } catch (restoreError: unknown) {
+        this.logger.warn(`Previous file "${to}" left in the remote folder as "${previous}": ${getErrorMessage(restoreError)}`);
+      }
+      throw error;
+    }
+    try {
+      await client.remove(previous);
+    } catch (error: unknown) {
+      this.logger.warn(`Previous file "${to}" replaced, but left in the remote folder as "${previous}": ${getErrorMessage(error)}`);
     }
   }
 }
