@@ -43,6 +43,9 @@ A file is uploaded under a temporary name, ending with `.tmp`, and only gets its
 reading this folder must ignore the `.tmp` files: one may stay in the folder when the connection is lost, until the file is sent
 again. The user needs the permission to rename the files of the folder and, to replace a file, to delete them.
 
+Some servers refuse to rename a file over an existing one. The existing file is then renamed first, with a name ending with `.tmp`
+too, and deleted once the new one is in place. If it can't be deleted, it stays under this name, with a warning in the logs.
+
 ## Errors {#errors}
 
 - As long as the server can't be reached, refuses the login, or can't store the file for now (a reply starting with `4`), the

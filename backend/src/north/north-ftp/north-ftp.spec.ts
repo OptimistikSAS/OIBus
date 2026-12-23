@@ -4,7 +4,7 @@ import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import tls from 'node:tls';
-import { before, beforeEach, describe, it, mock } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import type { Client as FTPClient } from 'basic-ftp';
 import { FTPError } from 'basic-ftp';
@@ -107,16 +107,102 @@ describe('NorthFTP', () => {
     assert.deepStrictEqual(client.rename.mock.calls[0].arguments, ['rep-ort-é.csv.tmp', 'rep-ort-é.csv']);
   });
 
-  it('should delete the file to replace when the server does not rename to a name already used', async () => {
-    client.rename.mock.mockImplementationOnce(async () => {
-      throw replyOf(550, 'File already exists');
+  describe('when the server does not rename to a name already used', () => {
+    const name = 'example-123.csv';
+    const replyDone = { code: 250, message: '250 Done' };
+    let folder: Set<string>;
+    let refused: Array<string>;
+
+    afterEach(() => {
+      mock.restoreAll();
     });
-    await north.handleContent(Readable.from(['a']), metadata);
-    assert.deepStrictEqual(
-      client.remove.mock.calls.map(call => call.arguments),
-      [['example-123.csv', true]]
-    );
-    assert.strictEqual(client.rename.mock.callCount(), 2);
+
+    beforeEach(() => {
+      mock.method(Date, 'now', () => 1000);
+      folder = new Set([name, `${name}.tmp`]);
+      refused = [];
+      client.rename.mock.mockImplementation(async (from: string, to: string) => {
+        if (refused.includes(`${from} > ${to}`) || !folder.has(from) || folder.has(to)) {
+          throw replyOf(550, `Can not rename ${from}`);
+        }
+        folder.delete(from);
+        folder.add(to);
+        return replyDone;
+      });
+      client.remove.mock.mockImplementation(async (file: string) => {
+        if (refused.includes(file)) {
+          throw replyOf(550, `Can not delete ${file}`);
+        }
+        folder.delete(file);
+        return replyDone;
+      });
+    });
+
+    it('should set the previous file aside, and delete it once replaced', async () => {
+      await north.handleContent(Readable.from(['a']), metadata);
+      assert.deepStrictEqual(
+        client.rename.mock.calls.map(call => call.arguments),
+        [
+          [`${name}.tmp`, name],
+          [name, `${name}.1000.tmp`],
+          [`${name}.tmp`, name]
+        ]
+      );
+      assert.deepStrictEqual(
+        client.remove.mock.calls.map(call => call.arguments),
+        [[`${name}.1000.tmp`]]
+      );
+      assert.deepStrictEqual([...folder], [name]);
+      assert.strictEqual(logger.warn.mock.callCount(), 0);
+    });
+
+    it('should not touch the previous file when it can not be renamed', async () => {
+      refused = [`${name} > ${name}.1000.tmp`];
+      await assert.rejects(north.handleContent(Readable.from(['a']), metadata), new OIBusError(`550 Can not rename ${name}.tmp`, false));
+      assert.deepStrictEqual([...folder], [name]);
+      assert.deepStrictEqual(
+        client.remove.mock.calls.map(call => call.arguments),
+        [[`${name}.tmp`]]
+      );
+    });
+
+    it('should keep the content when the connection is lost while the previous file is set aside', async () => {
+      client.rename.mock.mockImplementationOnce(async () => {
+        throw new Error('Client is closed');
+      }, 1);
+      await assert.rejects(north.handleContent(Readable.from(['a']), metadata), new OIBusError('Client is closed', true));
+    });
+
+    it('should give its name back to the previous file when the new one can not take it', async () => {
+      client.rename.mock.mockImplementation(async (from: string, to: string) => {
+        if (from === `${name}.tmp` || refused.includes(to)) {
+          throw replyOf(550, `Can not rename ${from}`);
+        }
+        folder.delete(from);
+        folder.add(to);
+        return replyDone;
+      });
+      const error = new OIBusError(`550 Can not rename ${name}.tmp`, false);
+      await assert.rejects(north.handleContent(Readable.from(['a']), metadata), error);
+      assert.deepStrictEqual([...folder], [name]);
+
+      // The previous file is never deleted, and its name is told
+      refused = [name];
+      await assert.rejects(north.handleContent(Readable.from(['a']), metadata), error);
+      assert.deepStrictEqual([...folder], [`${name}.1000.tmp`]);
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, [
+        `Previous file "${name}" left in the remote folder as "${name}.1000.tmp": 550 Can not rename ${name}.1000.tmp`
+      ]);
+    });
+
+    it('should not send the file again when only the previous one can not be deleted', async () => {
+      refused = [`${name}.1000.tmp`];
+      await north.handleContent(Readable.from(['a']), metadata);
+      assert.deepStrictEqual([...folder], [`${name}.1000.tmp`, name]);
+      assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, [
+        `Previous file "${name}" replaced, but left in the remote folder as "${name}.1000.tmp": 550 Can not delete ${name}.1000.tmp`
+      ]);
+    });
   });
 
   it('should delete the temporary file when it can not be renamed, and not the file to replace on a temporary error', async () => {
