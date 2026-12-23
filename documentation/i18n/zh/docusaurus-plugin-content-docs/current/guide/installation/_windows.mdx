@@ -133,8 +133,8 @@ import TabItem from '@theme/TabItem';
       ![卸载程序步骤 1](@site/static/img/guide/installation/win_uninstall/1.png)
     </div>
     3. 系统会询问是否移除该实例的所有数据（缓存、错误、归档、日志、证书、配置/凭据数据库以及初始化文件）。
-       选择 **是** 以外的任何选项都会保留数据文件夹不变，但 `helpers` 文件夹除外（OIBus 每次启动时都会将
-       Windows 驱动程序的辅助程序解压到其中），该文件夹总会被移除：
+       选择 **是** 以外的任何选项都会保留数据文件夹不变，但 `helpers` 文件夹除外，该文件夹总会被移除。
+       仅当服务账户无法写入 `binaries` 时才会有此文件夹：OIBus 通常将 Windows 驱动程序的辅助程序解压到 `binaries` 中：
     <div style={{ textAlign: 'center' }}>
       ![卸载程序步骤 2](@site/static/img/guide/installation/win_uninstall/2.png)
     </div>
@@ -250,8 +250,8 @@ import TabItem from '@theme/TabItem';
     ````
 
     系统会询问是否移除所有数据（缓存、错误、归档、日志、证书、配置/凭据数据库以及初始化文件）。
-    输入 `Y`/`y` 以外的任何内容都会保留数据文件夹不变，但 `helpers` 文件夹除外（OIBus 每次启动时都会将
-    Windows 驱动程序的辅助程序解压到其中），该文件夹总会被移除。
+    输入 `Y`/`y` 以外的任何内容都会保留数据文件夹不变，但 `helpers` 文件夹除外，该文件夹总会被移除。
+    仅当服务账户无法写入 `binaries` 时才会有此文件夹：OIBus 通常将 Windows 驱动程序的辅助程序解压到 `binaries` 中。
 
     :::caution
     选择移除所有数据将永久删除您的配置、凭据和日志。
