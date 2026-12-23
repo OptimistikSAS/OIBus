@@ -89,6 +89,21 @@ describe('content queue', () => {
     assert.strictEqual(await fs.readFile(kept.path, 'utf8'), 'content');
   });
 
+  it('should leave nothing in the queue folder when the copy fails', async () => {
+    await initContentQueueFolder(queueFolder, logger);
+    mock.method(fs, 'link', async () => {
+      throw new Error('EXDEV: cross-device link not permitted');
+    });
+    mock.method(fs, 'copyFile', async (_source: string, destination: string) => {
+      await fs.writeFile(destination, 'cont');
+      throw new Error('ENOSPC: no space left on device');
+    });
+
+    await assert.rejects(keepQueuedFile(path.join(folder, 'file.csv'), queueFolder), /ENOSPC/);
+
+    assert.deepStrictEqual(await fs.readdir(queueFolder), []);
+  });
+
   it('should fail when the file of the south does not exist', async () => {
     await initContentQueueFolder(queueFolder, logger);
 

@@ -85,7 +85,8 @@ to the error folder, like the input of any [failed transformation](#errors).
 A file of a South connector is kept in the `cache/queue` folder of the data folder until every North connector has
 cached it: the South connector removes or moves its own file as soon as it is queued. The files waiting in its queue
 count towards the **Maximum storage size** of a North connector: a new file is dropped, with the same warning, once its
-cache and the files waiting reach it.
+cache and the files waiting reach it. When no North connector takes the file, the South connector leaves it at its source
+and sends it again at a next scan. A file taken by at least one North connector is not sent again to the others.
 
 When OIBus stops or restarts (including a restart from the web interface or OIAnalytics, an upgrade or a configuration
 import), the North connectors write to disk the content waiting in their queue, and the content queued while the South
