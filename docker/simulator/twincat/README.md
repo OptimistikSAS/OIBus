@@ -64,7 +64,7 @@ To read structures, add these entries to **Structure filtering**:
 | `ST_Bits`          | `*`             |
 | `U_RawReal`        | `*`             |
 
-Then import the items (delimiter `,`). The files use the item format of OIBus 4 and the default `Every 10 seconds` scan mode.
+Then import the items (delimiter `,`). The files use the item format of OIBus 4 and the default `Every 10 seconds` scan mode. 4.0.0-beta-0 imports them but ignores the `caching` column.
 
 | File                        | Connector | Items                                                      |
 | --------------------------- | --------- | ---------------------------------------------------------- |
@@ -136,15 +136,15 @@ This is why `ST_Machine` is not in the structure filtering table above.
 
 **Not specific to scheduled reads:**
 
-| Item                                               | Result                                                                              |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                            |
-| `StringEmpty`                                      | No point                                                                            |
-| `RealNaN`, `RealInfinity`                          | `null`                                                                              |
-| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`. Changed on `main` after 3.9.8  |
-| `WstringValue`, `Bits`                             | No point, warning "not supported yet"                                               |
-| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items.** Disabled in the CSV          |
-| `DoesNotExist` (unknown address)                   | No point, error in the logs. Up to 3.9.8, a scheduled read lost all its other items |
+| Item                                               | Result                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                                                |
+| `StringEmpty`                                      | No point                                                                                                |
+| `RealNaN`, `RealInfinity`                          | `null`                                                                                                  |
+| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`. Exact in the versions after 3.9.9 and 4.0.0-beta-0 |
+| `WstringValue`, `Bits`                             | No point, warning "not supported yet"                                                                   |
+| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items.** Disabled in the CSV                              |
+| `DoesNotExist` (unknown address)                   | No point, error in the logs. In 3.9.9 and 4.0.0-beta-0, a scheduled read loses all its other items      |
 
 For arrays read with "test item", elements are numbered from 0 whatever the PLC index is: `IntOneBased.0` is
 `IntOneBased[1]`. Matrices and arrays with a negative index give no point.
