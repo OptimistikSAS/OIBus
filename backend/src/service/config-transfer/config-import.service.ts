@@ -68,6 +68,13 @@ export class ConfigImportError extends Error {
   }
 }
 
+/** The error of an import with every validation error, for a caller showing a single message (OIAnalytics) */
+export const describeConfigImportError = (error: ConfigImportError): string =>
+  [
+    error.message,
+    ...error.validationErrors.map(({ scope, entityName, message }) => `- ${scope}${entityName ? ` "${entityName}"` : ''}: ${message}`)
+  ].join('\n');
+
 /**
  * The oldest configuration an import accepts. Config export shipped in 4.0.0, but OIAnalytics can
  * produce a file from the configuration messages any OIBus sent it, down to 3.9.0 (pre-releases of

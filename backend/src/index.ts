@@ -391,6 +391,10 @@ export async function bootstrap(): Promise<void> {
     northService,
     historyQueryService,
     configurationWorkflowRunService,
+    oIBusService,
+    certificateService,
+    configImportService,
+    configTransferService,
     loggerService.createChildLogger('internal'),
     path.resolve(CACHE_FOLDER, 'tmp')
   );

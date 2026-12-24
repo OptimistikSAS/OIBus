@@ -106,7 +106,10 @@ OIAnalytics can send a configuration file to a registered OIBus, with the **Impo
 then restarts, with two differences:
 
 - The users of OIBus are kept as they are, and those of the file are ignored.
-- There is no preview. When the file is refused, the command fails with the errors and nothing changes.
+- The preview is shown in OIAnalytics before the import. It lists the engine settings, connectors, history queries, custom transformers,
+  scan modes and certificates that the import would add, change or remove.
+
+When the file is refused, the preview shows the errors. If the import itself fails, the command fails with the errors and nothing changes.
 
 This command requires every **Configuration** [permission](./oianalytics-registration.mdx#command-permissions), **Manage access** and
-**Manage certificates**.
+**Manage certificates**. The preview also requires **Connect to data sources**.

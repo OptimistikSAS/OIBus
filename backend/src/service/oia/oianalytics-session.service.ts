@@ -9,6 +9,7 @@ import { COMMAND_REQUIRED_PERMISSIONS } from '../../../shared/model/oia/command.
 import type {
   OIBusBrowseRequestContent,
   OIBusCloseExploreRequestContent,
+  OIBusConfigurationImportPreviewResult,
   OIBusGetServerTrustRequestContent,
   OIBusInteractiveSessionFileResult,
   OIBusInteractiveSessionRequestDTO,
@@ -17,7 +18,9 @@ import type {
   OIBusServerTrustResult,
   OIBusServerTrustTarget,
   OIBusStartExploreResult,
+  OIBusTestLoggerRequestContent,
   OIBusTestSouthItemRequestContent,
+  OIBusTestUpstreamProxyRequestContent,
   OIBusTrustServerIdentityRequestContent
 } from '../../../shared/model/oia/interactive-session.model';
 import {
@@ -27,10 +30,16 @@ import {
 
 import type { ILogger } from '../../model/logger.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
+import type CertificateService from '../certificate.service';
+import type ConfigImportService from '../config-transfer/config-import.service';
+import { ConfigImportError, describeConfigImportError } from '../config-transfer/config-import.service';
+import { compareConfigurations, compareEngineSettings, getImportConsequences } from '../config-transfer/config-import-changes';
+import type ConfigTransferService from '../config-transfer/config-transfer.service';
 import type ConfigurationWorkflowRunService from '../configuration-workflow-run.service';
 import { encryptionService } from '../encryption.service';
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
+import type OIBusService from '../oibus.service';
 import type SouthService from '../south.service';
 import { generateRandomId, getErrorMessage, withTimeout } from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
@@ -59,7 +68,7 @@ interface InteractiveSession {
 /**
  * Executes the interactive sessions opened by OIAnalytics with `open-interactive-session` commands: each open session
  * polls its requests at a short interval, executes them concurrently (exploring a data source, testing a connection,
- * previewing a configuration workflow) and sends their results back. A session is closed when OIAnalytics answers it does
+ * previewing a configuration workflow or an import) and sends their results back. A session is closed when OIAnalytics answers it does
  * not exist anymore (closed by the user, or expired), when OIAnalytics cannot be reached for too long, when OIBus is not
  * registered anymore, or when OIBus stops. The explores of a session are closed with it.
  */
@@ -90,6 +99,10 @@ export default class OIAnalyticsSessionService {
   private northService: NorthService;
   private historyQueryService: HistoryQueryService;
   private configurationWorkflowRunService: ConfigurationWorkflowRunService;
+  private oIBusService: OIBusService;
+  private certificateService: CertificateService;
+  private configImportService: ConfigImportService;
+  private configTransferService: ConfigTransferService;
   private logger: ILogger;
   private tmpFolder: string;
 
@@ -100,6 +113,10 @@ export default class OIAnalyticsSessionService {
     northService: NorthService,
     historyQueryService: HistoryQueryService,
     configurationWorkflowRunService: ConfigurationWorkflowRunService,
+    oIBusService: OIBusService,
+    certificateService: CertificateService,
+    configImportService: ConfigImportService,
+    configTransferService: ConfigTransferService,
     logger: ILogger,
     tmpFolder: string
   ) {
@@ -109,6 +126,10 @@ export default class OIAnalyticsSessionService {
     this.northService = northService;
     this.historyQueryService = historyQueryService;
     this.configurationWorkflowRunService = configurationWorkflowRunService;
+    this.oIBusService = oIBusService;
+    this.certificateService = certificateService;
+    this.configImportService = configImportService;
+    this.configTransferService = configTransferService;
     this.logger = logger;
     this.tmpFolder = tmpFolder;
   }
@@ -368,9 +389,69 @@ export default class OIAnalyticsSessionService {
         );
         return null;
       }
+      case 'LIST_CERTIFICATE_AUTHORITIES':
+        return this.certificateService.listAuthorities();
+      case 'PREVIEW_CONFIGURATION_IMPORT':
+        return await this.previewConfigurationImport(session, registration, request);
+      case 'TEST_LOKI':
+        // OIAnalytics shows the identity of a server not trusted, for the user to review it
+        return await this.oIBusService.testLoki(
+          this.decryptLoggerContent(request.content as OIBusTestLoggerRequestContent, registration),
+          true
+        );
+      case 'TEST_SYSLOG':
+        return await this.oIBusService.testSyslog(
+          this.decryptLoggerContent(request.content as OIBusTestLoggerRequestContent, registration),
+          true
+        );
+      case 'TEST_UPSTREAM_PROXY':
+        return await this.oIBusService.testUpstreamProxy(request.content as OIBusTestUpstreamProxyRequestContent, true);
       default:
         throw new Error(`Interactive session request type "${request.type}" not supported`);
     }
+  }
+
+  /**
+   * Tells what importing the configuration file of the request would change, without writing anything: the same checks as the
+   * `import-configuration` command, then the comparison with the current configuration.
+   */
+  private async previewConfigurationImport(
+    session: InteractiveSession,
+    registration: OIAnalyticsRegistration,
+    request: OIBusInteractiveSessionRequestDTO
+  ): Promise<OIBusConfigurationImportPreviewResult> {
+    const fileContent = await this.oIAnalyticsClient.retrieveSessionRequestConfigurationFile(registration, session.id, request.id);
+    let configuration: unknown;
+    try {
+      configuration = JSON.parse(fileContent);
+    } catch {
+      throw new Error('The configuration file is not valid JSON');
+    }
+    try {
+      const { fromVersion, toVersion, appliedUpgrades, config } = await this.configImportService.previewConfiguration(configuration);
+      const { config: current } = this.configTransferService.exportConfiguration();
+      return {
+        fromVersion,
+        toVersion,
+        appliedUpgrades,
+        engine: compareEngineSettings(current, config),
+        sections: compareConfigurations(current, config),
+        consequences: getImportConsequences(current, config)
+      };
+    } catch (error: unknown) {
+      throw error instanceof ConfigImportError ? new Error(describeConfigImportError(error)) : error;
+    }
+  }
+
+  /** Decrypts the password of Loki, encrypted with the public key of OIBus as in the command updating the logging settings */
+  private decryptLoggerContent(
+    content: OIBusTestLoggerRequestContent,
+    registration: OIAnalyticsRegistration
+  ): OIBusTestLoggerRequestContent {
+    const password = content.loki.password
+      ? encryptionService.decryptTextWithPrivateKey(content.loki.password, getPrivateCipherKeys(registration))
+      : '';
+    return { ...content, loki: { ...content.loki, password } };
   }
 
   /**

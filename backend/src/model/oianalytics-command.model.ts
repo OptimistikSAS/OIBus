@@ -23,6 +23,7 @@ import type {
   CertificateImportCommandContentDTO,
   OIBusCommandStatus,
   OIBusCommandType,
+  OIBusRevokeCertificateAuthorityCommandContent,
   OIBusTestTransformerItemCommandContent
 } from '../../shared/model/oia/command.model';
 
@@ -153,6 +154,11 @@ export interface OIBusRevokeCertificateCommand extends BaseOIBusCommand {
 export interface OIBusReinstateCertificateCommand extends BaseOIBusCommand {
   type: 'reinstate-certificate';
   certificateId: string;
+}
+
+export interface OIBusRevokeCertificateAuthorityCommand extends BaseOIBusCommand {
+  type: 'revoke-certificate-authority';
+  commandContent: OIBusRevokeCertificateAuthorityCommandContent;
 }
 
 export interface OIBusCreateSouthConnectorCommand extends BaseOIBusCommand {
@@ -410,6 +416,7 @@ export type OIBusCommand =
   | OIBusDeleteCertificateCommand
   | OIBusRevokeCertificateCommand
   | OIBusReinstateCertificateCommand
+  | OIBusRevokeCertificateAuthorityCommand
   | OIBusCreateSouthConnectorCommand
   | OIBusUpdateSouthConnectorCommand
   | OIBusDeleteSouthConnectorCommand

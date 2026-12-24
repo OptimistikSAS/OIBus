@@ -204,6 +204,9 @@
               ></li>
               <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
             }
+            @case ('revoke-certificate-authority') {
+              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+            }
             @case ('test-south-connection') {
               <li
                 translate="oia-module.commands.details-modal.command-content.south.south-id"

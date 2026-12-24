@@ -640,6 +640,29 @@ describe('OIAnalytics Client', () => {
       );
     });
 
+    it('should retrieve the configuration file of a request', async () => {
+      respondWith(200, '{"oibusVersion":"4.0.0"}');
+
+      const result = await service.retrieveSessionRequestConfigurationFile(registration, 'session1', 'request 1');
+
+      assert.strictEqual(result, '{"oibusVersion":"4.0.0"}');
+      assert.deepStrictEqual(utilsOIAnalyticsExports.buildHttpOptions.mock.calls[0].arguments, [
+        'GET',
+        true,
+        registration,
+        null,
+        900_000,
+        store
+      ]);
+      assert.ok(sentRequest()[0].href.endsWith('/api/oianalytics/oibus/sessions/session1/requests/request%201/configuration-file'));
+    });
+
+    it('should throw when the configuration file of a request cannot be retrieved', async () => {
+      respondWith(404, 'Not Found');
+
+      await assert.rejects(() => service.retrieveSessionRequestConfigurationFile(registration, 'session1', 'request1'), /404 - Not Found/);
+    });
+
     it('should upload the result file of a request as multipart', async () => {
       const createReadStreamMock = mock.method(fsSync, 'createReadStream', () => Readable.from([Buffer.from('[]')]));
 

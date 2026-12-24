@@ -50,6 +50,7 @@ export const OIBUS_COMMAND_TYPES = [
   'delete-certificate',
   'revoke-certificate',
   'reinstate-certificate',
+  'revoke-certificate-authority',
   'create-south',
   'update-south',
   'delete-south',
@@ -113,6 +114,7 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'delete-certificate': ['manageCertificates'],
   'revoke-certificate': ['manageCertificates'],
   'reinstate-certificate': ['manageCertificates'],
+  'revoke-certificate-authority': ['manageCertificates'],
   'create-south': ['configureDataFlow'],
   'update-south': ['configureDataFlow'],
   'delete-south': ['configureDataFlow'],
@@ -716,6 +718,34 @@ export interface OIBusReinstateCertificateCommandDTO extends BaseOIBusCommandDTO
    * @example "cert123"
    */
   certificateId: string;
+}
+
+/**
+ * Command DTO for revoking a certification authority of Node.js or of the operating system: an entry of the certificate
+ * store revokes it, so that OIBus refuses the servers it issued. Reinstating this entry (`reinstate-certificate`, with the
+ * `revokedCertificateId` of the authority) trusts it again.
+ */
+export interface OIBusRevokeCertificateAuthorityCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'revoke-certificate-authority';
+
+  /**
+   * The certification authority to revoke, and why.
+   */
+  commandContent: OIBusRevokeCertificateAuthorityCommandContent;
+}
+
+/**
+ * The certification authority a `revoke-certificate-authority` command revokes, and why.
+ */
+export interface OIBusRevokeCertificateAuthorityCommandContent extends CertificateRevokeCommandDTO {
+  /**
+   * The SHA-256 fingerprint of the certification authority, as the interactive sessions list it.
+   * @example "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s"
+   */
+  fingerprint: string;
 }
 
 /**
@@ -1498,6 +1528,7 @@ export type OIBusCommandDTO =
   | OIBusDeleteCertificateCommandDTO
   | OIBusRevokeCertificateCommandDTO
   | OIBusReinstateCertificateCommandDTO
+  | OIBusRevokeCertificateAuthorityCommandDTO
   | OIBusCreateSouthConnectorCommandDTO
   | OIBusUpdateSouthConnectorCommandDTO
   | OIBusDeleteSouthConnectorCommandDTO
