@@ -1088,6 +1088,21 @@ describe('SouthFTP', () => {
       assert.ok(logIncludes(logger.debug, 'Max size limit (1 MB) reached for item item1, skipping remaining files'));
     });
 
+    it('should retrieve a single file bigger than max size', async () => {
+      const southWithLimit = await startSouthWith({}, { maxFiles: 0, maxSize: 1 });
+      ftpClient.list.mock.mockImplementation(async () => [
+        createFileInfo('file1.csv', { size: 2 * 1024 * 1024 }),
+        createFileInfo('file2.csv', { size: 1024 })
+      ]);
+
+      await southWithLimit.directQuery([southWithLimit.connectorConfiguration.items[0]]);
+
+      assert.deepStrictEqual(
+        ftpClient.downloadTo.mock.calls.map(call => call.arguments[1]),
+        ['input/file1.csv']
+      );
+    });
+
     it('should respect max size limit and stop file query across items', async () => {
       const southWithLimit = await startSouthWith({}, { maxFiles: 0, maxSize: 1 });
       ftpClient.list.mock.mockImplementation(async () => [
