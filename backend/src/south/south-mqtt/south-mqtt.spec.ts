@@ -553,6 +553,7 @@ describe('SouthMQTT', () => {
         const { group: _group, settings: _settings, ...groupSettings } = item;
         const group = { ...groupSettings, scanMode: item.scanMode! };
         const from = buildItem('id1', 'sensors/+', { cachingStrategy: null, group });
+        south.connectorConfiguration = { ...south.connectorConfiguration, items: [from] };
         assert.deepStrictEqual(
           await flush(
             [
@@ -621,6 +622,29 @@ describe('SouthMQTT', () => {
           assert.strictEqual(south['topicsByItem'].size, 0);
         });
       }
+
+      it('should not keep the topics of messages buffered before their item changes', async () => {
+        const withItems = (items: Array<typeof item>) => ({ ...south.connectorConfiguration, items });
+        south.connectorConfiguration = withItems([buildItem('id1', 'sensors/#', { cachingStrategy: 'allValues' })]);
+        // Received before the change, with the previous item
+        assert.deepStrictEqual(await flush([['sensors/a', '1']]), ['1']);
+        south.connectorConfiguration = withItems([item]);
+        // Another value may have been sent since then
+        assert.deepStrictEqual(await flush([['sensors/a', '1']]), ['1']);
+
+        south.connectorConfiguration = withItems([]);
+        await flush([['sensors/a', '1']]);
+        assert.strictEqual(south['topicsByItem'].size, 0);
+      });
+
+      it('should send the messages when the last value of the item cannot be saved', async () => {
+        southCacheRepository.saveItemsLastValues.mock.mockImplementation((_southId, values) => {
+          if (values.length > 0) throw new Error('disk full');
+        });
+        assert.deepStrictEqual(await flush([['sensors/a', '20']]), ['20']);
+        assert.ok(logged(logger.error, 'Error when flushing messages: disk full'));
+        assert.deepStrictEqual(await flush([['sensors/a', '20']]), []);
+      });
 
       it('should forget the topics when the cache is reset', async () => {
         await flush([['sensors/a', '10']]);

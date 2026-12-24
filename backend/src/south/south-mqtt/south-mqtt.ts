@@ -337,6 +337,14 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
         for (const { item, payloads } of cachedPayloadsByItem.values()) {
           await this.addContent({ type: 'file', content: JSON.stringify(payloads) }, DateTime.now().toUTC().toISO(), [item]);
         }
+        // The last value shown for the items comparing the messages of each topic, whatever its topic. Saved once the contents
+        // are added: a failure must not lose messages already recorded as sent
+        const lastValues = Array.from(cachedPayloadsByItem.values())
+          .filter(({ item }) => comparesByTopic(item))
+          .map(({ item, payloads }) => ({ itemId: item.id, value: payloads.at(-1)!.message, instant: payloads.at(-1)!.timestamp }));
+        if (lastValues.length > 0) {
+          this.saveLastCachedValues(lastValues);
+        }
       } catch (error: unknown) {
         this.logger.error(`Error when flushing messages: ${getErrorMessage(error)}`);
       }
@@ -349,9 +357,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
    * for its own topic, and the max caching interval applies to each topic.
    */
   private applyCachingStrategyByTopic(entries: Array<MQTTItemMessage>): Array<MQTTItemMessage> {
-    // The last value of an item, whatever its topic: only shown to the user, never compared
-    const lastValues = new Map<string, { itemId: string; value: string; instant: Instant }>();
-    const accepted = entries.filter(({ item, payload: { topic, message, timestamp } }) => {
+    return entries.filter(({ item, payload: { topic, message, timestamp } }) => {
       const topics = this.getItemTopics(item);
       const previous = topics.lastSent.get(topic) ?? null;
       const hash = createHash('sha256').update(message).digest('base64');
@@ -368,24 +374,25 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
       if (topics.lastSent.size > MAX_TOPICS_PER_ITEM) {
         this.forgetOldestTopic(item, topics);
       }
-      if (shouldCache) {
-        lastValues.set(item.id, { itemId: item.id, value: message, instant: timestamp });
-      }
       return shouldCache;
     });
-    if (lastValues.size > 0) {
-      this.saveLastCachedValues(Array.from(lastValues.values()));
-    }
-    return accepted;
   }
 
   private getItemTopics(item: SouthConnectorItemEntity<SouthMQTTItemSettings>): ItemTopics {
     let topics = this.topicsByItem.get(item.id);
     if (!topics) {
       topics = { itemTopic: item.settings.topic, lastSent: new Map(), limitReached: false };
-      this.topicsByItem.set(item.id, topics);
+      // A message buffered before its item changed must not bring back the topics which were just forgotten
+      const currentItem = this.connector.items.find(({ id }) => id === item.id);
+      if (this.keepsTopics(currentItem, topics)) {
+        this.topicsByItem.set(item.id, topics);
+      }
     }
     return topics;
+  }
+
+  private keepsTopics(currentItem: SouthConnectorItemEntity<SouthMQTTItemSettings> | undefined, { itemTopic }: ItemTopics): boolean {
+    return !!currentItem && currentItem.settings.topic === itemTopic && comparesByTopic(currentItem);
   }
 
   private forgetOldestTopic(item: SouthConnectorItemEntity<SouthMQTTItemSettings>, topics: ItemTopics): void {
@@ -407,9 +414,8 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
   override set connectorConfiguration(connectorConfiguration: SouthConnectorEntity<SouthMQTTSettings, SouthMQTTItemSettings>) {
     super.connectorConfiguration = connectorConfiguration;
     const items = new Map(connectorConfiguration.items.map(item => [item.id, item]));
-    for (const [itemId, { itemTopic }] of this.topicsByItem) {
-      const item = items.get(itemId);
-      if (!item || item.settings.topic !== itemTopic || !comparesByTopic(item)) {
+    for (const [itemId, topics] of this.topicsByItem) {
+      if (!this.keepsTopics(items.get(itemId), topics)) {
         this.topicsByItem.delete(itemId);
       }
     }
