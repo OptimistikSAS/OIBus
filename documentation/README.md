@@ -46,7 +46,10 @@ running this one command is enough to make the "Documentation" link work locally
 ### Deployment
 
 The public build is published to GitHub Pages (the `gh-pages` branch) by the `deploy-documentation` job of
-`.github/workflows/build.yml`, when a release that is not a prerelease is built.
+`.github/workflows/build.yml`, when a release that is not a prerelease is built. The job calls
+`.github/workflows/documentation.yml`, which also sets the version the 3.9 installation pages link to
+(`src/data/version-3.9.json`) to the latest 3.9 release: never update it by hand. A 3.9 release starts the same workflow on
+the tag of the latest release, to publish the site again with this link.
 
 ## Writing the documentation
 
