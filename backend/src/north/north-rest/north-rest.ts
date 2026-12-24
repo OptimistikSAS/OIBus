@@ -183,7 +183,8 @@ export default class NorthREST extends NorthConnector<NorthRESTSettings> {
       throw new OIBusError(`Failed to reach file endpoint "${requestUrl.toString()}": ${message}`, true);
     }
 
-    if (!response.ok) {
+    // Any 2xx code is a success as well: the server accepted the content, which must not be sent again
+    if (!response.ok && response.statusCode !== this.connector.settings.successCode) {
       throw new OIBusError(
         `HTTP request failed with status code ${response.statusCode} and message: ${await readErrorBody(response)}`,
         retryableHttpStatusCodes.includes(response.statusCode)

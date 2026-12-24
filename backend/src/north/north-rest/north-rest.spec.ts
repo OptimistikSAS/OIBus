@@ -293,6 +293,24 @@ describe('NorthREST', () => {
     assert.ok(full.includes('chunk-b'));
   });
 
+  it('should take the configured success code as a success, even outside the 2xx codes', async () => {
+    createNorth({ successCode: 304 });
+    HTTPRequest.mock.mockImplementationOnce(async () => createMockResponse(304, ''));
+
+    await north.handleContent(fileStream, metadata('file.txt'));
+
+    assert.strictEqual(HTTPRequest.mock.calls.length, 1);
+  });
+
+  it('should take any other 2xx code as a success, not to send again a content the server accepted', async () => {
+    createNorth({ successCode: 201 });
+    HTTPRequest.mock.mockImplementationOnce(async () => createMockResponse(204, ''));
+
+    await north.handleContent(fileStream, metadata('file.txt'));
+
+    assert.strictEqual(HTTPRequest.mock.calls.length, 1);
+  });
+
   it('should handle upload failures (HTTP 500)', async () => {
     HTTPRequest.mock.mockImplementationOnce(async () => createMockResponse(500, 'Server Error'));
 
