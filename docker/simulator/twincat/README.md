@@ -64,13 +64,17 @@ To read structures, add these entries to **Structure filtering**:
 | `ST_Bits`          | `*`             |
 | `U_RawReal`        | `*`             |
 
-Then import the items (delimiter `,`). They use the default `Every 10 seconds` scan mode.
+Then import the items (delimiter `,`). The files use the item format of OIBus 4 and the default `Every 10 seconds` scan mode.
 
 | File                        | Connector | Items                                                      |
 | --------------------------- | --------- | ---------------------------------------------------------- |
 | `items/plc1-items.csv`      | PLC1      | 62: types, arrays, structures, live values                 |
 | `items/plc1-edge-cases.csv` | PLC1      | 24: difficult values, unsupported types, element addresses |
 | `items/plc2-items.csv`      | PLC2      | 1225: live values and volume                               |
+
+In `plc1-items.csv`, four live values have a caching strategy: `Sine` (threshold of 5% of the range), `Noise` (absolute
+threshold of 0.4), `MinuteOfHour` (on change) and `Unchanging` (on change, and at least every minute). The same variables
+have none in `plc2-items.csv`, so that both can be compared.
 
 If OIBus runs on another machine, declare it in the TwinCAT static routes and fill in the router settings, as described in
 the [connector documentation](../../../documentation/docs/guide/south-connectors/ads.mdx#remote-ams-server).
@@ -132,15 +136,15 @@ This is why `ST_Machine` is not in the structure filtering table above.
 
 **Not specific to scheduled reads:**
 
-| Item                                               | Result                                                                                                    |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                                                  |
-| `StringEmpty`                                      | No point                                                                                                  |
-| `RealNaN`, `RealInfinity`                          | `null`                                                                                                    |
-| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`. Changed on `main` after 3.9.8                        |
-| `WstringValue`, `Bits`                             | No point, warning "not supported yet"                                                                     |
-| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items.** Disabled in the CSV                                |
-| `DoesNotExist` (unknown address)                   | **Error. A scheduled read loses all its other items.** Changed on `main` after 3.9.8. Disabled in the CSV |
+| Item                                               | Result                                                                              |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                            |
+| `StringEmpty`                                      | No point                                                                            |
+| `RealNaN`, `RealInfinity`                          | `null`                                                                              |
+| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`. Changed on `main` after 3.9.8  |
+| `WstringValue`, `Bits`                             | No point, warning "not supported yet"                                               |
+| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items.** Disabled in the CSV          |
+| `DoesNotExist` (unknown address)                   | No point, error in the logs. Up to 3.9.8, a scheduled read lost all its other items |
 
 For arrays read with "test item", elements are numbered from 0 whatever the PLC index is: `IntOneBased.0` is
 `IntOneBased[1]`. Matrices and arrays with a negative index give no point.
