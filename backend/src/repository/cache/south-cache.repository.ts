@@ -28,6 +28,8 @@ export default class SouthCacheRepository {
   private readonly insertGroupStmt: Statement;
   private readonly deleteStmt: Statement;
   private readonly deleteAllBySouthStmt: Statement;
+  private readonly copyGroupToItemStmt: Statement;
+  private readonly deleteGroupStmt: Statement;
   private readonly getCachedValueStmt: Statement;
   private readonly upsertCachedValueStmt: Statement;
 
@@ -81,6 +83,12 @@ export default class SouthCacheRepository {
     );
     this.deleteStmt = this._database.prepare('DELETE FROM south_item_cache WHERE south_id = ? AND item_id = ?;');
     this.deleteAllBySouthStmt = this._database.prepare('DELETE FROM south_item_cache WHERE south_id = ?;');
+    this.copyGroupToItemStmt = this._database.prepare(
+      'INSERT INTO south_item_cache (south_id, item_id, group_id, query_time, value, tracked_instant) ' +
+        'SELECT south_id, ?, NULL, query_time, NULL, tracked_instant FROM south_item_cache ' +
+        'WHERE south_id = ? AND group_id = ? AND item_id IS NULL LIMIT 1 ON CONFLICT (south_id, item_id) DO NOTHING;'
+    );
+    this.deleteGroupStmt = this._database.prepare('DELETE FROM south_item_cache WHERE south_id = ? AND group_id = ? AND item_id IS NULL;');
   }
 
   getItemLastValue(connectorId: string, itemId: string): SouthCacheEntry | null {
@@ -112,6 +120,20 @@ export default class SouthCacheRepository {
     if (result.changes === 0) {
       this.insertGroupStmt.run(connectorId, groupId, command.queryTime, valueStr, command.trackedInstant);
     }
+  }
+
+  /**
+   * Give the tracked instant of a group to its items which have no row yet, and remove the row of the group: for a connector
+   * whose items are now read one by one, while a former version read them with their group. The value is not kept: it is the
+   * one of a single item.
+   */
+  moveGroupLastValueToItems(connectorId: string, groupId: string, itemIds: Array<string>): void {
+    this._database.transaction(() => {
+      for (const itemId of itemIds) {
+        this.copyGroupToItemStmt.run(itemId, connectorId, groupId);
+      }
+      this.deleteGroupStmt.run(connectorId, groupId);
+    })();
   }
 
   deleteItemValue(connectorId: string, itemId: string): void {

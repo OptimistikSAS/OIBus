@@ -373,7 +373,30 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     if (this.isEnabled()) {
       this.logger.debug(`South connector ${this.connector.name} enabled. Starting services...`);
       this.stopped = false;
+      this.moveGroupLastValuesToItems();
       await this.connect();
+    }
+  }
+
+  /**
+   * The items of a group of a single-item connector each have their own cache row. A connector which joined
+   * `SOUTH_SINGLE_ITEMS` (MongoDB, since 4.0.0-beta-0) may still have the row its former version shared between the items of
+   * a group: they resume from its tracked instant instead of missing the data since then.
+   */
+  private moveGroupLastValuesToItems(): void {
+    if (!SOUTH_SINGLE_ITEMS.includes(this.connector.type)) return;
+    const itemIdsByGroupId = new Map<string, Array<string>>();
+    for (const item of this.connector.items) {
+      if (!item.group) continue;
+      const itemIds = itemIdsByGroupId.get(item.group.id);
+      if (itemIds) {
+        itemIds.push(item.id);
+      } else {
+        itemIdsByGroupId.set(item.group.id, [item.id]);
+      }
+    }
+    for (const [groupId, itemIds] of itemIdsByGroupId) {
+      this.southCacheRepository.moveGroupLastValueToItems(this.connector.id, groupId, itemIds);
     }
   }
 

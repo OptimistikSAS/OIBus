@@ -119,6 +119,31 @@ describe('Repository with populated database', () => {
       assert.strictEqual(repository.getGroupLastValue('southB', 'grp1')!.value, 'B');
     });
 
+    it('should move the tracked instant of a group to its items, keeping the ones which have their own', () => {
+      repository.saveGroupLastValue('southA', 'grp1', { value: 'v', queryTime: 'q', trackedInstant: 'ts' });
+      repository.saveGroupLastValue('southA', 'grp2', { value: 'v2', queryTime: 'q2', trackedInstant: 'ts2' });
+      repository.saveGroupLastValue('southB', 'grp1', { value: 'vB', queryTime: 'qB', trackedInstant: 'tsB' });
+      const own = { itemId: 'item2', groupId: null, value: 'own', queryTime: 'ownQ', trackedInstant: 'ownTs' };
+      repository.saveItemLastValue('southA', own);
+
+      repository.moveGroupLastValueToItems('southA', 'grp1', ['item1', 'item2']);
+
+      assert.deepStrictEqual(repository.getItemLastValue('southA', 'item1'), {
+        itemId: 'item1',
+        groupId: null,
+        value: null,
+        queryTime: 'q',
+        trackedInstant: 'ts'
+      });
+      assert.deepStrictEqual(repository.getItemLastValue('southA', 'item2'), own);
+      // Only once: an item added to the group later must not start from there
+      assert.strictEqual(repository.getGroupLastValue('southA', 'grp1'), null);
+      repository.moveGroupLastValueToItems('southA', 'grp1', ['item3']);
+      assert.strictEqual(repository.getItemLastValue('southA', 'item3'), null);
+      assert.strictEqual(repository.getGroupLastValue('southA', 'grp2')!.trackedInstant, 'ts2');
+      assert.strictEqual(repository.getGroupLastValue('southB', 'grp1')!.trackedInstant, 'tsB');
+    });
+
     it('should delete item by itemId', () => {
       repository.saveItemLastValue('southId', { itemId: 'item3', groupId: 'group1', value: 'v', queryTime: 'now', trackedInstant: 'now' });
       assert.ok(repository.getItemLastValue('southId', 'item3'));

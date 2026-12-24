@@ -1076,6 +1076,32 @@ describe('SouthConnector', () => {
       );
     });
 
+    it('should give the tracked instant a former version kept for a group to its items, before connecting', async () => {
+      const items = testData.south.list[1].items as Array<SouthConnectorItemEntity<SouthMSSQLItemSettings>>;
+      const group = buildGroup({ id: 'sharedGroupId', name: 'shared group' });
+      south.connectorConfiguration = {
+        ...south.connectorConfiguration,
+        enabled: true,
+        items: [
+          { ...items[0], group },
+          { ...items[1], group, enabled: false }
+        ]
+      };
+      southCacheRepository.moveGroupLastValueToItems.mock.resetCalls();
+      const connect = mock.method(south, 'connect', async () => {
+        assert.strictEqual(southCacheRepository.moveGroupLastValueToItems.mock.calls.length, 1);
+      });
+
+      await south.start();
+
+      assert.strictEqual(connect.mock.calls.length, 1);
+      assert.deepStrictEqual(southCacheRepository.moveGroupLastValueToItems.mock.calls[0].arguments, [
+        south.connectorConfiguration.id,
+        group.id,
+        [items[0].id, items[1].id]
+      ]);
+    });
+
     it('should use independent cache entries per item for single-item connectors', async () => {
       const interval = { start: '2020-02-02T02:02:02.222Z', end: '2021-02-02T02:02:02.222Z' };
       utilsExports.generateIntervals = mock.fn(() => [interval]);
