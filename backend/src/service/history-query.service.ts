@@ -817,7 +817,16 @@ export default class HistoryQueryService {
             break;
           }
           if ((fieldManifest.type === 'array' || fieldManifest.type === 'object') && value) {
-            settings[settingsKey] = JSON.parse(value);
+            try {
+              settings[settingsKey] = JSON.parse(value);
+            } catch {
+              hasSettingsError = true;
+              errors.push({
+                item: data as Record<string, string>,
+                error: `Settings "${settingsKey}" of item "${data.name}" is not valid JSON: "${value}"`
+              });
+              break;
+            }
           } else if (fieldManifest.type === 'boolean') {
             settings[settingsKey] = stringToBoolean(value);
           } else if (fieldManifest.type === 'number') {
