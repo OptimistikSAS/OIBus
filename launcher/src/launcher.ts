@@ -10,6 +10,13 @@ import { createFolder, filesExists, replaceConfigArgumentWithAbsolutePath } from
 
 const STARTED_DELAY = 30000;
 const UPDATE_SETTINGS_FILE = 'update.json';
+// The databases migrated by a new version when it starts, with their journals. The previous version refuses to start on a
+// database with a migration it does not know: they are always backed up. The logs database is left out, as it can be very
+// large and OIBus replaces it by an empty one when it can not use it.
+const MIGRATED_DATABASES = ['oibus.db', 'crypto.db', path.join('cache', 'cache.db'), path.join('logs', 'metrics.db')];
+// The database of the cache of each north, and of the north of each history query, also migrated by a new version
+const NORTH_CACHE_DATABASE = 'metadata.db';
+const DATABASE_SUFFIXES = ['', '-wal', '-journal', '-shm'];
 
 export default class Launcher {
   private updated = false;
@@ -230,7 +237,7 @@ export default class Launcher {
       } catch (error: unknown) {
         // Restored next to this journal, the database could be corrupted: leave it as the new version left it
         console.error(`Database ${databasePath} not restored: ${(error as Error).message}`);
-        ['', '-wal', '-journal', '-shm'].forEach(suffix => filesNotRestored.add(`${backupPath}${suffix}`));
+        DATABASE_SUFFIXES.forEach(suffix => filesNotRestored.add(`${backupPath}${suffix}`));
         continue;
       }
       try {
@@ -267,6 +274,32 @@ export default class Launcher {
     await createFolder(path.resolve(this.backupDir, 'data-folder'));
     console.info(`Back up data folder with regex ${backupsFolders}`);
     await this.copyFilesAndDirectoriesRecursively(this.config, path.resolve(this.backupDir, 'data-folder'), backupsFolders);
+    await this.backupMigratedDatabases(path.resolve(this.backupDir, 'data-folder'));
+  }
+
+  private async backupMigratedDatabases(dataFolderBackup: string): Promise<void> {
+    const databases = [...MIGRATED_DATABASES, ...(await this.listNorthCacheDatabases())];
+    for (const file of databases.flatMap(database => DATABASE_SUFFIXES.map(suffix => `${database}${suffix}`))) {
+      const sourcePath = path.resolve(this.config, file);
+      const backupPath = path.resolve(dataFolderBackup, file);
+      // Already there when it matches the pattern of the folders to back up
+      if ((await filesExists(sourcePath)) && !(await filesExists(backupPath))) {
+        await fs.mkdir(path.dirname(backupPath), { recursive: true });
+        await fs.copyFile(sourcePath, backupPath);
+      }
+    }
+  }
+
+  private async listNorthCacheDatabases(): Promise<Array<string>> {
+    const cacheFolder = path.resolve(this.config, 'cache');
+    if (!(await filesExists(cacheFolder))) {
+      return [];
+    }
+    const folders = await fs.readdir(cacheFolder);
+    return [
+      ...folders.filter(folder => folder.startsWith('north-')).map(folder => path.join('cache', folder, NORTH_CACHE_DATABASE)),
+      ...folders.filter(folder => folder.startsWith('history-')).map(folder => path.join('cache', folder, 'north', NORTH_CACHE_DATABASE))
+    ];
   }
 
   async copyFilesAndDirectoriesRecursively(srcDir: string, destDir: string, pattern: RegExp): Promise<void> {
