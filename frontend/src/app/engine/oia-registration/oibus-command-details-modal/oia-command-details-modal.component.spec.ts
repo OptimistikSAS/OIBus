@@ -111,34 +111,50 @@ describe('OiaCommandDetailsModalComponent', () => {
     await expect.element(tester.contentLines.nth(1)).toMatchTextContent(expected);
   });
 
-  test.each<OIBusCommandType>([
-    'update-engine-general',
-    'update-registration-settings',
-    'create-scan-mode',
-    'update-scan-mode',
-    'create-south',
-    'update-south',
-    'create-north',
-    'update-north'
-  ])('should display the JSON content of a %s command', async type => {
-    const command = commandOfType(type);
-    const tester = new OiaCommandDetailsModalComponentTester(command);
+  test.each<OIBusCommandType>(['update-engine-general', 'update-registration-settings', 'create-scan-mode', 'update-scan-mode'])(
+    'should display the JSON content of a %s command',
+    async type => {
+      const command = commandOfType(type);
+      const tester = new OiaCommandDetailsModalComponentTester(command);
 
-    await expect.element(tester.json).toBeInTheDocument();
-    expect(JSON.parse(tester.json.element().textContent!)).toEqual('commandContent' in command ? command.commandContent : null);
+      await expect.element(tester.json).toBeInTheDocument();
+      expect(JSON.parse(tester.json.element().textContent!)).toEqual('commandContent' in command ? command.commandContent : null);
+    }
+  );
+
+  test.each<OIBusCommandType>(['create-south', 'update-south', 'create-north', 'update-north'])(
+    'should display the digest of the content of a %s command, which is not stored',
+    async type => {
+      const tester = new OiaCommandDetailsModalComponentTester(commandOfType(type));
+
+      await expect.element(tester.contentLines.last()).toHaveTextContent('Content downloaded from OIAnalytics (SHA-256 digest): digest');
+      await expect.element(tester.json).not.toBeInTheDocument();
+    }
+  );
+
+  test('should display a command created for an older version of OIBus, without the digest of its content', async () => {
+    const tester = new OiaCommandDetailsModalComponentTester({
+      ...base,
+      type: 'update-south',
+      southConnectorId: 'southId1',
+      commandContent: { contentSha256: null }
+    });
+
+    await expect.element(tester.contentLines).toHaveLength(2);
+    await expect.element(tester.contentLines.nth(1)).toHaveTextContent('South connector ID: southId1');
   });
 
   test('should display a south items import', async () => {
     const tester = new OiaCommandDetailsModalComponentTester({
       ...commandOfType('create-or-update-south-items-from-csv'),
-      commandContent: { deleteItemsNotPresent: true, csvContent: 'name;value', delimiter: ';' }
+      commandContent: { deleteItemsNotPresent: true, delimiter: ';', contentSha256: 'digest' }
     });
 
     await expect.element(tester.contentLines).toHaveLength(5);
     await expect.element(tester.contentLines.nth(1)).toHaveTextContent('South connector ID: southId1');
     await expect.element(tester.contentLines.nth(2)).toHaveTextContent('Delete items not present: true');
     await expect.element(tester.contentLines.nth(3)).toHaveTextContent('Delimiter: ;');
-    await expect.element(tester.contentLines.nth(4)).toHaveTextContent('CSV content: name;value');
+    await expect.element(tester.contentLines.nth(4)).toHaveTextContent('Content downloaded from OIAnalytics (SHA-256 digest): digest');
   });
 
   test('should display a configuration import', async () => {
@@ -227,12 +243,6 @@ describe('OiaCommandDetailsModalComponent', () => {
   });
 
   test.each<OIBusCommandDTO>([
-    {
-      ...base,
-      type: 'update-history-query',
-      historyQueryId: 'historyId1',
-      commandContent: { resetCache: true, historyQuery: testData.historyQueries.command }
-    },
     { ...base, type: 'search-history-cache-content', historyQueryId: 'historyId1', commandContent: cacheSearch },
     {
       ...base,
@@ -280,14 +290,14 @@ describe('OiaCommandDetailsModalComponent', () => {
       ...base,
       type: 'create-or-update-history-query-south-items-from-csv',
       historyQueryId: 'historyId1',
-      commandContent: { deleteItemsNotPresent: false, csvContent: 'name;value', delimiter: ';' }
+      commandContent: { deleteItemsNotPresent: false, delimiter: ';', contentSha256: 'digest' }
     });
 
     await expect.element(tester.contentLines).toHaveLength(5);
     await expect.element(tester.contentLines.nth(1)).toHaveTextContent('History query ID: historyId1');
     await expect.element(tester.contentLines.nth(2)).toHaveTextContent('Delete items not present: false');
     await expect.element(tester.contentLines.nth(3)).toHaveTextContent('Delimiter: ;');
-    await expect.element(tester.contentLines.nth(4)).toHaveTextContent('CSV content: name;value');
+    await expect.element(tester.contentLines.nth(4)).toHaveTextContent('Content downloaded from OIAnalytics (SHA-256 digest): digest');
   });
 
   test.each<{ command: OIBusCommandDTO; expected: string }>([
@@ -334,28 +344,6 @@ describe('OiaCommandDetailsModalComponent', () => {
     {
       command: {
         ...base,
-        type: 'create-history-query',
-        southConnectorId: 'southId1',
-        northConnectorId: 'northId1',
-        historyQueryId: 'historyId1',
-        commandContent: testData.historyQueries.command
-      },
-      expected: ['South connector ID: southId1', 'North connector ID: northId1', 'History query ID: historyId1']
-    },
-    {
-      command: {
-        ...base,
-        type: 'create-history-query',
-        southConnectorId: undefined,
-        northConnectorId: undefined,
-        historyQueryId: undefined,
-        commandContent: testData.historyQueries.command
-      },
-      expected: []
-    },
-    {
-      command: {
-        ...base,
         type: 'test-history-query-north-connection',
         historyQueryId: 'historyId1',
         northConnectorId: 'northId1',
@@ -396,6 +384,43 @@ describe('OiaCommandDetailsModalComponent', () => {
       await expect.element(tester.contentLines.nth(index + 1)).toHaveTextContent(line);
     }
     expect(JSON.parse(tester.json.element().textContent!)).toEqual('commandContent' in command ? command.commandContent : null);
+  });
+
+  test.each<{ command: OIBusCommandDTO; expected: Array<string> }>([
+    {
+      command: {
+        ...base,
+        type: 'create-history-query',
+        southConnectorId: 'southId1',
+        northConnectorId: 'northId1',
+        historyQueryId: 'historyId1',
+        commandContent: { contentSha256: 'digest' }
+      },
+      expected: ['South connector ID: southId1', 'North connector ID: northId1', 'History query ID: historyId1']
+    },
+    {
+      command: {
+        ...base,
+        type: 'create-history-query',
+        southConnectorId: undefined,
+        northConnectorId: undefined,
+        historyQueryId: undefined,
+        commandContent: { contentSha256: 'digest' }
+      },
+      expected: []
+    },
+    {
+      command: { ...base, type: 'update-history-query', historyQueryId: 'historyId1', commandContent: { contentSha256: 'digest' } },
+      expected: ['History query ID: historyId1']
+    }
+  ])('should display the targets and the digest of the content of a $command.type command', async ({ command, expected }) => {
+    const tester = new OiaCommandDetailsModalComponentTester(command);
+
+    const digest = 'Content downloaded from OIAnalytics (SHA-256 digest): digest';
+    await expect.element(tester.contentLines).toHaveLength(expected.length + 2);
+    for (const [index, line] of [...expected, digest].entries()) {
+      await expect.element(tester.contentLines.nth(index + 1)).toHaveTextContent(line);
+    }
   });
 
   test('should close the modal', async () => {

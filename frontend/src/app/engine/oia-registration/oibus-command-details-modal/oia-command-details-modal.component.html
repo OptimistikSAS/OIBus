@@ -105,14 +105,14 @@
               ></li>
             }
             @case ('create-south') {
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('update-south') {
               <li
                 translate="oia-module.commands.details-modal.command-content.south.south-id"
                 [translateParams]="{ southConnectorId: cmd.southConnectorId }"
               ></li>
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('delete-south') {
               <li
@@ -143,20 +143,17 @@
                 translate="oia-module.commands.details-modal.command-content.south.delimiter"
                 [translateParams]="{ delimiter: cmd.commandContent.delimiter }"
               ></li>
-              <li
-                translate="oia-module.commands.details-modal.command-content.south.csv-content"
-                [translateParams]="{ csvContent: cmd.commandContent.csvContent }"
-              ></li>
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('create-north') {
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('update-north') {
               <li
                 translate="oia-module.commands.details-modal.command-content.north.north-id"
                 [translateParams]="{ northConnectorId: cmd.northConnectorId }"
               ></li>
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('delete-north') {
               <li
@@ -251,14 +248,14 @@
                   [translateParams]="{ historyQueryId: cmd.historyQueryId }"
                 ></li>
               }
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('update-history-query') {
               <li
                 translate="oia-module.commands.details-modal.command-content.history-query.history-query-id"
                 [translateParams]="{ historyQueryId: cmd.historyQueryId }"
               ></li>
-              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent }" />
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('delete-history-query') {
               <li
@@ -322,10 +319,7 @@
                 translate="oia-module.commands.details-modal.command-content.south.delimiter"
                 [translateParams]="{ delimiter: cmd.commandContent.delimiter }"
               ></li>
-              <li
-                translate="oia-module.commands.details-modal.command-content.south.csv-content"
-                [translateParams]="{ csvContent: cmd.commandContent.csvContent }"
-              ></li>
+              <ng-container [ngTemplateOutlet]="contentFile" [ngTemplateOutletContext]="{ $implicit: cmd.commandContent.contentSha256 }" />
             }
             @case ('update-history-query-status') {
               <li
@@ -419,6 +413,14 @@
     </div>
   }
 </div>
+<ng-template #contentFile let-contentSha256>
+  @if (contentSha256) {
+    <li
+      translate="oia-module.commands.details-modal.command-content.content-sha256"
+      [translateParams]="{ contentSha256: contentSha256 }"
+    ></li>
+  }
+</ng-template>
 <ng-template #content let-content>
   <li>
     <span translate="oia-module.commands.details-modal.command-content.json"></span>

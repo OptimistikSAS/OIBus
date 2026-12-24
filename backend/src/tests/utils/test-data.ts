@@ -2001,6 +2001,8 @@ const oIAnalyticsRegistrationEditCommand: OIAnalyticsRegistrationEditCommand = {
   allowedCommands: [...OIBUS_COMMAND_TYPES]
 };
 
+// The SHA-256 digest of an empty file
+const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const oIBusCommands: Array<OIBusCommand> = [
   {
     id: 'commandId1',
@@ -2078,7 +2080,7 @@ const oIBusCommands: Array<OIBusCommand> = [
     result: 'ok',
     southConnectorId: 'southId1',
     targetVersion: engineSettings.version,
-    commandContent: southConnectorCommand,
+    commandContent: { contentSha256: EMPTY_SHA256 },
     createdBy: '',
     updatedBy: '',
     createdAt: '',
@@ -2094,7 +2096,7 @@ const oIBusCommands: Array<OIBusCommand> = [
     result: 'ok',
     northConnectorId: 'northId1',
     targetVersion: engineSettings.version,
-    commandContent: northConnectorCommand,
+    commandContent: { contentSha256: EMPTY_SHA256 },
     createdBy: '',
     updatedBy: '',
     createdAt: '',
@@ -2170,7 +2172,7 @@ const oIBusCommands: Array<OIBusCommand> = [
     result: 'ok',
     targetVersion: engineSettings.version,
     southConnectorId: null,
-    commandContent: southConnectorCommand,
+    commandContent: { contentSha256: EMPTY_SHA256 },
     createdBy: '',
     updatedBy: '',
     createdAt: '',
@@ -2186,7 +2188,7 @@ const oIBusCommands: Array<OIBusCommand> = [
     result: 'ok',
     targetVersion: engineSettings.version,
     northConnectorId: null,
-    commandContent: northConnectorCommand,
+    commandContent: { contentSha256: EMPTY_SHA256 },
     createdBy: '',
     updatedBy: '',
     createdAt: '',
@@ -2232,8 +2234,8 @@ const oIBusCommands: Array<OIBusCommand> = [
     southConnectorId: 'southId1',
     commandContent: {
       deleteItemsNotPresent: false,
-      csvContent: '',
-      delimiter: ','
+      delimiter: ',',
+      contentSha256: EMPTY_SHA256
     },
     createdBy: '',
     updatedBy: '',
@@ -2308,14 +2310,14 @@ const oIAnalyticsCommands: Array<OIAnalyticsFetchCommandDTO> = [
     type: 'update-south',
     southConnectorId: 'southId1',
     targetVersion: engineSettings.version,
-    commandContent: southConnectorCommand
+    contentFile: { sha256: EMPTY_SHA256 }
   },
   {
     id: 'newCommandId6',
     type: 'update-north',
     northConnectorId: 'northId1',
     targetVersion: engineSettings.version,
-    commandContent: northConnectorCommand
+    contentFile: { sha256: EMPTY_SHA256 }
   },
   {
     id: 'newCommandId7',
@@ -2346,22 +2348,22 @@ const oIAnalyticsCommands: Array<OIAnalyticsFetchCommandDTO> = [
     targetVersion: engineSettings.version,
     southConnectorId: southConnectors[0].id,
     deleteItemsNotPresent: false,
-    csvContent: '',
-    delimiter: ','
+    delimiter: ',',
+    contentFile: { sha256: EMPTY_SHA256 }
   },
   {
     id: 'newCommandId12',
     type: 'create-south',
     retrieveSecretsFromSouth: 'southId1',
     targetVersion: engineSettings.version,
-    commandContent: southConnectorCommand
+    contentFile: { sha256: EMPTY_SHA256 }
   },
   {
     id: 'newCommandId13',
     type: 'create-north',
     retrieveSecretsFromNorth: 'northId1',
     targetVersion: engineSettings.version,
-    commandContent: northConnectorCommand
+    contentFile: { sha256: EMPTY_SHA256 }
   },
   {
     id: 'newCommandId14',

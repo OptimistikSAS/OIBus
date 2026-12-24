@@ -487,6 +487,24 @@ export default class OIAnalyticsClient {
   }
 
   /**
+   * Retrieves the file holding the content of a command, stored in OIAnalytics.
+   * @throws OIAnalyticsResponseError when OIAnalytics answers with an error status
+   */
+  async retrieveCommandContent(registrationSettings: OIAnalyticsRegistration, commandId: string): Promise<Buffer> {
+    const url = getUrl(COMMAND_FILE_OIANALYTICS_ENDPOINT(commandId), registrationSettings.host, {
+      useApiGateway: registrationSettings.useApiGateway,
+      apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
+    });
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
+
+    const response = await this.request(registrationSettings, url, httpOptions);
+    if (!response.ok) {
+      throw new OIAnalyticsResponseError(response.statusCode, await readErrorBody(response));
+    }
+    return Buffer.from(await response.body.arrayBuffer());
+  }
+
+  /**
    * Uploads the file produced by a command (memory dump, logs database...) to OIAnalytics, and returns its identifier there.
    */
   async uploadCommandFile(

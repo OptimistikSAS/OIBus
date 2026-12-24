@@ -4287,6 +4287,7 @@
           "title": "命令内容",
           "retrieved-date": "获取日期：{{ retrievedDate }}",
           "json": "JSON 内容",
+          "content-sha256": "从 OIAnalytics 下载的内容（SHA-256 摘要）：{{ contentSha256 }}",
           "update-version": {
             "version": "更新到版本：{{ version }}",
             "asset-id": "要下载的资源：{{ assetId }}",
@@ -4307,7 +4308,6 @@
             "south-id": "South 连接器 ID：{{ southConnectorId }}",
             "delete-items-not-present": "删除不存在的项：{{ deleteItemsNotPresent }}",
             "delimiter": "分隔符：{{ delimiter }}",
-            "csv-content": "CSV 内容：{{ csvContent }}",
             "item-id": "项 ID：{{ itemId }}",
             "enabled": "已启用：{{ enabled }}"
           },

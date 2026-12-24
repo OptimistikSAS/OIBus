@@ -393,7 +393,7 @@ describe('OIAnalyticsCommandRepository', () => {
       result: null,
       southConnectorId: command.southConnectorId,
       commandContent: {
-        csvContent: command.csvContent,
+        contentSha256: command.contentFile!.sha256,
         deleteItemsNotPresent: command.deleteItemsNotPresent,
         delimiter: command.delimiter
       }
@@ -433,7 +433,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       southConnectorId: command.retrieveSecretsFromSouth
     });
   });
@@ -455,7 +455,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       southConnectorId: ''
     });
   });
@@ -474,7 +474,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       southConnectorId: command.southConnectorId
     });
   });
@@ -940,7 +940,7 @@ describe('OIAnalyticsCommandRepository', () => {
       retrieveSecretsFromSouth: 'id1',
       retrieveSecretsFromNorth: 'id2',
       retrieveSecretsFromHistoryQuery: 'id3',
-      commandContent: {} as HistoryQueryCommandDTO
+      contentFile: { sha256: 'digest' }
     };
     repository.create(command);
 
@@ -953,7 +953,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       southConnectorId: command.retrieveSecretsFromSouth,
       northConnectorId: command.retrieveSecretsFromNorth,
       historyQueryId: command.retrieveSecretsFromHistoryQuery
@@ -968,7 +968,7 @@ describe('OIAnalyticsCommandRepository', () => {
       retrieveSecretsFromSouth: null,
       retrieveSecretsFromNorth: null,
       retrieveSecretsFromHistoryQuery: null,
-      commandContent: {} as HistoryQueryCommandDTO
+      contentFile: { sha256: 'digest' }
     };
     repository.create(command);
 
@@ -981,7 +981,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       southConnectorId: '',
       northConnectorId: '',
       historyQueryId: ''
@@ -994,7 +994,7 @@ describe('OIAnalyticsCommandRepository', () => {
       targetVersion: 'v3.5.0',
       type: 'update-history-query',
       historyId: 'id1',
-      commandContent: { resetCache: false, historyQuery: {} as HistoryQueryCommandDTO }
+      contentFile: { sha256: 'digest' }
     };
     repository.create(command);
 
@@ -1007,7 +1007,7 @@ describe('OIAnalyticsCommandRepository', () => {
       completedDate: null,
       result: null,
       targetVersion: command.targetVersion,
-      commandContent: command.commandContent,
+      commandContent: { contentSha256: command.contentFile!.sha256 },
       historyQueryId: command.historyId
     });
   });
@@ -1122,15 +1122,15 @@ describe('OIAnalyticsCommandRepository', () => {
     });
   });
 
-  it('should create a create-or-update-history-query-south-items-from-csv command', () => {
+  it('should create a create-or-update-history-query-south-items-from-csv command, without file when it targets an older OIBus', () => {
     const command: OIAnalyticsFetchCreateOrUpdateHistoryQuerySouthItemsFromCSVCommandDTO = {
       id: 'createOrUpdateHistoryQuerySouthItemsCommandId',
       targetVersion: 'v3.5.0',
       type: 'create-or-update-history-query-south-items-from-csv',
       historyId: 'h1',
       deleteItemsNotPresent: true,
-      csvContent: '',
-      delimiter: ','
+      delimiter: ',',
+      contentFile: null
     };
     repository.create(command);
 
@@ -1145,7 +1145,7 @@ describe('OIAnalyticsCommandRepository', () => {
       result: null,
       historyQueryId: command.historyId,
       commandContent: {
-        csvContent: command.csvContent,
+        contentSha256: null,
         deleteItemsNotPresent: command.deleteItemsNotPresent,
         delimiter: command.delimiter
       }

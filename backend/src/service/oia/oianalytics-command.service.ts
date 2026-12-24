@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -7,9 +8,14 @@ import Database from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
 import type { HistoryQueryCommandDTO } from '../../../shared/model/api/history-query.model';
+import type { NorthConnectorCommandDTO } from '../../../shared/model/api/north-connector.model';
 import type { ScanModeCommandDTO } from '../../../shared/model/api/scan-mode.model';
 import type { ServerTrustCommandDTO } from '../../../shared/model/api/server-identity.model';
-import type { SouthConnectorItemCommandDTO, SouthConnectorItemTestResult } from '../../../shared/model/api/south-connector.model';
+import type {
+  SouthConnectorCommandDTO,
+  SouthConnectorItemCommandDTO,
+  SouthConnectorItemTestResult
+} from '../../../shared/model/api/south-connector.model';
 import type { OIBusContent } from '../../../shared/model/common/content.model';
 import type { Page } from '../../../shared/model/common/types';
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
@@ -86,7 +92,7 @@ import type {
   OIBusUpdateVersionCommand
 } from '../../model/oianalytics-command.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
-import { NotFoundError } from '../../model/types';
+import { NotFoundError, OIAnalyticsResponseError } from '../../model/types';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
@@ -131,6 +137,34 @@ const TEST_COMMAND_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
 // The commands uploading a file, which they write in a temporary folder named after their type (see uploadZippedFile)
 const UPLOAD_COMMAND_TYPES: ReadonlyArray<OIBusCommand['type']> = ['dump-memory', 'retrieve-logs-database'];
+
+// The commands whose content is downloaded from OIAnalytics when they are executed
+const CONTENT_FILE_COMMAND_TYPES = [
+  'create-south',
+  'update-south',
+  'create-or-update-south-items-from-csv',
+  'create-north',
+  'update-north',
+  'create-history-query',
+  'update-history-query',
+  'create-or-update-history-query-south-items-from-csv'
+] as const satisfies ReadonlyArray<OIBusCommand['type']>;
+type OIBusContentFileCommand = Extract<OIBusCommand, { type: (typeof CONTENT_FILE_COMMAND_TYPES)[number] }>;
+
+const hasContentFile = (command: OIBusCommand): command is OIBusContentFileCommand =>
+  (CONTENT_FILE_COMMAND_TYPES as ReadonlyArray<OIBusCommand['type']>).includes(command.type);
+
+/** The content of a command can't be retrieved, and trying again would not help */
+class CommandContentError extends Error {}
+
+/** What OIAnalytics reads of a command whose status changed: it already has the rest of it */
+const toCommandStatusUpdate = ({ id, status, result, retrievedDate, completedDate }: OIBusCommand) => ({
+  id,
+  status,
+  result,
+  retrievedDate,
+  completedDate
+});
 
 export default class OIAnalyticsCommandService {
   private isRetrievingCommands = false;
@@ -366,7 +400,7 @@ export default class OIAnalyticsCommandService {
 
     for (const command of commandsToAck) {
       try {
-        await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify([command]));
+        await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify([toCommandStatusUpdate(command)]));
         this.oIAnalyticsCommandRepository.markAsAcknowledged(command.id);
         this.logger.trace(`Command ${command.id} of type ${command.type} acknowledged`);
       } catch (error: unknown) {
@@ -466,6 +500,32 @@ export default class OIAnalyticsCommandService {
     }
 
     this.isExecutingCommand = true;
+    let content = '';
+    if (hasContentFile(command)) {
+      try {
+        content = await this.retrieveCommandContent(command, registration);
+      } catch (error: unknown) {
+        this.isExecutingCommand = false;
+        if (error instanceof CommandContentError) {
+          this.logger.error(`Error while retrieving the content of command ${command.id} of type ${command.type}: ${error.message}`);
+          this.oIAnalyticsCommandRepository.markAsErrored(command.id, error.message);
+          this.commandEvent.emit('next');
+        } else {
+          // Not executed yet: it is tried again once the commands are next retrieved, before the commands which follow it
+          this.logger.warn(
+            `Could not download the content of command ${command.id} of type ${command.type}, OIBus will try again: ${getErrorMessage(error)}`
+          );
+        }
+        return;
+      }
+      // During the download, the command may have been cancelled or deleted, or OIBus may be stopping: the command is then
+      // executed at its next start
+      if (this.stopped || this.oIAnalyticsCommandRepository.findById(command.id)?.status !== command.status) {
+        this.isExecutingCommand = false;
+        this.commandEvent.emit('next');
+        return;
+      }
+    }
     this.oIAnalyticsCommandRepository.markAsRunning(command.id);
     this.logger.info(`Executing command ${command.type} (${command.id})`);
     try {
@@ -548,13 +608,13 @@ export default class OIAnalyticsCommandService {
         case 'create-south':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeCreateSouthCommand(command, privateKeys);
+            await this.executeCreateSouthCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'update-south':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeUpdateSouthCommand(command, privateKeys);
+            await this.executeUpdateSouthCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'delete-south':
@@ -564,7 +624,7 @@ export default class OIAnalyticsCommandService {
           await this.executeUpdateSouthStatusCommand(command);
           break;
         case 'create-or-update-south-items-from-csv':
-          await this.executeCreateOrUpdateSouthConnectorItemsFromCSVCommand(command);
+          await this.executeCreateOrUpdateSouthConnectorItemsFromCSVCommand(command, content);
           break;
         case 'test-south-connection':
           {
@@ -581,13 +641,13 @@ export default class OIAnalyticsCommandService {
         case 'create-north':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeCreateNorthCommand(command, privateKeys);
+            await this.executeCreateNorthCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'update-north':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeUpdateNorthCommand(command, privateKeys);
+            await this.executeUpdateNorthCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'delete-north':
@@ -605,20 +665,20 @@ export default class OIAnalyticsCommandService {
         case 'create-history-query':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeCreateHistoryQueryCommand(command, privateKeys);
+            await this.executeCreateHistoryQueryCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'update-history-query':
           {
             const privateKeys = getPrivateCipherKeys(registration);
-            await this.executeUpdateHistoryQueryCommand(command, privateKeys);
+            await this.executeUpdateHistoryQueryCommand(command, JSON.parse(content), privateKeys);
           }
           break;
         case 'delete-history-query':
           await this.executeDeleteHistoryQueryCommand(command);
           break;
         case 'create-or-update-history-query-south-items-from-csv':
-          await this.executeCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand(command);
+          await this.executeCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand(command, content);
           break;
         case 'test-history-query-north-connection':
           {
@@ -701,6 +761,32 @@ export default class OIAnalyticsCommandService {
 
     this.commandEvent.emit('next');
     await this.enqueueAck(command);
+  }
+
+  /**
+   * Downloads the content of a command from OIAnalytics, and checks its digest.
+   * @throws CommandContentError when the content will never be available: the command must fail. The other errors (network,
+   * OIAnalytics unavailable...) are transient.
+   */
+  private async retrieveCommandContent(command: OIBusContentFileCommand, registration: OIAnalyticsRegistration): Promise<string> {
+    const { contentSha256 } = command.commandContent;
+    if (!contentSha256) {
+      throw new CommandContentError('The content of the command is not available as a file');
+    }
+    let content: Buffer;
+    try {
+      content = await this.oIAnalyticsClient.retrieveCommandContent(registration, command.id);
+    } catch (error: unknown) {
+      if (error instanceof OIAnalyticsResponseError && error.statusCode === 404) {
+        throw new CommandContentError('The content of the command does not exist in OIAnalytics anymore');
+      }
+      throw error;
+    }
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    if (sha256 !== contentSha256) {
+      throw new CommandContentError(`Unexpected digest of the content of the command: ${sha256} instead of ${contentSha256}`);
+    }
+    return content.toString('utf8');
   }
 
   /**
@@ -1102,21 +1188,14 @@ export default class OIAnalyticsCommandService {
     );
   }
 
-  private decryptSouthSettings(
-    command: OIBusCreateSouthConnectorCommand | OIBusUpdateSouthConnectorCommand | OIBusTestSouthConnectorCommand,
-    privateKeys: Array<string>
-  ) {
-    const manifest = this.southService.listManifest().find(element => element.id === command.commandContent.type)!;
+  private decryptSouthSettings(content: SouthConnectorCommandDTO, privateKeys: Array<string>) {
+    const manifest = this.southService.listManifest().find(element => element.id === content.type)!;
     const itemSettingsManifest = manifest.items.rootAttribute.attributes.find(
       attribute => attribute.key === 'settings'
     )! as OIBusObjectAttribute;
-    command.commandContent.settings = encryptionService.decryptSecretsWithPrivateKey(
-      command.commandContent.settings,
-      manifest.settings,
-      privateKeys
-    );
+    content.settings = encryptionService.decryptSecretsWithPrivateKey(content.settings, manifest.settings, privateKeys);
     // Type assertion is safe because we know the items match the connector type at runtime
-    command.commandContent.items = command.commandContent.items.map(item => ({
+    content.items = content.items.map(item => ({
       id: item.id,
       enabled: item.enabled,
       name: item.name,
@@ -1138,7 +1217,7 @@ export default class OIAnalyticsCommandService {
       rangeLow: item.rangeLow,
       rangeHigh: item.rangeHigh,
       maxCachingInterval: item.maxCachingInterval
-    })) as typeof command.commandContent.items;
+    })) as typeof content.items;
   }
 
   private decryptSouthItemSettings(command: OIBusTestSouthConnectorItemCommand, privateKeys: Array<string>) {
@@ -1158,15 +1237,23 @@ export default class OIAnalyticsCommandService {
     );
   }
 
-  private async executeCreateSouthCommand(command: OIBusCreateSouthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptSouthSettings(command, privateKeys);
-    await this.southService.create(withoutEchoedServerTrust(command.commandContent), command.southConnectorId, 'oianalytics');
+  private async executeCreateSouthCommand(
+    command: OIBusCreateSouthConnectorCommand,
+    content: SouthConnectorCommandDTO,
+    privateKeys: Array<string>
+  ) {
+    this.decryptSouthSettings(content, privateKeys);
+    await this.southService.create(withoutEchoedServerTrust(content), command.southConnectorId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector created successfully');
   }
 
-  private async executeUpdateSouthCommand(command: OIBusUpdateSouthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptSouthSettings(command, privateKeys);
-    await this.southService.update(command.southConnectorId, withoutEchoedServerTrust(command.commandContent), 'oianalytics');
+  private async executeUpdateSouthCommand(
+    command: OIBusUpdateSouthConnectorCommand,
+    content: SouthConnectorCommandDTO,
+    privateKeys: Array<string>
+  ) {
+    this.decryptSouthSettings(content, privateKeys);
+    await this.southService.update(command.southConnectorId, withoutEchoedServerTrust(content), 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector updated successfully');
   }
 
@@ -1185,7 +1272,10 @@ export default class OIAnalyticsCommandService {
     }
   }
 
-  private async executeCreateOrUpdateSouthConnectorItemsFromCSVCommand(command: OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand) {
+  private async executeCreateOrUpdateSouthConnectorItemsFromCSVCommand(
+    command: OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand,
+    csvContent: string
+  ) {
     const southConnector = this.southService.findById(command.southConnectorId);
     if (!southConnector) {
       throw new Error(`South connector ${command.southConnectorId} not found`);
@@ -1193,7 +1283,7 @@ export default class OIAnalyticsCommandService {
 
     const { items, errors } = await this.southService.checkImportItems(
       southConnector.type,
-      command.commandContent.csvContent,
+      csvContent,
       command.commandContent.delimiter,
       command.commandContent.deleteItemsNotPresent
         ? []
@@ -1266,7 +1356,7 @@ export default class OIAnalyticsCommandService {
   }
 
   private async executeTestSouthConnectionCommand(command: OIBusTestSouthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptSouthSettings(command, privateKeys);
+    this.decryptSouthSettings(command.commandContent, privateKeys);
     const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust, 'south');
     const result = await this.southService.testSouth(
       command.southConnectorId,
@@ -1294,27 +1384,28 @@ export default class OIAnalyticsCommandService {
     this.completeDualResultTestCommand(command, result);
   }
 
-  private decryptNorthSettings(
-    command: OIBusCreateNorthConnectorCommand | OIBusUpdateNorthConnectorCommand | OIBusTestNorthConnectorCommand,
-    privateKeys: Array<string>
-  ) {
-    const manifest = this.northService.listManifest().find(element => element.id === command.commandContent.type)!;
-    command.commandContent.settings = encryptionService.decryptSecretsWithPrivateKey(
-      command.commandContent.settings,
-      manifest.settings,
-      privateKeys
-    );
+  private decryptNorthSettings(content: NorthConnectorCommandDTO, privateKeys: Array<string>) {
+    const manifest = this.northService.listManifest().find(element => element.id === content.type)!;
+    content.settings = encryptionService.decryptSecretsWithPrivateKey(content.settings, manifest.settings, privateKeys);
   }
 
-  private async executeCreateNorthCommand(command: OIBusCreateNorthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptNorthSettings(command, privateKeys);
-    await this.northService.create(withoutEchoedServerTrust(command.commandContent), command.northConnectorId, 'oianalytics');
+  private async executeCreateNorthCommand(
+    command: OIBusCreateNorthConnectorCommand,
+    content: NorthConnectorCommandDTO,
+    privateKeys: Array<string>
+  ) {
+    this.decryptNorthSettings(content, privateKeys);
+    await this.northService.create(withoutEchoedServerTrust(content), command.northConnectorId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector created successfully');
   }
 
-  private async executeUpdateNorthCommand(command: OIBusUpdateNorthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptNorthSettings(command, privateKeys);
-    await this.northService.update(command.northConnectorId, withoutEchoedServerTrust(command.commandContent), 'oianalytics');
+  private async executeUpdateNorthCommand(
+    command: OIBusUpdateNorthConnectorCommand,
+    content: NorthConnectorCommandDTO,
+    privateKeys: Array<string>
+  ) {
+    this.decryptNorthSettings(content, privateKeys);
+    await this.northService.update(command.northConnectorId, withoutEchoedServerTrust(content), 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector updated successfully');
   }
 
@@ -1334,7 +1425,7 @@ export default class OIAnalyticsCommandService {
   }
 
   private async executeTestNorthConnectionCommand(command: OIBusTestNorthConnectorCommand, privateKeys: Array<string>) {
-    this.decryptNorthSettings(command, privateKeys);
+    this.decryptNorthSettings(command.commandContent, privateKeys);
     const { trustedFingerprint, withServerIdentity } = this.testedServerTrust(command.commandContent.serverTrust, 'north');
     const result = await this.northService.testNorth(
       command.northConnectorId,
@@ -1381,10 +1472,14 @@ export default class OIAnalyticsCommandService {
     );
   }
 
-  private async executeCreateHistoryQueryCommand(command: OIBusCreateHistoryQueryCommand, privateKeys: Array<string>) {
-    this.decryptHistoryQuerySettings(command.commandContent, privateKeys);
+  private async executeCreateHistoryQueryCommand(
+    command: OIBusCreateHistoryQueryCommand,
+    content: HistoryQueryCommandDTO,
+    privateKeys: Array<string>
+  ) {
+    this.decryptHistoryQuerySettings(content, privateKeys);
     await this.historyQueryService.create(
-      withoutEchoedHistoryServerTrust(command.commandContent),
+      withoutEchoedHistoryServerTrust(content),
       command.southConnectorId,
       command.northConnectorId,
       command.historyQueryId,
@@ -1393,12 +1488,16 @@ export default class OIAnalyticsCommandService {
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'History query created successfully');
   }
 
-  private async executeUpdateHistoryQueryCommand(command: OIBusUpdateHistoryQueryCommand, privateKeys: Array<string>) {
-    this.decryptHistoryQuerySettings(command.commandContent.historyQuery, privateKeys);
+  private async executeUpdateHistoryQueryCommand(
+    command: OIBusUpdateHistoryQueryCommand,
+    content: { resetCache: boolean; historyQuery: HistoryQueryCommandDTO },
+    privateKeys: Array<string>
+  ) {
+    this.decryptHistoryQuerySettings(content.historyQuery, privateKeys);
     await this.historyQueryService.update(
       command.historyQueryId,
-      withoutEchoedHistoryServerTrust(command.commandContent.historyQuery),
-      command.commandContent.resetCache,
+      withoutEchoedHistoryServerTrust(content.historyQuery),
+      content.resetCache,
       'oianalytics'
     );
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'History query updated successfully');
@@ -1410,7 +1509,8 @@ export default class OIAnalyticsCommandService {
   }
 
   private async executeCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand(
-    command: OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand
+    command: OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand,
+    csvContent: string
   ) {
     const historyQuery = this.historyQueryService.findById(command.historyQueryId);
     if (!historyQuery) {
@@ -1419,7 +1519,7 @@ export default class OIAnalyticsCommandService {
 
     const { items, errors } = await this.historyQueryService.checkImportItems(
       historyQuery.southType,
-      command.commandContent.csvContent,
+      csvContent,
       command.commandContent.delimiter,
       // Type assertion is safe because checkImportItems accepts the union type
       command.commandContent.deleteItemsNotPresent
@@ -1727,7 +1827,7 @@ export default class OIAnalyticsCommandService {
     }
 
     try {
-      await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify(freshCommands));
+      await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify(freshCommands.map(toCommandStatusUpdate)));
       for (const cmd of freshCommands) {
         this.oIAnalyticsCommandRepository.markAsAcknowledged(cmd.id);
         this.ackQueue.delete(cmd.id);
