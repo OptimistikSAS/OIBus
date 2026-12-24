@@ -1730,6 +1730,7 @@
               "date-time-input": "日期时间输入格式",
               "track-max-instant": "跟踪最大时间戳",
               "date-time": {
+                "track-instant": "跟踪时间戳",
                 "json-path": "JSON 路径",
                 "type": {
                   "title": "类型",

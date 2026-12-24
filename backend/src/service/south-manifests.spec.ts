@@ -27,7 +27,7 @@ import SouthRest from '../south/south-rest/south-rest';
 import SouthS7 from '../south/south-s7/south-s7';
 import SouthSFTP from '../south/south-sftp/south-sftp';
 import SouthSQLite from '../south/south-sqlite/south-sqlite';
-import { findInvalidSelectDefaults } from '../tests/utils/manifest-test-utils';
+import { findDuplicatedLabels, findInvalidSelectDefaults } from '../tests/utils/manifest-test-utils';
 import testData from '../tests/utils/test-data';
 import { mockModule, reloadModule } from '../tests/utils/test-utils';
 import JoiValidator from '../web-server/controllers/validators/joi.validator';
@@ -198,6 +198,13 @@ describe('southManifestList', () => {
   it('every string-select default value and warned value is one of its selectable values', () => {
     assert.deepStrictEqual(
       southManifestList.flatMap(manifest => findInvalidSelectDefaults(manifest, manifest.id)),
+      []
+    );
+  });
+
+  it('no two attributes of the same object have the same label', () => {
+    assert.deepStrictEqual(
+      southManifestList.flatMap(manifest => findDuplicatedLabels(manifest, manifest.id)),
       []
     );
   });
