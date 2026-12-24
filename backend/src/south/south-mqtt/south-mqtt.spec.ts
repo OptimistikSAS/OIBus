@@ -325,6 +325,7 @@ describe('SouthMQTT', () => {
           {
             message: mockPayload.message,
             timestamp: mockPayload.timestamp,
+            topic: 'myTopic',
             item: { id: mockPayload.item.id, name: mockPayload.item.name, topic: mockPayload.item.settings.topic }
           }
         ]),
@@ -344,9 +345,9 @@ describe('SouthMQTT', () => {
   it('should flush one content per item when several items are buffered', async () => {
     south['flushTimeout'] = setTimeout(() => null, 10000);
     south['bufferedMessages'] = [
-      { topic: 'topic1', message: 'a', item: configuration.items[0], timestamp: testData.constants.dates.FAKE_NOW },
-      { topic: 'topic2', message: 'b', item: configuration.items[1], timestamp: testData.constants.dates.FAKE_NOW },
-      { topic: 'topic1', message: 'c', item: configuration.items[0], timestamp: testData.constants.dates.FAKE_NOW }
+      { topic: 'my/first/topic', message: 'a', item: configuration.items[0], timestamp: testData.constants.dates.FAKE_NOW },
+      { topic: 'my/a/b/topic/with/wildcard/c', message: 'b', item: configuration.items[1], timestamp: testData.constants.dates.FAKE_NOW },
+      { topic: 'my/first/topic', message: 'c', item: configuration.items[0], timestamp: testData.constants.dates.FAKE_NOW }
     ];
 
     await south.flushMessages();
@@ -358,8 +359,18 @@ describe('SouthMQTT', () => {
     assert.deepStrictEqual(firstCall.arguments[3], [configuration.items[0]]);
     assert.ok(firstCall.arguments[1].type === 'file');
     assert.deepStrictEqual(JSON.parse(firstCall.arguments[1].content!), [
-      { message: 'a', timestamp: testData.constants.dates.FAKE_NOW, item: { id: 'id1', name: 'item1', topic: 'my/first/topic' } },
-      { message: 'c', timestamp: testData.constants.dates.FAKE_NOW, item: { id: 'id1', name: 'item1', topic: 'my/first/topic' } }
+      {
+        message: 'a',
+        timestamp: testData.constants.dates.FAKE_NOW,
+        topic: 'my/first/topic',
+        item: { id: 'id1', name: 'item1', topic: 'my/first/topic' }
+      },
+      {
+        message: 'c',
+        timestamp: testData.constants.dates.FAKE_NOW,
+        topic: 'my/first/topic',
+        item: { id: 'id1', name: 'item1', topic: 'my/first/topic' }
+      }
     ]);
 
     assert.deepStrictEqual(secondCall.arguments[3], [configuration.items[1]]);
@@ -368,6 +379,8 @@ describe('SouthMQTT', () => {
       {
         message: 'b',
         timestamp: testData.constants.dates.FAKE_NOW,
+        // The topic the message was received on, which the wildcards of the item do not tell
+        topic: 'my/a/b/topic/with/wildcard/c',
         item: { id: 'id2', name: 'item2', topic: 'my/+/+/topic/with/wildcard/#' }
       }
     ]);
@@ -919,6 +932,7 @@ describe('SouthMQTT', () => {
       assert.ok(result.result.type === 'file');
       const parsed = JSON.parse(result.result.content!);
       assert.strictEqual(parsed[0].message, 'hello from PLC');
+      assert.strictEqual(parsed[0].topic, 'myTopic');
       assert.strictEqual(result.connectionDuration, 15);
       assert.strictEqual(result.queryDuration, 25);
       assert.strictEqual(mqttClient.end.mock.calls.length, 1);

@@ -19,6 +19,15 @@ import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthSubscription } from '../south-interface';
 
+/** A message as sent in the JSON file of its item */
+interface MQTTMessagePayload {
+  message: string;
+  timestamp: Instant;
+  // The topic the message was received on. The one of the item may have wildcards
+  topic: string;
+  item: { id: string; name: string; topic: string };
+}
+
 /**
  * Class SouthMQTT - Subscribe to a data topic from a MQTT broker
  */
@@ -244,7 +253,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
           string,
           {
             item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
-            payload: Array<{ message: string; timestamp: Instant; item: { id: string; name: string; topic: string } }>;
+            payload: Array<MQTTMessagePayload>;
           }
         >();
         for (const element of messageToParse) {
@@ -256,6 +265,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
           entry.payload.push({
             message: element.message,
             timestamp: element.timestamp,
+            topic: element.topic,
             item: { id: element.item.id, name: element.item.name, topic: element.item.settings.topic }
           });
         }
@@ -269,7 +279,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
         // *cached* value, not the stale pre-flush state.
         const flatEntries: Array<{
           item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
-          payload: { message: string; timestamp: Instant; item: { id: string; name: string; topic: string } };
+          payload: MQTTMessagePayload;
         }> = [];
         for (const { item, payload } of messagesByItem.values()) {
           for (const entry of payload) {
@@ -380,9 +390,10 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
                       {
                         message: message.toString(),
                         timestamp: messageTimestamp,
+                        topic,
                         item: { id: item.id, name: item.name, topic: item.settings.topic }
                       }
-                    ])
+                    ] satisfies Array<MQTTMessagePayload>)
                   },
                   connectionDuration,
                   // The "query" here is really "how long we waited for the broker to push a matching
