@@ -25,6 +25,8 @@ interface ADSOptions {
   autoReconnect: boolean;
 }
 
+const isNotConnectedError = (error: unknown): boolean => getErrorMessage(error).includes('Client is not connected');
+
 /**
  * Class SouthADS - Provides instruction for TwinCAT ADS client connection
  */
@@ -251,7 +253,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
             const { dataType } = this.symbolCache.get(item.settings.address)!;
             const value = await this.client!.convertFromRaw(result.value!, dataType);
             const values = this.parseValues(
-              `${this.connector.settings.plcName}${item.name}`,
+              `${this.connector.settings.plcName ?? ''}${item.name}`,
               dataType.type,
               value,
               timestamp,
@@ -264,9 +266,25 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         valuePairs.push(...converted);
       }
 
+      // An item which cannot be read (an unknown symbol...) must not prevent the values of the others from being sent
+      const failures: Array<{ item: SouthConnectorItemEntity<SouthADSItemSettings>; error: unknown }> = [];
       const uncachedResults = await Promise.all(
-        uncachedItems.map(async item => ({ item, values: await this.readAdsSymbol(item, timestamp) }))
+        uncachedItems.map(async item => {
+          try {
+            return { item, values: await this.readAdsSymbol(item, timestamp) };
+          } catch (error: unknown) {
+            if (isNotConnectedError(error) || this.isRunAbandoned()) throw error;
+            failures.push({ item, error });
+            return { item, values: [] as Array<OIBusPointRecord> };
+          }
+        })
       );
+      if (failures.length === items.length) {
+        throw failures[0].error;
+      }
+      for (const { item, error } of failures) {
+        this.logger.error(logCtx, `Failed to read "${item.settings.address}" (${item.name}): ${getErrorMessage(error)}`);
+      }
       valuePairs.push(...uncachedResults);
 
       const requestDuration = DateTime.now().toMillis() - startRequest.toMillis();
@@ -286,7 +304,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         cachedPairs.map(pair => pair.item)
       );
     } catch (error: unknown) {
-      if (getErrorMessage(error).includes('Client is not connected') && !this.isRunAbandoned()) {
+      if (isNotConnectedError(error) && !this.isRunAbandoned()) {
         // This branch handles the error itself (reconnect scheduled) rather than rethrowing, so —
         // unlike other errors here, which the base class logs generically via its own runTask()
         // catch — this is the only place this failure gets logged at all.
@@ -309,7 +327,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
     const result = await client.readValue(item.settings.address);
 
     return this.parseValues(
-      `${this.connector.settings.plcName}${item.name}`,
+      `${this.connector.settings.plcName ?? ''}${item.name}`,
       result.symbol?.type,
       result.value,
       timestamp,
