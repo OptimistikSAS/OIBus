@@ -2473,7 +2473,7 @@ describe('SouthConnector', () => {
       };
       south['subscribedItems'] = [south.connectorConfiguration.items[0]];
       south.unsubscribe = mock.fn(async (): Promise<void> => undefined);
-      south.subscribe = mock.fn(async (): Promise<void> => undefined);
+      south.subscribe = mock.fn(async () => []);
       await south.updateSubscriptions();
       assert.ok(logger.trace.mock.calls.some(c => c.arguments[0] === 'Subscribing to 3 new items'));
 
@@ -2496,9 +2496,10 @@ describe('SouthConnector', () => {
         if (unsubscribeCallCount === 1) throw new Error('unsubscribe error');
       });
       let subscribeCallCount = 0;
-      south.subscribe = mock.fn(async (): Promise<void> => {
+      south.subscribe = mock.fn(async () => {
         subscribeCallCount++;
         if (subscribeCallCount === 1) throw new Error('subscribe error');
+        return [];
       });
       await south.updateSubscriptions();
       assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error when subscribing to new items: subscribe error'));
@@ -2507,6 +2508,190 @@ describe('SouthConnector', () => {
 
       await south.updateSubscriptions();
       assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error when unsubscribing from items: unsubscribe error'));
+    });
+
+    describe('when the items are reloaded', () => {
+      let subscribe: Mock<SouthOPCUAClass['subscribe']>;
+      let unsubscribe: Mock<SouthOPCUAClass['unsubscribe']>;
+      let item: SouthConnectorItemEntity<SouthOPCUAItemSettings>;
+      let otherItem: SouthConnectorItemEntity<SouthOPCUAItemSettings>;
+
+      // As the engine does: the items are read again from the repository, so none of them is the same object
+      const reloadItems = async (items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>) => {
+        south.connectorConfiguration = { ...south.connectorConfiguration, items: structuredClone(items) };
+        await south.updateSubscriptions();
+      };
+      const withNodeId = (nodeId: string): SouthConnectorItemEntity<SouthOPCUAItemSettings> => ({
+        ...item,
+        settings: { ...item.settings, nodeId }
+      });
+
+      beforeEach(async () => {
+        item = buildOpcuaItem({ id: 'edited', name: 'edited', scanMode: testData.scanMode.list[2] });
+        otherItem = buildOpcuaItem({ id: 'other', name: 'other', scanMode: testData.scanMode.list[2] });
+        south['subscribedItems'] = [];
+        south.subscribe = mock.fn(async () => []);
+        south.unsubscribe = mock.fn(async (): Promise<void> => undefined);
+        await reloadItems([item, otherItem]);
+        subscribe = mock.fn(async () => []);
+        unsubscribe = mock.fn(async (): Promise<void> => undefined);
+        south.subscribe = subscribe;
+        south.unsubscribe = unsubscribe;
+      });
+
+      it('should unsubscribe the previous item and subscribe the new one when its settings changed', async () => {
+        const order: Array<string> = [];
+        unsubscribe.mock.mockImplementation(async () => void order.push('unsubscribe'));
+        subscribe.mock.mockImplementation(async () => {
+          order.push('subscribe');
+          return [];
+        });
+        const editedItem = withNodeId('ns=3;s=Edited');
+
+        await reloadItems([editedItem, otherItem]);
+
+        assert.deepStrictEqual(
+          unsubscribe.mock.calls.map(call => call.arguments),
+          [[[item]]]
+        );
+        assert.deepStrictEqual(
+          subscribe.mock.calls.map(call => call.arguments),
+          [[[editedItem]]]
+        );
+        assert.deepStrictEqual(order, ['unsubscribe', 'subscribe']);
+
+        // The new item is now the subscribed one
+        await reloadItems([otherItem]);
+        assert.deepStrictEqual(unsubscribe.mock.calls[1].arguments, [[editedItem]]);
+        assert.strictEqual(subscribe.mock.calls.length, 1);
+      });
+
+      it('should not subscribe again an item whose settings did not change', async () => {
+        await reloadItems([{ ...item, name: 'renamed', description: 'new description' }, otherItem]);
+
+        assert.strictEqual(unsubscribe.mock.calls.length, 0);
+        assert.strictEqual(subscribe.mock.calls.length, 0);
+      });
+
+      it('should keep the previous item to unsubscribe it later when it could not be unsubscribed', async () => {
+        const editedItem = withNodeId('ns=3;s=Edited');
+        unsubscribe.mock.mockImplementationOnce(async () => {
+          throw new Error('unsubscribe error');
+        });
+
+        await reloadItems([editedItem, otherItem]);
+        assert.ok(logger.error.mock.calls.some(c => c.arguments[0] === 'Error when unsubscribing from items: unsubscribe error'));
+        assert.strictEqual(subscribe.mock.calls.length, 0);
+
+        await reloadItems([editedItem, otherItem]);
+        assert.deepStrictEqual(unsubscribe.mock.calls[1].arguments, [[item]]);
+        assert.deepStrictEqual(subscribe.mock.calls[0].arguments, [[editedItem]]);
+      });
+    });
+
+    describe('when updates of the subscriptions fail or overlap', () => {
+      const item = buildOpcuaItem({ id: 'edited', name: 'edited', scanMode: testData.scanMode.list[2] });
+      const otherItem = buildOpcuaItem({ id: 'other', name: 'other', scanMode: testData.scanMode.list[2] });
+      const withNodeId = (nodeId: string) => ({ ...item, settings: { ...item.settings, nodeId } });
+      let subscribe: Mock<SouthOPCUAClass['subscribe']>;
+      let unsubscribe: Mock<SouthOPCUAClass['unsubscribe']>;
+
+      const reloadItems = (items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>) => {
+        south.connectorConfiguration = { ...south.connectorConfiguration, items };
+        return south.updateSubscriptions();
+      };
+      /** The items given to each call, with their node */
+      const calls = (method: { mock: { calls: Array<{ arguments: Array<unknown> }> } }) =>
+        method.mock.calls.map(call =>
+          (call.arguments[0] as Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>).map(({ id, settings }) =>
+            [id, settings.nodeId].filter(Boolean).join(' ')
+          )
+        );
+      // The connection of the base class only: the one of the OPC UA connector would open a session
+      const connect = (): Promise<void> => Object.getPrototypeOf(SouthOPCUA.prototype).connect.call(south);
+      const disconnect = (): Promise<void> => Object.getPrototypeOf(SouthOPCUA.prototype).disconnect.call(south);
+
+      beforeEach(async () => {
+        subscribe = mock.fn(async () => []);
+        unsubscribe = mock.fn(async (): Promise<void> => undefined);
+        south.subscribe = subscribe;
+        south.unsubscribe = unsubscribe;
+        await connect();
+      });
+
+      afterEach(async () => {
+        await disconnect();
+      });
+
+      it('should run the updates one after the other, with the last configured items', async () => {
+        await reloadItems([withNodeId('first')]);
+        let answer!: () => void;
+        unsubscribe.mock.mockImplementationOnce(() => new Promise<void>(resolve => (answer = resolve)));
+
+        const firstUpdate = reloadItems([withNodeId('second')]);
+        await flushPromises();
+        const secondUpdate = reloadItems([withNodeId('third')]);
+        await flushPromises();
+        assert.deepStrictEqual(calls(unsubscribe), [['edited first']]);
+        answer();
+        await Promise.all([firstUpdate, secondUpdate]);
+
+        assert.deepStrictEqual(calls(unsubscribe), [['edited first'], ['edited second']]);
+        assert.deepStrictEqual(calls(subscribe), [['edited first'], ['edited second'], ['edited third']]);
+      });
+
+      it('should leave the subscriptions to the next connection when disconnected during an update', async () => {
+        await reloadItems([withNodeId('first'), otherItem]);
+        let answer!: () => void;
+        unsubscribe.mock.mockImplementationOnce(() => new Promise<void>(resolve => (answer = resolve)));
+        const interruptedUpdate = reloadItems([withNodeId('second'), otherItem]);
+        await flushPromises();
+
+        await disconnect();
+        await connect();
+        // Does not wait for the update of the previous connection, which may never end
+        await south.updateSubscriptions();
+        answer();
+        await interruptedUpdate;
+
+        assert.deepStrictEqual(calls(subscribe), [
+          ['edited first', 'other'],
+          ['edited second', 'other']
+        ]);
+        assert.deepStrictEqual(
+          south['subscribedItems'].map(({ id }) => id),
+          ['edited', 'other']
+        );
+      });
+
+      it('should try again the items which could not be subscribed, and only them', async () => {
+        subscribe.mock.mockImplementationOnce(async () => [item]);
+        await reloadItems([item, otherItem]);
+
+        mock.timers.tick(60_000);
+        await flushPromises();
+        assert.deepStrictEqual(calls(subscribe), [['edited', 'other'], ['edited']]);
+
+        // Nothing is left to try again
+        mock.timers.tick(600_000);
+        await flushPromises();
+        assert.strictEqual(subscribe.mock.calls.length, 2);
+      });
+
+      it('should try again after an error, until disconnected', async () => {
+        subscribe.mock.mockImplementation(async () => {
+          throw new Error('subscribe error');
+        });
+        await reloadItems([item]);
+        mock.timers.tick(60_000);
+        await flushPromises();
+        assert.strictEqual(subscribe.mock.calls.length, 2);
+
+        await disconnect();
+        mock.timers.tick(600_000);
+        await flushPromises();
+        assert.strictEqual(subscribe.mock.calls.length, 2);
+      });
     });
 
     describe('with a group deciding the subscription', () => {
@@ -2521,7 +2706,7 @@ describe('SouthConnector', () => {
 
       beforeEach(() => {
         south['subscribedItems'] = [];
-        subscribe = mock.fn(async (): Promise<void> => undefined);
+        subscribe = mock.fn(async () => []);
         unsubscribe = mock.fn(async (): Promise<void> => undefined);
         south.subscribe = subscribe;
         south.unsubscribe = unsubscribe;

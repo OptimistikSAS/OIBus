@@ -1539,9 +1539,8 @@ describe('SouthOPCUA', () => {
       assert.strictEqual(south['monitoredItems'].size, 45);
     });
 
-    it('should keep the items created before a failing one', async () => {
+    it('should create the items after a failing one, and return the failing one', async () => {
       const subscribing = south.subscribe(items);
-      const rejection = assert.rejects(subscribing, /BadTimeout/);
       requests.splice(3, 1)[0].reject(new Error('BadTimeout'));
       await answer();
       // Requested again alone, then given up
@@ -1550,22 +1549,54 @@ describe('SouthOPCUA', () => {
         ['node-3']
       );
       requests.splice(0)[0].reject(new Error('BadTimeout'));
-      await rejection;
+      await flushPromises();
+      // The server does accept several requests at a time
+      assert.strictEqual(requests.length, 20);
+      while (requests.length > 0) await answer();
 
-      assert.strictEqual(south['monitoredItems'].size, 19);
+      assert.deepStrictEqual(await subscribing, [items[3]]);
+      assert.strictEqual(loggedErrors('Could not subscribe to 1 of 45 items: BadTimeout'), 1);
+      assert.strictEqual(south['monitoredItems'].size, 44);
       assert.strictEqual(south['monitoredItems'].has('monitored-3'), false);
-      // The next items are not requested
-      assert.strictEqual(requests.length, 0);
 
-      // Subscribing again only requests the missing items
+      // Subscribing again only requests the missing item
       const subscribingAgain = south.subscribe(items);
       assert.deepStrictEqual(
         requests.map(request => request.nodeId),
         ['node-3']
       );
-      while (requests.length > 0) await answer();
-      await subscribingAgain;
+      await answer();
+      assert.deepStrictEqual(await subscribingAgain, []);
       assert.strictEqual(south['monitoredItems'].size, 45);
+    });
+
+    it('should request the next items when the server only refuses some of them', async () => {
+      const refusedIds = ['node-3', 'node-4', 'node-5'];
+      const subscribing = south.subscribe(items);
+      while (requests.length > 0) {
+        for (const request of requests.splice(0)) {
+          if (refusedIds.includes(request.nodeId)) request.reject(new Error('BadInternalError'));
+          else request.resolve();
+        }
+        await flushPromises();
+      }
+
+      assert.deepStrictEqual(await subscribing, items.slice(3, 6));
+      assert.strictEqual(south['monitoredItems'].size, 42);
+    });
+
+    it('should not request the next items once the server does not answer anymore', async () => {
+      const subscribing = south.subscribe(items);
+      let requestCount = 0;
+      while (requests.length > 0) {
+        requestCount += requests.length;
+        for (const request of requests.splice(0)) request.reject(new Error('BadTimeout'));
+        await flushPromises();
+      }
+
+      // The first 20 items at a time, then 3 of them alone
+      assert.strictEqual(requestCount, 23);
+      assert.deepStrictEqual(new Set(await subscribing), new Set(items));
     });
 
     it('should not register the items of a subscription closed in the meantime', async () => {
@@ -1607,6 +1638,63 @@ describe('SouthOPCUA', () => {
     assert.strictEqual(monitoredItem.removeAllListeners.mock.calls.length, 1);
     assert.strictEqual(monitoredItem.terminate.mock.calls.length, 1);
     assert.strictEqual(south['monitoredItems'].size, 0);
+  });
+
+  it('should unsubscribe the other items when one could not be removed from the server', async () => {
+    const terminated: Array<string> = [];
+    const buildMonitoredItem = (id: string, error?: Error) =>
+      createMock<ClientMonitoredItem>({
+        terminate: async () => {
+          if (error) throw error;
+          terminated.push(id);
+        }
+      });
+    const failingItem = buildMonitoredItem('b', new Error('BadTimeout'));
+    south['monitoredItems'].set('a', buildMonitoredItem('a')).set('b', failingItem).set('c', buildMonitoredItem('c'));
+
+    await south.unsubscribe(['a', 'b', 'c'].map(id => ({ ...configuration.items[2], id })));
+
+    assert.deepStrictEqual(terminated, ['a', 'c']);
+    assert.strictEqual(failingItem.removeAllListeners.mock.calls.length, 1);
+    assert.strictEqual(loggedErrors('Could not remove 1 of 3 items from the OPC UA subscription: BadTimeout'), 1);
+    // The three items can be subscribed again
+    assert.strictEqual(south['monitoredItems'].size, 0);
+  });
+
+  it('should not remove the items monitored by a new connection while unsubscribing', async () => {
+    const item = configuration.items[2];
+    let answer!: () => void;
+    const previousItem = createMock<ClientMonitoredItem>({ terminate: () => new Promise<void>(resolve => (answer = resolve)) });
+    south['monitoredItems'].set(item.id, previousItem);
+    const unsubscribing = south.unsubscribe([item]);
+    // The connector reconnects, and monitors the item again
+    const newItem = createMock<ClientMonitoredItem>();
+    south['monitoredItems'].set(item.id, newItem);
+    answer();
+    await unsubscribing;
+
+    assert.strictEqual(newItem.terminate.mock.calls.length, 0);
+    assert.strictEqual(south['monitoredItems'].get(item.id), newItem);
+  });
+
+  it('should monitor the new node of an item whose node changed', async () => {
+    const { monitor, stream } = mockSubscription();
+    const terminate = mock.fn(async () => undefined);
+    Object.assign(stream, { terminate });
+    const item = { ...configuration.items[2], scanMode: testData.scanMode.list[2] }; // 'subscription'
+    const reloadItem = async (nodeId: string) => {
+      south.connectorConfiguration = { ...configuration, items: [{ ...item, settings: { ...item.settings, nodeId } }] };
+      await south.updateSubscriptions();
+    };
+
+    await reloadItem('ns=3;s=Previous');
+    await reloadItem('ns=3;s=New');
+
+    assert.strictEqual(terminate.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      monitor.mock.calls.map(call => String((call.arguments as unknown as [{ nodeId: unknown }])[0].nodeId)),
+      ['ns=3;s=Previous', 'ns=3;s=New']
+    );
   });
 
   it('should not flush messages if none in buffer', async () => {

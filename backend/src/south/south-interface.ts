@@ -26,7 +26,11 @@ export interface SouthHistoryQuery {
 }
 
 export interface SouthSubscription {
-  subscribe(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void>;
+  /**
+   * @returns the items which could not be subscribed to, if any: they are given again after a delay. They all are when it
+   * throws
+   */
+  subscribe(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void | Array<SouthConnectorItemEntity<SouthItemSettings>>>;
   unsubscribe(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void>;
 }
 

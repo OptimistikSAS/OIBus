@@ -1275,6 +1275,95 @@ describe('SouthBACnet', () => {
       assert.strictEqual(client.subscribeCov.mock.calls.length, 2);
     });
 
+    it('should cancel the COV subscription of the previous object of an item whose object changed', async () => {
+      const client = await connectSouth();
+      const reloadItem = async (objectInstance: number) => {
+        const settings = { ...subscriptionItem.settings, objectInstance };
+        south.connectorConfiguration = { ...south.connectorConfiguration, items: [{ ...subscriptionItem, settings }] };
+        await south.updateSubscriptions();
+      };
+
+      await reloadItem(5);
+      await reloadItem(6);
+
+      assert.deepStrictEqual(
+        client.subscribeCov.mock.calls.map(call => [call.arguments[1].instance, call.arguments[3]]),
+        [
+          [5, false],
+          [5, true],
+          [6, false]
+        ]
+      );
+    });
+
+    describe('with an unreachable device', () => {
+      const onDevice = (deviceAddress: string, count: number) =>
+        Array.from({ length: count }, (_, i) =>
+          buildItem({
+            id: `${deviceAddress}-${i}`,
+            name: `${deviceAddress} ${i}`,
+            scanMode: subscriptionScanMode,
+            settings: { ...subscriptionItem.settings, deviceAddress, objectInstance: i }
+          })
+        );
+      const unreachableItems = onDevice('10.0.0.1', 5);
+      const reachableItems = onDevice('10.0.0.2', 3);
+      let client: Awaited<ReturnType<typeof connectSouth>>;
+      let failRequests: Array<() => void>;
+
+      const requestedObjects = (address: string, cancel = false) =>
+        client.subscribeCov.mock.calls
+          .filter(call => call.arguments[0].address === address && call.arguments[3] === cancel)
+          .map(call => call.arguments[1].instance);
+      const setUnreachable = () =>
+        client.subscribeCov.mock.mockImplementation(address =>
+          address.address === '10.0.0.1'
+            ? new Promise<void>((_resolve, reject) => failRequests.push(() => reject(new Error('ERR_TIMEOUT'))))
+            : Promise.resolve()
+        );
+
+      beforeEach(async () => {
+        failRequests = [];
+        client = await connectSouth();
+      });
+
+      it('should subscribe the items of the other devices without waiting, and the ones of the device later', async () => {
+        setUnreachable();
+        const subscribing = south.subscribe([...unreachableItems, ...reachableItems]);
+        await flushPromises();
+        assert.deepStrictEqual(requestedObjects('10.0.0.1'), [0]);
+        assert.deepStrictEqual(requestedObjects('10.0.0.2'), [0, 1, 2]);
+
+        failRequests[0]();
+        await subscribing;
+        assert.deepStrictEqual(requestedObjects('10.0.0.1'), [0]);
+
+        client.subscribeCov.mock.mockImplementation(async () => undefined);
+        mock.timers.tick(south['connector'].settings.retryInterval + 400);
+        await flushPromises();
+        assert.deepStrictEqual(requestedObjects('10.0.0.1').sort(), [0, 0, 1, 2, 3, 4]);
+      });
+
+      it('should cancel the subscriptions of the other devices without waiting, and give up the ones of the device', async () => {
+        await south.subscribe([...unreachableItems, ...reachableItems]);
+        setUnreachable();
+
+        const unsubscribing = south.unsubscribe([...unreachableItems, ...reachableItems]);
+        await flushPromises();
+        assert.deepStrictEqual(requestedObjects('10.0.0.2', true), [0, 1, 2]);
+        failRequests[0]();
+        await unsubscribing;
+
+        assert.deepStrictEqual(requestedObjects('10.0.0.1', true), [0]);
+        assert.ok(
+          logger.error.mock.calls.some(
+            call => call.arguments[0] === '4 other COV subscriptions not cancelled on the device 10.0.0.1, which does not answer'
+          )
+        );
+        assert.strictEqual(south['covSubscriptions'].size, 0);
+      });
+    });
+
     it('should ignore a COV notification whose monitored object does not match the subscription', async () => {
       const client = await connectSouth();
       await south.subscribe([subscriptionItem]);

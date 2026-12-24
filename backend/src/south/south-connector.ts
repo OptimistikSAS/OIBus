@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { DateTime } from 'luxon';
 
@@ -85,6 +86,8 @@ const RUN_STOP_TIMEOUT_MS = 10_000;
 const RUN_STOP_MAX_DURATION_MS = 60_000;
 // Time during which the items of an abandoned run are not queried again, unless it ends before
 const ABANDONED_RUN_TIMEOUT_MS = 5 * 60_000;
+// Delay before trying again to subscribe to (or unsubscribe from) the items for which it failed, while the connector stays connected
+const SUBSCRIPTIONS_RETRY_DELAY_MS = 60_000;
 // Maximum number of item names in the log of the runs stop() did not wait for
 const MAX_LOGGED_ITEMS = 10;
 
@@ -227,6 +230,12 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
   // Set once the connector is stopped to be deleted, see markAsDeleted
   private deleted = false;
   private subscribedItems: Array<SouthConnectorItemEntity<I>> = [];
+  // Renewed at each connection, null once disconnected: an update of the subscriptions which outlives its connection must not
+  // change the ones of the next connection
+  private subscriptionSession: symbol | null = null;
+  // The last update of the subscriptions, which the next one waits for
+  private subscriptionsUpdate: Promise<void> = Promise.resolve();
+  private subscriptionsRetryTimeout: NodeJS.Timeout | null = null;
   protected readonly tmpFolder: string;
 
   public connectedEvent: EventEmitter = new EventEmitter();
@@ -415,7 +424,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     if (weakeningOptions.length) {
       this.logger.warn(connectionStringWeakensTlsWarning(weakeningOptions));
     }
-    this.subscribedItems = [];
+    this.resetSubscriptions(Symbol('connected'));
     this.metricsEvent.emit('connect', {
       lastConnection: DateTime.now().toUTC().toISO()!
     });
@@ -424,9 +433,25 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     return Promise.resolve();
   }
 
+  /** Forget the subscriptions of the previous connection, and its updates which have not ended: nothing waits for them */
+  private resetSubscriptions(session: symbol | null): void {
+    this.subscriptionSession = session;
+    this.subscribedItems = [];
+    this.subscriptionsUpdate = Promise.resolve();
+    this.clearSubscriptionsRetry();
+  }
+
+  private clearSubscriptionsRetry(): void {
+    if (this.subscriptionsRetryTimeout) {
+      clearTimeout(this.subscriptionsRetryTimeout);
+      this.subscriptionsRetryTimeout = null;
+    }
+  }
+
   /**
    * Diff the configured subscription items against what we're currently
-   * subscribed to and call `subscribe()` / `unsubscribe()` to reconcile.
+   * subscribed to and call `subscribe()` / `unsubscribe()` to reconcile. An
+   * item whose settings changed is unsubscribed, then subscribed again.
    *
    * "Subscription items" are items whose *effective* scan mode is the
    * reserved `'subscription'` id — push-driven rather than pull-driven, so
@@ -437,47 +462,76 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    * subscriptions. Subclasses must implement `SouthSubscription` for this to
    * do anything; non-subscription connectors get a trace log and return.
    *
+   * The updates of a connection run one after the other, each with the items
+   * configured when it starts.
+   *
    * Errors from `subscribe()` / `unsubscribe()` are logged per-batch but never
    * rethrown — a partial failure on either side leaves the connector running
-   * with whatever subscriptions did succeed.
+   * with whatever subscriptions did succeed, and the others are tried again
+   * after SUBSCRIPTIONS_RETRY_DELAY_MS.
    */
   async updateSubscriptions(): Promise<void> {
     if (!this.hasSubscription()) {
       this.logger.trace('This connector does not support subscriptions');
       return;
     }
+    const session = this.subscriptionSession;
+    this.subscriptionsUpdate = this.subscriptionsUpdate.then(() => this.runSubscriptionsUpdate(session));
+    await this.subscriptionsUpdate;
+  }
+
+  private async runSubscriptionsUpdate(session: symbol | null): Promise<void> {
+    if (!this.hasSubscription() || session !== this.subscriptionSession) {
+      return;
+    }
+    this.clearSubscriptionsRetry();
+    let failed = false;
     // itemGroupsByScanModeId already buckets enabled items by this same effective scan mode
     // (own, or the group's when it has one) — 'subscription' is just another bucket key in it.
     const subscriptionItems = (this.itemGroupsByScanModeId.get('subscription') ?? []).flat();
-    const subscribedIds = new Set(this.subscribedItems.map(item => item.id));
-    const subscriptionIds = new Set(subscriptionItems.map(item => item.id));
+    const configuredSettings = new Map(subscriptionItems.map(item => [item.id, item.settings]));
 
-    // Items to unsubscribe: those in subscribedItems but not in subscriptionItems
-    const itemsToUnsubscribe = this.subscribedItems.filter(item => !subscriptionIds.has(item.id));
-    // Items to subscribe: those in subscriptionItems but not already subscribed
-    const itemsToSubscribe = subscriptionItems.filter(item => !subscribedIds.has(item.id));
-
-    // Unsubscribe from items no longer needed
+    // Items to unsubscribe: those not to be subscribed anymore, and those whose settings changed. They are the items as they
+    // were subscribed, with their previous settings (the topic to unsubscribe from, for example)
+    const itemsToUnsubscribe = this.subscribedItems.filter(item => !isDeepStrictEqual(item.settings, configuredSettings.get(item.id)));
     if (itemsToUnsubscribe.length > 0) {
       try {
         this.logger.trace(`Unsubscribing from ${itemsToUnsubscribe.length} items`);
         await this.unsubscribe(itemsToUnsubscribe);
-        // After unsubscribing, the surviving subscribed items are exactly those
-        // whose id is still in subscriptionIds
-        this.subscribedItems = this.subscribedItems.filter(item => subscriptionIds.has(item.id));
+        const unsubscribedIds = new Set(itemsToUnsubscribe.map(item => item.id));
+        if (session === this.subscriptionSession) {
+          this.subscribedItems = this.subscribedItems.filter(item => !unsubscribedIds.has(item.id));
+        }
       } catch (error: unknown) {
         this.logger.error(`Error when unsubscribing from items: ${getErrorMessage(error)}`);
+        failed = true;
       }
     }
-    // Subscribe to new items
+    // Disconnected in the meantime: every item is subscribed to by the first update of the next connection
+    if (session !== this.subscriptionSession) {
+      return;
+    }
+    // Items to subscribe: those not subscribed, once the ones whose settings changed are unsubscribed. An item which could not
+    // be unsubscribed is still subscribed with its previous settings: both are tried again at the next update
+    const subscribedIds = new Set(this.subscribedItems.map(item => item.id));
+    const itemsToSubscribe = subscriptionItems.filter(item => !subscribedIds.has(item.id));
     if (itemsToSubscribe.length > 0) {
       try {
         this.logger.trace(`Subscribing to ${itemsToSubscribe.length} new items`);
-        await this.subscribe(itemsToSubscribe);
-        this.subscribedItems.push(...itemsToSubscribe);
+        const failedIds = new Set(((await this.subscribe(itemsToSubscribe)) ?? []).map(item => item.id));
+        if (session !== this.subscriptionSession) {
+          return;
+        }
+        this.subscribedItems.push(...itemsToSubscribe.filter(item => !failedIds.has(item.id)));
+        failed ||= failedIds.size > 0;
       } catch (error: unknown) {
         this.logger.error(`Error when subscribing to new items: ${getErrorMessage(error)}`);
+        failed = true;
       }
+    }
+    // Without a connection, nothing is tried again: every item is subscribed to once connected
+    if (failed && session && session === this.subscriptionSession) {
+      this.subscriptionsRetryTimeout = setTimeout(() => this.updateSubscriptions(), SUBSCRIPTIONS_RETRY_DELAY_MS);
     }
   }
 
@@ -1315,6 +1369,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    */
   disconnect(): Promise<void> {
     this.metricsEvent.emit('disconnect', { expected: this.stopping || this.stopped });
+    this.resetSubscriptions(null);
     // Anything still sitting in the queue never got its run() called - settle its promise anyway so
     // a caller awaiting it (e.g. a manual "run now" HTTP request) doesn't hang forever.
     for (const task of this.taskQueue) {
