@@ -155,7 +155,9 @@ describe('SouthPostgreSQL', () => {
   const createUtilsMocks = () => ({
     convertDateTimeToInstant: mock.fn((instant: unknown) => instant),
     formatInstant: mock.fn((instant: unknown) => instant),
-    generateReplacementParameters: mock.fn((): unknown => []),
+    generateReplacementParameters: mock.fn(
+      (_query: string, _startTime: string | number | DateTime, _endTime: string | number | DateTime): unknown => []
+    ),
     logQuery: mock.fn(),
     extractDiscoveryQuery: mock.fn(realUtils.extractDiscoveryQuery)
   });
@@ -323,7 +325,7 @@ describe('SouthPostgreSQL', () => {
       // The timeout of the item overrides the one of the client
       assert.deepStrictEqual(clientQuery.mock.calls[0].arguments, [
         {
-          text: configuration.items[0].settings.query.replace(/@StartTime/g, '$1').replace(/@EndTime/g, '$2'),
+          text: configuration.items[0].settings.query,
           values: replacementParams,
           query_timeout: configuration.items[0].settings.requestTimeout
         }
@@ -338,6 +340,29 @@ describe('SouthPostgreSQL', () => {
       ]);
 
       assert.deepStrictEqual(result, [{ timestamp: '2020-02-01T00:00:00.000Z' }, { timestamp: '2020-03-01T00:00:00.000Z' }]);
+    });
+
+    it('should number the parameters of the query in the order of its variables', async () => {
+      utilsExports.generateReplacementParameters.mock.mockImplementation(realUtils.generateReplacementParameters);
+      const startTime = '2020-01-01T00:00:00.000Z';
+      const endTime = '2022-01-01T00:00:00.000Z';
+      const cases: Array<{ query: string; text: string; values: Array<string> }> = [
+        { query: 'ts > @StartTime AND ts <= @EndTime', text: 'ts > $1 AND ts <= $2', values: [startTime, endTime] },
+        { query: 'ts <= @EndTime AND ts > @StartTime', text: 'ts <= $1 AND ts > $2', values: [endTime, startTime] },
+        { query: 'ts <= @EndTime', text: 'ts <= $1', values: [endTime] },
+        {
+          query: 'a > @StartTime AND a <= @EndTime AND b > @StartTime AND b <= @EndTime',
+          text: 'a > $1 AND a <= $2 AND b > $3 AND b <= $4',
+          values: [startTime, endTime, startTime, endTime]
+        },
+        { query: 'SELECT 1', text: 'SELECT 1', values: [] }
+      ];
+      for (const { query, text, values } of cases) {
+        clientQuery.mock.resetCalls();
+        const item = buildItem('id1', { query, requestTimeout: 1000, trackingInstant: { trackInstant: false } });
+        await south.queryData(item, startTime, endTime);
+        assert.deepStrictEqual(clientQuery.mock.calls[0].arguments, [{ text, values, query_timeout: 1000 }]);
+      }
     });
 
     it('should get data from PostgreSQL without reference', async () => {
