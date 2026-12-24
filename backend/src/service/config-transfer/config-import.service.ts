@@ -8,7 +8,7 @@ import type { TransformerSourceCommandDTO } from '../../../shared/model/api/tran
 import type { OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { NorthSettings } from '../../../shared/model/connector/north-settings.model';
 import type { SouthItemSettings, SouthSettings } from '../../../shared/model/connector/south-settings.model';
-import { EVERY_DESTINATION, maxCustomTransformerInputSize, usesTls } from '../../../shared/model/domain/engine.model';
+import { maxCustomTransformerInputSize, usesTls } from '../../../shared/model/domain/engine.model';
 import type {
   ConfigExportDTO,
   ConfigImportEntityValidationError,
@@ -42,11 +42,11 @@ import type SouthConnectorRepository from '../../repository/config/south-connect
 import type TransformerRepository from '../../repository/config/transformer.repository';
 import type UserRepository from '../../repository/config/user.repository';
 import type JoiValidator from '../../web-server/controllers/validators/joi.validator';
-import { toEngineSettingsCommand } from '../engine-command.utils';
 import { northManifestList } from '../north-manifests';
 import { southManifestList } from '../south-manifests';
 import { encryptTransformerOptions } from '../transformer-options.utils';
 import { AddressAllowList } from '../utils';
+import { toImportedEngineSettings } from './config-import-engine-settings';
 import { CONFIG_SCHEMA, EXPORT_FILE_SCHEMA, RESERVED_SCAN_MODE_ID } from './config-schema';
 import type { ConfigUpgrade, JsonObject } from './config-upgrades/config-upgrade';
 import { getUpgradesBetween } from './config-upgrades/registry';
@@ -677,17 +677,7 @@ export default class ConfigImportService {
    * ones, and returns the new web server port and protocol when either changed (null otherwise), since
    * the UI must then be reached with them once OIBus restarts after the import.
    *
-   * HTTPS is never enabled by an import, on the web server nor on the proxy server: the imported certificates have no
-   * private key, and certificate files may not exist on this machine. Restarting with a certificate it can't load, the web
-   * server would fall back to HTTP anyway; the HTTPS settings are kept for the user to enable them again.
-   *
-   * A proxy server enabled without authentication or without allowed destination is imported disabled: it cannot be enabled
-   * so. One exported before the proxy server had allowed destinations forwards requests to every one, as after an upgrade.
-   *
-   * Passwords are secrets, so they are never exported. Each local one (Loki, proxy server, forward
-   * proxy) is kept as long as the imported settings still target the same endpoint and user, and
-   * cleared otherwise rather than reused for a different server; a warning then asks to re-enter it
-   * when the imported settings actually need it.
+   * See `toImportedEngineSettings` for what is not written as it is in the file.
    */
   private importEngineSettings(
     config: OIBusConfigurationDTO,
@@ -695,113 +685,22 @@ export default class ConfigImportService {
     warnings: Array<string>
   ): Pick<ConfigImportResponseDTO, 'newPort' | 'newProtocol'> {
     const local = this.engineRepository!.get()!;
-    const imported = structuredClone(config.engine.settings);
-    const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '') === (b ?? '');
-
-    const logger = imported.logger;
-    const sameLoki = same(logger.loki.address, local.logger.loki.address) && same(logger.loki.username, local.logger.loki.username);
-    const lokiPassword = sameLoki ? local.logger.loki.password : '';
-    if (!sameLoki && logger.loki.level !== 'silent' && logger.loki.username) {
-      warnings.push(
-        `The Loki logging password was not imported (secrets are never exported); re-enter it in the engine logging settings ` +
-          `before logs can be sent to "${logger.loki.address}".`
-      );
-    }
-
-    const proxy = imported.proxyServer;
-    const sameProxyUser = same(proxy.username, local.proxyServer.username);
-    const proxyPassword = sameProxyUser ? local.proxyServer.password : null;
-    if (!sameProxyUser && proxy.enabled && proxy.username) {
-      warnings.push(
-        `The proxy server password of user "${proxy.username}" was not imported (secrets are never exported); re-enter it in the ` +
-          `engine proxy server settings.`
-      );
-    }
-
-    if (proxy.enabled && !proxy.username) {
-      proxy.enabled = false;
-      warnings.push(
-        'The proxy server was imported disabled: it accepted clients without authentication. Set a username and a password ' +
-          'in the engine proxy server settings to enable it again.'
-      );
-    }
-    if (!proxy.allowedDestinations) {
-      // exported before the proxy server had allowed destinations: it forwarded requests to every one, as after an upgrade
-      proxy.allowedDestinations = proxy.enabled ? [{ ...EVERY_DESTINATION }] : [];
-      if (proxy.enabled) {
-        warnings.push(
-          'The proxy server forwards requests to every destination (exported before its allowed destinations): restrict them ' +
-            'in the engine proxy server settings.'
-        );
-      }
-    }
-    if (proxy.enabled && proxy.allowedDestinations.length === 0) {
-      proxy.enabled = false;
-      warnings.push(
-        'The proxy server was imported disabled: it had no allowed destination. Add the destinations of its clients in the ' +
-          'engine proxy server settings to enable it again.'
-      );
-    }
-
-    const forward = proxy.forward ?? { enabled: false, url: null, username: null, password: null };
-    const proxyHttps = proxy.https ?? local.proxyServer.https;
-    if (proxy.enabled && proxyHttps.enabled) {
-      warnings.push(
-        'HTTPS was not enabled on the proxy server by the import (imported certificates have no private key): ' +
-          'enable it again in the engine proxy server settings once its certificate is available.'
-      );
-    }
-    proxy.https = { ...proxyHttps, enabled: false };
-    const sameForward = same(forward.url, local.proxyServer.forward.url) && same(forward.username, local.proxyServer.forward.username);
-    const forwardProxyPassword = sameForward ? local.proxyServer.forward.password : null;
-    if (!sameForward && forward.enabled && forward.username) {
-      warnings.push(
-        `The forward proxy password was not imported (secrets are never exported); re-enter it in the engine proxy server settings ` +
-          `before requests can be forwarded to "${forward.url}".`
-      );
-    }
-    proxy.forward = forward;
-
-    const https = imported.webServer.https ?? local.webServer.https;
-    if (https.enabled) {
-      warnings.push(
-        'HTTPS was not enabled by the import (imported certificates have no private key): ' +
-          'enable it again in the engine web server settings once its certificate is available.'
-      );
-    }
-    imported.webServer.https = { ...https, enabled: false };
-    // Browsers keep Strict-Transport-Security per host name: only the users of this OIBus decide to send it from its own
-    if (imported.webServer.strictTransportSecurity && !local.webServer.strictTransportSecurity) {
-      warnings.push(
-        'Strict-Transport-Security was not enabled by the import: enable it in the engine web server settings once this OIBus ' +
-          'serves a certificate the browsers trust.'
-      );
-    }
-    imported.webServer.strictTransportSecurity = local.webServer.strictTransportSecurity;
-
-    const engineCommand = toEngineSettingsCommand(
-      {
-        ...imported,
-        auditRetentionDuration: logger.auditRetentionDuration,
-        metricsRetentionDuration: logger.metricsRetentionDuration
-      },
-      { proxyPassword, forwardProxyPassword, lokiPassword },
-      local
-    );
+    const { command: engineCommand, warnings: engineWarnings } = toImportedEngineSettings(config.engine.settings, local);
+    warnings.push(...engineWarnings);
     this.warnIfLokiCertificateMissing(engineCommand.logger.loki, warnings);
     this.warnIfSyslogCertificateMissing(engineCommand.logger.syslog, warnings);
     this.engineRepository!.update(engineCommand, importedBy);
 
-    const portChanged = imported.webServer.port !== local.webServer.port;
+    const portChanged = engineCommand.webServer.port !== local.webServer.port;
     if (portChanged) {
       warnings.push(
-        `The web server port changed from ${local.webServer.port} to ${imported.webServer.port}: once restarted, OIBus is reached on port ${imported.webServer.port}.`
+        `The web server port changed from ${local.webServer.port} to ${engineCommand.webServer.port}: once restarted, OIBus is reached on port ${engineCommand.webServer.port}.`
       );
     }
     if (!portChanged && !local.webServer.https.enabled) {
       return { newPort: null, newProtocol: null };
     }
-    return { newPort: imported.webServer.port, newProtocol: 'http' };
+    return { newPort: engineCommand.webServer.port, newProtocol: 'http' };
   }
 
   /**

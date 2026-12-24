@@ -10,6 +10,10 @@ import type {
 } from '../../../shared/model/oia/interactive-session.model';
 import { OIBUS_ENGINE_SETTINGS_SECTIONS } from '../../../shared/model/oia/interactive-session.model';
 
+import type { EngineSettings, EngineSettingsCommand } from '../../model/engine.model';
+import type { ImportedEngineSettings } from './config-import-engine-settings';
+import { RESERVED_SCAN_MODE_ID } from './config-schema';
+
 type JsonRecord = Record<string, unknown>;
 
 /** What is compared of an entity, `items` being compared one by one */
@@ -74,26 +78,38 @@ const compareSection = (
     section,
     added: imported.filter(entity => !currentEntities.has(entity.id)).map(toEntityChange),
     changed,
-    removed: current.filter(entity => !importedEntities.has(entity.id)).map(toEntityChange)
+    // the reserved scan mode is never deleted
+    removed: current
+      .filter(({ id }) => !importedEntities.has(id) && !(section === 'scanModes' && id === RESERVED_SCAN_MODE_ID))
+      .map(toEntityChange)
   };
 };
 
+/**
+ * The entities to compare. Whether a connector or a workflow is enabled and the status of a history query are left out:
+ * whatever the file says, they are imported disabled and not started (see `getImportConsequences`).
+ */
 const toComparedSections = (
   config: OIBusConfigurationDTO
 ): Array<{ section: OIBusConfigurationSectionChanges['section']; entities: Array<ComparedEntity> }> => [
   {
     section: 'southConnectors',
-    entities: config.southConnectors.map(({ oIBusInternalId, type, settings: { items, ...settings } }) => ({
-      id: oIBusInternalId,
-      name: settings.name,
-      type,
-      settings,
-      items
-    }))
+    entities: config.southConnectors.map(
+      ({ oIBusInternalId, type, settings: { items, enabled: _enabled, configurationWorkflows, ...settings } }) => ({
+        id: oIBusInternalId,
+        name: settings.name,
+        type,
+        settings: {
+          ...settings,
+          configurationWorkflows: configurationWorkflows.map(({ enabled: _workflowEnabled, ...workflow }) => workflow)
+        },
+        items
+      })
+    )
   },
   {
     section: 'northConnectors',
-    entities: config.northConnectors.map(({ oIBusInternalId, type, settings }) => ({
+    entities: config.northConnectors.map(({ oIBusInternalId, type, settings: { enabled: _enabled, ...settings } }) => ({
       id: oIBusInternalId,
       name: settings.name,
       type,
@@ -107,7 +123,8 @@ const toComparedSections = (
       id: oIBusInternalId,
       name: settings.name,
       type: null,
-      settings,
+      // exported, although its type does not declare it
+      settings: { ...settings, status: null },
       items
     }))
   },
@@ -169,23 +186,48 @@ export const compareConfigurations = (
   );
 };
 
-/** The groups of engine settings an import would change */
-export const compareEngineSettings = (current: OIBusConfigurationDTO, imported: OIBusConfigurationDTO): Array<OIBusEngineSettingsSection> =>
-  OIBUS_ENGINE_SETTINGS_SECTIONS.filter(section => !isSame(current.engine.settings[section], imported.engine.settings[section]));
+/** The engine settings by group, without their passwords: the ones an import clears are among its consequences */
+const toComparedEngineSettings = ({
+  general,
+  webServer,
+  transformation,
+  proxyServer,
+  logger,
+  auditRetentionDuration,
+  metricsRetentionDuration
+}: EngineSettings | EngineSettingsCommand): Record<OIBusEngineSettingsSection, unknown> => ({
+  general,
+  webServer,
+  transformation,
+  proxyServer: { ...proxyServer, password: null, forward: { ...proxyServer.forward, password: null } },
+  logger: { ...logger, loki: { ...logger.loki, password: null }, auditRetentionDuration, metricsRetentionDuration }
+});
+
+/** The groups of engine settings an import would change, from the settings it would write (see `toImportedEngineSettings`) */
+export const compareEngineSettings = (current: EngineSettings, imported: EngineSettingsCommand): Array<OIBusEngineSettingsSection> => {
+  const currentSections = toComparedEngineSettings(current);
+  const importedSections = toComparedEngineSettings(imported);
+  return OIBUS_ENGINE_SETTINGS_SECTIONS.filter(section => !isSame(currentSections[section], importedSections[section]));
+};
 
 /**
  * What an import requested by OIAnalytics does besides writing the configuration of the file (see
  * `ConfigImportService.importConfigurationFromOIAnalytics`), as its secrets and private keys are never exported
  */
 export const getImportConsequences = (
-  current: OIBusConfigurationDTO,
-  imported: OIBusConfigurationDTO
+  currentEngine: EngineSettings,
+  imported: OIBusConfigurationDTO,
+  importedEngine: ImportedEngineSettings
 ): OIBusConfigurationImportConsequences => ({
   disabledConnectors: imported.southConnectors.length + imported.northConnectors.length,
   disabledWorkflows: imported.southConnectors.reduce((count, south) => count + south.settings.configurationWorkflows.length, 0),
+  resetHistoryQueries: imported.historyQueries.length,
   certificatesWithoutPrivateKey: imported.certificates.filter(
     ({ settings }) => (settings.kind ?? 'key-pair') === 'key-pair' && settings.status !== 'revoked'
   ).length,
   ignoredUsers: imported.users.length,
-  webServerHttpsDisabled: !!current.engine.settings.webServer.https?.enabled
+  webServerHttpsDisabled: currentEngine.webServer.https.enabled,
+  proxyServerDisabled: importedEngine.proxyServerDisabled,
+  proxyServerHttpsDisabled: importedEngine.proxyServerHttpsDisabled,
+  passwordsToEnter: importedEngine.passwordsToEnter
 });

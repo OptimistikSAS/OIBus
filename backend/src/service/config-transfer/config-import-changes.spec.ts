@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 import type { OIBusConfigurationDTO } from '../../../shared/model/oia/config-transfer.model';
 import type { OIBusConfigurationSection } from '../../../shared/model/oia/interactive-session.model';
 
+import type { EngineSettings } from '../../model/engine.model';
 import type CertificateRepository from '../../repository/config/certificate.repository';
 import type ConfigurationWorkflowRepository from '../../repository/config/configuration-workflow.repository';
 import type EngineRepository from '../../repository/config/engine.repository';
@@ -16,15 +17,21 @@ import type UserRepository from '../../repository/config/user.repository';
 import testData from '../../tests/utils/test-data';
 import { createMock } from '../../tests/utils/test-utils';
 import { compareConfigurations, compareEngineSettings, getImportConsequences } from './config-import-changes';
+import { toImportedEngineSettings } from './config-import-engine-settings';
 import ConfigTransferBuilderService from './config-transfer-builder.service';
 
 describe('Config import changes', () => {
   let current: OIBusConfigurationDTO;
+  let engine: EngineSettings;
   let imported: OIBusConfigurationDTO;
 
   beforeEach(() => {
+    engine = structuredClone(testData.engine.settings);
+    engine.webServer.https.enabled = false;
+    engine.proxyServer = { ...engine.proxyServer, enabled: true, username: 'user', https: { enabled: false, certificateId: null } };
+    engine.proxyServer.allowedDestinations = [{ host: 'oianalytics', port: 443, description: '' }];
     const builder = new ConfigTransferBuilderService(
-      createMock<EngineRepository>({ get: () => testData.engine.settings }),
+      createMock<EngineRepository>({ get: () => engine }),
       createMock<ScanModeRepository>({ findAll: () => testData.scanMode.list }),
       createMock<CertificateRepository>({ list: () => testData.certificates.list }),
       createMock<UserRepository>({ list: () => testData.users.list }),
@@ -47,11 +54,15 @@ describe('Config import changes', () => {
   const changesOf = (section: OIBusConfigurationSection) =>
     compareConfigurations(current, imported).find(changes => changes.section === section)!;
 
+  const importedEngine = () => toImportedEngineSettings(imported.engine.settings, engine);
+  const engineChanges = () => compareEngineSettings(engine, importedEngine().command);
+  const consequences = () => getImportConsequences(engine, imported, importedEngine());
+
   it('should find no change in the current configuration', () => {
     for (const changes of compareConfigurations(current, imported)) {
       assert.deepStrictEqual(changes, { section: changes.section, added: [], changed: [], removed: [] });
     }
-    assert.deepStrictEqual(compareEngineSettings(current, imported), []);
+    assert.deepStrictEqual(engineChanges(), []);
   });
 
   it('should ignore the audit fields, and the settings which are not set either way', () => {
@@ -143,7 +154,51 @@ describe('Config import changes', () => {
     imported.engine.settings.webServer.port = 1234;
     imported.engine.settings.logger.console.level = 'trace';
 
-    assert.deepStrictEqual(compareEngineSettings(current, imported), ['webServer', 'logger']);
+    assert.deepStrictEqual(engineChanges(), ['webServer', 'logger']);
+  });
+
+  it('should not list the engine settings a file of a previous version does not have, as the import keeps them', () => {
+    engine.webServer.strictTransportSecurity = true;
+    engine.proxyServer.enabled = false;
+    engine.proxyServer.allowedDestinations = [];
+    const { webServer, proxyServer } = imported.engine.settings;
+    delete webServer.https;
+    delete webServer.strictTransportSecurity;
+    delete webServer.allowedAddresses;
+    delete webServer.contentEndpoint;
+    proxyServer.enabled = false;
+    delete proxyServer.https;
+    delete proxyServer.allowedAddresses;
+    delete proxyServer.allowedDestinations;
+
+    assert.deepStrictEqual(engineChanges(), []);
+  });
+
+  it('should not list what the import sets whatever the file says', () => {
+    const [south] = imported.southConnectors;
+    const [north] = imported.northConnectors;
+    const [historyQuery] = imported.historyQueries;
+    south.settings.enabled = !south.settings.enabled;
+    north.settings.enabled = !north.settings.enabled;
+    (historyQuery.settings as unknown as { status: string }).status = 'FINISHED';
+    const workflow = { id: 'workflow1', name: 'workflow', enabled: true };
+    current.southConnectors[0].settings.configurationWorkflows = [workflow as never];
+    south.settings.configurationWorkflows = [{ ...workflow, enabled: false } as never];
+
+    for (const section of ['southConnectors', 'northConnectors', 'historyQueries'] as const) {
+      assert.deepStrictEqual(changesOf(section).changed, []);
+    }
+  });
+
+  it('should not list the reserved scan mode as removed, as the import keeps it', () => {
+    const [scanMode] = current.scanModes;
+    current.scanModes = [{ ...scanMode, oIBusInternalId: 'subscription' }, scanMode];
+    imported.scanModes = [];
+
+    assert.deepStrictEqual(
+      changesOf('scanModes').removed.map(({ id }) => id),
+      [scanMode.oIBusInternalId]
+    );
   });
 
   it('should tell what the import does besides writing the file', () => {
@@ -155,14 +210,64 @@ describe('Config import changes', () => {
       { ...certificate, settings: { ...certificate.settings, kind: undefined as never, status: 'active' } }
     ];
     imported.southConnectors[0].settings.configurationWorkflows = [{} as never, {} as never];
-    current.engine.settings.webServer.https = { ...current.engine.settings.webServer.https!, enabled: true };
+    engine.webServer.https.enabled = true;
 
-    assert.deepStrictEqual(getImportConsequences(current, imported), {
+    assert.deepStrictEqual(consequences(), {
       disabledConnectors: imported.southConnectors.length + imported.northConnectors.length,
       disabledWorkflows: 2,
+      resetHistoryQueries: imported.historyQueries.length,
       certificatesWithoutPrivateKey: 2,
       ignoredUsers: imported.users.length,
-      webServerHttpsDisabled: true
+      webServerHttpsDisabled: true,
+      proxyServerDisabled: false,
+      proxyServerHttpsDisabled: false,
+      passwordsToEnter: []
     });
+  });
+
+  it('should tell that the proxy server is imported disabled', () => {
+    const { proxyServer } = imported.engine.settings;
+    proxyServer.username = null;
+    assert.strictEqual(consequences().proxyServerDisabled, true);
+    assert.deepStrictEqual(engineChanges(), ['proxyServer']);
+
+    proxyServer.username = 'user';
+    proxyServer.allowedDestinations = [];
+    assert.strictEqual(consequences().proxyServerDisabled, true);
+
+    // disabled by the file itself
+    proxyServer.enabled = false;
+    assert.strictEqual(consequences().proxyServerDisabled, false);
+  });
+
+  it('should tell that the proxy server is imported without HTTPS', () => {
+    const { proxyServer } = imported.engine.settings;
+    proxyServer.https = { enabled: true, certificateId: 'certificate' };
+    assert.strictEqual(consequences().proxyServerHttpsDisabled, true);
+
+    proxyServer.https = { enabled: false, certificateId: null };
+    engine.proxyServer.https.enabled = true;
+    assert.strictEqual(consequences().proxyServerHttpsDisabled, true);
+
+    engine.proxyServer.enabled = false;
+    assert.strictEqual(consequences().proxyServerHttpsDisabled, false);
+
+    engine.proxyServer.enabled = true;
+    proxyServer.enabled = false;
+    assert.strictEqual(consequences().proxyServerHttpsDisabled, false);
+  });
+
+  it('should list the passwords the import clears', () => {
+    const { logger, proxyServer } = imported.engine.settings;
+    logger.loki = { ...logger.loki, level: 'info', address: 'https://other-loki', username: 'loki' };
+    proxyServer.username = 'other user';
+    proxyServer.forward = { enabled: true, url: 'http://other-proxy', username: 'forward', password: null };
+    assert.deepStrictEqual(consequences().passwordsToEnter, ['loki', 'proxy-server', 'forward-proxy']);
+
+    // not needed
+    logger.loki.level = 'silent';
+    proxyServer.username = null;
+    proxyServer.forward.username = null;
+    assert.deepStrictEqual(consequences().passwordsToEnter, []);
   });
 });
