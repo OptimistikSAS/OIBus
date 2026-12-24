@@ -878,7 +878,7 @@ const manifest: SouthConnectorManifest = {
                 {
                   type: 'boolean',
                   key: 'trackInstant',
-                  translationKey: 'configuration.oibus.manifest.south.items.rest.date-time.json-path',
+                  translationKey: 'configuration.oibus.manifest.south.items.rest.date-time.track-instant',
                   defaultValue: false,
                   validators: [
                     {

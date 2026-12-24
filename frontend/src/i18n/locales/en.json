@@ -3451,6 +3451,7 @@
               "date-time-input": "Date time input format",
               "track-max-instant": "Track max instant",
               "date-time": {
+                "track-instant": "Track instant",
                 "json-path": "JSON path",
                 "type": {
                   "title": "Type",
