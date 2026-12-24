@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <POU Name="P_Dynamic" Id="{dff1ce3b-4ce8-5b46-a942-f33e228f6ee7}" SpecialFunc="None">
+    <Declaration><![CDATA[// Refreshes GVL_Dynamic. Sine, Ramp, Square, State and MinuteOfHour are computed from the UTC clock.
+PROGRAM P_Dynamic
+VAR
+	nNow       : ULINT;            // 100 ns intervals since 1601-01-01 UTC
+	nMs        : ULINT;            // Milliseconds since 1601-01-01 UTC
+	nPeriodMs  : ULINT;
+	fPhase     : LREAL;            // Position in the period, 0..1
+	nLastTick  : ULINT;
+	nSeed      : UDINT := 20260101;
+END_VAR
+VAR CONSTANT
+	EPOCH_1970 : ULINT := 11644473600;   // Seconds between 1601-01-01 and 1970-01-01
+	TICK_MS    : ULINT := 500;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[nNow := F_GetSystemTime();
+nMs := nNow / 10000;
+
+GVL_Dynamic.UtcNow := UDINT_TO_DT(ULINT_TO_UDINT(nMs / 1000 - EPOCH_1970));
+
+nPeriodMs := UDINT_TO_ULINT(MAX(GVL_Dynamic.CyclePeriod, 1)) * 1000;
+fPhase := ULINT_TO_LREAL(nMs MOD nPeriodMs) / ULINT_TO_LREAL(nPeriodMs);
+GVL_Dynamic.Sine := 50.0 + 50.0 * SIN(6.283185307179586 * fPhase);
+GVL_Dynamic.Ramp := LREAL_TO_REAL(100.0 * fPhase);
+GVL_Dynamic.Square := fPhase < 0.5;
+GVL_Dynamic.MinuteOfHour := ULINT_TO_USINT((nMs / 60000) MOD 60);
+
+CASE ULINT_TO_INT((nMs / 5000) MOD 4) OF
+	0: GVL_Dynamic.State := E_MachineState.Stopped;
+	1: GVL_Dynamic.State := E_MachineState.Starting;
+	2: GVL_Dynamic.State := E_MachineState.Running;
+	3: GVL_Dynamic.State := E_MachineState.Fault;
+END_CASE
+
+IF nMs / TICK_MS <> nLastTick THEN
+	nLastTick := nMs / TICK_MS;
+	GVL_Dynamic.Counter := GVL_Dynamic.Counter + 1;
+	GVL_Dynamic.Toggle := NOT GVL_Dynamic.Toggle;
+	nSeed := nSeed * 1664525 + 1013904223;
+	GVL_Dynamic.Random := UDINT_TO_REAL(SHR(nSeed, 16)) / 655.35;
+	GVL_Dynamic.Noise := 99.5 + GVL_Dynamic.Random / 100.0;
+	GVL_Dynamic.Message := CONCAT('Counter is ', UDINT_TO_STRING(GVL_Dynamic.Counter));
+END_IF
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

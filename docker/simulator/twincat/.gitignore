@@ -1,0 +1,15 @@
+# TwinCAT build output, boot files, libraries and licenses
+.vs/
+_Boot/
+_CompileInfo/
+_Config/
+_Deployment/
+_Libraries/
+_ModuleInstall/
+*.bak
+*.suo
+*.tclrs
+*.tmc
+*.project.~u
+*.tsproj.user
+*.plcproj.user

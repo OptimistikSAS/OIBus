@@ -1,0 +1,33 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# TcXaeShell Solution File, Format Version 11.00
+VisualStudioVersion = 15.0.35116.124
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{B1E792BE-AA5F-4E3C-8C82-674BF9C0715B}") = "OIBus PLC Simulator", "OIBus PLC Simulator\OIBus PLC Simulator.tsproj", "{99B11D53-47A0-440B-91D4-A2147688407C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|TwinCAT RT (x64) = Debug|TwinCAT RT (x64)
+		Release|TwinCAT RT (x64) = Release|TwinCAT RT (x64)
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{99B11D53-47A0-440B-91D4-A2147688407C}.Debug|TwinCAT RT (x64).ActiveCfg = Debug|TwinCAT RT (x64)
+		{99B11D53-47A0-440B-91D4-A2147688407C}.Debug|TwinCAT RT (x64).Build.0 = Debug|TwinCAT RT (x64)
+		{99B11D53-47A0-440B-91D4-A2147688407C}.Release|TwinCAT RT (x64).ActiveCfg = Release|TwinCAT RT (x64)
+		{99B11D53-47A0-440B-91D4-A2147688407C}.Release|TwinCAT RT (x64).Build.0 = Release|TwinCAT RT (x64)
+		{7A079EF9-9B59-4ECC-A0D3-23968A062F4B}.Debug|TwinCAT RT (x64).ActiveCfg = Debug|TwinCAT RT (x64)
+		{7A079EF9-9B59-4ECC-A0D3-23968A062F4B}.Debug|TwinCAT RT (x64).Build.0 = Debug|TwinCAT RT (x64)
+		{7A079EF9-9B59-4ECC-A0D3-23968A062F4B}.Release|TwinCAT RT (x64).ActiveCfg = Release|TwinCAT RT (x64)
+		{7A079EF9-9B59-4ECC-A0D3-23968A062F4B}.Release|TwinCAT RT (x64).Build.0 = Release|TwinCAT RT (x64)
+		{3A42BA9A-EB6B-4327-B26E-39924A02AA39}.Debug|TwinCAT RT (x64).ActiveCfg = Debug|TwinCAT RT (x64)
+		{3A42BA9A-EB6B-4327-B26E-39924A02AA39}.Debug|TwinCAT RT (x64).Build.0 = Debug|TwinCAT RT (x64)
+		{3A42BA9A-EB6B-4327-B26E-39924A02AA39}.Release|TwinCAT RT (x64).ActiveCfg = Release|TwinCAT RT (x64)
+		{3A42BA9A-EB6B-4327-B26E-39924A02AA39}.Release|TwinCAT RT (x64).Build.0 = Release|TwinCAT RT (x64)
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {895C3DDD-EB1C-47EA-BFBF-0D02ED98D1A6}
+	EndGlobalSection
+EndGlobal

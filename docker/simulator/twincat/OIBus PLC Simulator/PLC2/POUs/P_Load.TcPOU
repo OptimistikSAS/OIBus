@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <POU Name="P_Load" Id="{c2fd2e56-2690-5537-8f8f-f9fbf866fa9b}" SpecialFunc="None">
+    <Declaration><![CDATA[// Moves the 1000 elements of GVL_Load.Values once per second
+PROGRAM P_Load
+VAR
+	tonSecond : TON := (PT := T#1S);
+	nSeconds  : DINT;
+	i         : DINT;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[tonSecond(IN := NOT tonSecond.Q);
+IF tonSecond.Q THEN
+	nSeconds := nSeconds + 1;
+	FOR i := 1 TO 1000 DO
+		GVL_Load.Values[i] := i + nSeconds;
+	END_FOR
+END_IF
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

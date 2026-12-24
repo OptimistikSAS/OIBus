@@ -1,0 +1,25 @@
+name,description,enabled,scanMode,settings_address
+GVL_EdgeCases.StringEmpty,,true,Every 10 seconds,GVL_EdgeCases.StringEmpty
+GVL_EdgeCases.StringSpecial,,true,Every 10 seconds,GVL_EdgeCases.StringSpecial
+GVL_EdgeCases.StringAccents,,true,Every 10 seconds,GVL_EdgeCases.StringAccents
+GVL_EdgeCases.StringLong,,true,Every 10 seconds,GVL_EdgeCases.StringLong
+GVL_EdgeCases.RealNaN,,true,Every 10 seconds,GVL_EdgeCases.RealNaN
+GVL_EdgeCases.RealInfinity,,true,Every 10 seconds,GVL_EdgeCases.RealInfinity
+GVL_EdgeCases.LintUnsafe,,true,Every 10 seconds,GVL_EdgeCases.LintUnsafe
+GVL_EdgeCases.UlintMax,,true,Every 10 seconds,GVL_EdgeCases.UlintMax
+GVL_EdgeCases.DateEpoch,,true,Every 10 seconds,GVL_EdgeCases.DateEpoch
+GVL_EdgeCases.Alias,,true,Every 10 seconds,GVL_EdgeCases.Alias
+GVL_EdgeCases.Subrange,,true,Every 10 seconds,GVL_EdgeCases.Subrange
+GVL_EdgeCases.WstringValue,,true,Every 10 seconds,GVL_EdgeCases.WstringValue
+GVL_EdgeCases.LwordValue,"Disabled: makes the whole read fail, see README",false,Every 10 seconds,GVL_EdgeCases.LwordValue
+GVL_EdgeCases.LtimeValue,"Disabled: makes the whole read fail, see README",false,Every 10 seconds,GVL_EdgeCases.LtimeValue
+GVL_EdgeCases.Bits,,true,Every 10 seconds,GVL_EdgeCases.Bits
+GVL_EdgeCases.Raw,,true,Every 10 seconds,GVL_EdgeCases.Raw
+GVL_EdgeCases.PointerToInt,,true,Every 10 seconds,GVL_EdgeCases.PointerToInt
+GVL_Arrays.IntOneBased[1],One array element,true,Every 10 seconds,GVL_Arrays.IntOneBased[1]
+"GVL_Arrays.IntMatrix[1,2]",One matrix element,true,Every 10 seconds,"GVL_Arrays.IntMatrix[1,2]"
+GVL_Arrays.MotorArray[2],One structure of an array,true,Every 10 seconds,GVL_Arrays.MotorArray[2]
+GVL_Structs.Machine.Motor.Speed,Field of a nested structure,true,Every 10 seconds,GVL_Structs.Machine.Motor.Speed
+GVL_Structs.Machines[1].Name,Field of a structure in an array,true,Every 10 seconds,GVL_Structs.Machines[1].Name
+gvl_types.intmax,Addresses are not case sensitive,true,Every 10 seconds,gvl_types.intmax
+GVL_Types.DoesNotExist,"Disabled: makes the whole read fail, see README",false,Every 10 seconds,GVL_Types.DoesNotExist

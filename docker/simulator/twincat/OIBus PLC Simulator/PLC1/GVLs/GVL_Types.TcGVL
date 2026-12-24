@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <GVL Name="GVL_Types" Id="{4374d8ce-8e6a-54c8-a809-c611251d62f1}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+// One variable per elementary type read by OIBus, with fixed values (mostly the limits of the type).
+VAR_GLOBAL
+	BoolTrue     : BOOL := TRUE;
+	BoolFalse    : BOOL := FALSE;
+	ByteValue    : BYTE := 16#AB;
+	WordValue    : WORD := 16#ABCD;
+	DwordValue   : DWORD := 16#DEADBEEF;
+	SintMin      : SINT := -128;
+	SintMax      : SINT := 127;
+	UsintMax     : USINT := 255;
+	IntMin       : INT := -32768;
+	IntMax       : INT := 32767;
+	UintMax      : UINT := 65535;
+	DintMin      : DINT := -2147483648;
+	DintMax      : DINT := 2147483647;
+	UdintMax     : UDINT := 4294967295;
+	LintValue    : LINT := -9007199254740991;
+	UlintValue   : ULINT := 9007199254740991;
+	RealValue    : REAL := 3.14159265;
+	RealSmall    : REAL := 1.5E-10;
+	LrealValue   : LREAL := 2.718281828459045;
+	LrealLarge   : LREAL := -1.5E+100;
+	TimeValue    : TIME := T#1D2H3M4S5MS;
+	TodValue     : TOD := TOD#12:34:56.789;
+	DateValue    : DATE := D#2024-2-29;
+	DtValue      : DT := DT#2024-2-29-12:34:56;
+	StringValue  : STRING := 'Hello OIBus';
+	StringSized  : STRING(20) := 'Twenty characters ok';
+	EnumValue    : E_TestEnum := E_TestEnum.Running;
+	EnumNegative : E_MachineState := E_MachineState.Fault;
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>

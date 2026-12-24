@@ -1,0 +1,5 @@
+# TwinCAT XAE writes its files with CRLF
+*.sln text eol=crlf
+*.tsproj text eol=crlf
+*.plcproj text eol=crlf
+*.Tc* text eol=crlf

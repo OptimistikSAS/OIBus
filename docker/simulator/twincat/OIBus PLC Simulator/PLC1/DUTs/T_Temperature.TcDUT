@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <DUT Name="T_Temperature" Id="{cd2e95f2-279e-5bca-a7b0-85aff7b45a8c}">
+    <Declaration><![CDATA[// Alias of an elementary type
+TYPE T_Temperature : REAL; END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

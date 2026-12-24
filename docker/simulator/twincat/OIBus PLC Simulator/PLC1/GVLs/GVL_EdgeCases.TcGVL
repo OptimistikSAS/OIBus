@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <GVL Name="GVL_EdgeCases" Id="{6d93590a-a6b1-5a40-9fba-910b5366a6eb}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+// Values that are hard to represent, and types OIBus does not support. See the README for the result of each.
+VAR_GLOBAL
+	StringEmpty     : STRING := '';
+	StringSpecial   : STRING := 'a;b,c "quoted" $'single$' 100%';
+	StringAccents   : STRING := 'Température 25°C';
+	StringLong      : STRING(255) := '0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789END';
+	RealNaN         : REAL;                               // Set by MAIN
+	RealInfinity    : REAL;                               // Set by MAIN
+	LintUnsafe      : LINT := 9007199254740993;           // 2^53 + 1, not representable by a JavaScript number
+	UlintMax        : ULINT := 18446744073709551615;
+	DateEpoch       : DATE := D#1970-1-1;
+	Alias           : T_Temperature := 21.5;
+	Subrange        : INT(0..100) := 50;
+	WstringValue    : WSTRING := "Unicode 温度 €";
+	LwordValue      : LWORD := 16#0123456789ABCDEF;
+	LtimeValue      : LTIME := LTIME#1S500MS;
+	Bits            : ST_Bits;
+	Raw             : U_RawReal := (AsDword := 16#3F800000);   // 1.0
+	PointerToInt    : POINTER TO INT;                     // Set by MAIN
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>
