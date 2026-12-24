@@ -1998,10 +1998,9 @@ describe('NorthConnector', () => {
 
     assert.strictEqual(oiBusTransformer.transform.mock.calls.length, 1);
     assert.deepStrictEqual(oiBusTransformer.transform.mock.calls[0].arguments[1], southSource);
-    // Third arg (cacheFilename) should contain '1234567890'
-    assert.ok(
-      typeof oiBusTransformer.transform.mock.calls[0].arguments[2] === 'string' &&
-        (oiBusTransformer.transform.mock.calls[0].arguments[2] as string).includes('1234567890')
+    assert.strictEqual(
+      oiBusTransformer.transform.mock.calls[0].arguments[2],
+      path.basename((testData.oibusContent[1] as OIBusFileContent).filePath!)
     );
 
     assert.strictEqual(cacheService.writeCacheContent.mock.calls.length, 1);

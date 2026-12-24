@@ -620,6 +620,24 @@ describe('Transformer Service', () => {
       assert.strictEqual(results.length, 2);
     });
 
+    it('gives the name of the file to a standard transformer, and a unique one to a custom transformer', async () => {
+      fileOnDisk(10);
+      const filenames = async (isCustom: boolean) => {
+        transformer = createMock<OibusTransformer>({
+          isCustom,
+          transformInMemory: async () => ({ output: Buffer.from('imem'), metadata }),
+          transform: async () => ({ output: Buffer.from('stream'), metadata })
+        });
+        await run({ type: 'file', content: 'raw', filename: 'report.csv' });
+        await run({ type: 'file', filePath: '/tmp/data.csv' });
+        return [transformer.transformInMemory.mock.calls[0].arguments[2], transformer.transform.mock.calls[0].arguments[2]];
+      };
+
+      // The filename variables of the standard transformers, such as @SourceFilename, are the ones of the source file
+      assert.deepStrictEqual(await filenames(false), ['report.csv', 'data.csv']);
+      assert.deepStrictEqual(await filenames(true), ['report-random-id.csv', 'data-random-id.csv']);
+    });
+
     it('runs the files held in memory in memory', async () => {
       await run({ type: 'file', content: 'raw' });
       assert.strictEqual(transformer.transformInMemory.mock.calls.length, 1);
