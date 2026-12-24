@@ -152,6 +152,8 @@ were in a group without following it now take its settings. To read an item diff
 - **ADS** without a **PLC name**: the references of the values started with `null` (`nullMyVariable`), and are now the name of the item
   (`MyVariable`). Adapt your transformers and what uses these references at the destination. To keep the former ones, set the **PLC name** to
   `null`.
+- **ADS** arrays: an array gave a single value, with the name of the item (`MyArray`), and now gives one per element (`MyArray.0`,
+  `MyArray.1`). In an array of structures, `MyArray.MyField` becomes `MyArray.0.MyField`. Adapt what uses these references.
 
 ### Encryption of the connections {#encryption}
 

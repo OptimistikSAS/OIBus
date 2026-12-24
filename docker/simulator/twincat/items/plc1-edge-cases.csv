@@ -11,8 +11,8 @@ GVL_EdgeCases.DateEpoch,,true,Every 10 seconds,,,GVL_EdgeCases.DateEpoch
 GVL_EdgeCases.Alias,,true,Every 10 seconds,,,GVL_EdgeCases.Alias
 GVL_EdgeCases.Subrange,,true,Every 10 seconds,,,GVL_EdgeCases.Subrange
 GVL_EdgeCases.WstringValue,,true,Every 10 seconds,,,GVL_EdgeCases.WstringValue
-GVL_EdgeCases.LwordValue,"Disabled: makes the whole read fail, see README",false,Every 10 seconds,,,GVL_EdgeCases.LwordValue
-GVL_EdgeCases.LtimeValue,"Disabled: makes the whole read fail, see README",false,Every 10 seconds,,,GVL_EdgeCases.LtimeValue
+GVL_EdgeCases.LwordValue,"Disable it with older versions, see README",true,Every 10 seconds,,,GVL_EdgeCases.LwordValue
+GVL_EdgeCases.LtimeValue,"Disable it with older versions, see README",true,Every 10 seconds,,,GVL_EdgeCases.LtimeValue
 GVL_EdgeCases.Bits,,true,Every 10 seconds,,,GVL_EdgeCases.Bits
 GVL_EdgeCases.Raw,,true,Every 10 seconds,,,GVL_EdgeCases.Raw
 GVL_EdgeCases.PointerToInt,,true,Every 10 seconds,,,GVL_EdgeCases.PointerToInt

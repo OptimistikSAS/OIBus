@@ -87,7 +87,40 @@ const deviceInfoItems = (adsState: string) => ({
   ]
 });
 
-const intDataType = { type: 'INT', subItems: [], enumInfos: [] };
+// Data types as getDataType() of ads-client returns them: an array has the type of its elements, and an enum its base type
+const buildDataType = (type: string, overrides: Partial<AdsDataType> = {}): AdsDataType => ({
+  version: 1,
+  hashValue: 0,
+  typeHashValue: 0,
+  size: 0,
+  offset: 0,
+  adsDataType: 0,
+  adsDataTypeStr: '',
+  flags: 0,
+  flagsStr: ['DataType'],
+  arrayDimension: 0,
+  name: '',
+  type,
+  comment: '',
+  arrayInfos: [],
+  subItems: [],
+  typeGuid: '',
+  rpcMethods: [],
+  attributes: [],
+  enumInfos: [],
+  extendedFlags: 0,
+  reserved: Buffer.alloc(0),
+  ...overrides
+});
+const arrayOf = (length: number) => ({ arrayInfos: [{ startIndex: 0, length }] });
+const testEnum = {
+  enumInfos: [
+    { name: 'Disabled', value: 0 },
+    { name: 'Starting', value: 50 },
+    { name: 'Running', value: 100 }
+  ]
+};
+const intDataType = buildDataType('INT');
 const symbol1 = { indexGroup: 0x4040, indexOffset: 0x0001, size: 2, type: 'INT' };
 const symbol2 = { indexGroup: 0x4040, indexOffset: 0x0002, size: 2, type: 'INT' };
 const rawSuccess = (...bytes: Array<number>) => ({ success: true, value: Buffer.from(bytes), errorCode: 0, errorStr: '' });
@@ -112,9 +145,9 @@ const createAdsClient = () => ({
   disconnect: mock.fn(async () => undefined),
   readValue: mock.fn(async (): Promise<unknown> => undefined),
   getSymbols: mock.fn(async (): Promise<Record<string, unknown>> => ({})),
-  getDataType: mock.fn(async () => intDataType),
+  getDataType: mock.fn(async (_type: string) => intDataType),
   readRawMulti: mock.fn(async (_commands: Array<unknown>): Promise<Array<unknown>> => []),
-  convertFromRaw: mock.fn(async (_data: unknown, _dataType: unknown): Promise<unknown> => 0),
+  convertFromRaw: mock.fn(async (_data: unknown, _dataType: unknown, _attributes?: unknown): Promise<unknown> => 0),
   readDeviceInfo: mock.fn(async () => ({ deviceName: 'TestDevice', majorVersion: 3, minorVersion: 1, versionBuild: 4000 })),
   readState: mock.fn(async () => ({ adsState: 5, adsStateStr: 'Run' as string | undefined, deviceState: 0 })),
   getSymbol: mock.fn(async (_address: string): Promise<unknown> => {
@@ -231,8 +264,8 @@ describe('South ADS', () => {
 
   describe('parseValues', () => {
     const pointId = configuration.items[1].name;
-    const parse = (dataType: string, value: unknown, subItems?: Array<AdsDataType>, enumInfo?: Array<{ name: string; value: number }>) =>
-      south.parseValues(pointId, dataType, value, testData.constants.dates.FAKE_NOW, subItems, enumInfo);
+    const parse = (dataType: string, value: unknown, { subItems, enumInfos }: Partial<AdsDataType> = {}) =>
+      south.parseValues(pointId, dataType, value, testData.constants.dates.FAKE_NOW, subItems, enumInfos);
 
     it('should parse BYTE value', () => {
       assert.deepStrictEqual(parse('BYTE', '123'), [timeValue(pointId, '123')]);
@@ -243,10 +276,16 @@ describe('South ADS', () => {
       assert.deepStrictEqual(parse('LINT', -9223372036854775808n), [timeValue(pointId, '-9223372036854775808')]);
       assert.deepStrictEqual(parse('LINT', 0n), [timeValue(pointId, '0')]);
       assert.deepStrictEqual(parse('ULINT', 18446744073709551615n), [timeValue(pointId, '18446744073709551615')]);
-      assert.deepStrictEqual(parse('ARRAY [0..1] OF ULINT', [9007199254740993n, 1n]), [
+      assert.deepStrictEqual(parse('ULINT', [9007199254740993n, 1n]), [
         timeValue(`${pointId}.0`, '9007199254740993'),
         timeValue(`${pointId}.1`, '1')
       ]);
+    });
+
+    it('should keep every digit of the LWORD and LTIME values, returned as BigInt by ads-client', () => {
+      assert.deepStrictEqual(parse('LWORD', 0x0123456789abcdefn), [timeValue(pointId, '81985529216486895')]);
+      // LTIME#1S500MS, in nanoseconds
+      assert.deepStrictEqual(parse('LTIME', 1500000000n), [timeValue(pointId, '1500000000')]);
     });
 
     it('should parse BOOL value', () => {
@@ -266,68 +305,55 @@ describe('South ADS', () => {
       assert.deepStrictEqual(parse('STRING(35)', 'string'), [timeValue(pointId, 'string')]);
     });
 
-    it('should parse DATE value', () => {
-      assert.deepStrictEqual(parse('DATE', testData.constants.dates.FAKE_NOW), [timeValue(pointId, testData.constants.dates.FAKE_NOW)]);
-    });
-
-    it('should parse ARRAY [0..4] OF INT value', () => {
-      assert.deepStrictEqual(parse('ARRAY [0..4] OF INT', [123, 456, 789]), [
-        timeValue(`${pointId}.0`, '123'),
-        timeValue(`${pointId}.1`, '456'),
-        timeValue(`${pointId}.2`, '789')
+    it('should parse DATE and DATE_AND_TIME values, returned as Date by ads-client', () => {
+      assert.deepStrictEqual(parse('DATE', new Date('2024-02-29T00:00:00.000Z')), [timeValue(pointId, '2024-02-29T00:00:00.000Z')]);
+      assert.deepStrictEqual(parse('DATE', new Date(0)), [timeValue(pointId, '1970-01-01T00:00:00.000Z')]);
+      assert.deepStrictEqual(parse('DATE_AND_TIME', new Date('2024-02-29T12:34:56.000Z')), [
+        timeValue(pointId, '2024-02-29T12:34:56.000Z')
       ]);
     });
 
-    it('should parse ST_Example value', () => {
-      const subItems = [
-        {
-          name: 'SomeText',
-          type: 'STRING(50)',
-          size: 51,
-          offset: 0,
-          adsDataType: 30,
-          adsDataTypeStr: 'ADST_STRING',
-          comment: '',
-          attributes: [],
-          rpcMethods: [],
-          subItems: []
-        },
-        {
-          name: 'SomeReal',
-          type: 'REAL',
-          size: 4,
-          offset: 52,
-          adsDataType: 4,
-          adsDataTypeStr: 'ADST_REAL32',
-          comment: '',
-          attributes: [
-            { name: 'DisplayMinValue', value: '-10000' },
-            { name: 'DisplayMaxValue', value: '10000' }
-          ],
-          rpcMethods: [],
-          subItems: []
-        },
-        {
-          name: 'SomeDate',
-          type: 'DATE_AND_TIME',
-          size: 4,
-          offset: 56,
-          adsDataType: 19,
-          adsDataTypeStr: 'ADST_UINT32',
-          comment: '',
-          attributes: [],
-          rpcMethods: [],
-          subItems: []
-        }
-      ] as unknown as Array<AdsDataType>;
-      const value = { SomeText: 'Hello ads-client', SomeReal: 3.1415927410125732, SomeDate: '2020-04-13T12:25:33.000Z' };
+    it('should parse each element of an array', () => {
+      assert.deepStrictEqual(parse('INT', [0, 10, 200]), [
+        timeValue(`${pointId}.0`, '0'),
+        timeValue(`${pointId}.1`, '10'),
+        timeValue(`${pointId}.2`, '200')
+      ]);
+      assert.deepStrictEqual(parse('BOOL', [true, false]), [timeValue(`${pointId}.0`, '1'), timeValue(`${pointId}.1`, '0')]);
+      assert.deepStrictEqual(parse('STRING(10)', ['first', 'second']), [
+        timeValue(`${pointId}.0`, 'first'),
+        timeValue(`${pointId}.1`, 'second')
+      ]);
+      assert.deepStrictEqual(parse('INT', []), []);
+    });
 
-      assert.deepStrictEqual(parse('ST_Example', value, subItems, []), [
+    it('should parse each element of a matrix', () => {
+      const matrix = [
+        [1, 2],
+        [3, 4]
+      ];
+      assert.deepStrictEqual(parse('INT', matrix), [
+        timeValue(`${pointId}.0.0`, '1'),
+        timeValue(`${pointId}.0.1`, '2'),
+        timeValue(`${pointId}.1.0`, '3'),
+        timeValue(`${pointId}.1.1`, '4')
+      ]);
+    });
+
+    it('should parse the filtered fields of a structure', () => {
+      const subItems = [
+        buildDataType('STRING(50)', { name: 'SomeText' }),
+        buildDataType('REAL', { name: 'SomeReal' }),
+        buildDataType('DATE_AND_TIME', { name: 'SomeDate' })
+      ];
+      const value = { SomeText: 'Hello ads-client', SomeReal: 3.1415927410125732, SomeDate: new Date('2020-04-13T12:25:33.000Z') };
+
+      assert.deepStrictEqual(parse('ST_Example', value, { subItems }), [
         timeValue(`${pointId}.SomeReal`, '3.1415927410125732'),
         timeValue(`${pointId}.SomeDate`, '2020-04-13T12:25:33.000Z')
       ]);
 
-      assert.deepStrictEqual(parse('Another_Struct', value, subItems, []), []);
+      assert.deepStrictEqual(parse('Another_Struct', value, { subItems }), []);
       assert.ok(
         logged(
           logger.debug,
@@ -338,23 +364,63 @@ describe('South ADS', () => {
       );
     });
 
-    it('should parse Enum value', () => {
-      const enumInfo = [
-        { name: 'Disabled', value: 0 },
-        { name: 'Starting', value: 50 },
-        { name: 'Running', value: 100 },
-        { name: 'Stopping', value: 200 }
+    it('should parse the enums, arrays and structures of an array of structures', () => {
+      south.connectorConfiguration = withSettings({
+        structureFiltering: [
+          { name: 'ST_Machine', fields: '*' },
+          { name: 'ST_Motor', fields: 'Speed' }
+        ]
+      });
+      const subItems = [
+        buildDataType('INT', { name: 'State', ...testEnum }),
+        buildDataType('REAL', { name: 'Setpoints', ...arrayOf(2) }),
+        buildDataType('ST_Motor', {
+          name: 'Motor',
+          subItems: [buildDataType('REAL', { name: 'Speed' }), buildDataType('BOOL', { name: 'Running' })]
+        })
+      ];
+      const machines = [
+        { State: { name: 'Running', value: 100 }, Setpoints: [1.5, 2.5], Motor: { Speed: 1450.5, Running: true } },
+        { State: { name: 'Disabled', value: 0 }, Setpoints: [0, 3.5], Motor: { Speed: 0, Running: false } }
       ];
 
-      assert.deepStrictEqual(parse('Enum', { name: 'Running', value: 100 }, [], enumInfo), [timeValue(pointId, 'Running')]);
+      assert.deepStrictEqual(parse('ST_Machine', machines, { subItems }), [
+        timeValue(`${pointId}.0.State`, 'Running'),
+        timeValue(`${pointId}.0.Setpoints.0`, '1.5'),
+        timeValue(`${pointId}.0.Setpoints.1`, '2.5'),
+        timeValue(`${pointId}.0.Motor.Speed`, '1450.5'),
+        timeValue(`${pointId}.1.State`, 'Disabled'),
+        timeValue(`${pointId}.1.Setpoints.0`, '0'),
+        timeValue(`${pointId}.1.Setpoints.1`, '3.5'),
+        timeValue(`${pointId}.1.Motor.Speed`, '0')
+      ]);
+    });
+
+    it('should parse Enum value', () => {
+      const running = { name: 'Running', value: 100 };
+      const disabled = { name: 'Disabled', value: 0 };
+      assert.deepStrictEqual(parse('INT', running, testEnum), [timeValue(pointId, 'Running')]);
+      assert.deepStrictEqual(parse('INT', [disabled, running], testEnum), [
+        timeValue(`${pointId}.0`, 'Disabled'),
+        timeValue(`${pointId}.1`, 'Running')
+      ]);
+      // ads-client gives an empty name to a value which is not declared in the enum
+      assert.deepStrictEqual(parse('INT', { name: '', value: 7 }, testEnum), [timeValue(pointId, '7')]);
 
       south.connectorConfiguration = withSettings({ enumAsText: 'integer' });
-      assert.deepStrictEqual(parse('Enum', { name: 'Running', value: 100 }, [], enumInfo), [timeValue(pointId, '100')]);
+      assert.deepStrictEqual(parse('INT', running, testEnum), [timeValue(pointId, '100')]);
+      assert.deepStrictEqual(parse('INT', disabled, testEnum), [timeValue(pointId, '0')]);
+      // The values of an enum based on a 64-bit integer are BigInt
+      assert.deepStrictEqual(parse('LINT', { name: 'Running', value: 9007199254740993n }, testEnum), [
+        timeValue(pointId, '9007199254740993')
+      ]);
     });
 
     it('should parse Bad Type value', () => {
       assert.deepStrictEqual(parse('BAD', 'value'), []);
       assert.ok(logged(logger.warn, message => message === `dataType BAD not supported yet for point ${pointId}. Value was "value"`));
+      assert.deepStrictEqual(parse('FB_Empty', 1n), []);
+      assert.ok(logged(logger.warn, message => message === `dataType FB_Empty not supported yet for point ${pointId}. Value was "1"`));
     });
   });
 
@@ -504,36 +570,27 @@ describe('South ADS', () => {
   });
 
   it('should read symbol', async () => {
+    // The type of the symbol is the declared one: the resolved one is used, like in a scheduled read
     adsClient.readValue.mock.mockImplementationOnce(
       async () => ({
-        symbol: { type: 'Int8' },
-        value: 1,
-        timestamp: testData.constants.dates.FAKE_NOW,
-        dataType: { subItems: [], enumInfos: [] }
+        symbol: { type: 'ARRAY [0..1] OF E_TestEnum' },
+        value: [
+          { name: 'Disabled', value: 0 },
+          { name: 'Running', value: 100 }
+        ],
+        dataType: buildDataType('INT', { ...arrayOf(2), ...testEnum })
       }),
       0
     );
-    adsClient.readValue.mock.mockImplementationOnce(async () => ({ value: 2, timestamp: testData.constants.dates.FAKE_NOW }), 1);
     adsClient.readValue.mock.mockImplementationOnce(async () => {
       throw new Error('read error');
-    }, 2);
-    const parseValues = mock.method(south, 'parseValues', () => [{ value: 'my value' }]);
+    }, 1);
     const pointId = `${configuration.settings.plcName}${configuration.items[0].name}`;
 
     await south.start();
-    await south.readAdsSymbol(configuration.items[0], testData.constants.dates.FAKE_NOW);
-    await south.readAdsSymbol(configuration.items[0], testData.constants.dates.FAKE_NOW);
-
-    assert.strictEqual(adsClient.readValue.mock.calls.length, 2);
-    assert.strictEqual(parseValues.mock.calls.length, 2);
-    assert.deepStrictEqual(parseValues.mock.calls[0].arguments, [pointId, 'Int8', 1, testData.constants.dates.FAKE_NOW, [], []]);
-    assert.deepStrictEqual(parseValues.mock.calls[1].arguments, [
-      pointId,
-      undefined,
-      2,
-      testData.constants.dates.FAKE_NOW,
-      undefined,
-      undefined
+    assert.deepStrictEqual(await south.readAdsSymbol(configuration.items[0], testData.constants.dates.FAKE_NOW), [
+      timeValue(`${pointId}.0`, 'Disabled'),
+      timeValue(`${pointId}.1`, 'Running')
     ]);
     await assert.rejects(south.readAdsSymbol(configuration.items[0], testData.constants.dates.FAKE_NOW), new Error('read error'));
   });
@@ -599,6 +656,15 @@ describe('South ADS', () => {
     );
     // Failure must not have left the connector's own this.client set or touched
     assert.strictEqual(south['client'], null);
+  });
+
+  it('should not report a read error as a connection error when testing an item', async () => {
+    adsClient.readValue.mock.mockImplementationOnce(async () => {
+      throw new Error('read error');
+    });
+
+    await assert.rejects(south.testItem(configuration.items[0], testData.south.itemTestingSettings), new Error('read error'));
+    assert.strictEqual(adsClient.disconnect.mock.calls.length, 1);
   });
 
   describe('with a connected client', () => {
@@ -719,6 +785,86 @@ describe('South ADS', () => {
       );
     });
 
+    it('should send the same points as the item test for an enum and an array', async () => {
+      const enumDataType = buildDataType('INT', testEnum);
+      const arrayDataType = buildDataType('INT', arrayOf(2));
+      const enumSymbol = { ...symbol1, type: 'E_TestEnum', attributes: [] };
+      const arraySymbol = { ...symbol2, type: 'ARRAY [0..1] OF INT', attributes: [{ name: 'TcEncoding', value: 'UTF-8' }] };
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': enumSymbol, 'gvl_test.testint2': arraySymbol }));
+      adsClient.getDataType.mock.mockImplementation(async (type: string) => (type === 'E_TestEnum' ? enumDataType : arrayDataType));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x64, 0x00), rawSuccess(0x01, 0x00, 0x02, 0x00)]);
+      const read = (dataType: unknown) => (dataType === enumDataType ? { name: 'Running', value: 100 } : [1, 2]);
+      adsClient.convertFromRaw.mock.mockImplementation(async (_data: unknown, dataType: unknown) => read(dataType));
+      adsClient.readValue.mock.mockImplementationOnce(
+        async () => ({ symbol: enumSymbol, dataType: enumDataType, value: read(enumDataType) }),
+        0
+      );
+      adsClient.readValue.mock.mockImplementationOnce(
+        async () => ({ symbol: arraySymbol, dataType: arrayDataType, value: read(arrayDataType) }),
+        1
+      );
+
+      await south.directQuery(configuration.items);
+      const tested = await Promise.all(configuration.items.map(item => south.testItem(item, testData.south.itemTestingSettings)));
+
+      const expected = [
+        timeValue('PLC_TEST.GVL_Test.TestINT1', 'Running'),
+        timeValue('PLC_TEST.GVL_Test.TestINT2.0', '1'),
+        timeValue('PLC_TEST.GVL_Test.TestINT2.1', '2')
+      ];
+      assert.deepStrictEqual(addContent.mock.calls[0].arguments[0], { type: 'record-list', content: expected });
+      assert.deepStrictEqual(
+        tested.flatMap(({ result }) => (result.type === 'record-list' ? result.content : [])),
+        expected
+      );
+      // The attributes of the symbol, which tell the encoding of a string, are given like readValue() does
+      assert.deepStrictEqual(adsClient.convertFromRaw.mock.calls[1].arguments[2], arraySymbol.attributes);
+    });
+
+    it('should still send the values of the other items when a value cannot be converted', async () => {
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1, 'gvl_test.testint2': symbol2 }));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00), rawSuccess(0x02, 0x00)]);
+      adsClient.convertFromRaw.mock.mockImplementationOnce(async () => {
+        throw new Error('Converting raw value failed');
+      }, 0);
+      adsClient.convertFromRaw.mock.mockImplementationOnce(async () => 2, 1);
+
+      await south.directQuery(configuration.items);
+
+      assert.deepStrictEqual(addContent.mock.calls[0].arguments[0], {
+        type: 'record-list',
+        content: [timeValue(`PLC_TEST.${configuration.items[1].name}`, '2')]
+      });
+      assert.deepStrictEqual(addContent.mock.calls[0].arguments[2], [configuration.items[1]]);
+      assert.ok(
+        logged(logger.error, message => message.includes(configuration.items[0].name) && message.includes('Converting raw value failed'), 1)
+      );
+    });
+
+    it('should fail when no value can be converted', async () => {
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1, 'gvl_test.testint2': symbol2 }));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00), rawSuccess(0x02, 0x00)]);
+      adsClient.convertFromRaw.mock.mockImplementation(async () => {
+        throw new Error('Converting raw value failed');
+      });
+
+      await assert.rejects(south.directQuery(configuration.items), new Error('Converting raw value failed'));
+      assert.strictEqual(addContent.mock.calls.length, 0);
+    });
+
+    it('should reconnect when the connection is lost while converting the values', async () => {
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1, 'gvl_test.testint2': symbol2 }));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00), rawSuccess(0x02, 0x00)]);
+      adsClient.convertFromRaw.mock.mockImplementation(async () => {
+        throw new Error('convertFromRaw(): Client is not connected. Use connect() to connect to the target first.');
+      });
+
+      await south.directQuery(configuration.items);
+
+      assert.strictEqual(addContent.mock.calls.length, 0);
+      assert.ok(logged(logger.error, message => message.includes('ADS client disconnected while reading 2 item(s). Reconnecting'), 1));
+    });
+
     it('should not retrieve the symbol table again for an address it does not have, until the next connection', async () => {
       adsClient.getSymbols.mock.mockImplementation(async () => ({ 'gvl_test.testint1': symbol1 }));
       adsClient.readRawMulti.mock.mockImplementation(async () => [rawSuccess(0x01, 0x00)]);
@@ -760,7 +906,7 @@ describe('South ADS', () => {
       adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1 }));
       adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00)]);
       adsClient.convertFromRaw.mock.mockImplementationOnce(async () => 1);
-      adsClient.readValue.mock.mockImplementation(async () => ({ symbol: { type: 'INT' }, value: 2 }));
+      adsClient.readValue.mock.mockImplementation(async () => ({ symbol: symbol2, value: 2, dataType: intDataType }));
 
       await south.directQuery(configuration.items);
 

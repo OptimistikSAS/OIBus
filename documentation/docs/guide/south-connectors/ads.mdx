@@ -108,11 +108,14 @@ The items can also filter the values to send with a [caching strategy](./common-
 ## Values {#values}
 
 - Each record holds the name of the item, a value sent as text, and the time at which OIBus read it.
-- An array gives one record per element: `MyArray.0`, `MyArray.1`, and so on.
-- `DATE` and `DATE_AND_TIME` variables are sent as ISO 8601 dates in UTC, `TIME` and `TIME_OF_DAY` variables as numbers.
+- An array gives one record per element, numbered from 0 whatever its first index in the PLC: `MyArray.0`, `MyArray.1`, and so on. A
+  matrix gives `MyMatrix.0.0`, `MyMatrix.0.1`, and so on.
+- `DATE` and `DATE_AND_TIME` variables are sent as ISO 8601 dates in UTC, such as `2024-02-29T12:34:56.000Z`.
+- `TIME` and `TIME_OF_DAY` variables are sent as a number of milliseconds, `LTIME` variables as a number of nanoseconds.
+- An enumeration value which is not declared in the PLC is sent as its number, even with the **Enumeration value** `Text`.
 
-When the PLC refuses an address, such as the one of an unknown variable, OIBus logs an error for this item and sends the values of the
-others.
+When the PLC refuses an address, such as the one of an unknown variable, or when a value cannot be converted, OIBus logs an error for
+this item and sends the values of the others.
 
 **Test settings** connects to the PLC and shows the name and the firmware version of the device, and the state of its runtime.
 
