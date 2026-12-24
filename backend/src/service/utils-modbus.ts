@@ -73,6 +73,10 @@ export const getValueFromBuffer = (
     }
 
     const bufferValue = readBuffer(buffer, dataType, endianness, 0);
+    // A number only holds the integers up to 2^53 exactly: keep every digit of a 64-bit one
+    if ((dataType === 'big-uint64' || dataType === 'big-int64') && Number.isSafeInteger(multiplier)) {
+      return (BigInt(bufferValue) * BigInt(multiplier)).toString();
+    }
     return (parseFloat(bufferValue) * multiplier).toString();
   }
 

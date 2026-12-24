@@ -146,6 +146,29 @@ describe('Modbus Utilities', () => {
         assert.strictEqual(getValueFromBuffer(Buffer.from(bytes), 1, dataType, swapWords, swapBytes, endianness, bitIndex), expected);
       });
     }
+
+    describe('64-bit integers', () => {
+      const read = (value: bigint, dataType: 'big-uint64' | 'big-int64', multiplier: number) => {
+        const buffer = Buffer.alloc(8);
+        if (dataType === 'big-uint64') buffer.writeBigUInt64BE(value);
+        else buffer.writeBigInt64BE(value);
+        // The words are read from the lowest one without swap
+        return getValueFromBuffer(buffer, multiplier, dataType, true, false, 'big-endian', undefined);
+      };
+
+      it('should keep every digit of the value', () => {
+        assert.strictEqual(read(18446744073709551615n, 'big-uint64', 1), '18446744073709551615');
+        assert.strictEqual(read(-9007199254740993n, 'big-int64', 1), '-9007199254740993');
+      });
+
+      it('should keep every digit with an integer multiplier', () => {
+        assert.strictEqual(read(9007199254740993n, 'big-uint64', 10), '90071992547409930');
+      });
+
+      it('should apply a decimal multiplier', () => {
+        assert.strictEqual(read(215n, 'big-uint64', 0.5), '107.5');
+      });
+    });
   });
 
   describe('readBuffer', () => {
