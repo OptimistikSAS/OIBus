@@ -1391,6 +1391,7 @@ describe('OIAnalytics Command Service', () => {
 
   it('should retrieve commands', async () => {
     const pendingCommands = testData.oIAnalytics.commands.oIAnalyticsList;
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => null);
     oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => pendingCommands);
 
     await service.fetchNewCommands(testData.oIAnalytics.registration.completed);
@@ -1409,6 +1410,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should skip the retrieved commands of an unknown type', async () => {
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => null);
     const restartCommand = testData.oIAnalytics.commands.oIAnalyticsList.find(command => command.type === 'restart-engine')!;
     oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => [
       // a command type this version doesn't know, as OIAnalytics sends it
@@ -1423,6 +1425,19 @@ describe('OIAnalytics Command Service', () => {
       [restartCommand]
     );
     assert.ok(logged(logger.warn).includes('Command removedCommandId of unknown type regenerate-cipher-keys ignored'));
+  });
+
+  it('should skip the commands already retrieved, whose acknowledgement failed', async () => {
+    const [retrievedCommand, newCommand] = testData.oIAnalytics.commands.oIAnalyticsList;
+    oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => [retrievedCommand, newCommand]);
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(id => (id === retrievedCommand.id ? createScanModeCommand : null));
+
+    await service.fetchNewCommands(testData.oIAnalytics.registration.completed);
+
+    assert.deepStrictEqual(
+      oIAnalyticsCommandRepository.create.mock.calls.map(call => call.arguments[0]),
+      [newCommand]
+    );
   });
 
   it('should retrieve commands and do nothing', async () => {
@@ -2699,6 +2714,39 @@ describe('OIAnalytics Command Service', () => {
       assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, 0);
       assert.strictEqual(southService.create.mock.calls.length, 0);
     });
+
+    for (const { title, change, errored } of [
+      { title: 'OIBus is unregistered', change: { status: 'NOT_REGISTERED' as const }, errored: 0 },
+      {
+        title: 'its permission is withdrawn',
+        change: { allowedCommands: allowedCommandsWithout('configureDataFlow') },
+        errored: 1
+      }
+    ]) {
+      it(`should not execute a command when ${title} during the download`, async () => {
+        const emit = events();
+        oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementation(() => command);
+        oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => {
+          oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => ({
+            ...testData.oIAnalytics.registration.completed,
+            ...change
+          }));
+          return Buffer.from(content);
+        });
+
+        await service.processNextCommand();
+
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+        assert.deepStrictEqual(emit.mock.calls[0].arguments, ['next']);
+
+        // the next event checks the command again: it is refused only when it is not allowed anymore
+        await service.processNextCommand();
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, errored);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+      });
+    }
 
     for (const { title, current } of [
       { title: 'cancelled', current: { ...command, status: 'CANCELLED' as const } },
