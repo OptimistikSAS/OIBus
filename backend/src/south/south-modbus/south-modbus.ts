@@ -13,10 +13,12 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type { Instant } from '../../model/types';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import type { ModbusExceptionRejection } from '../../service/utils-modbus';
 import {
   connectSocket,
   getNumberOfWords,
   getValueFromBuffer,
+  isModbusExceptionRejection,
   parseAddress,
   readCoil,
   readDiscreteInputRegister,
@@ -31,18 +33,6 @@ const MAX_COIL_READ_COUNT = 2000; // FC01 / FC02
 const MAX_REGISTER_WORD_COUNT = 125; // FC03 / FC04
 // Number of item names quoted in a Modbus exception message before the rest is summarised
 const MAX_ITEM_NAMES_IN_ERROR = 5;
-
-/**
- * Shape of the rejection jsmodbus produces when the device answers with a Modbus exception response
- * (illegal data address, illegal function, device busy…). It is a plain object, not an Error instance.
- */
-interface ModbusExceptionRejection {
-  err: 'ModbusException';
-  response?: { body?: { code?: number; message?: string } };
-}
-
-const isModbusExceptionRejection = (error: unknown): error is ModbusExceptionRejection =>
-  typeof error === 'object' && error !== null && (error as { err?: unknown }).err === 'ModbusException';
 
 /**
  * Raised when the device rejected one or more reads with a Modbus exception response. The device did

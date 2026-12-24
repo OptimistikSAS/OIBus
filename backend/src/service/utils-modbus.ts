@@ -9,6 +9,19 @@ import type {
   SouthModbusSettingsEndianness
 } from '../../shared/model/connector/south-settings.model';
 
+/**
+ * Shape of the rejection jsmodbus produces when the device answers with a Modbus exception response
+ * (illegal data address, illegal function, device busy…). It is a plain object, not an Error instance.
+ */
+export interface ModbusExceptionRejection {
+  err: 'ModbusException';
+  message?: string;
+  response?: { body?: { code?: number; message?: string } };
+}
+
+export const isModbusExceptionRejection = (error: unknown): error is ModbusExceptionRejection =>
+  typeof error === 'object' && error !== null && (error as { err?: unknown }).err === 'ModbusException';
+
 export const parseAddress = (address: string): number => (/^0x[0-9a-f]+$/i.test(address) ? parseInt(address, 16) : parseInt(address, 10));
 
 export const readCoil = async (client: ModbusTCPClient, address: number): Promise<string> => {
@@ -86,6 +99,18 @@ export const getValueFromBuffer = (
 
   const bufferValue = readBuffer(buffer, dataType, endianness, bitIndex || 0);
   return (parseFloat(bufferValue) * multiplier).toString();
+};
+
+/**
+ * The number to write in a register for its bytes to be in the order of these settings: the value getValueFromBuffer reads
+ * back with the same ones. A number a register cannot hold is left as is, for the client to refuse it.
+ */
+export const toRegisterValue = (value: number, swapBytesInWords: boolean, endianness: SouthModbusSettingsEndianness): number => {
+  const swapBytes = (endianness === 'little-endian') !== swapBytesInWords;
+  if (!swapBytes || !Number.isInteger(value) || value < 0 || value > 0xffff) {
+    return value;
+  }
+  return ((value & 0xff) << 8) | (value >> 8);
 };
 
 /**

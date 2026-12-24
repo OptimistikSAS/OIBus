@@ -11,7 +11,7 @@ import { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import { streamToString } from '../../service/utils';
-import { connectSocket } from '../../service/utils-modbus';
+import { connectSocket, isModbusExceptionRejection, toRegisterValue } from '../../service/utils-modbus';
 import type { OIBusModbusValue } from '../../transformers/connector-types.model';
 import NorthConnector from '../north-connector';
 
@@ -127,6 +127,11 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
         await this.modbusFunction(modbusClient, value);
       }
     } catch (error: unknown) {
+      // The device answered: the connection is fine. A refused value would most often be refused again, so its attempts are
+      // counted, for it not to hold back the next contents forever
+      if (isModbusExceptionRejection(error)) {
+        throw new OIBusError(`${error.err} - ${error.message}`, false);
+      }
       // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
       if (!signal.aborted) {
         await this.triggerReconnect();
@@ -157,7 +162,10 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
         break;
 
       case 'register':
-        await modbusClient.writeSingleRegister(address, modbusValue.value as number);
+        await modbusClient.writeSingleRegister(
+          address,
+          toRegisterValue(modbusValue.value as number, this.connector.settings.swapBytesInWords, this.connector.settings.endianness)
+        );
         break;
 
       default:
