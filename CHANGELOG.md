@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.11](https://github.com/OptimistikSAS/OIBus/compare/v3.9.10...v3.9.11) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ci:** update the documentation site of oibus 4 instead of replacing it when a 3.9 version is released ([9123320](https://github.com/OptimistikSAS/OIBus/commit/91233200ff945cbcda503863fc73f8b672eef79e))
+
 ## [3.9.10](https://github.com/OptimistikSAS/OIBus/compare/v3.9.9...v3.9.10) (2026-12-24)
 
 
