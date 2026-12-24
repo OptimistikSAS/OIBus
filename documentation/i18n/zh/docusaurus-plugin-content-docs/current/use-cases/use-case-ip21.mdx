@@ -9,13 +9,13 @@ sidebar_position: 5
 
 AspenTech IP21 是一个实时数据历史数据库，用于采集、存储和分析工业过程的时间序列数据。OIBus 通过 ODBC 连接到 IP21。
 
-有关完整的配置详情，请参阅[北向 Amazon S3](../guide/north-connectors/aws-s3.md)和[南向 ODBC](../guide/south-connectors/odbc)连接器页面。
+有关完整的配置详情，请参阅[北向 Amazon S3](../guide/north-connectors/aws-s3.md)和[南向 ODBC](../guide/south-connectors/odbc.mdx)连接器页面。
 
 本使用案例需要在 OIBus 机器上安装 **AspenTech SQLplus** ODBC 驱动程序。示例使用以下虚构网络。
 
 <div style={{ textAlign: 'center' }}>
 
-![IP21 -> AWS S3](@site/static/img/use-cases/ip21-aws.svg)
+![IP21 -> AWS S3](@site/images/use-cases/ip21-aws.svg)
 
 </div>
 
@@ -31,7 +31,7 @@ ODBC 连接器使用 [node-odbc](https://github.com/markdirish/node-odbc) 驱动
 
 <div style={{ textAlign: 'center' }}>
 
-![ODBC 设置](@site/static/img/use-cases/odbc-settings.png)
+![ODBC 设置](@site/images/use-cases/odbc-settings.png)
 
 </div>
 
@@ -41,7 +41,7 @@ ODBC 连接器使用 [node-odbc](https://github.com/markdirish/node-odbc) 驱动
 
 ### 项目 {#items}
 
-ODBC 连接器接受 SQL 查询。有关使用 `@StartTime` 和 `@EndTime` 变量编写查询的指导，请参阅 [MSSQL 项目文档](./use-case-mssql#sql-queries)。
+ODBC 连接器接受 SQL 查询。有关使用 `@StartTime` 和 `@EndTime` 变量编写查询的指导，请参阅 [MSSQL 项目文档](./use-case-mssql.mdx#sql-queries)。
 
 ## 北向 Amazon S3 {#north-amazon-s3}
 
@@ -54,7 +54,7 @@ ODBC 连接器接受 SQL 查询。有关使用 `@StartTime` 和 `@EndTime` 变�
 
 <div style={{ textAlign: 'center' }}>
 
-![AWS S3 设置](@site/static/img/use-cases/aws-s3-settings.png)
+![AWS S3 设置](@site/images/use-cases/aws-s3-settings.png)
 
 </div>
 

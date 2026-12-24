@@ -212,7 +212,7 @@ export class EditSouthComponent implements DismissibleEditor {
   private readonly serverTrust = inject(FormServerTrustService).track('south');
 
   readonly generalSettingsHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings');
-  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
+  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#items');
 
   readonly mode = signal<'create' | 'edit'>('create');
   readonly choosesConnector = choosesConnector(this.edition);

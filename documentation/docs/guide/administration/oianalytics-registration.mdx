@@ -1,0 +1,197 @@
+---
+title: OIAnalytics registration
+sidebar_label: OIAnalytics registration
+description: Register OIBus with OIAnalytics to manage it remotely, choose the commands it accepts, and understand how its tokens and secrets are protected.
+keywords: [OIAnalytics, OIBus registration, remote management, command permissions, remote update, activation code, API gateway]
+---
+
+Registering OIBus with OIAnalytics® lets you manage it remotely: change its configuration, update it, follow its logs and send it
+commands. OIBus opens every connection itself, so that its machine accepts none from the internet. The registration is optional, and you
+choose what OIAnalytics may do.
+
+## Registration process {#registration-process}
+
+<div style={{ textAlign: 'center' }}>
+  ![Steps of the registration, from the form filled in OIBus to the commands retrieved from
+  OIAnalytics](@site/images/guide/installation/oianalytics-registration.svg)
+</div>
+
+1. In OIBus, open **OIAnalytics** from the **Engine** page, fill in the [settings](#registration-settings) and click **Register**. Before
+   that, **Test connection** checks that OIBus reaches OIAnalytics.
+2. OIBus shows a **6-character activation code**, with its expiration date. OIAnalytics also sends it to the email address configured in
+   OIAnalytics.
+3. In OIAnalytics, open **Configuration → OIBus**, find the pending registration, enter the code and grant the permissions. The **API
+   access** is mandatory.
+4. OIBus checks every 10 seconds whether its registration is accepted. It then sends its configuration to OIAnalytics,
+   [without its secrets](#secret-management), and its logs if you [enable them](#log-forwarding).
+5. OIBus regularly asks OIAnalytics for the commands to execute.
+
+**Unregister** stops the exchanges with OIAnalytics.
+
+## Registration settings {#registration-settings}
+
+### Network configuration {#network-configuration}
+
+| Setting                           | Description                                                                                                                                                                                                | Example value                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| **Host**                          | Address of your OIAnalytics. It cannot be changed once OIBus is registered: unregister OIBus first.                                                                                                        | `https://instance_name.oianalytics.com` |
+| **Server certificate validation** | With an `https://` host. **Standard** trusts the [usual certification authorities](./engine-settings.mdx#standard-certificate-validation). **Trusted certificate** only trusts the certificate you select. | **Standard**                            |
+| **Trusted certificate**           | Certificate of OIAnalytics, or of its certification authority, in the [certificate store](../security/certificates.md#importing-a-trusted-certificate).                                                    | `My CA`                                 |
+| **Use a proxy**                   | Sends the requests through a [proxy](../concepts/industrial-networks.mdx#proxy). Disabled by default.                                                                                                      | Disabled                                |
+| **Proxy URL**                     | Address of the proxy, starting with `http://` or `https://`.                                                                                                                                               | `http://proxy.example.com:8080`         |
+| **Username**, **Password**        | Credentials of OIBus on the proxy, if it requires them.                                                                                                                                                    | `proxy_user`                            |
+| **Proxy certificate validation**  | With an `https://` proxy. Works like the validation of the certificate of OIAnalytics. See [HTTPS proxy](../security/overview.md#https-proxy).                                                             | **Standard**                            |
+| **Trusted certificate** (proxy)   | Certificate of the proxy, or of its certification authority, in the certificate store.                                                                                                                     | `Proxy CA`                              |
+| **Use API Gateway**               | Sends the requests through an API gateway placed in front of OIAnalytics. Disabled by default.                                                                                                             | Disabled                                |
+| **Header Key**                    | Name of the HTTP header which authenticates OIBus on the gateway.                                                                                                                                          | `X-Api-Key`                             |
+| **Secret Header Value**           | Secret value of this header.                                                                                                                                                                               | —                                       |
+| **Base endpoint**                 | Path the gateway expects before the paths of OIAnalytics.                                                                                                                                                  | `/oianalytics`                          |
+
+If the certificate of OIAnalytics is not trusted, **Test connection** shows it: compare it with the expected one, then trust it.
+
+:::warning[Use an https:// host]
+With an `http://` host, the tokens, the commands and the data cross the network in clear. OIBus accepts it, for an OIAnalytics reached
+through a trusted network, but shows a [security warning](../security/overview.md#security-warnings) and refuses the
+[updates](#version-upgrade-process).
+:::
+
+### Timing configuration {#timing-configuration}
+
+| Setting                                          | Description                                                                                                 | Example value |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------- |
+| **Command retrieve interval (from OIAnalytics)** | Time between two requests for the commands to execute, in seconds. 60 by default.                           | `60`          |
+| **Command (from OIAnalytics) retry interval**    | Time before a new attempt when a request about the commands fails, in seconds. 5 by default.                | `5`           |
+| **Message (to OIAnalytics) retry interval**      | Time before a new attempt when a message, such as the configuration, is not sent, in seconds. 5 by default. | `5`           |
+
+Each interval goes from 1 to 3600 seconds.
+
+### Command permissions {#command-permissions}
+
+The permissions define the commands OIBus accepts from OIAnalytics. A command which is not allowed fails. OIAnalytics can revoke a
+permission, but never grant one: only OIBus can.
+
+| Group              | Permission                  | What OIAnalytics can do                                                                                                  | Default |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Lifecycle          | **Update version**          | Update OIBus. It cannot be granted when OIBus runs with `--ignoreRemoteUpdate`, as in Docker.                            | Granted |
+| Lifecycle          | **Operate**                 | Restart OIBus, start or stop the connectors and the history queries.                                                     | Granted |
+| Configuration      | **Engine settings**         | Change the general settings, the proxy server, the logging and the run limits of the transformers.                       | Granted |
+| Configuration      | **Data flow**               | Create, change or delete the connectors, the history queries, their items and the scan modes.                            | Granted |
+| Configuration      | **Custom code**             | Create, change, delete or test the custom transformers, which run code sent by OIAnalytics.                              | Revoked |
+| Security           | **Manage access**           | Change the web server settings, allowed addresses included.                                                              | Granted |
+| Security           | **Manage certificates**     | Manage the certificate store, which defines the servers OIBus trusts and the identity it presents.                       | Granted |
+| Security           | **Manage registration**     | Change the [intervals](#timing-configuration) of the registration, and revoke permissions.                               | Granted |
+| Data and equipment | **Connect to data sources** | Test a connection, an item or a transformer, and explore a data source. Revoking it closes the explorations in progress. | Granted |
+| Data and equipment | **Manage cache**            | Search, download, move or delete the content of the cache of the North connectors and history queries.                   | Granted |
+| Data and equipment | **Diagnostics**             | Retrieve a memory dump or the database of the logs.                                                                      | Revoked |
+| Data and equipment | **Setpoints**               | Send setpoints, which can write to your equipment.                                                                       | Revoked |
+
+Some commands need several permissions:
+
+- **Import configuration** needs every **Configuration** permission, **Manage access** and **Manage certificates**.
+- Trusting the [identity of the server](../security/overview.md#server-identity) of a connector needs **Data flow**, **Manage
+  certificates** and **Connect to data sources**.
+
+After an update of OIBus, a permission may cover other commands than before. If only some of them were allowed, the permission is shown
+revoked with a warning: save the registration to apply your choice to all its commands. A new command is allowed when the permissions it
+needs are granted.
+
+## Using the registration in connectors {#using-the-registration-in-connectors}
+
+The [South](../south-connectors/oianalytics.mdx) and [North](../north-connectors/oianalytics.md) OIAnalytics connectors can use the
+registration instead of their own connection settings, also in a history query. Enable **Use OIAnalytics registration** in their settings:
+they take the host, the authentication and the proxy of the registration.
+
+## Log forwarding {#log-forwarding}
+
+To read the logs of OIBus in OIAnalytics, choose an **OIAnalytics level** other than **Silent** in the
+[logging parameters](./engine-settings.mdx#oianalytics). OIBus sends its logs in batches, and OIAnalytics decides how long it keeps them.
+
+## Commands {#command-architecture}
+
+### Communication {#pull-based-communication}
+
+OIBus always opens the connection: it asks OIAnalytics for its commands at the interval you chose, executes them and sends back their
+result. The firewall only has to allow the **outbound** connections to the host of OIAnalytics, on the TCP port 443 for an `https://`
+address without a port. No inbound rule is needed. See
+[Outbound connections](../concepts/industrial-networks.mdx#outbound-connections).
+
+The registration page lists the commands received, with their status and their result.
+
+### Supported commands {#supported-commands}
+
+| Command               | Description                                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update version        | Download and [install](#version-upgrade-process) another version of OIBus.                                                                                                  |
+| Restart               | Restart OIBus.                                                                                                                                                              |
+| Engine settings       | Change the general settings, the web server, the proxy server, the logging or the run limits of the transformers.                                                           |
+| Import configuration  | Replace the whole configuration, except the registration and the users, then restart. See [Import from OIAnalytics](./config-export-import.mdx#import-from-oianalytics).    |
+| Registration settings | Change the intervals of the registration, or revoke permissions.                                                                                                            |
+| Scan modes            | Create, change or delete scan modes.                                                                                                                                        |
+| Certificates          | Create, import, change, delete, revoke or reinstate certificates.                                                                                                           |
+| South connectors      | Create, change, delete, test, start or stop South connectors. Import their items from a CSV file, and test them.                                                            |
+| North connectors      | Create, change, delete, test, start or stop North connectors.                                                                                                               |
+| History queries       | Create, change, delete, test, start or stop history queries. Import their items from a CSV file, and test them.                                                             |
+| Cache                 | Search, download, move or delete the content of the cache of a North connector or of a history query, for instance to send a content in error again.                        |
+| Custom transformers   | Create, change, delete or test custom transformers.                                                                                                                         |
+| Test a transformer    | Test a standard or custom transformer with the data of a South item or with your own data.                                                                                  |
+| Interactive session   | Explore a data source from OIAnalytics, to choose the items to collect.                                                                                                     |
+| Setpoint              | Send values to the North connectors which accept them, to write them to the equipment.                                                                                      |
+| Memory dump           | Write a [memory dump](../security/overview.md#memory-dumps), without the secrets and the data it contains, and send it to OIAnalytics. The data flows are paused meanwhile. |
+| Logs database         | Send a copy of the database of the logs to OIAnalytics.                                                                                                                     |
+
+### Update from OIAnalytics {#version-upgrade-process}
+
+OIBus downloads its updates through OIAnalytics: its machine does not need access to GitHub.
+
+1. OIAnalytics checks that the version is a [genuine release](../security/overview.md#software-integrity) of OIBus, and sends the update
+   command with the SHA-256 digest of the archive.
+2. OIBus downloads the archive from OIAnalytics and compares its digest. It refuses the update when the digest differs, or when the host of
+   the registration is not an `https://` address with a validated certificate.
+3. OIBus extracts the archive in its `update` folder and stops.
+4. The [launcher](./launcher.md#startup-sequence) saves the current version and the cache, then starts the new version.
+5. If the new version stops within 30 seconds, the launcher restores the previous version and starts it again.
+
+:::warning[Check the free disk space]
+The launcher copies the current version and the cache before the update. Make sure that the disk can hold a second copy of the cache, and
+plan the update when the activity is low.
+:::
+
+## Security {#security-architecture}
+
+### Secrets {#secret-management}
+
+The secrets, such as the passwords of the connectors, never leave OIBus, and never reach OIAnalytics in clear:
+
+- OIBus removes the secrets from the configuration it sends to OIAnalytics.
+- When you enter a secret in OIAnalytics, your browser encrypts it with the public key of this OIBus (RSA-OAEP). Only OIBus can decrypt it.
+- OIBus creates its key pair at its registration, never shares its private key, and stores its secrets encrypted. See
+  [Connector secrets](../security/overview.md#connector-secrets).
+
+OIBus replaces its key pair every 90 days. It keeps the previous private key, to decrypt the secrets entered in OIAnalytics just before
+the replacement.
+
+### Authentication tokens {#authentication-tokens}
+
+OIBus authenticates on OIAnalytics with two tokens, received at the end of the registration and stored encrypted:
+
+| Token             | Use                                                         | Validity                                               |
+| ----------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| **Access token**  | Sent with each request to OIAnalytics                       | One hour. OIBus renews it by itself before it expires. |
+| **Refresh token** | Only used to renew the access token, and replaced each time | 90 days without use                                    |
+
+In OIAnalytics, the page of each OIBus lists its tokens, with the IP addresses they were issued to and last used from. Revoke a token
+there to refuse at once the requests using it. A new registration of OIBus revokes its previous tokens.
+
+When its refresh token is revoked or expired, for instance after more than 90 days offline, OIBus logs an error and goes back to **Not
+registered**. It keeps its settings: register it again.
+
+## Troubleshooting {#troubleshooting}
+
+| Problem                              | What to check                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| The registration fails               | The host, the proxy and the firewall, with **Test connection**.                                                                             |
+| The connection is refused by OIBus   | The certificate of OIAnalytics or of the proxy: review it, then trust it if it is the expected one.                                         |
+| The activation code is refused       | The code, and its expiration date. Register again to get a new one.                                                                         |
+| A command fails                      | The [permissions](#command-permissions), and the result of the command on the registration page.                                            |
+| The update fails                     | The logs, the free disk space, and the rights of the [service account](../security/overview.md#service-account) on the installation folder. |
+| OIBus is **Not registered** any more | Its [tokens](#authentication-tokens) were revoked or have expired: register it again.                                                       |

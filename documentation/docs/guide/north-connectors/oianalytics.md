@@ -1,101 +1,106 @@
-# OIAnalytics®
+---
+title: OIAnalytics® North connector
+sidebar_label: OIAnalytics®
+description: Send the values and the files collected by OIBus to OIAnalytics, with the OIAnalytics registration or an API key, directly or through a proxy.
+keywords: [OIAnalytics, industrial analytics, time values, file upload, API key, OIAnalytics registration]
+---
 
-The **OIAnalytics® North Connector** sends files and values to the **OIAnalytics® SaaS application**, supporting both **JSON payloads** and **file-based data**.
+# OIAnalytics® North connector
 
-OIAnalytics® can process:
+The OIAnalytics® North connector of OIBus sends time values and files to **OIAnalytics®**, the industrial data analysis application of
+Optimistik. When OIBus is registered in OIAnalytics, the connector needs no other credentials.
 
-- **JSON values payloads**: Values built by the OIAnalytics transformers from the records of South connectors (e.g., OPC UA®, Modbus, SQL).
-- **Files**: Transmitted as-is (compressed or uncompressed). Supported formats include CSV, TXT, and XLSX.
+## At a glance {#at-a-glance}
 
-OIAnalytics® includes **built-in file parsers**, eliminating the need for pre-processing. Parsing is configured directly in the SaaS application.
+| Characteristic | Value                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| Writes         | Time values (JSON) and files                                                                             |
+| Data accepted  | Values prepared by the **OIAnalytics payload** transformers, and files. See [Data to send](#data-format) |
+| Network        | Outbound HTTPS, port `443`, directly or through a proxy                                                  |
+| Platforms      | Windows, Linux, macOS                                                                                    |
 
-**Example Use Cases**:
+## Connect OIBus to OIAnalytics {#connecting-oibus-to-oianalytics}
 
-- **Real-time Analytics**: Send JSON payloads for immediate processing.
-- **Historical Data Storage**: Transmit files for archiving and analysis.
-- **Integration**: Combine with OIAnalytics® dashboards, alerts, and analysis tools.
+### With the registration (recommended) {#recommended-approach-oianalytics-registration}
 
-## Specific Settings {#specific-settings}
+1. Register OIBus in OIAnalytics: see [OIAnalytics registration](../administration/oianalytics-registration.mdx#registration-process).
+2. Turn on **Use OIAnalytics registration** in the connector.
 
-| Setting                          | Description                                                                                          | Example Value    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------- |
-| **Use OIAnalytics registration** | Use connection settings from [OIAnalytics registration](../installation/oianalytics.mdx).            | Enabled/Disabled |
-| **Timeout**                      | Duration (in seconds) before a connection failure is reported.                                       | `30`             |
-| **Compress**                     | Compress data if not already compressed. Adds `.gz` extension to files and compresses JSON payloads. | Enabled/Disabled |
+There is no API key to create, copy or renew.
 
-### Manual Configuration (if registration is not used) {#manual-configuration-if-registration-is-not-used}
+### With an API key {#alternative-approach-api-key-authentication}
 
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                            | Example Value                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| **URL**                           | URL of the OIAnalytics® SaaS application.                                                                                                                                                                                                                                                                                                                                                                                                              | `https://optimistik.oianalytics.com` |
-| **Server certificate validation** | **Standard**: the certificate of OIAnalytics is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of OIAnalytics itself, which must match exactly. | Standard                             |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                                                                                                                                                                      | `My CA`                              |
+1. In OIAnalytics, open **Configuration → Users**.
+2. Select the user, and click the **key icon** to generate an API key.
+3. Copy the API key and its password. The password is **displayed only once**: if it is lost, generate another key.
+4. In OIBus, turn off **Use OIAnalytics registration**, and enter them as the **Access key** and the **Secret** of the connector.
+
+![Generation of an API key in the user settings of OIAnalytics](@site/images/guide/north/oianalytics/oia-api-key-gen.png)
+
+:::tip
+Create a user dedicated to the API in OIAnalytics, and one API key for each OIBus. A key can then be revoked without stopping the others.
+:::
+
+## Connection settings {#specific-settings}
+
+| Setting                          | Description                                                                                                                                                                   | Example value |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Use OIAnalytics registration** | Use the address, the credentials and the proxy of the [registration](../administration/oianalytics-registration.mdx#using-the-registration-in-connectors). Default: enabled.  | Enabled       |
+| **Timeout**                      | Time, in seconds, given to OIAnalytics to answer. Default: `30`.                                                                                                              | `30`          |
+| **Compress**                     | Compress the values and the files before they are sent. `.gz` is added to the name of the files. The files already ending with `.gz` are sent as they are. Default: disabled. | Enabled       |
+
+### Without the registration {#manual-configuration-if-registration-is-not-used}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                         | Example value                          |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **URL**                           | URL of OIAnalytics.                                                                                                                                                                                                                                                                                                                                                                                 | `https://instance_name.oianalytics.fr` |
+| **Server certificate validation** | **Standard** (default): the certificate of OIAnalytics is validated like a browser does, against the public certification authorities and the ones of the operating system. **Trusted certificate**: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                             |
+| **Trusted certificate**           | With the **Trusted certificate** validation, the certification authority or the certificate of OIAnalytics OIBus trusts.                                                                                                                                                                                                                                                                            | `My CA`                                |
 
 #### Authentication {#authentication}
 
-| Setting            | Description                                                                        | Example Value                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Authentication** | Authentication method.                                                             | `Access key/Secret`, `Azure Active Directory with client secret`, `Azure Active Directory with certificate` |
-| **Access key**     | Access key. Required for Access key/Secret.                                        | `my-access-key`                                                                                             |
-| **Secret**         | Secret key. Required for Access key/Secret.                                        | `••••••••`                                                                                                  |
-| **Tenant ID**      | Azure AD tenant ID. Required for AAD methods.                                      | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`                                                                      |
-| **Client ID**      | Application (client) ID. Required for AAD methods.                                 | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`                                                                      |
-| **Client secret**  | Application client secret. Required for Azure Active Directory with client secret. | `••••••••`                                                                                                  |
-| **Certificate**    | Application certificate. Required for Azure Active Directory with certificate.     | (selected from list)                                                                                        |
-| **Scope**          | OAuth2 scope. Required for AAD methods.                                            | `https://example.com/.default`                                                                              |
+| Setting            | Description                                                                                                                                                                                | Example value                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| **Authentication** | `Access key/Secret` (default), `Azure Active Directory with client secret` or `Azure Active Directory with certificate`.                                                                   | `Access key/Secret`                    |
+| **Access key**     | API key, with `Access key/Secret`.                                                                                                                                                         | `my-access-key`                        |
+| **Secret**         | Password of the API key.                                                                                                                                                                   | `••••••••`                             |
+| **Tenant ID**      | Identifier of the Microsoft Entra ID (formerly Azure Active Directory) tenant.                                                                                                             | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client ID**      | Identifier of the application.                                                                                                                                                             | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client secret**  | Secret of the application, with a client secret.                                                                                                                                           | `••••••••`                             |
+| **Certificate**    | Certificate of the application, with a certificate. Select one of the [certificate store](../security/certificates.md#purposes) with an RSA key and the **Client authentication** purpose. | `Azure application`                    |
+| **Scope**          | OAuth 2.0 scope requested for the application.                                                                                                                                             | `https://example.com/.default`         |
 
-#### Proxy Configuration {#proxy-configuration}
+#### Proxy {#proxy-configuration}
 
-If your network infrastructure requires requests to pass through a proxy server to reach OIAnalytics®, enable
-**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
-and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
+When the requests must go through a [proxy](../concepts/industrial-networks.mdx#proxy) to reach OIAnalytics, turn on **Use a proxy**.
 
-| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
-| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
-| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
-| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
-| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
-| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
+| Setting                          | Description                                                                                                                                                                                                                                             | Example value                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Send the requests through a proxy server. Default: disabled.                                                                                                                                                                                            | Enabled                         |
+| **Proxy URL**                    | URL of the proxy, starting with `http://` or `https://`.                                                                                                                                                                                                | `http://proxy.example.com:8080` |
+| **Username**                     | Username, if the proxy requires one.                                                                                                                                                                                                                    | `proxy_user`                    |
+| **Password**                     | Password, if the proxy requires one.                                                                                                                                                                                                                    | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy. **Standard**: the certificate of the proxy is validated like a browser does. **Trusted certificate**: it is validated against a certificate of the certificate store. See [HTTPS proxy](../security/overview.md#https-proxy). | `Standard`                      |
+| **Trusted certificate**          | With the **Trusted certificate** validation, the certificate OIBus trusts for the proxy. Import it from the selector.                                                                                                                                   | `Proxy CA`                      |
 
-## Connecting OIBus to OIAnalytics® {#connecting-oibus-to-oianalytics}
+## Data to send {#data-format}
 
-### Recommended Approach: OIAnalytics Registration {#recommended-approach-oianalytics-registration}
+A [transformer](./common-settings.md#transformers) prepares the data of each source:
 
-1. **Register OIBus** on OIAnalytics® for seamless integration and secure communication.
-2. Enable **Use OIAnalytics registration** in the North connector settings.
-   - This eliminates the need to manually transfer API keys, enhancing security.
+| Data of the source                                                     | Transformer                                                                        | What is sent                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Record lists (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...) | [OIAnalytics payload](../data-flow/transformers.mdx#oianalytics-payload)           | Time values, from the point ID, timestamp and value of the records |
+| Rows of a CSV or JSON file, MQTT and REST payloads                     | [OIAnalytics payload](../data-flow/transformers.mdx#oianalytics-payload-from-file) | Time values, from the columns you choose                           |
+| Any file                                                               | [File](../data-flow/transformers.mdx#file-from-file)                               | The file, read by a file parser set up in OIAnalytics              |
+| Record lists, to be read by a file parser                              | [File](../data-flow/transformers.mdx#file-from-records)                            | A CSV or JSON file holding the records                             |
 
-:::tip OIBus Registration in OIAnalytics®
-For the complete registration procedure, refer to the [OIAnalytics registration guide](../installation/oianalytics.mdx).
-:::
+- For time values, the `pointId` is the external reference of the data in OIAnalytics: no file parser is needed.
+- OIAnalytics reads CSV, TXT and XLSX files, compressed or not.
+- The data of a source without a transformer is not sent.
 
-### Alternative Approach: API Key Authentication {#alternative-approach-api-key-authentication}
+## Errors and retries {#errors}
 
-If you choose not to register OIBus on OIAnalytics®, obtain an API key:
-
-1. In OIAnalytics®, navigate to **Configuration → Users**.
-2. Select the user and click the **key icon** to generate an API key.
-3. Copy and securely store both the **API key** and its associated password.
-4. Enter the API key and secret key in OIBus.
-
-![Generating an OIAnalytics API Key](@site/static/img/guide/north/oianalytics/oia-api-key-gen.png)
-
-:::danger Password Retrieval
-The password is **only displayed once** during API key generation. If lost, you must generate a new API key.
-:::
-
-:::tip API User Management
-
-- Create a **dedicated API user** in OIAnalytics® with exclusive API access.
-- Assign a **unique API key** to each OIBus instance for easier management and security.
-
-:::
-
-## Data Format {#data-format}
-
-- Records are sent as **JSON payloads** to OIAnalytics® through the
-  [OIAnalytics transformer](../engine/transformers.mdx#oianalytics-payload), which reads their point ID,
-  timestamp and value columns. Without transformer, record lists are not sent to OIAnalytics®.
-- OIAnalytics® directly references external data in the `pointId` field (no file parser needed).
+- As long as OIAnalytics cannot be reached, refuses the credentials or is overloaded (status codes `401`, `403`, `404`, `407`, `408`, `429`,
+  `500`, `502`, `503`, `504` and `511`), the content stays in the cache and is sent again.
+- With any other error code, such as `400`, the content is sent again as many times as set in the [error settings](./common-settings.md#errors),
+  then moved to the error folder. The answer of OIAnalytics is in the logs.

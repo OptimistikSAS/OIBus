@@ -25,7 +25,7 @@
 | **端口**            | 服务器端口。默认值：`1521`。                                                                                                                                                                                                                                                                 | `1521`                         |
 | **连接超时**        | 建立连接的最大时间（毫秒）。默认值：`15000`。                                                                                                                                                                                                                                                | `15000`                        |
 | **SSL (TCPS)**      | 使用 TLS（TCPS）加密连接，包括凭据。默认值：禁用。数据库的监听器必须在上述端口（通常为 `2484`）接受 TCPS。                                                                                                                                                                                   | 启用/禁用                      |
-| **服务器证书验证**  | 启用 SSL 时（thin 模式）。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准                           |
+| **服务器证书验证**  | 启用 SSL 时（thin 模式）。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准                           |
 | **受信任的证书**    | 使用**受信任的证书**验证时，OIBus 信任的证书。可以从选择器导入内部证书颁发机构或服务器证书，也可以通过连接测试信任服务器提供的证书。                                                                                                                                                         | `我的 CA`                      |
 | **数据库**          | 目标数据库的服务名称（Oracle Easy Connect 格式：`host:port/service_name`；不支持传统的 SID 形式）。                                                                                                                                                                                          | `ORCL`                         |
 | **用户名**          | 身份验证用户名。                                                                                                                                                                                                                                                                             | `oibus`                        |
@@ -48,7 +48,7 @@ Oracle 监听器只有在配置后才接受 TLS：包含服务器证书的 walle
 
 ## 表和列 {#tables-and-columns}
 
-表、列和写入模式在每个数据源的[转换器](../engine/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../engine/transformers.mdx#sql-rows)和[文件](../engine/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
+表、列和写入模式在每个数据源的[转换器](../data-flow/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../data-flow/transformers.mdx#sql-rows)和[文件](../data-flow/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
 
 表必须已经存在：OIBus 既不创建也不修改表。如果表不在用户的架构中，请在表名前加上架构名，例如 `PLANT.MEASURES`。不要添加由 Oracle 自行填充的列：标识列和虚拟列。
 

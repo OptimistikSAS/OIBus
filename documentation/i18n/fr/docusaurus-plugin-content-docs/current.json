@@ -1,54 +1,74 @@
 {
   "version.label": {
-    "message": "v4",
+    "message": "4.0",
     "description": "The label for version current"
-  },
-  "sidebar.guideSidebar.category.Getting started": {
-    "message": "Prise en main",
-    "description": "The label for category 'Getting started' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.Getting started.link.generated-index.description": {
-    "message": "Installez et démarrez OIBus en moins de 2 minutes.",
-    "description": "The generated-index page description for category 'Getting started' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.Engine": {
-    "message": "Moteur",
-    "description": "The label for category 'Engine' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.Engine.link.generated-index.description": {
-    "message": "Apprenez à configurer le moteur OIBus.",
-    "description": "The generated-index page description for category 'Engine' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.North connectors": {
-    "message": "Connecteurs North",
-    "description": "The label for category 'North connectors' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.North connectors.link.generated-index.description": {
-    "message": "Apprenez à utiliser et configurer les connecteurs North.",
-    "description": "The generated-index page description for category 'North connectors' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.South connectors": {
-    "message": "Connecteurs South",
-    "description": "The label for category 'South connectors' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.South connectors.link.generated-index.description": {
-    "message": "Apprenez à utiliser et configurer les connecteurs South.",
-    "description": "The generated-index page description for category 'South connectors' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.Advanced": {
-    "message": "Avancé",
-    "description": "The label for category 'Advanced' in sidebar 'guideSidebar'"
-  },
-  "sidebar.guideSidebar.category.Advanced.link.generated-index.description": {
-    "message": "Découvrez quelques concepts avancés d'OIBus.",
-    "description": "The generated-index page description for category 'Advanced' in sidebar 'guideSidebar'"
   },
   "sidebar.developerSidebar.category.Create a connector": {
     "message": "Créer un connecteur",
     "description": "The label for category 'Create a connector' in sidebar 'developerSidebar'"
   },
-  "sidebar.developerSidebar.category.Create a connector.link.generated-index.description": {
-    "message": "Apprenez à développer de nouveaux connecteurs OIBus.",
-    "description": "The generated-index page description for category 'Create a connector' in sidebar 'developerSidebar'"
+  "sidebar.guideSidebar.category.Get started": {
+    "message": "Prise en main",
+    "description": "The label for category 'Get started' in sidebar 'guideSidebar'"
+  },
+  "sidebar.guideSidebar.category.Concepts": {
+    "message": "Concepts",
+    "description": "The label for category 'Concepts' in sidebar 'guideSidebar'"
+  },
+  "sidebar.guideSidebar.category.Collect and transform": {
+    "message": "Collecter et transformer",
+    "description": "The label for category 'Collect and transform' in sidebar 'guideSidebar'"
+  },
+  "sidebar.guideSidebar.category.Administration": {
+    "message": "Administration",
+    "description": "The label for category 'Administration' in sidebar 'guideSidebar'"
+  },
+  "sidebar.guideSidebar.category.Security": {
+    "message": "Sécurité",
+    "description": "The label for category 'Security' in sidebar 'guideSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.South connectors": {
+    "message": "Connecteurs South",
+    "description": "The label for category 'South connectors' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.south-iot": {
+    "message": "Protocoles industriels",
+    "description": "The label for category 'Industrial protocols' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.south-database": {
+    "message": "Bases de données et historians",
+    "description": "The label for category 'Databases and historians' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.south-file": {
+    "message": "Fichiers et stockage",
+    "description": "The label for category 'Files and storage' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.south-api": {
+    "message": "API web",
+    "description": "The label for category 'Web APIs' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.North connectors": {
+    "message": "Connecteurs North",
+    "description": "The label for category 'North connectors' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.north-iot": {
+    "message": "Protocoles industriels",
+    "description": "The label for category 'Industrial protocols' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.north-database": {
+    "message": "Bases de données et historians",
+    "description": "The label for category 'Databases and historians' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.north-file": {
+    "message": "Fichiers et stockage",
+    "description": "The label for category 'Files and storage' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.north-api": {
+    "message": "API web",
+    "description": "The label for category 'Web APIs' in sidebar 'connectorsSidebar'"
+  },
+  "sidebar.connectorsSidebar.category.north-debug": {
+    "message": "Diagnostic",
+    "description": "The label for category 'Diagnostics' in sidebar 'connectorsSidebar'"
   }
 }

@@ -1,152 +1,131 @@
 ---
-sidebar_position: 19
+title: InfluxDB South connector
+sidebar_label: InfluxDB
+description: 'Collect the points of InfluxDB 1, 2 and 3 with OIBus: InfluxQL, Flux or SQL queries run on a schedule, which only read the new points.'
+keywords: [InfluxDB, InfluxQL, Flux, SQL, time-series database, API token, bucket]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
-# InfluxDB
+# InfluxDB South connector
 
-Connect to and query [InfluxDB](https://www.influxdata.com/) time-series databases with OIBus. All
-three major InfluxDB API versions are supported: InfluxDB v1 (InfluxQL), InfluxDB v2 (Flux), and
-InfluxDB v3 (SQL / Flight SQL).
+The InfluxDB South connector of OIBus queries an [InfluxDB](https://www.influxdata.com/) time-series database, version 1, 2 or 3, and collects
+the points it returns. Use it to send data already stored in InfluxDB to another system.
 
-:::info Technology Overview
+## At a glance {#at-a-glance}
 
-- Purpose-built time-series database by [InfluxData](https://www.influxdata.com/)
-- History-only connector: queries a time range on each scan cycle
-- Three distinct API versions, each with a different query language and authentication scheme
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The points returned by a query                                                                     |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `8086`                                                                                             |
+| Supported versions | InfluxDB 1.x, 2.x and 3.x                                                                          |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Not available                                                                                      |
 
+## API versions {#api-versions}
+
+Each major version of InfluxDB has its own query language and its own authentication. Select the **Version** of your server first.
+
+| Version                        | Query language             | Authentication        | Typical installation                    |
+| ------------------------------ | -------------------------- | --------------------- | --------------------------------------- |
+| `v1 (InfluxDB 1.x – InfluxQL)` | InfluxQL, close to SQL     | Username and password | InfluxDB 1.x on site                    |
+| `v2 (InfluxDB 2.x – Flux)`     | Flux, a chain of functions | API token             | InfluxDB 2.x, InfluxDB Cloud (TSM)      |
+| `v3 (InfluxDB 3.x – SQL)`      | SQL                        | API token             | InfluxDB 3.x, InfluxDB Cloud Serverless |
+
+## Prerequisites {#prerequisites}
+
+- A user (version 1) or an API token (versions 2 and 3) with read-only permissions on the database or the bucket.
+
+## Connection settings {#specific-settings}
+
+### All versions {#common}
+
+| Setting                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                  | Example value              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| **Version**                               | Version of the InfluxDB server.                                                                                                                                                                                                                                                                                                                                                                              | `v2 (InfluxDB 2.x – Flux)` |
+| **Server certificate validation (https)** | With `https`. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                 |
+| **Trusted certificate**                   | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                      | `My CA`                    |
+| **Max parallel queries**                  | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other. Each query adds to the load of the server, and counts in its limits.                                                                                                                                                                                                                                 | `2`                        |
+
+:::tip[InfluxDB with an internal certificate]
+An InfluxDB server on site often presents a certificate issued by an internal certification authority, or self-signed, which the `Standard`
+validation refuses. Click **Test settings**: OIBus shows the certificate the server presents. Compare its fingerprint with the one of the
+server, then click **Trust this identity** to add it to the certificate store and select it.
 :::
 
-## API Versions {#api-versions}
-
-InfluxDB has gone through three major API revisions that are **not backwards-compatible**. Select the
-version that matches your server before configuring the other settings.
-
-| Version | Query language                | Authentication                    | Typical deployment                      |
-| ------- | ----------------------------- | --------------------------------- | --------------------------------------- |
-| **v1**  | InfluxQL (SQL-like)           | Username / Password               | Self-hosted InfluxDB 1.x                |
-| **v2**  | Flux (functional pipeline)    | API Token + Organisation + Bucket | InfluxDB 2.x, InfluxDB Cloud (TSM)      |
-| **v3**  | SQL (Apache Arrow Flight SQL) | API Token                         | InfluxDB 3.x, InfluxDB Cloud Serverless |
-
-## Specific Settings {#specific-settings}
-
-### Common {#common}
-
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Version**                       | InfluxDB API version to use: `1`, `2`, `3`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| **Max parallel queries**          | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **Server certificate validation** | With `https`, or an `https://` URL. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. Default: **Standard**. |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                                                                             |
-
-:::tip Internal certification authority
-An InfluxDB server installed on site usually presents a certificate issued by an internal certification authority, or
-self-signed: the **Standard** validation refuses it. Test the connection: OIBus shows the certificate the server presents,
-and **Review and trust** adds it to the certificate store and selects it as the trusted certificate. Whatever the
-validation, a certificate revoked in the store is refused before the credentials are sent.
-:::
-
-:::note Parallel queries
-Each query running in parallel sends its own request to the InfluxDB instance: it adds to its load and may hit its query concurrency or rate limits. With v3, the queries share one connection to the instance.
-:::
+A certificate [revoked](../security/certificates.md#revoking-a-certificate) in the store is refused before the credentials are sent, whatever the validation.
 
 ### InfluxDB v1 {#influxdb-v1}
 
-| Setting      | Description                                    | Example Value |
-| ------------ | ---------------------------------------------- | ------------- |
-| **Host**     | Hostname or IP address of the InfluxDB server. | `localhost`   |
-| **Port**     | Server port. Default: `8086`.                  | `8086`        |
-| **Protocol** | Transport protocol: `http` or `https`.         | `http`        |
-| **Database** | Name of the InfluxDB database to query.        | `telegraf`    |
-| **Username** | Optional. Username for authentication.         | `reader`      |
-| **Password** | Optional. Password for authentication.         | `••••••••`    |
+| Setting      | Description                                                          | Example value  |
+| ------------ | -------------------------------------------------------------------- | -------------- |
+| **Host**     | IP address or hostname of the InfluxDB server. Default: `localhost`. | `192.168.1.10` |
+| **Port**     | Port of the server. Default: `8086`.                                 | `8086`         |
+| **Protocol** | `HTTP` (default) or `HTTPS`.                                         | `HTTPS`        |
+| **Database** | Name of the database.                                                | `telegraf`     |
+| **Username** | User with the `READ` privilege on the database. Optional.            | `reader`       |
+| **Password** | Password of this user. Optional.                                     | `••••••••`     |
 
 ### InfluxDB v2 {#influxdb-v2}
 
-| Setting          | Description                                             | Example Value           |
-| ---------------- | ------------------------------------------------------- | ----------------------- |
-| **URL**          | Full URL of the InfluxDB v2 instance.                   | `http://localhost:8086` |
-| **API token**    | API token with read access to the target bucket.        | `••••••••`              |
-| **Organisation** | Name of the InfluxDB organisation that owns the bucket. | `my-org`                |
-| **Bucket**       | Name of the bucket to query.                            | `sensors`               |
+| Setting          | Description                                                                                       | Example value           |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ----------------------- |
+| **URL**          | URL of the InfluxDB server. Default: `http://localhost:8086`.                                     | `https://influxdb:8086` |
+| **API token**    | Token with read access to the bucket.                                                             | `••••••••`              |
+| **Organisation** | Name of the organisation owning the bucket.                                                       | `my-org`                |
+| **Bucket**       | Name of the bucket, checked by **Test settings**. The query names it too, in `from(bucket: ...)`. | `sensors`               |
 
 ### InfluxDB v3 {#influxdb-v3}
 
-| Setting       | Description                                                      | Example Value                                   |
-| ------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
-| **URL**       | Full URL of the InfluxDB v3 / Cloud Serverless endpoint.         | `https://us-east-1-1.aws.cloud2.influxdata.com` |
-| **API token** | API token with read access to the target database.               | `••••••••`                                      |
-| **Database**  | Name of the database (equivalent to a v1 database or v2 bucket). | `sensors`                                       |
+| Setting       | Description                                                                        | Example value                                   |
+| ------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **URL**       | URL of the InfluxDB server or of InfluxDB Cloud. Default: `http://localhost:8086`. | `https://us-east-1-1.aws.cloud2.influxdata.com` |
+| **API token** | Token with read access to the database.                                            | `••••••••`                                      |
+| **Database**  | Name of the database.                                                              | `sensors`                                       |
 
-:::tip Use a read-only token
-Create a dedicated read-only token or user for OIBus. On InfluxDB v1, grant only `READ` privilege on
-the target database; on v2/v3, scope the token to the specific bucket or database.
+:::warning
+With the `HTTP` protocol or an `http://` URL, the username and the password, or the token, cross the network in clear. Use `HTTPS` or an
+`https://` URL. See [Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
 :::
 
-:::caution Credentials in clear
-The `http` protocol of version 1, its default, and an `http://` URL in versions 2 and 3 let the username, the password
-or the token cross the network in clear: select `https`, or use an `https://` URL, unless the network between OIBus
-and InfluxDB is trusted. OIBus warns about it, without refusing the settings (see
-[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
-:::
+## Item settings {#item-settings}
 
-## Item Settings {#item-settings}
-
-Each item represents one query executed against the InfluxDB server on each scan cycle. Items have
-their own scan mode and throttling settings.
-
-| Setting       | Description                         | Example Value |
-| ------------- | ----------------------------------- | ------------- |
-| **Scan mode** | Schedule used to trigger the query. | `Every 1 min` |
-
-<ThrottlingSettings />
+An item is one query, run on its schedule or on the one of its [group](./common-settings.md#groups).
 
 ### Query {#query}
 
-| Setting             | Description                                                          | Example Value |
-| ------------------- | -------------------------------------------------------------------- | ------------- |
-| **Query**           | The query to run. Supports `@StartTime` and `@EndTime` placeholders. | See below     |
-| **Request timeout** | Maximum execution time in milliseconds before the query is aborted.  | `15000`       |
+| Setting             | Description                                                                           | Example value                                  |
+| ------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| **Query**           | Query in the language of the version, with the variables `@StartTime` and `@EndTime`. | See the [examples](#query-examples-by-version) |
+| **Request timeout** | Maximum duration of the query, in milliseconds. Default: `15000` ms.                  | `15000`                                        |
 
-#### Query examples by version {#query-examples-by-version}
+#### Query examples {#query-examples-by-version}
 
-**v1 — InfluxQL**
+**InfluxQL (version 1)**
 
 ```sql
-SELECT mean("temperature"), mean("pressure")
+SELECT "temperature", "pressure"
 FROM "sensors"
 WHERE time > '@StartTime' AND time <= '@EndTime'
-GROUP BY time(1m), "device_id"
+ORDER BY time
 ```
 
-**v2 — Flux**
-
-```flux
-from(bucket: "sensors")
-  |> range(start: @StartTime, stop: @EndTime)
-  |> filter(fn: (r) => r["_measurement"] == "temperature")
-  |> aggregateWindow(every: 1m, fn: mean, createEmpty: false)
-```
-
-:::tip Excluding the start of the range
-Flux's `range()` is inclusive of `start` and exclusive of `stop` (`start <= _time < stop`). Since
-[timestamp tracking](#timestamp-tracking) sets the next scan's `@StartTime` to the maximum `_time`
-returned by the previous one, a point landing exactly on that boundary would otherwise be returned
-twice. Add an explicit filter on `_time` to make the start exclusive too:
+**Flux (version 2)**
 
 ```flux
 from(bucket: "sensors")
   |> range(start: @StartTime, stop: @EndTime)
   |> filter(fn: (r) => r._time > @StartTime)
-  |> filter(fn: (r) => r["_measurement"] == "temperature")
+  |> filter(fn: (r) => r["_measurement"] == "sensors" and r["_field"] == "temperature")
+  |> group()
+  |> sort(columns: ["_time"])
 ```
 
-The InfluxQL (v1) and SQL (v3) examples above don't need this — they already use a strict `time >
-'@StartTime'` comparison.
-:::
+In Flux, `range()` includes its start. The filter on `_time` excludes it, so that the last point of a run is not read again by the next one.
 
-**v3 — SQL**
+**SQL (version 3)**
 
 ```sql
 SELECT time, device_id, temperature, pressure
@@ -155,59 +134,43 @@ WHERE time > '@StartTime' AND time <= '@EndTime'
 ORDER BY time
 ```
 
-## Time Variables {#time-variables}
+### Time variables {#time-variables}
 
-The following placeholders can be used anywhere in the query string and are replaced by OIBus before
-sending the request to the server:
+| Variable     | Value                                                                                                                                 | Example value              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `@StartTime` | The tracked instant, plus the **Start time offset**. At the first run, now minus the **Max read interval** (one hour when it is `0`). | `2024-01-15T10:00:00.000Z` |
+| `@EndTime`   | Now, plus the **End time offset**, or the end of the sub-interval when the period is cut.                                             | `2024-01-15T11:00:00.000Z` |
 
-| Variable     | Value injected                                                                                                    | Example                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `@StartTime` | Start of the current query interval. Initialised to the first scan time, then advanced by the tracking mechanism. | `2024-01-15T10:00:00.000Z` |
-| `@EndTime`   | End of the current query interval, capped to the current time or the sub-interval end.                            | `2024-01-15T11:00:00.000Z` |
+OIBus writes the variables in the query as ISO 8601 text, in UTC: write them between single quotes in InfluxQL and SQL, and without quotes
+in Flux. [Tuning the history settings](../data-flow/history-tuning.md#the-history-query-strategy) explains how the periods are chosen and read.
 
-The substitution is a **plain text replacement** — wrap the placeholders in quotes if the query
-language requires string literals (InfluxQL, SQL). In Flux, `range(start:, stop:)` accepts RFC 3339
-strings directly without surrounding quotes.
+### Tracked timestamp {#timestamp-tracking}
 
-:::info Query splitting
-When a large time range is requested, OIBus splits it into smaller sub-intervals based on the **Max
-read interval** throttling setting. Each sub-interval gets its own `@StartTime` / `@EndTime` pair.
+After each query, OIBus takes the timestamp of the **last row** as the next `@StartTime`, without any setting. When a query returns nothing,
+the next run reads the same period again, unless **When no data is found** is `Skip this period next time`.
+
+| Version | Column of the timestamp | Format in the rows sent                     |
+| ------- | ----------------------- | ------------------------------------------- |
+| v1      | `time`                  | ISO 8601 text                               |
+| v2      | `_time`                 | ISO 8601 text                               |
+| v3      | `time`                  | Number of milliseconds since 1 January 1970 |
+
+:::warning[The rows must be in chronological order]
+The query must return the column of the timestamp, with the most recent row last: otherwise, points may be missed or read twice. Add
+`ORDER BY time`, or `sort(columns: ["_time"])` in Flux, to a query which groups several series.
 :::
 
-## Timestamp Tracking {#timestamp-tracking}
+### Rows sent to the North connectors {#data-flow}
 
-After each successful query, OIBus takes the timestamp of the **last row** of the result set and uses it as
-`@StartTime` of the next scan cycle. No configuration is required.
+The rows are sent as a record list, with one record per row, as InfluxDB returned them. A [transformer](../concepts/data-flow.mdx#transformers)
+then shapes them for each North connector, for example the [File](../data-flow/transformers.mdx#file-from-records) transformer to write a CSV
+file.
 
-:::caution Query results must be in ascending time order
-OIBus does not scan the whole result set for the true maximum — it assumes InfluxDB returns rows in ascending
-time order (its default) and simply reads the last row. Queries that don't guarantee that order — for example a
-multi-series `GROUP BY` query without an explicit `ORDER BY time` — can return a last row that isn't actually the
-latest timestamp, which may cause skipped or re-fetched data. Add an explicit `ORDER BY time` (or equivalent) to
-your query if it groups or reorders results.
-:::
+<ThrottlingSettings />
 
-The timestamp column name is determined by the API version:
+## Troubleshooting {#troubleshooting}
 
-| Version | Timestamp column | Format                                                                        |
-| ------- | ---------------- | ----------------------------------------------------------------------------- |
-| v1      | `time`           | ISO 8601 string — OIBus normalizes the raw `INanoDate` returned by the client |
-| v2      | `_time`          | RFC 3339 string returned directly by the Flux query API                       |
-| v3      | `time`           | ISO 8601 string returned by the Arrow Flight client                           |
-
-If no results are returned, `@StartTime` is not advanced and the next scan retries the same interval, unless
-**When no data is found** is set to `Skip this period next time`.
-
-## Data Flow {#data-flow}
-
-1. OIBus substitutes `@StartTime` and `@EndTime` into the query string.
-2. The query is sent to the InfluxDB server via the appropriate client library for the configured version.
-3. Results are collected as a list of rows.
-4. OIBus takes the timestamp of the last row (`time` for v1/v3, `_time` for v2) and stores it as the
-   `@StartTime` for the next scan cycle.
-5. The rows are forwarded to configured North connectors as a record list, like the SQL connectors.
-
-:::note Output format
-The rows are sent as they are returned. Add a transformer on the North connector to shape them, e.g. the
-[File](../engine/transformers.mdx#file-from-records) transformer to write CSV files.
-:::
+| Message                                | What to check                                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Could not connect to InfluxDB ...`    | The server cannot be reached or refuses the request: check the address, the port, the firewall, the version and the credentials. The end of the message gives the cause. |
+| `InfluxDB v1 at ... is not responding` | The server does not answer: check that it runs, and the **Protocol**.                                                                                                    |

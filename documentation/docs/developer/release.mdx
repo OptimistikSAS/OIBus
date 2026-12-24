@@ -1,236 +1,179 @@
 ---
+title: OIBus release process
+sidebar_label: Release process
+description: How an OIBus release is built and published by GitHub Actions - version number, binaries, signatures, tests, Docker image and documentation.
+keywords: [release, GitHub Actions, release-please, pre-release, changelog, attestation, Docker, versioning]
 displayed_sidebar: developerSidebar
-sidebar_position: 5
 ---
 
-# GitHub Release Process
+# OIBus release process
 
-OIBus releases are automated end-to-end by GitHub Actions: contributors only land Conventional-Commits
-PRs, and the rest — version bumping, changelog, multi-platform binaries, Docker images, documentation
-deployment — runs from a single push to the `stable` branch.
+GitHub Actions builds and publishes the releases of OIBus. A release starts when `main` is merged into `stable`, and ends with the binaries, the Docker image and the documentation of the new version.
 
-This page explains the moving parts so you can either trace a release that's in flight, prepare a
-pre-release for testing, or update the pipeline itself.
+Only the maintainers, at Optimistik, publish releases. If you contribute to OIBus, your change is published with the next release after it is merged. This page explains what happens in between, and helps the maintainers to operate the process.
 
-:::info Releases are maintained by the Optimistik team
-Official releases of OIBus — both stable and pre-release — are cut **only** by the Optimistik team, on
-the `OptimistikSAS/OIBus` repository. The team owns the release schedule, the signing keys, and the
-publishing channels (GitHub Releases, `ghcr.io`, the documentation site). External contributors
-don't trigger releases directly: your change ships when the maintainers next promote `main` to
-`stable`. This page is reference material — for understanding what happens after your PR lands, or for
-maintainers operating the pipeline.
-:::
+## Branches {#branching-model}
 
-## Branching model {#branching-model}
+| Branch   | Content                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| `main`   | The daily work: every pull request is merged here. No stable release is built from it.           |
+| `stable` | The code of the last release. It regularly receives `main`, and the urgent fixes for production. |
 
-| Branch   | Purpose                                                                               |
-| -------- | ------------------------------------------------------------------------------------- |
-| `main`   | Day-to-day work — every PR squash-merges here. Always green; never released directly. |
-| `stable` | Release branch — receives `main` periodically, triggers the release workflow on push. |
-
-A release is initiated by **fast-forwarding `stable` to `main`** (typically via a PR from `main`). No
-other manual step is required — the rest happens via Actions.
-
-## The pipeline at a glance {#the-pipeline-at-a-glance}
+## Overview {#the-pipeline-at-a-glance}
 
 ```
-  ◇ PR squash-merged to main      ← daily contributions (Conventional Commits)
-            │
-  ◇ main fast-forwarded to stable ← release trigger (manual)
-            │
-            ▼
-  .github/workflows/new_release.yml         (on: push → stable)
-    └── googleapis/release-please-action
-          ├─ Opens a "release PR" against stable
-          │  (bumps every package.json + lockfile + openapi.json + Dockerfile
-          │   + docker.mdx, regenerates the CHANGELOG)
-          └─ When that PR is merged → tags + publishes a GitHub Release
-            │
-            ▼
-  .github/workflows/build.yml   (on: release published — or manual workflow_dispatch)
-    ├── prepare              → resolve release info + generate the SBOM (once)
-    ├── build (5-platform matrix) → build · sign (Windows) · package
-    ├── integration          → integration tests on the Linux x64 archive
-    ├── publish              → attest · upload to the release
-    ├── snyk                 → monitor the SBOM                         (stable only)
-    ├── docker               → build & push the multi-arch image to ghcr.io
-    ├── deploy-documentation → build & publish the documentation site   (stable only)
-    └── slack                → notification → #oibus-ci
+Pull request merged into main
+        │
+main merged into stable                  ← started by a maintainer
+        │
+        ▼
+new_release.yml   (at each push on stable)
+        release-please opens a "release" pull request on stable:
+        version numbers and changelog
+        │
+Release pull request merged              ← by a maintainer
+        release-please creates the tag and the GitHub release
+        │
+        ▼
+build.yml   (when a GitHub release is published)
+  ├── prepare                release information, SBOM
+  ├── build-documentation    documentation embedded in OIBus
+  ├── build                  binaries of 5 platforms, signatures, archives
+  ├── integration            tests of the Linux x64 archive
+  ├── publish                attestation, upload to the GitHub release
+  ├── snyk                   dependency monitoring          (stable only)
+  ├── docker                 Docker image
+  ├── deploy-documentation   this site                      (stable only)
+  └── slack                  notification
 ```
 
-All files referenced live under `.github/`:
+The files are in the folder [`.github/`](https://github.com/OptimistikSAS/OIBus/tree/main/.github):
 
-- [`workflows/new_release.yml`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/workflows/new_release.yml) — runs release-please on every push to `stable`
-- [`workflows/build.yml`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/workflows/build.yml) — everything that runs once a Release is published (binaries, Docker, docs)
+- [`workflows/new_release.yml`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/workflows/new_release.yml)
+- [`workflows/build.yml`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/workflows/build.yml)
 - [`release-please-config.json`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/release-please-config.json)
 - [`release-please-manifest.json`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/release-please-manifest.json)
 
-## 📦 release-please {#-release-please}
+## Version number {#-release-please}
 
-[release-please](https://github.com/googleapis/release-please) is the only thing that ever changes the
-version number. It reads commits since the last tag, decides the bump, and writes the changes into a PR
-for the maintainers to review.
+[release-please](https://github.com/googleapis/release-please) chooses the version number. It reads the commits since the last release, and proposes the new version in a pull request. Never change a version number by hand.
 
-### Version-bump rules {#version-bump-rules}
+### Rules {#version-bump-rules}
 
-Driven entirely by commit type — same as
-[Conventional Commits](https://www.conventionalcommits.org/):
+The type of the [commits](./index.md#commit-messages) decides the version:
 
-| Commit type                           | Version bump    | Example                              |
-| ------------------------------------- | --------------- | ------------------------------------ |
-| `fix:`                                | Patch — `0.0.x` | `fix(cache): correct chunk write`    |
-| `feat:`                               | Minor — `0.x.0` | `feat(north): add SFTP retry`        |
-| `feat!:` or footer `BREAKING CHANGE:` | Major — `x.0.0` | `feat(north)!: replace handleValues` |
+| Commit                                   | Version         | Example                              |
+| ---------------------------------------- | --------------- | ------------------------------------ |
+| `fix:`                                   | Patch (`0.0.x`) | `fix(cache): correct chunk write`    |
+| `feat:`                                  | Minor (`0.x.0`) | `feat(north): add sftp retry`        |
+| `feat!:`, or a footer `BREAKING CHANGE:` | Major (`x.0.0`) | `feat(north)!: replace handlevalues` |
 
-Other types (`docs`, `chore`, `refactor`, `perf`, `test`, `style`, `build`, `ci`) **do not** bump the
-version — they're recorded in the changelog under the relevant section without causing a release.
+The other types (`docs`, `chore`, `refactor`, `test`) do not start a release on their own.
 
-### What release-please rewrites {#what-release-please-rewrites}
+### Files updated {#what-release-please-rewrites}
 
-When a release PR lands, release-please updates the version field in:
+| File                                                                         | What changes        |
+| ---------------------------------------------------------------------------- | ------------------- |
+| `package.json` of `backend`, `frontend`, `launcher` and `documentation`      | `version`           |
+| `documentation/docs/api/openapi.json`                                        | `info.version`      |
+| `build/docker/Dockerfile`                                                    | The marked version  |
+| `documentation/docs/developer/docker.mdx`, and its French and Chinese copies | The marked versions |
+| `CHANGELOG.md`                                                               | A new entry         |
 
-| File                                      | Field / how                         |
-| ----------------------------------------- | ----------------------------------- |
-| `backend/package.json`                    | `version`                           |
-| `backend/package-lock.json`               | `version` + `packages[""].version`  |
-| `frontend/package.json`                   | `version`                           |
-| `frontend/package-lock.json`              | `version` + `packages[""].version`  |
-| `launcher/package.json`                   | `version`                           |
-| `launcher/package-lock.json`              | `version` + `packages[""].version`  |
-| `documentation/package.json`              | `version`                           |
-| `documentation/package-lock.json`         | `version` + `packages[""].version`  |
-| `documentation/docs/api/openapi.json`     | `$.info.version`                    |
-| `build/docker/Dockerfile`                 | version string (`generic` replacer) |
-| `documentation/docs/developer/docker.mdx` | version string (`generic` replacer) |
-| `CHANGELOG.md`                            | new entry prepended                 |
+In the Dockerfile and in `docker.mdx`, comments mark the versions to update (`x-release-please-version`, or a block between `x-release-please-start-version` and `x-release-please-end`). Keep them when you edit these files. To track the version in another file, add it to `extra-files` in `release-please-config.json`.
 
-The JSON files are updated by `jsonpath`; the `Dockerfile` and `docker.mdx` use release-please's
-`generic` replacer (it rewrites the version on lines annotated with an `x-release-please-version`
-marker). The exact rules are in
-[`release-please-config.json`](https://github.com/OptimistikSAS/OIBus/blob/main/.github/release-please-config.json)
-under `extra-files` — if you add a new package or another file that should track the release version,
-extend that list.
+## Build workflow {#-what-the-release-workflow-actually-produces}
 
-## 🛠 What the release workflow actually produces {#-what-the-release-workflow-actually-produces}
-
-`build.yml` runs on `release: types: [published]` — i.e. **only after release-please's release PR has
-been merged and the GitHub Release object is created.** (It can also be triggered manually via
-**workflow_dispatch**, optionally with a `tag` input, to rebuild a specific release.) It is a single
-workflow of cooperating jobs:
+`build.yml` runs when a GitHub release is published. If one of the jobs up to `integration` fails, nothing is published: the tag and the GitHub release exist, but without files.
 
 ### `prepare` {#prepare}
 
-Runs once. Resolves the release info (`tag_name`, `release_name`, whether it's a `prerelease`) and
-**generates the SBOM once** (`cdxgen` → `oibus-sbom.json`), uploading it as a workflow artifact, which
-the `publish` job attaches to the GitHub Release for non-prereleases only. The matrix builds download this
-single artifact rather than each regenerating it.
+Reads the tag, the name and the kind of the release (stable or pre-release), and generates the [SBOM](../guide/security/sbom.md) that the next jobs use.
 
-### `build` (5-platform matrix, `needs: prepare`) {#build-5-platform-matrix-needs-prepare}
+### `build-documentation` {#build-documentation}
 
-| Friendly name | OS runner          | Platform target |
-| ------------- | ------------------ | --------------- |
-| macOS arm64   | `macos-15`         | `macos-arm64`   |
-| macOS x64     | `macos-15-intel`   | `macos-x64`     |
-| Windows x64   | `windows-2025`     | `win-x64`       |
-| Linux x64     | `ubuntu-24.04`     | `linux-x64`     |
-| Linux arm64   | `ubuntu-24.04-arm` | `linux-arm64`   |
+Builds the documentation embedded in OIBus, which users read from the web interface without internet access.
 
-Each matrix row (`fail-fast: false`, so one platform failing doesn't cancel the others):
+### `build` {#build-5-platform-matrix-needs-prepare}
 
-1. **Builds** the frontend, the launcher, and the backend for its platform.
-2. **Signs** the Windows binaries (`oibus.exe`, `oibus-launcher.exe`) via Google Cloud KMS + Sectigo
-   timestamping (runs only on the Windows row).
-3. **Sanity-checks** the runtime by invoking `oibus-launcher --version true`.
-4. **Bundles** the SBOM from `prepare` into the package, then **packages** a zip
-   (`oibus-<platform>-<tag>.zip`) and keeps it as a workflow artifact for the `publish` job.
-5. **Windows only**: builds the Inno Setup installer (`oibus-win_x64-setup-<tag>.exe`) and keeps it the
-   same way.
+Runs once for each platform. A failure on one does not stop the others.
 
-### `integration` (`needs: build`) {#integration}
+| Platform    | Runner             | Archive             |
+| ----------- | ------------------ | ------------------- |
+| Windows x64 | `windows-2025`     | `oibus-win_x64`     |
+| Linux x64   | `ubuntu-24.04`     | `oibus-linux_x64`   |
+| Linux ARM64 | `ubuntu-24.04-arm` | `oibus-linux_arm64` |
+| macOS x64   | `macos-15-intel`   | `oibus-macos_x64`   |
+| macOS ARM64 | `macos-15`         | `oibus-macos_arm64` |
 
-Runs the [integration tests](./local-test-stack.md#integration-tests) on the Linux x64 archive of the
-`build` job, the very file the `publish` job uploads: OIBus is started from it and exchanges data with real
-servers (OPC UA, Modbus, MQTT, PostgreSQL and SFTP), and upgrades the data folder of the previous release.
-When a test fails, `publish` does not run: nothing is published, but the tag and the GitHub Release already
-exist, without files.
+1. Builds the frontend, the launcher and the backend (see [Build the binaries](./building.md)).
+2. Signs the executables on Windows (`oibus.exe`, `oibus-launcher.exe`, `nssm.exe`), then checks their signature. The key is in Google Cloud KMS.
+3. Checks that the binaries embed the expected version of Node.js.
+4. Signs the binaries on Linux, in separate files of the folder `signatures/`.
+5. Starts the launcher with `--version true`, to check that the binaries run.
+6. Packs the binaries and the SBOM into `<archive>-<tag>.zip`.
+7. On Windows, builds and signs the installer, `oibus-win_x64-setup-<tag>.exe`.
 
-To find a failure before the tag exists, run the tests by hand first, on `stable` before merging the
-release PR, or on the branch of the pre-release: **Actions → [Integration tests](https://github.com/OptimistikSAS/OIBus/actions/workflows/integration.yml) → Run workflow**, with
-the branch in **Use workflow from**. They run neither on pushes nor on pull requests.
+### `integration` {#integration}
 
-### `publish` (`needs: [build, integration]`) {#publish}
+Runs the [integration tests](./local-test-stack.md#integration-tests) on the Linux x64 archive, the very file to be published. OIBus exchanges data with real servers, and upgrades the data folder of the previous release.
 
-Once every platform is built and the integration tests pass, attests the build provenance of the archives
-and uploads them to the GitHub Release, with the installer and, for a stable release, the SBOM. The jobs below
-need this one: when a build or a test fails, nothing is published.
+To find a problem before the tag exists, run these tests by hand first, on `stable` or on the branch of the pre-release: open **Actions → [Integration tests](https://github.com/OptimistikSAS/OIBus/actions/workflows/integration.yml) → Run workflow** and choose the branch in **Use workflow from**. They do not run on pushes nor on pull requests.
 
-### `snyk`, `docker`, `deploy-documentation`, `slack` (`needs: publish`) {#snyk-docker-deploy-documentation-slack-needs-build}
+### `publish` {#publish}
 
-| Job                    | Runs when           | What it does                                                                                       |
-| ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| `snyk`                 | **stable only**     | Monitors the SBOM with Snyk (`snyk monitor`, target reference `OIBus-<tag>`).                      |
-| `docker`               | always              | Builds & pushes the multi-arch image (`linux/amd64,linux/arm64`) to `ghcr.io/optimistiksas/oibus`. |
-| `deploy-documentation` | **stable only**     | Builds the Docusaurus site and publishes it to GitHub Pages (`needs: docker`).                     |
-| `slack`                | always (`always()`) | Notifies `#oibus-ci` with the `docker` job result (`needs: [snyk, docker, deploy-documentation]`). |
+Creates the [build provenance attestation](../guide/security/overview.md#software-integrity) of the archives, then uploads to the GitHub release the archives, the installer and, for a stable release, the SBOM.
 
-The Docker image tags depend on the release kind:
+### After the publication {#snyk-docker-deploy-documentation-slack-needs-build}
 
-- **Stable releases** get the `latest` tag **and** the version tag.
-- **Pre-releases** get the `beta` tag **and** the version tag.
+| Job                    | Runs for        | What it does                                                                                                                |
+| ---------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `snyk`                 | Stable releases | Registers the dependencies of the version in Snyk, which monitors their vulnerabilities.                                    |
+| `docker`               | All releases    | Builds, tests and publishes the [Docker image](./docker.mdx), with the tag of the version, and `latest` (stable) or `beta`. |
+| `deploy-documentation` | Stable releases | Builds this site and publishes it on GitHub Pages, after `docker`.                                                          |
+| `slack`                | Always          | Sends the result to the team.                                                                                               |
 
-## 🆕 Creating a pre-release {#-creating-a-pre-release}
+## Create a pre-release {#-creating-a-pre-release}
 
-Pre-releases are useful when you need to publish artefacts for testing _before_ cutting a stable
-release — typically reserved for the maintainers (operators of `OptimistikSAS/OIBus`).
-
-A pre-release runs the **same** `build.yml` matrix but skips the Snyk monitoring, the SBOM
-release-asset upload and the documentation deployment, and the Docker image gets the `beta` tag
-instead of `latest`. (The SBOM is still generated in `prepare` and bundled inside each zip — only the
-separate release-asset upload is skipped.)
+A pre-release publishes the binaries and the Docker image of a version to test. It goes through the same workflow, except for the jobs reserved for stable releases. Its SBOM is only in the archives.
 
 ### Steps {#steps}
 
 1. On [GitHub → Releases](https://github.com/OptimistikSAS/OIBus/releases), click **Draft a new release**.
 
    <div style={{ textAlign: 'center' }}>
-     <div>![Draft a GitHub release](@site/static/img/developer/draft-release.png)</div>
+     <div>![Form of GitHub to draft a new release](@site/images/developer/draft-release.png)</div>
    </div>
 
 2. Fill in the form:
-   - **Tag**: `vX.Y.Z-<suffix>.N` (semver pre-release suffix — `alpha.1`, `beta.1`, `rc.1`).
-   - **Target**: the branch or commit you want to build from (usually `main`).
-   - **Title**: `vX.Y.Z-<suffix>.N (Pre-release)`.
-   - **Description**: what changed since the last (pre-)release, known issues, and testing instructions
-     for the people who will pick it up.
-   - **Set as a pre-release**: ✅ **check it.**
-   - **Set as the latest release**: ❌ leave it unchecked — pre-releases must not become the default
-     download.
 
-3. Click **Publish release**. The publish event fires `build.yml`; binaries and the `beta`-tagged Docker
-   image will be available a few minutes later, alongside a Slack notification.
+   | Field                         | Value                                                                                     |
+   | ----------------------------- | ----------------------------------------------------------------------------------------- |
+   | **Tag**                       | `vX.Y.Z-<suffix>`, where the suffix starts with `alpha`, `beta` or `rc` (`v4.1.0-beta.1`) |
+   | **Target**                    | The branch or the commit to build, usually `main`                                         |
+   | **Title**                     | `vX.Y.Z-<suffix> (Pre-release)`                                                           |
+   | **Description**               | The changes, the known issues and what to test                                            |
+   | **Set as a pre-release**      | Selected                                                                                  |
+   | **Set as the latest release** | Not selected                                                                              |
 
-:::tip Pre-release naming
-Stick to the standard semver suffixes (`-alpha`, `-beta`, `-rc`) and a numeric counter. They sort
-correctly against future stable releases (`v3.8.0-rc.1` < `v3.8.0`) and the Docker `beta` tag picks them
-up automatically.
+3. Click **Publish release**. The build workflow starts.
+
+:::tip
+Increase the number of the suffix at each pre-release (`rc.1`, `rc.2`). The versions then sort in the right order, before the stable one: `v4.1.0-rc.1` < `v4.1.0`.
 :::
 
 ## Troubleshooting {#troubleshooting}
 
-| Symptom                                         | What to check                                                                                                                                                                                                                                       |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No release PR appears after pushing to `stable` | release-please only opens a PR when there are bumping commits since the last tag. `chore:` / `docs:` alone don't bump.                                                                                                                              |
-| Release PR opened but with the wrong version    | Inspect the commit subjects — a `feat!:` anywhere drives a major bump. Edit `release-please-manifest.json` if you need to correct the next version manually.                                                                                        |
-| `build.yml` doesn't fire                        | Confirm a GitHub **Release** object was actually created (not just a tag). `build.yml` listens on `release: types: [published]` (or run it manually via workflow_dispatch).                                                                         |
-| Windows binaries unsigned                       | The KMS auth step needs the `GCP_SERVICE_ACCOUNT_JSON` and `CERT` secrets configured for the running repository / fork — these aren't available on contributor forks.                                                                               |
-| Docker image not tagged `latest`                | The release was marked as pre-release. Stable releases get `latest`; pre-releases get `beta`. See the `docker` job in `build.yml`.                                                                                                                  |
-| Documentation site didn't update                | The `deploy-documentation` job (in `build.yml`) runs **only for non-prereleases** and `needs: docker` — confirm the release wasn't a pre-release and that the publish + docker jobs succeeded.                                                      |
-| A single platform failed                        | Nothing is published until every platform is built (the `build` matrix is `fail-fast: false`, so the others finish). Re-run the failed jobs of the run.                                                                                             |
-| `integration` failed                            | Nothing is published. The logs of OIBus and of the servers, and the files OIBus wrote, are in the `integration-tests-logs` artifact of the run. Re-run the failed jobs if a server did not start; otherwise fix the code and release a new version. |
+| Problem                                   | What to check                                                                                                                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No release pull request after a push      | It needs at least one `fix` or `feat` commit since the last release.                                                                                                                                   |
+| Wrong version in the release pull request | A commit with `!` or `BREAKING CHANGE:` changes the major version. To correct the version, edit `release-please-manifest.json`.                                                                        |
+| `build.yml` does not start                | A tag is not enough: the GitHub **release** must exist and be published.                                                                                                                               |
+| A platform failed                         | Run the failed jobs again from the page of the run. Nothing is published until all the platforms are built.                                                                                            |
+| `integration` failed                      | The artifact `integration-tests-logs` of the run contains the logs and the files of OIBus. Run the failed jobs again if a server did not start. Otherwise, correct the code and release a new version. |
+| The Docker image is not tagged `latest`   | The release is a pre-release: its tag is `beta`.                                                                                                                                                       |
+| This site is not updated                  | It is only published for a stable release, after the job `docker`.                                                                                                                                     |
 
-:::info Running on a fork
-The release workflow needs `REPO_ACCESS_TOKEN`, `GCP_SERVICE_ACCOUNT_JSON`, `CERT`, `SNYK_TOKEN`, and
-`SLACK_BOT_TOKEN` secrets. Forks won't have those by default; the workflow will skip the parts it can't
-authenticate, but you'll get an incomplete artefact set. The pipeline is designed to be run from
-`OptimistikSAS/OIBus` itself.
-:::
+**Build a release again.** Run the failed jobs again, or start the workflow by hand from the tag: **Actions → Build OIBus binaries → Run workflow**, with the tag both in **Use workflow from** and in the field for the tag. The workflow refuses to start from another branch, because the attestation of the archives must name the tag of their version.
+
+**In a fork.** The workflow needs the secrets of the main repository, to sign the binaries and to publish them. It cannot run completely in a fork: [build the binaries](./building.md) on your machine instead.

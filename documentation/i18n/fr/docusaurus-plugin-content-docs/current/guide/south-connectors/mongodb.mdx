@@ -24,10 +24,10 @@ Interrogez des bases de données de documents MongoDB avec OIBus.
 :::caution Options TLS
 `tlsAllowInvalidCertificates=true`, `tlsAllowInvalidHostnames=true`, `tlsInsecure=true`, `tls=false` ou `ssl=false`
 désactivent la validation du certificat du serveur, ou TLS. OIBus avertit tant que la chaîne de connexion contient l'une
-d'elles, sans la refuser (voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). Pour utiliser TLS, ajoutez
+d'elles, sans la refuser (voir [chaînes de connexion affaiblissant TLS](../security/overview.md#connection-strings-weakening-tls)). Pour utiliser TLS, ajoutez
 `tls=true` (implicite avec `mongodb+srv://`), et `tlsCAFile` lorsque le certificat du serveur est émis par une autorité de
 certification interne. OIBus avertit aussi tant que le connecteur s'authentifie (un nom d'utilisateur dans ses paramètres
-ou dans la chaîne de connexion) sans TLS (voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+ou dans la chaîne de connexion) sans TLS (voir [identifiants envoyés en clair](../security/overview.md#credentials-sent-in-clear)).
 :::
 
 :::tip Bonnes pratiques de sécurité
@@ -142,7 +142,7 @@ Les documents sont envoyés en aval comme contenu de liste d'enregistrements, un
 | Objet imbriqué, tableau, `Decimal128`, `Binary`, etc. | Converti en chaîne JSON                |
 
 Pour rendre ces données au format CSV (ou dans un autre format), attachez un transformateur compatible — ex. le
-transformateur [Fichier](../engine/transformers.mdx#file-from-records) — au connecteur North ou à la requête d'historique. Consultez [Transformateurs](../engine/transformers.mdx) pour plus de détails.
+transformateur [Fichier](../data-flow/transformers.mdx#file-from-records) — au connecteur North ou à la requête d'historique. Consultez [Transformateurs](../data-flow/transformers.mdx) pour plus de détails.
 
 :::tip Bonnes pratiques
 

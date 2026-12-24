@@ -1,0 +1,159 @@
+---
+sidebar_position: 6
+---
+
+# Exporter / importer la configuration
+
+OIBus peut exporter l'intégralité de sa configuration sous la forme d'un unique fichier JSON portable, puis importer
+ce fichier — sur la même instance ou sur une autre — pour recréer la configuration à partir de zéro. Cela est utile
+pour les sauvegardes, la reprise après sinistre, ou le clonage d'une configuration vers une nouvelle instance.
+
+Les deux actions se trouvent dans le menu **⋯** de la section **Paramètres généraux** de la page **Moteur** :
+**Exporter la configuration** et **Importer la configuration**.
+
+## Ce qui est exporté {#what-gets-exported}
+
+Le fichier d'export (`oibus-config-export.json`) comporte trois champs de premier niveau :
+
+- `oibusVersion` : la version de l'OIBus dont provient la configuration.
+- `exportedAt` : la date de production du fichier, à titre informatif uniquement.
+- `config` : la configuration elle-même, composée des mêmes sections que celles qu'OIBus envoie à OIAnalytics :
+  - Les modes de scan
+  - Les certificats
+  - Les transformateurs
+  - Les connecteurs South (y compris les éléments, les groupes et les synchronisations des points)
+  - Les connecteurs North
+  - Les requêtes d'historique
+  - Les utilisateurs
+  - Les paramètres du moteur : nom, serveur web, serveur proxy et journalisation
+  - Les paramètres d'enregistrement OIAnalytics, à titre informatif uniquement : ils ne sont jamais importés (voir
+    [Enregistrement](#registration-is-not-imported) ci-dessous)
+
+Comme `config` utilise le même format que la configuration qu'OIBus envoie à OIAnalytics, un fichier produit par
+OIAnalytics à partir de la configuration qu'il détient pour un OIBus s'importe de la même manière qu'un fichier
+exporté par OIBus. Son `oibusVersion` est alors la version de cet OIBus, et non celle d'OIAnalytics.
+
+### Les secrets sont toujours retirés {#secrets-are-always-stripped}
+
+Aucun secret n'est jamais écrit dans le fichier d'export — ni en clair, ni chiffré. Cela s'applique à tout champ de
+type secret dans la configuration : identifiants des connecteurs (mots de passe, clés API, jetons), mots de passe
+proxy, mot de passe de journalisation Loki, clés privées de certificats, et mots de passe utilisateurs. Un fichier
+exporté peut donc être partagé ou stocké sans exposer aucun identifiant, mais cela signifie aussi que ces champs
+doivent être ressaisis manuellement après un import — voir [Étapes manuelles après import](#manual-steps-after-import).
+
+## L'import est un remplacement complet, pas une fusion {#import-is-a-full-replace-not-a-merge}
+
+Importer un fichier de configuration **efface toutes les sections concernées de la configuration locale de
+l'instance cible et les recrée à partir du fichier**, en conservant l'ID interne d'origine de chaque entité. Cette
+opération est destructrice et ne peut pas être annulée : chaque connecteur South, connecteur North, requête
+d'historique, synchronisation des points, mode de scan, transformateur et certificat actuellement présent sur
+l'instance est supprimé avant que les éléments importés ne soient créés, les utilisateurs sont rapprochés des utilisateurs
+locaux (voir [Étapes manuelles après import](#manual-steps-after-import)), et les paramètres du moteur de l'instance
+(nom, serveur web, serveur proxy et journalisation, adresses autorisées comprises) sont remplacés par ceux importés. L'interface exige une confirmation
+explicite, rappelant ce point, avant qu'un import ne soit soumis.
+
+L'enregistrement OIAnalytics n'est jamais effacé ni écrasé par un import — voir
+[Enregistrement](#registration-is-not-imported).
+
+Si l'import modifie le port du serveur web, OIBus écoute sur le nouveau port une fois redémarré : l'interface y
+redirige à la fermeture de la fenêtre d'import. Le nouveau port doit être libre sur la machine cible.
+
+### Prévisualiser un import {#previewing-an-import}
+
+Sélectionner un fichier dans la fenêtre **Importer la configuration** ne l'importe pas encore : OIBus le met d'abord à
+niveau et le valide exactement comme le ferait l'import, sans rien écrire, et affiche tout ce qu'il s'apprête à
+importer — connecteurs South (avec leur configuration, leurs éléments, groupes d'éléments et synchronisations des points),
+connecteurs North (avec leur configuration, leur cache et leurs transformateurs), requêtes d'historique, modes de scan,
+certificats, transformateurs, utilisateurs et paramètres du moteur. Chaque section peut être dépliée pour
+en consulter le contenu. Un fichier invalide affiche ses erreurs immédiatement, et l'import ne peut être confirmé
+qu'une fois la prévisualisation réussie.
+
+Si le fichier téléversé est mal formé, ou est rejeté pour l'une des raisons ci-dessous, **rien n'est écrit** : l'import
+est tout-ou-rien.
+
+## Versions prises en charge {#supported-versions}
+
+Un fichier peut contenir la configuration d'un OIBus aussi ancien que 3.9.0 (par exemple un fichier produit par
+OIAnalytics), et peut être importé dans tout OIBus au moins aussi récent que celui que désigne son `oibusVersion` :
+
+- **Les fichiers plus récents sont rejetés** : un import est rejeté d'emblée si l'`oibusVersion` du fichier est plus
+  récente que l'instance OIBus qui l'importe, car il peut contenir des paramètres que cette version ne connaît pas.
+  Une pré-version est considérée comme antérieure à sa version finale (`4.0.0-beta-2` est antérieure à `4.0.0`).
+- **Les fichiers antérieurs à 3.9.0 sont rejetés**, y compris ceux issus des pré-versions de 3.9.0.
+- **Les fichiers plus anciens sont mis à niveau** : avant de valider le fichier, OIBus amène sa configuration de son
+  `oibusVersion` au format attendu par la version qui l'importe, en appliquant dans l'ordre chaque étape de mise à
+  niveau de configuration des versions intermédiaires. Ces étapes font subir à la configuration ce que les migrations
+  de base de données de ces versions font subir à une installation existante. Le résultat de l'import liste chaque
+  mise à niveau appliquée.
+
+Après les mises à niveau, l'ensemble de la configuration est validé : sa structure (chaque section, entité et champ),
+puis les paramètres de chaque connecteur et élément par rapport aux manifestes de connecteurs actuels. Si une
+validation échoue, l'import complet est rejeté avec une liste d'erreurs par entité et, là encore, rien n'est écrit.
+
+## Étapes manuelles après import {#manual-steps-after-import}
+
+Comme les secrets ne sont jamais exportés, une configuration importée n'est pas immédiatement utilisable telle
+quelle :
+
+- **Les connecteurs South et North sont importés avec `enabled: false`**, quelle que soit leur valeur exportée. Leurs
+  paramètres sont importés tels qu'exportés par ailleurs, mais avec chaque champ de type secret vide, de sorte que
+  les laisser activés échouerait soit à se connecter avec des identifiants vides, soit — pour un protocole
+  d'écriture — se connecterait avec des paramètres dépourvus de sens. Les identifiants doivent être ressaisis et
+  chaque connecteur réactivé manuellement avant de pouvoir fonctionner à nouveau.
+- **Les certificats sont importés sans leur clé privée.** L'entrée de certificat elle-même (nom, clé publique,
+  certificat, chaîne de certificats, expiration) est recréée sous son ID d'origine afin que tout ce qui y fait
+  référence continue de fonctionner, mais la clé privée doit être réimportée manuellement avant que le certificat
+  puisse être utilisé pour TLS.
+- **Les connecteurs OPC UA exportés par OIBus 3.x sont importés sans leurs certificats**, qu'OIBus 3.x ne conservait
+  pas dans le magasin de certificats : sélectionnez le certificat présenté au serveur (modes `Sign`) et le certificat
+  utilisateur (authentification `Certificate`) dans leurs paramètres.
+- **HTTPS est importé désactivé.** Les paramètres du serveur web, y compris ceux du certificat HTTPS, sont importés,
+  mais HTTPS n'est pas activé : les certificats importés n'ont pas de clé privée, et les fichiers de certificat peuvent
+  ne pas exister sur cette machine. Un avertissement invite à le réactiver dans les paramètres du serveur web une fois
+  son certificat disponible.
+- **Les mots de passe du moteur ne sont conservés que si ce à quoi ils servent est inchangé.** Le mot de passe Loki
+  est conservé si les paramètres de journalisation importés ciblent la même adresse et le même utilisateur Loki que l'instance,
+  celui du serveur proxy si l'utilisateur du serveur proxy est le même, et celui du proxy en amont si son URL et
+  son utilisateur sont les mêmes. Sinon le mot de passe est effacé plutôt que réutilisé pour un autre serveur ou
+  utilisateur, et un avertissement demande de le ressaisir dans les paramètres du moteur.
+- **Les utilisateurs sont rapprochés des utilisateurs locaux, pas recréés.** Un utilisateur du fichier qui correspond à
+  un utilisateur local, par ID interne ou à défaut par login, conserve son mot de passe, ses
+  [jetons d'API](../security/overview.md#api-tokens) et ses [sessions](../security/overview.md#sessions) : seuls son login, son nom, son e-mail, sa langue, son fuseau horaire et son thème sont mis à jour. Un utilisateur local
+  que le fichier ne décrit pas est supprimé, avec ses jetons d'API et ses sessions. Un utilisateur du fichier qui ne
+  correspond à aucun utilisateur local est créé avec un mot de passe aléatoire, puisque les mots de passe ne sont jamais
+  exportés, et doit faire réinitialiser son mot de passe avant de se connecter. Le compte qui lance l'import n'est
+  jamais modifié.
+- **Les synchronisations des points sont importées désactivées**, avec les éléments qu'elles ont créés toujours rattachés.
+  Leur historique d'exécution n'est pas exporté. Réactivez chacune d'elles une fois son connecteur South configuré.
+- **Les transformateurs standards sont mis en correspondance par nom de fonction**, et non recréés — ils sont
+  initialisés une fois au démarrage d'OIBus et associés à la configuration importée via leur `functionName`. Si
+  l'instance cible ne dispose pas d'un transformateur standard avec un nom de fonction correspondant (par exemple une
+  version d'OIBus plus ancienne ou plus récente), les liens vers celui-ci sont ignorés et signalés sous forme
+  d'avertissement. Les transformateurs personnalisés sont toujours recréés sous leur ID d'origine.
+
+La réponse d'import (et le panneau correspondant de l'interface) liste chaque mise à niveau appliquée et chaque
+avertissement soulevé pendant l'import — y compris ceux ci-dessus — de sorte que cela reste visible après la fin de
+l'import plutôt que dans une notification éphémère.
+
+### L'enregistrement n'est pas importé {#registration-is-not-imported}
+
+Les paramètres d'enregistrement OIAnalytics sont inclus dans l'export à titre informatif/de référence uniquement.
+Importer un fichier n'écrit jamais l'état d'enregistrement — enregistrer l'instance cible auprès d'OIAnalytics (ou la
+réenregistrer) doit être fait manuellement, de la même façon que sur une instance neuve.
+
+## Import depuis OIAnalytics {#import-from-oianalytics}
+
+Un fichier de configuration peut aussi être envoyé depuis OIAnalytics à un OIBus enregistré, avec la commande
+**Importer la configuration**. OIAnalytics stocke le fichier téléversé et crée la commande ; OIBus télécharge le fichier
+quand il récupère la commande, et l'importe exactement comme un fichier importé depuis sa propre interface, à deux
+différences près :
+
+- **Les utilisateurs locaux sont tous conservés**, avec leurs mots de passe, et les utilisateurs du fichier ne sont pas
+  importés : ils ne pourraient être recréés qu'avec des mots de passe aléatoires, ce qui empêcherait tout le monde
+  d'accéder à l'interface locale.
+- **Il n'y a pas d'aperçu** : le fichier est mis à niveau et validé à l'exécution de la commande. Un fichier rejeté
+  met la commande en erreur avec les erreurs de validation, et rien n'est écrit.
+
+Une fois la configuration importée, la commande est terminée avec le résultat de l'import (mises à niveau appliquées,
+avertissements, nouveau port) et OIBus redémarre. Comme elle remplace toute la configuration, la commande nécessite
+toutes les [permissions](./oianalytics-registration.mdx#command-permissions) de **Configuration** et **Gérer les accès**.

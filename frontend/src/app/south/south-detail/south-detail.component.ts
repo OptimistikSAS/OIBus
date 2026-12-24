@@ -139,7 +139,7 @@ export class SouthDetailComponent {
   private readonly urlState = inject(UrlState);
   private readonly southEditor = inject(SouthEditorService);
 
-  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
+  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#items');
 
   /** The scan modes and the certificates, null while they are loaded */
   private readonly loadedScanModes = toSignal(this.scanModeService.list(), { initialValue: null });

@@ -1,75 +1,103 @@
 ---
-sidebar_position: 23
+title: Rockwell EtherNet/IP South connector
+sidebar_label: Rockwell EtherNet/IP
+description: Read the tags of Rockwell ControlLogix and CompactLogix PLCs by name with OIBus over EtherNet/IP, without an OPC server or a driver to install.
+keywords: [EtherNet/IP, Rockwell, Allen-Bradley, ControlLogix, CompactLogix, Logix tags, CIP, PLC data collection]
 ---
 
 # Rockwell® EtherNet/IP™
 
-The EtherNet/IP south connector reads the tags of Rockwell® Logix PLCs (ControlLogix® and CompactLogix®) over
-**EtherNet/IP™** (CIP), by tag name, on each scan mode tick, without going through an OPC server, FactoryTalk® Linx or
-a separate agent.
+The EtherNet/IP South connector reads the tags of Rockwell® Logix PLCs (ControlLogix® and CompactLogix®) by name, at each run of
+a scan mode. OIBus talks directly to the PLC: there is no OPC server, FactoryTalk® Linx, driver or agent to install.
 
-OIBus uses the MIT-licensed [ethernet-ip](https://github.com/cmseaton42/node-ethernet-ip) library: there is no driver to
-install.
+## At a glance {#at-a-glance}
 
-:::caution Logix controllers only
-Tags are read with the Logix symbolic services (Read Tag), which only Rockwell Logix controllers implement. Micro800®,
-MicroLogix™, SLC™ 500 and PLC-5® controllers, and the PLCs of other vendors that support EtherNet/IP as an adapter
-(e.g. Schneider Electric® Modicon®), are not supported: use their Modbus TCP or OPC UA server instead.
+|                  |                                                                   |
+| ---------------- | ----------------------------------------------------------------- |
+| **Reads**        | Controller and program tags of ControlLogix and CompactLogix PLCs |
+| **How**          | Polling, on a scan mode                                           |
+| **Default port** | `44818` (TCP), not configurable                                   |
+| **Platforms**    | Windows, Linux, macOS                                             |
+| **Gives**        | A record list: one record per tag                                 |
+
+:::concept[Tags, controllers and EtherNet/IP]
+A PLC (programmable logic controller) is the industrial computer driving a machine. In a Rockwell Logix PLC, every variable is a
+**tag** with a name, such as `Temperature`. A tag belongs to the whole controller or to one program.
+
+EtherNet/IP is the network protocol of these PLCs. The IP stands for _Industrial Protocol_, not for _Internet Protocol_. It
+carries CIP (Common Industrial Protocol) messages over a normal Ethernet and TCP/IP network.
+
+A ControlLogix PLC is a **chassis** whose numbered **slots** hold modules: the CPU in one, the network card in another.
 :::
 
-## Specific Settings {#specific-settings}
-
-| Setting                 | Description                                                                                                                                                                                                                              | Example Value  |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| **Host**                | IP address or hostname of the PLC, or of the Ethernet module (1756-ENxT) of a ControlLogix chassis. OIBus connects on the EtherNet/IP port `44818`.                                                                                      | `192.168.1.10` |
-| **Slot**                | Slot of the controller in its chassis: `0` for a CompactLogix, the slot of the CPU for a ControlLogix.                                                                                                                                   | `0`            |
-| **Connected messaging** | Opens a CIP connection (Forward Open) to read the tags, with larger packets than unconnected messaging, so fewer requests per scan. Disable it for a controller that refuses the connection or has no connection left (e.g. a busy PLC). | Enabled        |
-| **Timeout**             | Maximum time (in milliseconds) to wait when connecting and for the response to a request.                                                                                                                                                | `10000`        |
-| **Retry interval**      | Time to wait (in milliseconds) before reconnecting after a connection failure or an unexpected disconnection.                                                                                                                            | `10000`        |
-
-## Item Settings {#item-settings}
-
-| Setting      | Description                                                              | Example Value |
-| ------------ | ------------------------------------------------------------------------ | ------------- |
-| **Tag name** | The name of the tag to read, as declared in Studio 5000 Logix Designer®. | `Temperature` |
-
-| Tag name                      | Meaning                                                         |
-| ----------------------------- | --------------------------------------------------------------- |
-| `Temperature`                 | A controller-scoped tag.                                        |
-| `Program:MainProgram.Counter` | The `Counter` tag of the program `MainProgram` (program scope). |
-| `Recipe.Speed`                | The `Speed` member of the `Recipe` structure (UDT) tag.         |
-| `Levels[3]`                   | The fourth element of the `Levels` array tag.                   |
-| `Status.2`                    | Bit 2 of the `Status` integer tag.                              |
-
-Tag names are case insensitive. An external access set to **None** in the PLC makes a tag unreadable.
-
-:::note Values
-Numbers are reported as numbers, `BOOL` tags as `1` or `0`, `LINT` tags as text (a 64-bit integer may not fit a number),
-`STRING` tags as text. A structure is reported as JSON (`{"Speed":1.5,"Running":true}`): read its members as separate
-items to get numbers. An array tag read without an index (`Levels`) gives its first element only: read each element as
-its own item (`Levels[3]`).
+:::warning[Logix controllers only]
+OIBus reads tags with the Logix symbolic services, which only Logix controllers implement. Micro800®, MicroLogix™, SLC™ 500 and
+PLC-5® controllers are not supported, nor are the EtherNet/IP devices of other vendors, such as Schneider Electric® Modicon®.
+Use their [Modbus TCP](./modbus.mdx) or [OPC UA](./opcua.mdx) server instead.
 :::
 
-:::tip Batched reads
-OIBus reads all the items of a scan mode in as few requests as possible (CIP Multiple Service Packet). When a tag can't
-be read (unknown tag, no external access), the items of the scan are read one by one instead: the faulty item is
-logged and skipped, without affecting the other items.
-:::
+## Connection settings {#specific-settings}
 
-## Exploring the Tags {#exploring-the-tags}
+| Setting                 | Description                                                                                                                                                                        | Example value  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Host**                | IP address or host name of the PLC, or of the Ethernet module (1756-ENxT) of a ControlLogix chassis                                                                                | `192.168.1.10` |
+| **Slot**                | Slot of the CPU in the chassis. Default: `0`, for a CompactLogix                                                                                                                   | `0`            |
+| **Connected messaging** | Open a CIP connection (Forward Open) to read more tags per request. Disable it for a controller that refuses the connection or has none left, such as a busy PLC. Default: enabled | Enabled        |
+| **Timeout**             | Maximum time in milliseconds to connect, and to receive the response to a request. Default: `10000`                                                                                | `10000`        |
+| **Retry interval**      | Time in milliseconds before OIBus connects again after a failure or a disconnection. Default: `10000`                                                                              | `10000`        |
 
-The **Explore and sync** button lists the tags of the PLC: the programs and the controller-scoped tags at the root, then
-the tags of each program, with their data type (the UDT name for a structure) and array dimensions. Select tags or
-programs to **Add as items** (one item per tag, named after the tag; edit the items of array tags to read their elements) or **Keep in sync…** with a
-[Configuration Workflow](./common-settings.md#items-synchronisation). The system tags (names starting with `__`, module
-I/O tags such as `Local:1:I`) are not listed.
+**Test settings** connects to the PLC and shows its number of tags.
 
-## Caching Strategy {#caching-strategy}
+## Item settings {#item-settings}
 
-Like the other IoT-family connectors, EtherNet/IP items support a per-item
-[caching strategy](./common-settings.md#caching-strategy) (`All values`, `On change`, `Threshold`) to filter which reads
-are actually cached and forwarded.
+| Setting      | Description                                                 | Example value |
+| ------------ | ----------------------------------------------------------- | ------------- |
+| **Tag name** | Name of the tag, as declared in Studio 5000 Logix Designer® | `Temperature` |
 
-_Rockwell, Allen-Bradley, ControlLogix, CompactLogix, Micro800, MicroLogix, SLC, PLC-5, FactoryTalk and Studio 5000
-Logix Designer are trademarks of Rockwell Automation, Inc. EtherNet/IP is a trademark of ODVA, Inc. OIBus is not
-affiliated with or certified by Rockwell Automation or ODVA._
+The name can designate a program tag, a member of a structure, an element of an array or a bit:
+
+| Tag name                      | What it reads                                  |
+| ----------------------------- | ---------------------------------------------- |
+| `Temperature`                 | A controller tag                               |
+| `Program:MainProgram.Counter` | The `Counter` tag of the program `MainProgram` |
+| `Recipe.Speed`                | The `Speed` member of the `Recipe` structure   |
+| `Levels[3]`                   | The fourth element of the `Levels` array       |
+| `Status.2`                    | Bit 2 of the `Status` integer tag              |
+
+Tag names are case insensitive. A tag whose external access is **None** in the PLC cannot be read.
+
+## Values {#values}
+
+Each record holds the name of the item, its value and the time at which OIBus read it.
+
+| Tag type               | Value                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| Numbers                | A number                                                                                      |
+| `BOOL`                 | `1` or `0`                                                                                    |
+| `LINT`                 | Text, because a 64-bit integer may not fit in a number                                        |
+| `STRING`               | Text                                                                                          |
+| Structure (UDT)        | JSON text, such as `{"Speed":1.5,"Running":true}`. To get numbers, create one item per member |
+| Array without an index | The first element only. Create one item per element, such as `Levels[3]`                      |
+
+OIBus reads the items of a scan mode in as few requests as possible. When one of the tags cannot be read (unknown name, no
+external access), OIBus reads the items one by one: it logs the faulty item, skips it, and still sends the others.
+
+## Exploring the tags {#exploring-the-tags}
+
+**Explore and sync** shows the programs and the controller tags of the PLC, then the tags of each program, with their data type and
+the dimensions of the arrays. Select tags or programs, then:
+
+- **Add as items** to create one item per tag, named after it. Edit the items of the array tags to read their elements.
+- **Keep in sync…** to follow the changes of the PLC with an [items synchronisation](./explore-and-sync.md#items-synchronisation).
+
+The system tags are not shown: names starting with `__`, and the I/O tags of the modules such as `Local:1:I`.
+
+## Caching strategy {#caching-strategy}
+
+A [caching strategy](./common-settings.md#caching-strategy) chooses which values to send: `All values`, `On change` or
+`Threshold`.
+
+_OIBus uses the open-source [ethernet-ip](https://github.com/cmseaton42/node-ethernet-ip) library, under the MIT licence.
+Rockwell, Allen-Bradley, ControlLogix, CompactLogix, Micro800, MicroLogix, SLC, PLC-5, FactoryTalk and Studio 5000 Logix Designer
+are trademarks of Rockwell Automation, Inc. EtherNet/IP is a trademark of ODVA, Inc. OIBus is not affiliated with or certified by
+Rockwell Automation or ODVA._

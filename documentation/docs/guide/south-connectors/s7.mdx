@@ -1,111 +1,151 @@
 ---
-sidebar_position: 21
+title: Siemens S7 South connector
+sidebar_label: Siemens S7
+description: Read the data blocks, inputs, outputs and markers of Siemens S7-200 to S7-1500 PLCs with OIBus over ISO-on-TCP, without an OPC server.
+keywords: [Siemens S7, S7-1200, S7-1500, S7-300, data block, PUT/GET, ISO-on-TCP, TIA Portal]
 ---
 
 # Siemens® S7
 
-The S7 south connector reads data directly from Siemens® S7-200/300/400/1200/1500 PLCs over **ISO-on-TCP**
-(RFC1006), using the Siemens S7 Communication protocol. It queries PLC memory (data blocks, inputs, outputs,
-markers, timers, counters) on each scan mode tick, without going through an OPC server or a separate agent.
+The S7 South connector reads the memory of Siemens® S7-200, S7-300, S7-400, S7-1200 and S7-1500 PLCs, at each run of a scan mode. OIBus
+talks directly to the PLC with the S7 protocol: there is no OPC server, driver or agent to install.
 
-OIBus talks to the PLC with its own S7 client, derived from the MIT-licensed [nodeS7](https://github.com/plcpeople/nodeS7)
-library: there is no driver to install.
+## At a glance {#at-a-glance}
 
-## Specific Settings {#specific-settings}
+|                  |                                                            |
+| ---------------- | ---------------------------------------------------------- |
+| **Reads**        | Data blocks, inputs, outputs, markers, timers and counters |
+| **How**          | Polling, on a scan mode                                    |
+| **Default port** | `102` (TCP)                                                |
+| **Platforms**    | Windows, Linux, macOS                                      |
+| **Gives**        | A record list: one record per item, whose value is text    |
 
-| Setting             | Description                                                                                                                                                                                                                               | Example Value   |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Host**            | IP address or hostname of the PLC.                                                                                                                                                                                                        | `192.168.1.100` |
-| **Port**            | ISO-on-TCP port to connect to (502 is used by some gateways, but Siemens PLCs typically use `102`).                                                                                                                                       | `102`           |
-| **Connection type** | The TSAP (Transport Service Access Point) identity OIBus presents to the PLC: `PG` (programming device), `OP` (operator panel), or `S7 Basic`. Must match a connection type allowed by the PLC's connection-mechanisms/security settings. | `S7 Basic`      |
-| **Rack**            | Rack number of the CPU in its rail. Typically `0` for S7-1200/1500 and standalone CPUs.                                                                                                                                                   | `0`             |
-| **Slot**            | Slot number of the CPU in its rack. Typically `1` for S7-1200/1500, often `2` for S7-300/400.                                                                                                                                             | `1`             |
-| **Connect timeout** | Maximum time (in milliseconds) to wait when establishing the connection.                                                                                                                                                                  | `10000`         |
-| **Request timeout** | Maximum time (in milliseconds) to wait for a response to a read request.                                                                                                                                                                  | `15000`         |
-| **Retry interval**  | Time to wait (in milliseconds) before retrying after a connection failure or an unexpected disconnection.                                                                                                                                 | `10000`         |
+:::concept[Memory areas and data blocks]
+A PLC (programmable logic controller) is the industrial computer driving a machine. The S7 protocol does not read its variables
+by name: it reads bytes at an address of its memory.
 
-:::tip Connection type, rack and slot
-On S7-1200/1500 CPUs, TIA Portal's **Protection & Security &gt; Connection mechanisms** settings control which
-connection types (PG/OP/S7 Basic) are permitted — if OIBus fails to connect, check that the selected
-**Connection type** is allowed there. **Rack**/**Slot** depend on the CPU model and its physical/virtual
-placement; consult your PLC's documentation if the defaults don't work.
+This memory has several areas. The **inputs** (I) and **outputs** (Q) reflect the sensors and actuators wired to the PLC. The
+**markers** (M) are the internal memory of the program. A **data block** (DB) is a numbered table in which the program stores its
+values.
+
+`DB1,REAL4` means: in the data block 1, starting at the byte 4, read a decimal number. The PLC programmer finds these offsets in
+TIA Portal or STEP 7.
 :::
 
-## Item Settings {#item-settings}
+## Prerequisites {#prerequisites}
 
-Each item has a single **Address** setting:
+The S7-1200 and S7-1500 CPUs only give access to their memory once it is allowed in TIA Portal:
 
-| Setting     | Description                                             | Example Value |
-| ----------- | ------------------------------------------------------- | ------------- |
-| **Address** | The PLC memory address to read, using the syntax below. | `DB1,REAL0`   |
+- In the properties of the CPU, under **Protection & Security > Connection mechanisms**, select **Permit access with PUT/GET
+  communication from remote partner**.
+- In the attributes of each data block to read, clear **Optimized block access**. An optimised block has no fixed offsets.
 
-### Address Syntax {#address-syntax}
+PUT/GET access applies to every machine that reaches the PLC: limit who can connect to its port `102` with a
+[firewall](../concepts/industrial-networks.mdx#firewall-ports).
 
-Inside a data block, an address has the form `DB<n>,<type><offset>[.<bit or length>][.<array length>]`:
+## Connection settings {#specific-settings}
 
-- **`DB<n>,`** — the data block number (e.g. `DB1,`).
-- **`<type>`** — the data type to read at that offset (see the table below).
-- **`<offset>`** — the byte offset within the data block.
-- **`.<bit or length>`** — for `X`, the bit offset (`0`–`7`); for `STRING`, its maximum length as declared in the
-  PLC (`20` for a `STRING[20]`); for the other types, an optional array length to read several consecutive values.
-- **`.<array length>`** — for `X` and `STRING` only, an optional array length.
+| Setting             | Description                                                                                                                                                        | Example value   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| **Host**            | IP address or host name of the PLC                                                                                                                                 | `192.168.1.100` |
+| **Port**            | TCP port. Siemens PLCs use `102`, some gateways another one. Default: `102`                                                                                        | `102`           |
+| **Connection type** | How OIBus introduces itself to the PLC: `PG` (programming device), `OP` (operator panel) or `S7 Basic`. The PLC must accept this type of connection. Default: `PG` | `PG`            |
+| **Rack**            | Number of the rack holding the CPU, usually `0`. Default: `0`                                                                                                      | `0`             |
+| **Slot**            | Slot of the CPU in the rack: usually `1` for S7-1200 and S7-1500, often `2` for S7-300 and S7-400. Default: `1`                                                    | `1`             |
+| **Connect timeout** | Maximum time in milliseconds to connect. Default: `10000`                                                                                                          | `10000`         |
+| **Request timeout** | Maximum time in milliseconds to receive the response to a read request. Default: `15000`                                                                           | `15000`         |
+| **Retry interval**  | Time in milliseconds before OIBus connects again after a failure or a disconnection. Default: `10000`                                                              | `10000`         |
 
-| Type           | Aliases            | Size (bytes)       | Value                                                                 |
-| -------------- | ------------------ | ------------------ | --------------------------------------------------------------------- |
-| `X`            | `BOOL`             | 1 bit              | `true` or `false`                                                     |
-| `BYTE`         | `B`, `USINT`       | 1                  | 0 to 255                                                              |
-| `SINT`         |                    | 1                  | -128 to 127                                                           |
-| `CHAR`         | `C`                | 1                  | One character. An array of characters is read as one text             |
-| `WORD`         | `W`, `UINT`        | 2                  | 0 to 65,535                                                           |
-| `INT`          | `I`                | 2                  | -32,768 to 32,767                                                     |
-| `DWORD`        | `D`, `DW`, `UDINT` | 4                  | Unsigned 32-bit integer                                               |
-| `DINT`         | `DI`               | 4                  | Signed 32-bit integer                                                 |
-| `REAL`         | `R`                | 4                  | 32-bit floating point number                                          |
-| `LREAL`        | `LR`               | 8                  | 64-bit floating point number                                          |
-| `LINT`         | `LI`               | 8                  | Signed 64-bit integer                                                 |
-| `ULINT`        | `LWORD`            | 8                  | Unsigned 64-bit integer                                               |
-| `STRING`       | `S`                | maximum length + 2 | Text                                                                  |
-| `DT` / `DTZ`   |                    | 8                  | `DATE_AND_TIME`, read in the local time of the OIBus machine / in UTC |
-| `DTL` / `DTLZ` |                    | 12                 | `DTL`, read in the local time of the OIBus machine / in UTC           |
+If the connection fails, check the rack and the slot in the hardware configuration of the PLC, then try another **Connection type**.
 
-Outside data blocks, an address has the form `<area><type><offset>[.<bit or array length>][.<array length>]`:
+## Item settings {#item-settings}
 
-- **`<area>`** — `M` (merkers), `I`/`E` (inputs), `Q`/`A` (outputs), `PI`/`PE`/`PQ`/`PA` (peripheral inputs and
-  outputs, read from the modules instead of the process image).
-- **`<type>`** — nothing for a single bit, which requires its bit offset (`M32.2`), or `B` (`BYTE`), `C` (`CHAR`),
-  `W` (`WORD`), `I` (`INT`), `D`/`DW` (`DWORD`), `DI` (`DINT`), `R` (`REAL`), `LR` (`LREAL`), `LI` (`LINT`).
+| Setting     | Description                                                                                       | Example value |
+| ----------- | ------------------------------------------------------------------------------------------------- | ------------- |
+| **Address** | Address to read in the memory of the PLC, see [Address syntax](#address-syntax). Case insensitive | `DB1,REAL0`   |
 
-Timers and counters are addressed by number: `T<n>` and `C<n>`, with an optional array length (`C0.4` reads counters
-0 to 3). Their raw 16-bit word is returned. Addresses are case insensitive.
+### Address syntax {#address-syntax}
 
-| Address        | Meaning                                                   |
-| -------------- | --------------------------------------------------------- |
-| `DB1,REAL0`    | A single `REAL` (float) at byte offset 0 of data block 1. |
-| `DB1,INT2`     | A single `INT` at byte offset 2 of data block 1.          |
-| `DB1,X4.0`     | A single bit at byte offset 4, bit 0, of data block 1.    |
-| `DB1,X4.0.8`   | The 8 bits of byte 4 of data block 1.                     |
-| `DB1,REAL0.20` | An array of 20 `REAL` values starting at byte offset 0.   |
-| `DB1,S10.20`   | A `STRING[20]` at byte offset 10 of data block 1.         |
-| `M32.2`        | A single bit at byte offset 32, bit 2, of Merker memory.  |
-| `MR4`          | A single `REAL` at byte offset 4 of Merker memory.        |
-| `IW2`          | The input word at byte offset 2.                          |
-| `PIW256`       | The peripheral input word at byte offset 256.             |
-| `T3`           | Timer 3.                                                  |
+| Address        | What it reads                                       |
+| -------------- | --------------------------------------------------- |
+| `DB1,REAL0`    | The `REAL` at the byte 0 of the data block 1        |
+| `DB1,INT2`     | The `INT` at the byte 2 of the data block 1         |
+| `DB1,X4.0`     | The bit 0 of the byte 4 of the data block 1         |
+| `DB1,X4.0.8`   | The 8 bits of the byte 4 of the data block 1        |
+| `DB1,REAL0.20` | An array of 20 `REAL` starting at the byte 0        |
+| `DB1,S10.20`   | The `STRING[20]` at the byte 10 of the data block 1 |
+| `M32.2`        | The bit 2 of the byte 32 of the markers             |
+| `MR4`          | The `REAL` at the byte 4 of the markers             |
+| `IW2`          | The input word at the byte 2                        |
+| `PIW256`       | The peripheral input word at the byte 256           |
+| `T3`           | The timer 3                                         |
+| `C0.4`         | The counters 0 to 3                                 |
 
-:::note Values are read as text
-Regardless of the PLC data type, OIBus reports every S7 item's value as a string (e.g. `"3.14"`, `"true"`). Arrays
-are reported as comma separated values (`"1.5,2.5,3.5"`), dates in ISO 8601 UTC (`"2024-03-15T11:34:56.789Z"`).
-Account for this when configuring transformers or North connectors downstream.
-:::
+#### In a data block {#address-data-block}
 
-:::tip Grouped reads
-OIBus reads all the items of a scan mode in as few requests as possible: items of the same area at most 5 bytes apart
-are read as one block, and each request is sized to the PDU size negotiated with the PLC (240 bytes for most S7-300,
-up to 960 bytes for S7-1500), shown by the connection test. An item the PLC cannot read (missing data block, address
-out of range) is logged and skipped, without affecting the other items.
-:::
+The address has the form `DB<number>,<type><offset>[.<bit or length>][.<array length>]`:
 
-## Caching Strategy {#caching-strategy}
+- `<number>`: number of the data block.
+- `<type>`: data type to read, from the table below.
+- `<offset>`: position of the first byte in the data block.
+- `<bit or length>`: for `X`, the bit, from `0` to `7`. For `STRING`, its maximum length as declared in the PLC (`20` for a
+  `STRING[20]`). For the other types, an optional array length, to read several consecutive values.
+- `<array length>`: for `X` and `STRING` only, an optional array length.
 
-Like the other IoT-family connectors, S7 items support a per-item [caching strategy](./common-settings.md#caching-strategy)
-(`All values`, `On change`, `Threshold`) to filter which reads are actually cached and forwarded.
+| Type          | Aliases            | Size in bytes      | Value                                                              |
+| ------------- | ------------------ | ------------------ | ------------------------------------------------------------------ |
+| `X`           | `BOOL`             | 1 bit              | `true` or `false`                                                  |
+| `BYTE`        | `B`, `USINT`       | 1                  | 0 to 255                                                           |
+| `SINT`        |                    | 1                  | -128 to 127                                                        |
+| `CHAR`        | `C`                | 1                  | One character. An array of characters is read as one text          |
+| `WORD`        | `W`, `UINT`        | 2                  | 0 to 65,535                                                        |
+| `INT`         | `I`                | 2                  | -32,768 to 32,767                                                  |
+| `DWORD`       | `D`, `DW`, `UDINT` | 4                  | Unsigned 32-bit integer                                            |
+| `DINT`        | `DI`               | 4                  | Signed 32-bit integer                                              |
+| `REAL`        | `R`                | 4                  | 32-bit floating-point number                                       |
+| `LREAL`       | `LR`               | 8                  | 64-bit floating-point number                                       |
+| `LINT`        | `LI`               | 8                  | Signed 64-bit integer                                              |
+| `ULINT`       | `LWORD`            | 8                  | Unsigned 64-bit integer                                            |
+| `STRING`      | `S`                | Maximum length + 2 | Text                                                               |
+| `DT`, `DTZ`   |                    | 8                  | `DATE_AND_TIME`, in the local time of the OIBus machine, or in UTC |
+| `DTL`, `DTLZ` |                    | 12                 | `DTL`, in the local time of the OIBus machine, or in UTC           |
+
+A PLC does not store the time zone of its dates. Use `DT` or `DTL` when its clock follows the local time of the OIBus machine, and
+`DTZ` or `DTLZ` when it is in UTC.
+
+#### In the other areas {#address-other-areas}
+
+The address has the form `<area><type><offset>[.<bit or array length>][.<array length>]`:
+
+- `<area>`: `M` (markers), `I` or `E` (inputs), `Q` or `A` (outputs), `PI` or `PE` (peripheral inputs), `PQ` or `PA` (peripheral
+  outputs). The peripheral areas are read from the modules, instead of the image the PLC keeps in memory.
+- `<type>`: nothing for a bit, which requires its number (`M32.2`), or `B` (`BYTE`), `C` (`CHAR`), `W` (`WORD`), `I` (`INT`), `D` or
+  `DW` (`DWORD`), `DI` (`DINT`), `R` (`REAL`), `LR` (`LREAL`), `LI` (`LINT`).
+
+Timers and counters are read by number, `T<number>` and `C<number>`, with an optional array length. Their value is the raw 16-bit word
+of the PLC.
+
+## Values {#values}
+
+Each record holds the name of the item, its value and the time at which OIBus read it. The value is always text, whatever the type in the
+PLC. Take it into account in the transformers and the North connectors.
+
+| Data        | Value                                         |
+| ----------- | --------------------------------------------- |
+| Number, bit | `"3.14"`, `"true"`                            |
+| Array       | Values separated by commas: `"1.5,2.5,3.5"`   |
+| Date        | ISO 8601 in UTC: `"2024-03-15T11:34:56.789Z"` |
+
+OIBus reads the items of a scan mode in as few requests as possible: items of the same area at most 5 bytes apart are read together.
+The size of a request depends on the PLC: 240 bytes for most S7-300, up to 960 bytes for the S7-1500. **Test settings** shows this
+size (PDU size).
+
+OIBus logs and skips an item the PLC cannot read, such as a missing data block or an address out of range. The other items are not
+affected.
+
+## Caching strategy {#caching-strategy}
+
+A [caching strategy](./common-settings.md#caching-strategy) chooses which values to send: `All values`, `On change` or
+`Threshold`.
+
+_The S7 client of OIBus is derived from the open-source [nodeS7](https://github.com/plcpeople/nodeS7) library, under the MIT licence._

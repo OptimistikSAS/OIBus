@@ -1,20 +1,622 @@
-/**
- * Any CSS included here will be global. The classic template
- * bundles Infima by default. Infima is a CSS framework designed to
- * work well for content-centric websites.
+/*
+ * The design system of OIBus and OIAnalytics (frontend/src/design-tokens.scss), applied to Docusaurus through the variables of
+ * Infima. White flat blocks on a grey page, no edge, no shadow except on what floats; blue is what can be clicked, yellow only
+ * marks the brand and "you are here", on navy.
  */
 
-/* You can override the default Infima variables here. */
+/* Roboto, shipped with the site: the embedded documentation is read offline. Only the subsets its languages use. */
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('~@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Roboto Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url('~@fontsource-variable/roboto-mono/files/roboto-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
 :root {
-  --ifm-color-primary: #fabb00;
-  --ifm-color-primary-dark: #e1a800;
-  --ifm-color-primary-darker: #d49f00;
-  --ifm-color-primary-darkest: #af8300;
-  --ifm-color-primary-light: #ffc414;
-  --ifm-color-primary-lighter: #ffc721;
-  --ifm-color-primary-lightest: #ffd046;
-  --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+  --oib-brand-yellow: #fabb00;
+  --oib-navy-900: #283539;
+  --oib-navy-800: #2c3c45;
+  --oib-navy-700: #3a4c56;
+  --oib-navy-ink: #d5dde4;
+  --oib-navy-ink-dim: #9aaab7;
+
+  --oib-accent: #1578a4;
+  --oib-accent-hover: #136d96;
+  --oib-accent-ink: #12698f;
+  --oib-action: #e7f1f6;
+  --oib-action-hover: #d4e7f0;
+  --oib-action-ink: #0f5f82;
+
+  --oib-ink-900: #16181a;
+  --oib-ink-700: #3d444b;
+  --oib-ink-500: #5f6770;
+  --oib-page: #e9ecef;
+  --oib-surface: #ffffff;
+  --oib-surface-sunken: #f4f5f6;
+  --oib-surface-hover: #f2f3f5;
+  --oib-border: #e3e5e7;
+  --oib-border-strong: #d5dbe2;
+  --oib-border-input: #858d95;
+  --oib-table-zebra: #f1f4f8;
+  --oib-table-hover: #e2e9f2;
+
+  --oib-success: #0e7a4f;
+  --oib-success-tint: #dceee4;
+  --oib-success-ink: #0b5c3c;
+  --oib-warning: #b07f00;
+  --oib-warning-tint: #fef3d0;
+  --oib-warning-ink: #7a5a00;
+  --oib-danger: #c62828;
+  --oib-danger-tint: #fdecec;
+  --oib-danger-ink: #a32020;
+  --oib-info: #1578a4;
+  --oib-info-tint: #e7f1f6;
+  --oib-info-ink: #115e80;
+  --oib-neutral-tint: #eef0f2;
+  --oib-neutral-ink: #3d444b;
+
+  --oib-radius-sm: 6px;
+  --oib-radius-md: 8px;
+  --oib-radius-lg: 10px;
+  --oib-shadow-popover: 0 8px 28px rgba(16, 22, 28, 0.28);
+
+  --ifm-color-primary: #1578a4;
+  --ifm-color-primary-dark: #136c94;
+  --ifm-color-primary-darker: #12668b;
+  --ifm-color-primary-darkest: #0f5473;
+  --ifm-color-primary-light: #1784b4;
+  --ifm-color-primary-lighter: #188abd;
+  --ifm-color-primary-lightest: #1b9cd5;
+  --ifm-color-success: var(--oib-success);
+  --ifm-color-success-dark: var(--oib-success);
+  --ifm-color-success-darkest: var(--oib-success-ink);
+  --ifm-color-success-contrast-background: var(--oib-success-tint);
+  --ifm-color-warning-dark: var(--oib-warning);
+  --ifm-color-warning-darkest: var(--oib-warning-ink);
+  --ifm-color-warning-contrast-background: var(--oib-warning-tint);
+  --ifm-color-danger: var(--oib-danger);
+  --ifm-color-danger-dark: var(--oib-danger);
+  --ifm-color-danger-darkest: var(--oib-danger-ink);
+  --ifm-color-danger-contrast-background: var(--oib-danger-tint);
+
+  --ifm-font-family-base: Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, Arial, sans-serif;
+  --ifm-font-family-monospace: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ifm-font-size-base: 15.5px;
+  --ifm-line-height-base: 1.6;
+  --ifm-font-color-base: var(--oib-ink-700);
+  --ifm-heading-color: var(--oib-ink-900);
+  --ifm-heading-font-weight: 700;
+  --ifm-heading-line-height: 1.25;
+  --ifm-h1-font-size: 2.1rem;
+  --ifm-h2-font-size: 1.5rem;
+  --ifm-h3-font-size: 1.2rem;
+  --ifm-h4-font-size: 1rem;
+  --ifm-link-color: var(--oib-accent-ink);
+  --ifm-link-hover-color: var(--oib-accent-hover);
+  --ifm-link-decoration: underline;
+
+  --ifm-background-color: var(--oib-page);
+  --ifm-background-surface-color: var(--oib-surface);
+  --ifm-global-radius: var(--oib-radius-md);
+  --ifm-global-shadow-lw: none;
+  --ifm-global-shadow-md: var(--oib-shadow-popover);
+  --ifm-global-shadow-tl: none;
+  --ifm-transition-fast: 120ms;
+  --ifm-transition-slow: 200ms;
+  --ifm-container-width-xl: 1440px;
+
+  --ifm-code-font-size: 88%;
+  --ifm-code-background: var(--oib-neutral-tint);
+  --ifm-code-border-radius: 4px;
+  --ifm-pre-background: var(--oib-surface-sunken);
+  --docusaurus-highlighted-code-line-bg: var(--oib-action-hover);
+
+  --ifm-navbar-height: 56px;
+  --ifm-navbar-background-color: var(--oib-navy-900);
+  --ifm-navbar-link-color: var(--oib-navy-ink);
+  --ifm-navbar-link-hover-color: #ffffff;
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-search-input-background-color: var(--oib-navy-700);
+  --ifm-navbar-search-input-color: #ffffff;
+  --ifm-navbar-search-input-placeholder-color: var(--oib-navy-ink-dim);
+  --ifm-dropdown-background-color: var(--oib-surface);
+  --ifm-dropdown-hover-background-color: var(--oib-surface-hover);
+
+  --doc-sidebar-width: 296px;
+  --ifm-menu-color: var(--oib-ink-700);
+  --ifm-menu-color-active: var(--oib-action-ink);
+  --ifm-menu-color-background-active: var(--oib-action);
+  --ifm-menu-color-background-hover: var(--oib-surface-hover);
+  --ifm-menu-link-padding-vertical: 0.35rem;
+  --ifm-toc-border-color: transparent;
+  --ifm-toc-link-color: var(--oib-ink-500);
+  --ifm-breadcrumb-color-active: var(--oib-ink-700);
+  --ifm-breadcrumb-item-background-active: transparent;
+  --ifm-hr-border-color: var(--oib-border);
+
+  --ifm-table-border-width: 0;
+  --ifm-table-cell-padding: 0.6rem 0.8rem;
+  --ifm-table-stripe-background: var(--oib-table-zebra);
+  --ifm-table-head-color: var(--oib-ink-700);
+}
+
+/* Infima sets the same variables on html[data-theme='dark'] */
+html[data-theme='dark'] {
+  --oib-accent-ink: #4daed5;
+  --oib-action: #14323d;
+  --oib-action-hover: #1b4150;
+  --oib-action-ink: #6fc0e0;
+
+  --oib-ink-900: #e4eaed;
+  --oib-ink-700: #c2ccd1;
+  --oib-ink-500: #9baab1;
+  --oib-page: #0c1113;
+  --oib-surface: #1c2529;
+  --oib-surface-sunken: #12181b;
+  --oib-surface-hover: #2a363c;
+  --oib-border: #46585f;
+  --oib-border-strong: #6e838c;
+  --oib-border-input: #6e838c;
+  --oib-table-zebra: #202a2f;
+  --oib-table-hover: #2a363c;
+
+  --oib-success: #3fa97a;
+  --oib-success-tint: #163024;
+  --oib-success-ink: #5cc594;
+  --oib-warning: #c99a1a;
+  --oib-warning-tint: #33290a;
+  --oib-warning-ink: #f0c24a;
+  --oib-danger: #d13b3b;
+  --oib-danger-tint: #34191a;
+  --oib-danger-ink: #ec8484;
+  --oib-info: #4daed5;
+  --oib-info-tint: #14323d;
+  --oib-info-ink: #6fc0e0;
+  --oib-neutral-tint: #26313a;
+  --oib-neutral-ink: #c2ccd1;
+  --oib-shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.55);
+
+  --ifm-color-primary: #4daed5;
+  --ifm-color-primary-dark: #35a3cf;
+  --ifm-color-primary-darker: #2e9ac5;
+  --ifm-color-primary-darkest: #267ea2;
+  --ifm-color-primary-light: #65b9db;
+  --ifm-color-primary-lighter: #71bfde;
+  --ifm-color-primary-lightest: #96d0e7;
+
+  --ifm-background-color: var(--oib-page);
+  --ifm-background-surface-color: var(--oib-surface);
+  --ifm-link-hover-color: var(--oib-action-ink);
+}
+
+/* Links are underlined in the text only */
+a {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+nav a,
+.footer a,
+.pagination-nav a,
+.table-of-contents a,
+.breadcrumbs a {
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Navigation bar: navy in both themes, as the rail of OIBus. Yellow marks where the reader is */
+.navbar {
+  padding-block: 0;
+}
+
+.navbar__brand {
+  margin-right: 1.25rem;
+}
+
+.navbar__link {
+  height: var(--ifm-navbar-height);
+  display: flex;
+  align-items: center;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.navbar__item.dropdown .navbar__link {
+  gap: 0.25rem;
+}
+
+.navbar__link--active:not([aria-haspopup]) {
+  color: #ffffff;
+  box-shadow: inset 0 -3px 0 var(--oib-brand-yellow);
+}
+
+.navbar__toggle,
+.navbar [class*='toggleButton'] {
+  color: var(--oib-navy-ink);
+}
+
+.navbar :focus-visible {
+  outline-color: var(--oib-brand-yellow);
+}
+
+.dropdown__menu {
+  border-radius: var(--oib-radius-lg);
+}
+
+.dropdown__link {
+  font-size: 0.9rem;
+}
+
+/* OIBus 3.9 has no catalogue of connectors: its navigation does not lead to the one of the latest version */
+.docs-version-3\.9 .navbar-connectors {
+  display: none;
+}
+
+/* The menu of the small screens is a floating layer on the surface colour */
+.navbar-sidebar {
+  background-color: var(--oib-surface);
+}
+
+.navbar-sidebar__brand {
+  background-color: var(--oib-navy-900);
+}
+
+/* Search box of Algolia, on navy */
+.DocSearch-Button {
+  --docsearch-searchbox-background: var(--oib-navy-700);
+  --docsearch-muted-color: var(--oib-navy-ink);
+  --docsearch-text-color: #ffffff;
+  border-radius: var(--oib-radius-md) !important;
+}
+
+:root {
+  --docsearch-primary-color: #1578a4;
+}
+
+/* Sidebar */
+.theme-doc-sidebar-container {
+  background-color: var(--oib-surface);
+  border-right: 0 !important;
+}
+
+.theme-doc-sidebar-container [class*='sidebarLogo'] {
+  display: none;
+}
+
+.menu {
+  font-size: 0.875rem;
+  padding: 1rem 0.75rem !important;
+}
+
+.menu__link {
+  border-radius: var(--oib-radius-sm);
+  line-height: 1.35;
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  font-weight: 500;
+}
+
+.menu__link--sublist-caret::after {
+  background-size: 1.35rem 1.35rem;
+}
+
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
+  font-weight: 700;
+  color: var(--oib-ink-900);
+}
+
+.menu__list-item-collapsible:hover,
+.menu__list-item-collapsible--active {
+  background: none;
+}
+
+.theme-doc-sidebar-item-category-level-1 {
+  margin-top: 0.75rem !important;
+}
+
+/* The article is a white block on the grey page; the table of contents stays on the page */
+main > .container {
+  padding-top: 1.25rem !important;
+}
+
+.theme-doc-markdown {
+  overflow-wrap: break-word;
+}
+
+[class*='docItemContainer'] > article {
+  background-color: var(--oib-surface);
+  border-radius: var(--oib-radius-md);
+  padding: 1.75rem 2.25rem 2.25rem;
+}
+
+.markdown {
+  --ifm-h2-vertical-rhythm-top: 2.4;
+  --ifm-h3-vertical-rhythm-top: 1.8;
+  --ifm-h1-vertical-rhythm-bottom: 1;
+}
+
+.theme-doc-version-badge {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--oib-ink-500);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.breadcrumbs__link {
+  font-size: 0.8rem;
+  padding-inline: 0.25rem;
+}
+
+.breadcrumbs__item--active .breadcrumbs__link {
+  color: var(--oib-ink-500);
+}
+
+.table-of-contents {
+  font-size: 0.82rem;
+}
+
+.table-of-contents__link--active {
+  font-weight: 500;
+  color: var(--oib-accent-ink);
+}
+
+.pagination-nav__link {
+  background-color: var(--oib-surface);
+  border: 0;
+  border-radius: var(--oib-radius-md);
+}
+
+.pagination-nav__link:hover {
+  background-color: var(--oib-action);
+}
+
+.pagination-nav__sublabel {
+  color: var(--oib-ink-500);
+}
+
+/* Tables: zebra from the first row, no rules, a light head */
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.markdown table thead tr {
+  border: 0;
+  background: none;
+}
+
+.markdown table th {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  color: var(--oib-ink-700);
+}
+
+.markdown table td {
+  vertical-align: top;
+}
+
+.markdown table tbody tr {
+  background-color: transparent;
+}
+
+.markdown table tbody tr:nth-child(odd) {
+  background-color: var(--oib-table-zebra);
+}
+
+.markdown table tbody tr:nth-child(even) {
+  background-color: transparent;
+}
+
+.markdown table tbody tr:hover {
+  background-color: var(--oib-table-hover);
+}
+
+.markdown table tbody td:first-child {
+  border-radius: var(--oib-radius-sm) 0 0 var(--oib-radius-sm);
+  min-width: 9rem;
+}
+
+.markdown table tbody td:last-child {
+  border-radius: 0 var(--oib-radius-sm) var(--oib-radius-sm) 0;
+}
+
+/* Values and paths in the cells wrap instead of stretching the table */
+.markdown table code {
+  overflow-wrap: anywhere;
+}
+
+/* Code */
+.markdown :not(pre) > code {
+  border: 0;
+  padding: 0.12em 0.35em;
+}
+
+.theme-code-block {
+  box-shadow: none !important;
+}
+
+.theme-code-block pre {
+  font-size: 0.82rem;
+}
+
+/* Boxes: a tint and an icon, no edge */
+.theme-admonition {
+  box-shadow: none;
+  border: 0;
+  border-radius: var(--oib-radius-md);
+  padding: 0.9rem 1.1rem;
+  color: var(--oib-ink-700);
+  background-color: var(--box-tint);
+  --ifm-alert-foreground-color: var(--oib-ink-700);
+  --ifm-link-color: var(--oib-accent-ink);
+  --ifm-code-background: color-mix(in srgb, var(--oib-surface) 65%, transparent);
+}
+
+.theme-admonition a {
+  text-decoration-color: currentcolor;
+}
+
+.theme-admonition > div:first-child {
+  color: var(--box-ink);
+  text-transform: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.theme-admonition > div:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.theme-admonition svg {
+  fill: var(--box-ink) !important;
+  stroke: none !important;
+}
+
+.theme-admonition-info,
+.theme-admonition-note,
+.alert--info,
+.alert--secondary {
+  --box-tint: var(--oib-neutral-tint);
+  --box-ink: var(--oib-neutral-ink);
+}
+
+.theme-admonition-tip,
+.alert--success {
+  --box-tint: var(--oib-success-tint);
+  --box-ink: var(--oib-success-ink);
+}
+
+.theme-admonition-warning,
+.theme-admonition-caution,
+.alert--warning {
+  --box-tint: var(--oib-warning-tint);
+  --box-ink: var(--oib-warning-ink);
+}
+
+.theme-admonition-danger,
+.alert--danger {
+  --box-tint: var(--oib-danger-tint);
+  --box-ink: var(--oib-danger-ink);
+}
+
+.theme-admonition-concept,
+.alert--concept {
+  --box-tint: var(--oib-info-tint);
+  --box-ink: var(--oib-info-ink);
+}
+
+/* The banner of the older versions */
+.theme-doc-version-banner {
+  --ifm-alert-foreground-color: var(--oib-warning-ink);
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-warning-tint);
+  color: var(--oib-warning-ink);
+}
+
+/* Tabs and details */
+.tabs {
+  --ifm-tabs-color: var(--oib-ink-500);
+  --ifm-tabs-color-active: var(--oib-accent-ink);
+  --ifm-tabs-color-active-border: var(--ifm-color-primary);
+  --ifm-tabs-padding-vertical: 0.55rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.markdown details {
+  --docusaurus-details-decoration-color: var(--oib-ink-500);
+  background-color: var(--oib-surface-sunken);
+  border: 0;
+  box-shadow: none;
+}
+
+.markdown img {
+  border-radius: var(--oib-radius-md);
+}
+
+/* The diagrams and the screenshots are drawn on white */
+[data-theme='dark'] .markdown img {
+  background-color: #ffffff;
+}
+
+/* Buttons */
+.button {
+  border: 0;
+  font-weight: 500;
+  border-radius: var(--oib-radius-md);
+  text-decoration: none;
+}
+
+.button--primary {
+  --ifm-button-background-color: var(--oib-accent);
+  --ifm-button-color: #ffffff;
+}
+
+.button--primary:hover {
+  --ifm-button-background-color: var(--oib-accent-hover);
+}
+
+.button--action {
+  --ifm-button-background-color: var(--oib-action);
+  --ifm-button-color: var(--oib-action-ink);
+  background-color: var(--oib-action);
+  color: var(--oib-action-ink);
+}
+
+.button--action:hover {
+  background-color: var(--oib-action-hover);
+  color: var(--oib-action-ink);
+}
+
+/* Meta labels */
+.meta-label {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--oib-ink-500);
+}
+
+.footer--dark {
+  --ifm-footer-background-color: var(--oib-navy-900);
+  --ifm-footer-color: var(--oib-navy-ink-dim);
+  --ifm-footer-link-color: var(--oib-navy-ink);
+  --ifm-footer-link-hover-color: #ffffff;
+  --ifm-footer-title-color: #ffffff;
+  --ifm-footer-padding-vertical: 2.5rem;
+  font-size: 0.875rem;
+}
+
+.footer__copyright {
+  font-size: 0.78rem;
+  max-width: 60rem;
+  margin-inline: auto;
 }
 
 /* Hide "API docs by Redocly" attribution in the sidebar */
@@ -22,14 +624,26 @@
   display: none !important;
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
-[data-theme='dark'] {
-  --ifm-color-primary: #fabb00;
-  --ifm-color-primary-dark: #e1a800;
-  --ifm-color-primary-darker: #d49f00;
-  --ifm-color-primary-darkest: #af8300;
-  --ifm-color-primary-light: #ffc414;
-  --ifm-color-primary-lighter: #ffc721;
-  --ifm-color-primary-lightest: #ffd046;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+@media (max-width: 996px) {
+  [class*='docItemContainer'] > article {
+    padding: 1.1rem 1.1rem 1.5rem;
+  }
+}
+
+/* Infima gives larger titles to the pages: keep the scale of the design system */
+.markdown h1:first-child {
+  --ifm-h1-font-size: 2.1rem;
+}
+
+.markdown > h2 {
+  --ifm-h2-font-size: 1.5rem;
+}
+
+.markdown > h3 {
+  --ifm-h3-font-size: 1.2rem;
+}
+
+/* A table used as a list of facts has an empty header */
+.markdown thead:not(:has(th:not(:empty))) {
+  display: none;
 }

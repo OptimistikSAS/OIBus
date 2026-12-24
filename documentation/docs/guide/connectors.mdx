@@ -1,0 +1,43 @@
+---
+title: Connectors
+description: The data sources OIBus reads (OPC UA, Modbus, Siemens S7, SQL databases, files, APIs) and the destinations it writes to, with what each connector can do.
+keywords: [OIBus connectors, OPC UA connector, Modbus connector, Siemens S7, SQL connector, MQTT connector, Amazon S3, InfluxDB]
+---
+
+import { ConnectorCatalogue } from '@site/src/components/Connectors';
+
+A **South connector** collects data from a source, and a **North connector** sends data to a destination. This page lists every connector
+of OIBus. The settings shared by all of them are described in the common settings of the
+[South connectors](./south-connectors/common-settings.md) and of the [North connectors](./north-connectors/common-settings.md).
+
+## South connectors: collect data {#south-connectors}
+
+<ConnectorCatalogue direction="south" />
+
+What the labels mean:
+
+| Label            | Meaning                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Polling**      | OIBus reads the current values, or lists the files, at the times of a [scan mode](./data-flow/scan-modes.mdx)                              |
+| **Subscription** | The source notifies OIBus when a value changes                                                                                             |
+| **History**      | OIBus queries a period of time. These connectors catch up after a failure, and work with [history queries](./data-flow/history-queries.md) |
+| **Exploration**  | OIBus browses the source, and you select what to collect. See [Explore and synchronise items](./south-connectors/explore-and-sync.md)      |
+| **Windows only** | The connector needs a driver which only exists on Windows, installed on the OIBus machine                                                  |
+
+## North connectors: send data {#north-connectors}
+
+<ConnectorCatalogue direction="north" />
+
+## No connector for your system? {#no-connector}
+
+Most systems can be reached through a standard:
+
+- **A database**: use its ODBC driver with the [ODBC](./south-connectors/odbc.mdx) connector.
+- **A web service**: use the [REST South](./south-connectors/rest.mdx) or [REST North](./north-connectors/rest.md) connector.
+- **A PLC or a SCADA system**: most of them have an OPC UA or a Modbus server, sometimes as an option.
+- **An application exporting files**: use the [Folder scanner](./south-connectors/folder-scanner.mdx), [FTP](./south-connectors/ftp.mdx) or
+  [SFTP](./south-connectors/sftp.mdx) connector.
+- **Your own program**: let it push its data to the [OIBus API](../api/index.mdx).
+
+You can also [develop a connector](../developer/create-connector/presentation.md), or
+[suggest one](https://github.com/OptimistikSAS/OIBus/issues) on GitHub.

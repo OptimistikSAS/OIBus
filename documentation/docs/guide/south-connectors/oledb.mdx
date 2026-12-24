@@ -1,98 +1,118 @@
 ---
-sidebar_position: 9
+title: OLE DB South connector
+sidebar_label: OLE DB
+description: Collect the rows of any data source with an OLE DB provider installed on the OIBus machine, on Windows, with SQL queries run on a schedule.
+keywords: [OLE DB, OLEDB, OLE DB provider, connection string, PI System, Windows, SQL query]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# OLEDB
+# OLE DB South connector
 
-Connect to OLEDB data sources through an OLE DB provider installed on the OIBus machine. Particularly useful for
-systems like OSIsoft PI System™ and other OLEDB-compatible applications. OIBus talks to the provider itself through a
-small Windows helper process shipped with it.
+The OLE DB South connector of OIBus runs SQL queries through an **OLE DB provider** installed on the OIBus machine, and collects their rows.
+Use it on Windows for the data sources offering such a provider, like the OSIsoft PI System™.
 
-:::info Compatibility Notes
+## At a glance {#at-a-glance}
 
-- Supports all OLEDB-compatible data sources
-- Optimized for OSIsoft PI System™ connections
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | Set by the provider                                                                                |
+| Supported versions | Any data source with a 64-bit OLE DB provider                                                      |
+| Platforms          | Windows x64 only                                                                                   |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Tables, views and columns: see [Exploring the tables](#exploring-tables)                           |
+
+:::concept[What is OLE DB?]
+OLE DB is a standard of Microsoft to query a data source, whatever its vendor. The application speaks OLE DB, and a **provider**, installed
+on the same machine, translates it for the data source. A **connection string** names the provider and gives it what it needs to connect:
+server, database, user.
+:::
+
+## Prerequisites {#prerequisites}
+
+- OIBus installed on Windows x64.
+- The OLE DB provider of the data source, installed on the OIBus machine in its **64-bit** version. OIBus does not ship any provider.
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+
+A 32-bit provider such as `Microsoft.Jet.OLEDB.4.0` cannot be used: install its 64-bit successor, `Microsoft.ACE.OLEDB.12.0` or `16.0`.
+
+## Connection settings {#specific-settings}
+
+| Setting                  | Description                                                                                                  | Example value                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| **Connection timeout**   | Time given to the server to accept the connection, in milliseconds. Default: `15000` ms.                     | `15000`                                     |
+| **Retry interval**       | Time to wait before connecting again after a failure, in milliseconds. Default: `10000` ms.                  | `10000`                                     |
+| **Request timeout**      | Maximum duration of a query, in milliseconds. It also bounds the exploration. Default: `15000` ms.           | `15000`                                     |
+| **Connection string**    | Connection string, in the format of the provider, without the password.                                      | `Provider=OraOLEDB.Oracle;Data Source=mydb` |
+| **Password**             | Password of the user, stored encrypted. OIBus adds it at the end of the connection string (`Password=...;`). | `••••••••`                                  |
+| **Max parallel queries** | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.      | `2`                                         |
+
+:::warning
+
+- Never write the password in the connection string, where it is stored in clear: use the **Password** field.
+- The provider validates the certificate of the server by itself, with its own trust store (the one of Windows for the SQL Server
+  providers). OIBus warns when an option of the connection string turns off the encryption or this validation, such as
+  `Trust Server Certificate=True` or `Use Encryption for Data=Optional`: see
+  [Connection strings weakening TLS](../security/overview.md#connection-strings-weakening-tls).
 
 :::
 
-:::caution System Requirements
+### Parallel queries {#parallel-queries}
 
-- OIBus **must** run on Windows x64 to use this connector.
-- The OLE DB provider named in the connection string (`Provider=...`) **must** be installed on the OIBus machine, in
-  its **64-bit** version. OIBus does not ship any provider: install the one of your data source (for instance the
-  Microsoft OLE DB Driver for SQL Server, or your historian's own provider). 32-bit-only providers, such as
-  `Microsoft.Jet.OLEDB.4.0`, cannot be used: use their 64-bit successor (`Microsoft.ACE.OLEDB.12.0` or `16.0`).
+Each query running in parallel uses its own connection, kept open between the runs, and adds to the load of the data source. A query which
+fails closes its connection, and the next run opens a new one.
 
-:::
+## Exploring the tables {#exploring-tables}
 
-## Specific Settings {#specific-settings}
+**Explore** lists the tables and views of the data source and their columns, with their OLE DB type, nullability and primary key when they are available. A provider which does not support the OLE DB schema rowsets cannot be explored. Then select tables or columns, and click:
 
-| Setting              | Description                                                                                                                                                                                                          | Example Value                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Connection string    | OLEDB connection string in provider-specific format.                                                                                                                                                                 | `Provider=OraOLEDB.Oracle;Data Source=mydb` |
-| Password             | Authentication password (stored securely). Always appended as `Password=<password>;` — if your connection string already includes its own `Password=` entry, remove it here or from the string to avoid a duplicate. | `••••••••`                                  |
-| Connection timeout   | Maximum time in milliseconds to establish connection. Default: `15000`.                                                                                                                                              | `15000`                                     |
-| Retry interval       | Time in milliseconds to wait before retrying the connection. Default: `10000`.                                                                                                                                       | `10000`                                     |
-| Request timeout      | Maximum execution time in milliseconds for individual queries. Default: `15000`.                                                                                                                                     | `15000`                                     |
-| Max parallel queries | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                              | `2`                                         |
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
 
-:::note Connections and parallel queries
-OIBus opens a first connection when the connector starts, and retries every **Retry interval** until it succeeds.
-Each query running in parallel uses its own connection, kept open between runs, and adds to the load of the source. A
-query that fails closes its connection: the next run opens a new one.
-
-The request timeout is applied by the provider when it supports it, and OIBus also cancels a query running longer.
-It also bounds the requests of **Explore**.
-:::
-
-:::caution TLS options
-The provider validates the certificate of the server with its own trust store (the Windows certificate store for the SQL
-Server providers), not with the certificate store of OIBus. Options such as `Trust Server Certificate=True` or `Use Encryption for Data=Optional` turn off this
-validation, or the encryption: OIBus warns while the connection string contains one of them, without refusing it (see
-[connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
-:::
-
-## Exploring Tables {#exploring-tables}
-
-Click **Explore** to browse the tables and views of the database and the columns of each table, with their OLE DB type,
-nullability and, where the provider gives it, primary key. OIBus reads them through the OLE DB schema rowsets, the same
-way whatever the provider: a provider that does not support them cannot be explored. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
-
-The query writes the names of the tables and columns with the identifier quotes and the schema separator of the
-provider, shown by **Test connection**. OIBus does not bind query parameters with OLE DB: it writes `@StartTime` and
-`@EndTime` into the query as text. The query therefore quotes them (`'@StartTime'`), and the tracking instant uses the **ISO String**
-type (`2024-01-15T10:30:00.000Z`), which SQL Server reads the same way whatever its language settings. Another source
-may need another date format: when the test of the item fails, adapt its query and its tracking instant (for instance
-with a `TO_TIMESTAMP` conversion for Oracle).
-
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
 <ItemSettings />
 
-:::note OLEDB datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+### Types of the tracked column {#tracked-column-types}
 
-| Type            | Description                                       |
-| --------------- | ------------------------------------------------- |
-| String          | String representation parsed with a custom format |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)  | Unix timestamp in seconds                         |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                    |
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-A column the provider returns as a date time has no time zone: it is read in the **Timezone** of the datetime field
-(UTC for the types without timezone), whatever its type and format. The type and format only apply to text and number
-columns.
-:::
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
 
-:::info Values
-The rows are sent as the provider returns them, the tracked field included: numbers and booleans as such, text as
-strings, date times as ISO 8601 strings without time zone (e.g. `2024-01-15T10:30:00.000`), binary data in base64, and
-null values as `null`. Use a record-list transformer to format them downstream (e.g. the
-[File](../engine/transformers.mdx#file-from-records) transformer).
-:::
+The **Timezone** only applies to `String`. A date column without timezone is read in the **Timezone** (in UTC for the types without this
+setting), whatever its **Type** and **Format**, which only apply to text and number columns.
+
+### Variables in the query {#variables-as-text}
+
+OLE DB receives `@StartTime` and `@EndTime` as text: write them between single quotes, except with the UNIX epoch types.
+
+```sql
+SELECT name, ts, value
+FROM history
+WHERE ts > '@StartTime'
+  AND ts <= '@EndTime'
+```
+
+The type `ISO String` suits SQL Server whatever its language settings. When the test of the item fails with another data source, change the
+type and the format of the tracked column, or convert the variables in the query, for example with `TO_TIMESTAMP` for Oracle.
+
+The names of the tables and columns are written with the identifier quotes and the schema separator of the provider, which the connection
+test shows.
+
+### Values {#values}
+
+| Value of the provider | Value sent                                                        |
+| --------------------- | ----------------------------------------------------------------- |
+| Number, boolean, text | As it is                                                          |
+| Date and time         | ISO 8601 text without timezone, such as `2024-01-15T10:30:00.000` |
+| Binary                | Base64 text                                                       |
+| Null                  | `null`                                                            |

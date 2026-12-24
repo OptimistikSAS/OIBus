@@ -25,7 +25,7 @@
 
 ## 表和列 {#tables-and-columns}
 
-表、列和写入模式在每个数据源的[转换器](../engine/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../engine/transformers.mdx#sql-rows)和[文件](../engine/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
+表、列和写入模式在每个数据源的[转换器](../data-flow/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../data-flow/transformers.mdx#sql-rows)和[文件](../data-flow/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
 
 表必须已经存在：OIBus 既不创建也不修改表。不要添加生成列；当由 SQLite 为行编号时，也不要添加 `INTEGER PRIMARY KEY` 列。
 

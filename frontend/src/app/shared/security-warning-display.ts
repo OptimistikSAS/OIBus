@@ -21,21 +21,21 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     link: ['/engine'],
     messageKey: 'security-warnings.web-server-http',
     helpKey: 'security-warnings.help-http',
-    helpPath: 'guide/engine/engine-settings#https'
+    helpPath: 'guide/administration/engine-settings#https'
   },
   'web-server-self-signed': {
     serverKey: 'security-warnings.web-server',
     link: ['/engine'],
     messageKey: 'security-warnings.web-server-self-signed',
     helpKey: 'security-warnings.help-self-signed',
-    helpPath: 'guide/engine/engine-settings#replacing-the-self-signed-certificate'
+    helpPath: 'guide/administration/engine-settings#replacing-the-self-signed-certificate'
   },
   'proxy-server-http': {
     serverKey: 'security-warnings.proxy-server',
     link: ['/engine'],
     messageKey: 'security-warnings.proxy-server-http',
     helpKey: 'security-warnings.help-http',
-    helpPath: 'guide/engine/engine-settings#proxy-server-https'
+    helpPath: 'guide/administration/engine-settings#proxy-server-https'
   },
   'proxy-server-self-signed': {
     serverKey: 'security-warnings.proxy-server',
@@ -43,21 +43,21 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     messageKey: 'security-warnings.proxy-server-self-signed',
     helpKey: 'security-warnings.help-self-signed',
     // the clients of the proxy server trust a certificate otherwise than browsers
-    helpPath: 'guide/engine/engine-settings#proxy-server-https'
+    helpPath: 'guide/administration/engine-settings#proxy-server-https'
   },
   'oianalytics-http': {
     serverKey: 'security-warnings.oianalytics',
     link: ['/engine', 'oianalytics'],
     messageKey: 'security-warnings.oianalytics-http',
     helpKey: 'security-warnings.help-clear-text',
-    helpPath: 'guide/installation/oianalytics#network-configuration'
+    helpPath: 'guide/administration/oianalytics-registration#network-configuration'
   },
   'loki-http': {
     serverKey: 'security-warnings.loki',
     link: ['/engine'],
     messageKey: 'security-warnings.loki-http',
     helpKey: 'security-warnings.help-clear-text',
-    helpPath: 'guide/engine/engine-settings#loki'
+    helpPath: 'guide/administration/engine-settings#loki'
   },
   // the security settings of the North OPC UA connector are those of the South one, which the doc details
   'opcua-security-none': {
@@ -93,7 +93,7 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     link: null,
     messageKey: 'security-warnings.clear-text-credentials',
     helpKey: 'security-warnings.help-clear-text',
-    helpPath: 'guide/advanced/oibus-security#credentials-sent-in-clear'
+    helpPath: 'guide/security/overview#credentials-sent-in-clear'
   },
   // the authentication settings of the North MQTT connector are those of the South one, which the doc details
   'client-certificate-missing': {
@@ -108,6 +108,6 @@ export const SECURITY_WARNING_DISPLAY: Record<SecurityWarning, SecurityWarningDi
     link: null,
     messageKey: 'security-warnings.connection-string-weakens-tls',
     helpKey: 'security-warnings.help-clear-text',
-    helpPath: 'guide/advanced/oibus-security#connection-strings-weakening-tls'
+    helpPath: 'guide/security/overview#connection-strings-weakening-tls'
   }
 };

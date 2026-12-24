@@ -1,83 +1,112 @@
-# Azure Data Explorer™
+---
+title: Azure Data Explorer™ North connector
+sidebar_label: Azure Data Explorer™
+description: Ingest the data collected by OIBus into an Azure Data Explorer (Kusto) table through queued ingestion, to query it with KQL or Power BI.
+keywords: [Azure Data Explorer, Kusto, ADX, KQL, queued ingestion, time-series analytics, Microsoft Entra ID]
+---
 
-The **Azure Data Explorer™ North Connector** ingests OIBus data into an **Azure Data Explorer (Kusto)** cluster,
-database and table, using Microsoft's official SDKs via **queued ingestion**. It is OIBus's first North connector in
-the **database** category.
+# Azure Data Explorer™ North connector
 
-**Example Use Cases**:
+The Azure Data Explorer™ North connector of OIBus ingests files into a table of an **Azure Data Explorer** (Kusto) cluster. Use it to
+analyse large volumes of industrial data with the Kusto Query Language (KQL), or to feed Power BI and Azure dashboards.
 
-- **Time-Series Analytics at Scale**: Store large volumes of industrial time-series data for fast, scalable
-  analytics.
-- **Ad-Hoc KQL Querying**: Explore and query industrial data interactively using the Kusto Query Language (KQL).
-- **Dashboards and Reporting**: Feed Power BI or Azure dashboards directly from Azure Data Explorer.
-- **Historian Offload**: Use Azure Data Explorer as a long-term, low-cost historian for OIBus data.
+## At a glance {#at-a-glance}
 
-## Specific Settings {#specific-settings}
+| Characteristic | Value                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Writes         | Rows in an existing table, by queued ingestion                                                                      |
+| Data accepted  | Files. Record lists are written in files by the [File](../data-flow/transformers.mdx#file-from-records) transformer |
+| Network        | Outbound HTTPS, port `443`, to the cluster, its ingestion endpoint, Azure Storage and Microsoft Entra ID            |
+| Platforms      | Windows, Linux, macOS                                                                                               |
 
-Configure the following parameters to connect to your Azure Data Explorer cluster:
+:::concept[What is queued ingestion?]
+Azure Data Explorer is a database made to analyse very large volumes of time-stamped data. It does not insert rows one by one. An
+application puts a file in a queue, and Azure Data Explorer loads the files in batches, a few minutes later. Sending succeeds as soon
+as the file is in the queue: the rows appear in the table later, and an error in the data only shows on the Azure side.
+:::
 
-| Setting                    | Description                                                                                                                                                                                               | Example Value                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| **Cluster URL**            | Engine endpoint of the Azure Data Explorer cluster. Enter the plain cluster URL, not the `ingest-` endpoint: the connector automatically derives the ingestion (`ingest-`) endpoint from it.              | `https://mycluster.westeurope.kusto.windows.net` |
-| **Database**               | Name of the Azure Data Explorer database to ingest into.                                                                                                                                                  | `oibus`                                          |
-| **Table**                  | Name of the target table to ingest into. The table must already exist in Azure Data Explorer.                                                                                                             | `TimeValues`                                     |
-| **Data format**            | Format used to send data to Azure Data Explorer. Must match the transformer selected on this connector.                                                                                                   | `CSV`, `JSON`, `Multiline JSON`                  |
-| **Ingestion mapping name** | Name of a pre-created Azure Data Explorer ingestion mapping used to map columns. Optional; must already exist in Azure Data Explorer. When empty, Azure Data Explorer uses its default column resolution. | `TimeValuesMapping`                              |
+## Prerequisites {#prerequisites}
+
+- An existing database and table, and the ingestion mapping if you use one: OIBus neither creates nor changes them.
+- An identity allowed to ingest data in the table, and to read its schema for the connection test.
+
+## Connection settings {#specific-settings}
+
+| Setting                    | Description                                                                                                                         | Example value                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| **Cluster URL**            | URL of the cluster, without the `ingest-` prefix: OIBus derives the ingestion endpoint from it.                                     | `https://mycluster.westeurope.kusto.windows.net` |
+| **Database**               | Name of the database.                                                                                                               | `oibus`                                          |
+| **Table**                  | Name of the table.                                                                                                                  | `TimeValues`                                     |
+| **Data format**            | `CSV` (default), `JSON` or `Multiline JSON`. It must match the files sent: see [Data format](#important-notes).                     | `CSV`                                            |
+| **Ingestion mapping name** | Existing ingestion mapping, giving the column of each field. Without it, Azure Data Explorer applies its default column resolution. | `TimeValuesMapping`                              |
 
 ### Authentication {#authentication}
 
-Azure Data Explorer supports three authentication modes:
+| Setting            | Description                                                                                                                                                                                                | Example value                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **Authentication** | `AAD application secret` (default), `AAD application certificate` or `Managed identity`.                                                                                                                   | `AAD application secret`               |
+| **Tenant ID**      | Identifier of the Microsoft Entra ID (formerly Azure Active Directory) tenant, with an application.                                                                                                        | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client ID**      | Identifier of the application.                                                                                                                                                                             | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client secret**  | Secret of the application, with `AAD application secret`.                                                                                                                                                  | `••••••••`                             |
+| **Certificate**    | Certificate of the application, with `AAD application certificate`. Select one of the [certificate store](../security/certificates.md#purposes) with an RSA key and the **Client authentication** purpose. | `Azure application`                    |
 
-| Setting            | Description                                                                                                                 | Example Value                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Authentication** | Authentication method.                                                                                                      | `AAD application secret`, `AAD application certificate`, `Managed identity` |
-| **Tenant ID**      | Azure Active Directory tenant ID. Required for `AAD application secret` and `AAD application certificate`.                  | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`                                      |
-| **Client ID**      | Application (client) ID. Required for `AAD application secret` and `AAD application certificate`.                           | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`                                      |
-| **Client secret**  | Application client secret. Required for `AAD application secret`.                                                           | `••••••••`                                                                  |
-| **Certificate**    | Certificate to use for authentication, selected from OIBus's certificate store. Required for `AAD application certificate`. | `my-adx-certificate`                                                        |
-
-With `Managed identity`, no credentials are required: OIBus authenticates using the ambient Azure managed identity of
-the host it runs on (for example an Azure VM or App Service with a system- or user-assigned managed identity).
+With `Managed identity`, OIBus stores no secret: it uses the identity Azure gives to the machine running it, such as an Azure virtual
+machine.
 
 ### Proxy {#proxy}
 
-If your network infrastructure requires requests to pass through a proxy server to reach Azure Data Explorer, enable
-**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
-and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
+When the requests must go through a [proxy](../concepts/industrial-networks.mdx#proxy) to reach Azure Data Explorer, turn on **Use a proxy**.
 
-| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
-| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
-| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
-| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
-| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
-| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
+| Setting                          | Description                                                                                                                                                                                                                                             | Example value                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Send the requests through a proxy server. Default: disabled.                                                                                                                                                                                            | Enabled                         |
+| **Proxy URL**                    | URL of the proxy, starting with `http://` or `https://`.                                                                                                                                                                                                | `http://proxy.example.com:8080` |
+| **Username**                     | Username, if the proxy requires one.                                                                                                                                                                                                                    | `proxy_user`                    |
+| **Password**                     | Password, if the proxy requires one.                                                                                                                                                                                                                    | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy. **Standard**: the certificate of the proxy is validated like a browser does. **Trusted certificate**: it is validated against a certificate of the certificate store. See [HTTPS proxy](../security/overview.md#https-proxy). | `Standard`                      |
+| **Trusted certificate**          | With the **Trusted certificate** validation, the certificate OIBus trusts for the proxy. Import it from the selector.                                                                                                                                   | `Proxy CA`                      |
 
-Proxy support is partial. The Azure Data Explorer SDK exposes no proxy option, so OIBus installs the proxy directly on
-the SDK's HTTP clients, and also passes it to the Entra ID (`@azure/identity`) credentials used to authenticate. This
-covers the Azure Data Explorer calls themselves — management commands (including **Test settings**) and ingestion
-resource discovery — as well as the token requests made to Entra ID to acquire and refresh credentials.
+The proxy applies to the requests to the cluster and to Microsoft Entra ID, but not to the upload of the files to Azure Storage. If
+these uploads must go through the proxy too, also set the `HTTPS_PROXY` environment variable of the machine. The uploads do not use the
+**Proxy certificate validation**: the certificate of an `https://` proxy must then be issued by a public certification authority.
 
-It does **not** cover the payload upload: queued ingestion uploads the file through the Azure Storage SDK, which does
-not honour this setting. If those uploads must also go through the proxy, set `HTTPS_PROXY` at the OS level in addition
-to configuring the proxy here. These uploads do not use the **Proxy certificate validation**: through an `https://`
-proxy, they only succeed when the certificate of the proxy is issued by a public certification authority.
+## Data to send {#data-to-send}
 
-## Important Notes {#important-notes}
+The connector sends files. A [transformer](./common-settings.md#transformers) prepares the data of each source:
 
-- **Data format must match the transformer**: use the [File transformer](../engine/transformers.mdx#file-from-records)
-  writing a `CSV` file with the `CSV` data format, or a `JSON` file with the `JSON` or `Multiline JSON` data format. A mismatch
-  between the transformer and the data format causes ingestion failures on the Azure Data Explorer side.
-- **Ingestion is queued, not streaming**: Azure Data Explorer accepts the batch and completes ingestion
-  asynchronously, so rows become queryable only after Azure Data Explorer's own batching latency (by default up to
-  around 5 minutes, governed by the target table's ingestion batching policy). A successful send in OIBus means the
-  data was accepted for ingestion, not that it is immediately queryable.
-- **Schema must pre-exist**: the target table and any ingestion mapping must be created in Azure Data Explorer
-  beforehand. This connector does not create or alter schema.
+| Data of the source                                                      | Transformer                                             | What is sent                                                              |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Record lists (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...)  | [File](../data-flow/transformers.mdx#file-from-records) | A CSV or JSON file holding the records                                    |
+| Files and JSON payloads (FTP, folder scanner, REST, MQTT, OIBus API...) | [File](../data-flow/transformers.mdx#file-from-file)    | The file as it is, renamed, compressed, or converted between CSV and JSON |
 
-## Testing the connection {#testing-the-connection}
+For another format, write a [custom transformer](../data-flow/transformers.mdx#custom-transformers). The data of a source without a transformer is
+not sent.
 
-The **Test settings** action runs a lightweight `.show table … cslschema` management command against the configured
-cluster, database and table. This verifies cluster reachability, authentication, and that the target table exists,
-without ingesting any data.
+### Data format {#important-notes}
+
+The **Data format** of the connector must match the files its transformers write. Otherwise, OIBus sends the files, and the ingestion
+fails on the Azure Data Explorer side.
+
+| Files written by the transformer                                                                                | Data format      |
+| --------------------------------------------------------------------------------------------------------------- | ---------------- |
+| CSV. Turn off **First row as header** in the transformer: Azure Data Explorer would read the header as a row.   | `CSV`            |
+| JSON, as the [File](../data-flow/transformers.mdx#file-from-records) transformer writes it: an array of objects | `Multiline JSON` |
+| JSON with one object per line, from a file already in this format or a custom transformer                       | `JSON`           |
+
+## Delay before the rows are visible {#ingestion-delay}
+
+Azure Data Explorer loads the files in batches: the rows can be queried after up to about 5 minutes by default. The ingestion batching
+policy of the table sets this delay. In OIBus, a file sent is a file accepted for ingestion.
+
+## Connection test {#testing-the-connection}
+
+The connection test reads the schema of the table (`.show table`). It checks the access to the cluster, the authentication and the
+table. It ingests nothing, and does not check the access to the ingestion endpoint nor the data format.
+
+## Errors and retries {#errors}
+
+Every failure counts as an attempt, including a lost network connection: after the **Number of retries** of the
+[error settings](./common-settings.md#errors), the file is moved to the error folder. If the connection is not reliable, raise
+the number of retries or the delay between them. Once the cause is fixed, retry the files from the cache explorer.
+
+To see why files accepted by Azure Data Explorer do not appear in the table, run `.show ingestion failures` in the cluster.

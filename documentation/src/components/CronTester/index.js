@@ -10,9 +10,9 @@ const CRONSTRUE_LOCALES = { en: 'en', fr: 'fr', zh: 'zh_CN' };
 
 const PRESETS = [
   { label: translate({ id: 'components.cronTester.preset.everySecond', message: 'Every second' }), expr: '* * * * * *' },
-  { label: translate({ id: 'components.cronTester.preset.every10Seconds', message: 'Every 10 s' }), expr: '/10 * * * * *' },
+  { label: translate({ id: 'components.cronTester.preset.every10Seconds', message: 'Every 10 s' }), expr: '*/10 * * * * *' },
   { label: translate({ id: 'components.cronTester.preset.everyMinute', message: 'Every minute' }), expr: '0 * * * * *' },
-  { label: translate({ id: 'components.cronTester.preset.every10Minutes', message: 'Every 10 min' }), expr: '0 /10 * * * *' },
+  { label: translate({ id: 'components.cronTester.preset.every10Minutes', message: 'Every 10 min' }), expr: '0 */10 * * * *' },
   { label: translate({ id: 'components.cronTester.preset.everyHour', message: 'Every hour' }), expr: '0 0 * * * *' },
   { label: translate({ id: 'components.cronTester.preset.every24Hours', message: 'Every 24 h' }), expr: '0 0 0 * * *' }
 ];
@@ -23,43 +23,55 @@ const FIELD_DEFS = [
   { label: translate({ id: 'components.cronTester.field.hours', message: 'Hours' }), range: '0 – 23', min: 0, max: 23 },
   { label: translate({ id: 'components.cronTester.field.day', message: 'Day' }), range: '1 – 31', min: 1, max: 31 },
   { label: translate({ id: 'components.cronTester.field.month', message: 'Month' }), range: '1 – 12', min: 1, max: 12 },
-  { label: translate({ id: 'components.cronTester.field.weekday', message: 'Weekday' }), range: '0 – 6', min: 0, max: 6 }
+  { label: translate({ id: 'components.cronTester.field.weekday', message: 'Weekday' }), range: '0 – 7', min: 0, max: 7 }
 ];
 
-/** Parse one cron field into a Set of valid integers, or null for wildcard '*'. */
-function parseField(field, min, max) {
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+/** Split an expression into its six fields, as OIBus reads them: the seconds are 0 when they are left out. */
+function splitFields(cronExpr) {
+  const fields = cronExpr.trim().split(/\s+/);
+  return fields.length === 5 ? ['0', ...fields] : fields;
+}
+
+/**
+ * Parse one cron field into a Set of integers, or null for the wildcard '*'. It accepts what OIBus accepts, and throws for the
+ * rest: L, W, # and ? are not supported.
+ */
+function parseField(field, { min, max }) {
   if (field === '*') return null;
+  const withNumbers = field
+    .toLowerCase()
+    .replace(/[a-z]{3}/g, name => {
+      if (max === 12 && MONTHS.includes(name)) return MONTHS.indexOf(name) + 1;
+      if (max === 7 && WEEKDAYS.includes(name)) return WEEKDAYS.indexOf(name);
+      return name;
+    })
+    .replace(/(^|,)\*/g, `$1${min}-${max}`);
   const values = new Set();
-  for (const part of field.split(',')) {
-    if (part.startsWith('/')) {
-      // /n  →  every n starting from min
-      const step = parseInt(part.slice(1), 10);
-      if (!isNaN(step) && step > 0) for (let i = min; i <= max; i += step) values.add(i);
-    } else if (part.includes('/')) {
-      // start/n  or  */n
-      const [rangePart, stepStr] = part.split('/');
-      const step = parseInt(stepStr, 10);
-      const start = rangePart === '*' ? min : parseInt(rangePart, 10);
-      if (!isNaN(step) && step > 0 && !isNaN(start)) for (let i = start; i <= max; i += step) values.add(i);
-    } else if (part.includes('-')) {
-      const [a, b] = part.split('-').map(Number);
-      if (!isNaN(a) && !isNaN(b)) for (let i = a; i <= b; i++) values.add(i);
-    } else {
-      const v = parseInt(part, 10);
-      if (!isNaN(v)) values.add(v);
-    }
+  for (const part of withNumbers.split(',')) {
+    const match = /^(\d+)(?:-(\d+))?(?:\/(\d+))?$/.exec(part);
+    if (!match) throw new Error(`Invalid field ${field}`);
+    const start = Number(match[1]);
+    const step = Number(match[3] ?? 1);
+    const end = match[2] !== undefined ? Number(match[2]) : match[3] !== undefined ? max : start;
+    if (step === 0 || start > end || start < min || end > max) throw new Error(`Invalid field ${field}`);
+    for (let i = start; i <= end; i += step) values.add(max === 7 && i === 7 ? 0 : i);
   }
   return values;
 }
 
-/** Compute the next `count` execution times for a 6-field cron expression. */
+/** Compute the next `count` execution times of a cron expression, or null when OIBus does not accept it. */
 function getNextRuns(cronExpr, count = 5) {
-  const fields = cronExpr.trim().split(/\s+/);
+  const fields = splitFields(cronExpr);
   if (fields.length !== 6) return null;
   try {
-    const [secsSet, minsSet, hrsSet, domsSet, monsSet, dowsSet] = FIELD_DEFS.map((def, i) => parseField(fields[i], def.min, def.max));
+    const [secsSet, minsSet, hrsSet, domsSet, monsSet, dowsSet] = FIELD_DEFS.map((def, i) => parseField(fields[i], def));
 
     const ok = (v, s) => s === null || s.has(v);
+    // When both the day and the weekday are set, either of them is enough
+    const okDay = (dom, dow) => (domsSet && dowsSet ? domsSet.has(dom) || dowsSet.has(dow) : ok(dom, domsSet) && ok(dow, dowsSet));
 
     const runs = [];
     let d = new Date(Date.now() + 1000);
@@ -80,7 +92,7 @@ function getNextRuns(cronExpr, count = 5) {
         d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0, 0);
         continue;
       }
-      if (!ok(dom, domsSet) || !ok(dow, dowsSet)) {
+      if (!okDay(dom, dow)) {
         d = new Date(d.getFullYear(), d.getMonth(), dom + 1, 0, 0, 0, 0);
         continue;
       }
@@ -122,16 +134,17 @@ const CronTester = () => {
   const {
     i18n: { currentLocale }
   } = useDocusaurusContext();
-  const [expr, setExpr] = useState('0 /10 * * * *');
+  const [expr, setExpr] = useState('0 */10 * * * *');
   const [copied, setCopied] = useState(false);
 
-  const fields = expr.trim().split(/\s+/);
+  const fields = splitFields(expr);
   const is6 = fields.length === 6;
   const nextRuns = useMemo(() => getNextRuns(expr), [expr]);
 
   let description;
   let valid = false;
   try {
+    if (!nextRuns) throw new Error('Not accepted by OIBus');
     description = cronstrue.toString(expr, { locale: CRONSTRUE_LOCALES[currentLocale] ?? 'en' });
     valid = true;
   } catch {
@@ -150,16 +163,15 @@ const CronTester = () => {
   const card = {
     margin: '1.5rem 0',
     padding: '1.25rem 1.5rem',
-    borderRadius: '8px',
-    border: '1px solid var(--ifm-color-emphasis-300)',
-    backgroundColor: 'var(--ifm-background-surface-color)'
+    borderRadius: 'var(--ifm-global-radius)',
+    backgroundColor: 'var(--oib-surface-sunken)'
   };
 
   const chip = active => ({
     padding: '0.2rem 0.6rem',
-    borderRadius: '20px',
+    borderRadius: '999px',
     border: `1px solid ${active ? 'var(--ifm-color-primary)' : 'var(--ifm-color-emphasis-300)'}`,
-    backgroundColor: active ? 'var(--ifm-color-primary)' : 'transparent',
+    backgroundColor: active ? 'var(--oib-accent)' : 'var(--ifm-background-surface-color)',
     color: active ? '#fff' : 'var(--ifm-font-color-base)',
     fontSize: '0.78rem',
     cursor: 'pointer',
@@ -173,11 +185,10 @@ const CronTester = () => {
     padding: '0.5rem 0.75rem',
     borderRadius: '6px',
     border: `1px solid ${!expr || valid ? 'var(--ifm-color-emphasis-300)' : 'var(--ifm-color-danger)'}`,
-    backgroundColor: 'var(--ifm-background-color)',
+    backgroundColor: 'var(--ifm-background-surface-color)',
     color: 'var(--ifm-font-color-base)',
     fontFamily: 'var(--ifm-font-family-monospace)',
-    fontSize: '1rem',
-    outline: 'none'
+    fontSize: '1rem'
   };
 
   const copyBtn = {
@@ -202,8 +213,7 @@ const CronTester = () => {
   const descBox = {
     padding: '0.55rem 0.9rem',
     borderRadius: '6px',
-    borderLeft: `4px solid ${valid ? 'var(--ifm-color-success)' : 'var(--ifm-color-danger)'}`,
-    backgroundColor: 'var(--ifm-color-emphasis-100)',
+    backgroundColor: valid ? 'var(--oib-success-tint)' : 'var(--oib-danger-tint)',
     fontSize: '0.9rem',
     color: 'var(--ifm-font-color-base)'
   };
@@ -211,7 +221,7 @@ const CronTester = () => {
   const sectionLabel = {
     fontSize: '0.72rem',
     fontWeight: 700,
-    color: 'var(--ifm-color-emphasis-600)',
+    color: 'var(--ifm-color-emphasis-700)',
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
     marginBottom: '0.4rem'
@@ -236,7 +246,10 @@ const CronTester = () => {
           type="text"
           value={expr}
           onChange={e => setExpr(e.target.value)}
-          placeholder={translate({ id: 'components.cronTester.inputPlaceholder', message: 'e.g. {example}' }, { example: '0 /10 * * * *' })}
+          placeholder={translate(
+            { id: 'components.cronTester.inputPlaceholder', message: 'e.g. {example}' },
+            { example: '0 */10 * * * *' }
+          )}
           spellCheck={false}
           style={input}
         />
@@ -246,8 +259,8 @@ const CronTester = () => {
           title={translate({ id: 'components.cronTester.copyTitle', message: 'Copy expression' })}
         >
           {copied
-            ? translate({ id: 'components.cronTester.copied', message: '✓ Copied' })
-            : translate({ id: 'components.cronTester.copy', message: '⎘ Copy' })}
+            ? translate({ id: 'components.cronTester.copied', message: 'Copied' })
+            : translate({ id: 'components.cronTester.copy', message: 'Copy' })}
         </button>
       </div>
 
@@ -276,7 +289,7 @@ const CronTester = () => {
                 {fields[i] ?? '?'}
               </div>
               <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--ifm-font-color-base)' }}>{def.label}</div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--ifm-color-emphasis-600)' }}>{def.range}</div>
+              <div style={{ fontSize: '0.62rem', color: 'var(--ifm-color-emphasis-700)' }}>{def.range}</div>
             </div>
           ))}
         </div>
@@ -315,13 +328,17 @@ const CronTester = () => {
               </li>
             ))}
           </ol>
+          <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: 'var(--ifm-color-emphasis-700)' }}>
+            <Translate id="components.cronTester.timezone">
+              In the timezone of your browser. OIBus uses the timezone of its machine.
+            </Translate>
+          </div>
         </div>
       )}
 
       {/* ── no runs warning ── */}
       {valid && nextRuns && nextRuns.length === 0 && (
         <div style={{ fontSize: '0.85rem', color: 'var(--ifm-color-warning-dark)' }}>
-          ⚠️{' '}
           <Translate id="components.cronTester.noExecutions">
             No executions found within the search window. Check your expression.
           </Translate>

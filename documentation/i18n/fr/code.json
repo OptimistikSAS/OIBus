@@ -1,48 +1,4 @@
 {
-  "OIBus — Open source data collection": {
-    "message": "OIBus — Collecte de données open source",
-    "description": "The homepage document title"
-  },
-  "Collect industrial data from OPC UA, Modbus, SQL, MQTT and more — forward it anywhere": {
-    "message": "Collectez des données industrielles depuis OPC UA, Modbus, SQL, MQTT et bien plus — transférez-les où vous le souhaitez",
-    "description": "The tagline"
-  },
-  "Get familiar with OIBus": {
-    "message": "Découvrir OIBus",
-    "description": "The guide button"
-  },
-  "Install OIBus": {
-    "message": "Installer OIBus",
-    "description": "The install button"
-  },
-  "Develop OIBus": {
-    "message": "Développer OIBus",
-    "description": "The develop button"
-  },
-  "Multi source": {
-    "message": "Multi-source",
-    "description": "Multi source title"
-  },
-  "Access a variety of data sources securely and remotely, including databases and IoT devices.": {
-    "message": "Accédez de manière sécurisée et à distance à une variété de sources de données, y compris des bases de données et des appareils IoT.",
-    "description": "Multi source feature"
-  },
-  "No code": {
-    "message": "Sans code",
-    "description": "No code title"
-  },
-  "Using OIBus is simple: connect a data source and send your data at desired intervals directly from the web interface.": {
-    "message": "Utiliser OIBus est simple : connectez une source de données et envoyez vos données aux intervalles souhaités directement depuis l'interface web.",
-    "description": "No code feature"
-  },
-  "Real time": {
-    "message": "Temps réel",
-    "description": "Real time title"
-  },
-  "Manage your subscriptions and schedule tasks with high precision to adapt your data stream to your real-time needs.": {
-    "message": "Gérez vos abonnements et planifiez des tâches avec une grande précision pour adapter votre flux de données à vos besoins en temps réel.",
-    "description": "Real time feature"
-  },
   "theme.ErrorPageContent.title": {
     "message": "Cette page a planté.",
     "description": "The title of the fallback page when the page crashed"
@@ -135,7 +91,7 @@
     "description": "The label used to tell the user that he's browsing an unreleased doc version"
   },
   "theme.docs.versions.unmaintainedVersionLabel": {
-    "message": "Ceci est la documentation de {siteTitle} {versionLabel}, qui n'est plus activement maintenue.",
+    "message": "Ceci est la documentation de {siteTitle} {versionLabel}, la version majeure précédente.",
     "description": "The label used to tell the user that he's browsing an unmaintained doc version"
   },
   "theme.docs.versions.latestVersionSuggestionLabel": {
@@ -601,420 +557,611 @@
     "message": "Tags",
     "description": "The title of the tag list page"
   },
-  "OIBus is an open source industrial data collection software. Connect to OPC UA, Modbus, SQL databases, MQTT, REST APIs and more. Forward data to OIAnalytics, Amazon S3, Azure Blob Storage, or any HTTP endpoint. Free, lightweight, runs on Windows, Linux, macOS and Docker.": {
-    "message": "OIBus est un logiciel open source de collecte de données industrielles. Connectez-vous à OPC UA, Modbus, des bases de données SQL, MQTT, des API REST et plus encore. Transférez les données vers OIAnalytics, Amazon S3, Azure Blob Storage, ou tout endpoint HTTP. Gratuit, léger, fonctionne sur Windows, Linux, macOS et Docker.",
-    "description": "The homepage meta description"
-  },
   "components.cronTester.preset.everySecond": {
-    "message": "Chaque seconde",
-    "description": "Cron tester preset: every second"
+    "message": "Chaque seconde"
   },
   "components.cronTester.preset.every10Seconds": {
-    "message": "Toutes les 10 s",
-    "description": "Cron tester preset: every 10 seconds"
+    "message": "Toutes les 10 s"
   },
   "components.cronTester.preset.everyMinute": {
-    "message": "Chaque minute",
-    "description": "Cron tester preset: every minute"
+    "message": "Chaque minute"
   },
   "components.cronTester.preset.every10Minutes": {
-    "message": "Toutes les 10 min",
-    "description": "Cron tester preset: every 10 minutes"
+    "message": "Toutes les 10 min"
   },
   "components.cronTester.preset.everyHour": {
-    "message": "Chaque heure",
-    "description": "Cron tester preset: every hour"
+    "message": "Chaque heure"
   },
   "components.cronTester.preset.every24Hours": {
-    "message": "Toutes les 24 h",
-    "description": "Cron tester preset: every 24 hours"
+    "message": "Toutes les 24 h"
   },
   "components.cronTester.field.seconds": {
-    "message": "Secondes",
-    "description": "Cron tester field label: seconds"
+    "message": "Secondes"
   },
   "components.cronTester.field.minutes": {
-    "message": "Minutes",
-    "description": "Cron tester field label: minutes"
+    "message": "Minutes"
   },
   "components.cronTester.field.hours": {
-    "message": "Heures",
-    "description": "Cron tester field label: hours"
+    "message": "Heures"
   },
   "components.cronTester.field.day": {
-    "message": "Jour",
-    "description": "Cron tester field label: day of month"
+    "message": "Jour"
   },
   "components.cronTester.field.month": {
-    "message": "Mois",
-    "description": "Cron tester field label: month"
+    "message": "Mois"
   },
   "components.cronTester.field.weekday": {
-    "message": "Jour de la semaine",
-    "description": "Cron tester field label: day of week"
+    "message": "Jour de la semaine"
   },
   "components.cronTester.invalidExpression": {
-    "message": "Expression cron invalide",
-    "description": "Cron tester: shown when the expression cannot be parsed"
+    "message": "Expression cron invalide"
   },
   "components.cronTester.inputPlaceholder": {
-    "message": "ex. {example}",
-    "description": "Cron tester input placeholder; {example} is a cron expression"
+    "message": "ex. {example}"
   },
   "components.cronTester.copyTitle": {
-    "message": "Copier l'expression",
-    "description": "Cron tester copy button tooltip"
+    "message": "Copier l'expression"
   },
   "components.cronTester.copied": {
-    "message": "✓ Copié",
-    "description": "Cron tester copy button label after copying"
+    "message": "Copié"
   },
   "components.cronTester.copy": {
-    "message": "⎘ Copier",
-    "description": "Cron tester copy button label"
+    "message": "Copier"
   },
   "components.cronTester.schedule": {
-    "message": "Planification :",
-    "description": "Cron tester: label before the human-readable schedule"
+    "message": "Planification :"
   },
   "components.cronTester.nextExecutions": {
-    "message": "Prochaines {count} exécutions",
-    "description": "Cron tester: title of the list of next execution times"
+    "message": "Prochaines {count} exécutions"
   },
   "components.cronTester.noExecutions": {
-    "message": "Aucune exécution trouvée dans la fenêtre de recherche. Vérifiez votre expression.",
-    "description": "Cron tester: warning when no execution is found"
+    "message": "Aucune exécution trouvée dans la fenêtre de recherche. Vérifiez votre expression."
   },
   "components.dataSizeComparison.format.csvRow": {
-    "message": "CSV ligne",
-    "description": "Data size comparison: CSV row format name"
+    "message": "CSV ligne"
   },
   "components.dataSizeComparison.format.csvColumn": {
-    "message": "CSV colonne (K={k})",
-    "description": "Data size comparison: CSV column format name; {k} is the number of points per row"
+    "message": "CSV colonne (K={k})"
   },
   "components.dataSizeComparison.format.csvColumnRow": {
-    "message": "CSV colonne-ligne (K={k})",
-    "description": "Data size comparison: CSV column-row format name; {k} is the number of points per row"
+    "message": "CSV colonne-ligne (K={k})"
   },
   "components.dataSizeComparison.input.pointsPerSecond": {
-    "message": "Points de données par seconde",
-    "description": "Data size comparison input label"
+    "message": "Points de données par seconde"
   },
   "components.dataSizeComparison.input.pointsPerRow": {
-    "message": "Points par ligne (K)",
-    "description": "Data size comparison input label"
+    "message": "Points par ligne (K)"
   },
   "components.dataSizeComparison.input.safetyBuffer": {
-    "message": "Marge de sécurité (%)",
-    "description": "Data size comparison input label"
+    "message": "Marge de sécurité (%)"
   },
   "components.dataSizeComparison.input.networkOverhead": {
-    "message": "Surcoût réseau (%)",
-    "description": "Data size comparison input label"
+    "message": "Surcoût réseau (%)"
   },
   "components.dataSizeComparison.input.outageDuration": {
-    "message": "Durée de la coupure (heures)",
-    "description": "Data size comparison input label"
+    "message": "Durée de la coupure (heures)"
   },
   "components.dataSizeComparison.multiplier": {
-    "message": "Multiplicateur de surcoût combiné : {multiplier} — sécurité {safety} % × surcoût réseau {network} %",
-    "description": "Data size comparison: combined overhead multiplier note"
+    "message": "Multiplicateur de surcoût combiné : {multiplier} — sécurité {safety} % × surcoût réseau {network} %"
   },
   "components.dataSizeComparison.column.format": {
-    "message": "Format",
-    "description": "Data size comparison table header"
+    "message": "Format"
   },
   "components.dataSizeComparison.column.bytesPerPoint": {
-    "message": "Octets / point",
-    "description": "Data size comparison table header"
+    "message": "Octets / point"
   },
   "components.dataSizeComparison.column.baseThroughput": {
-    "message": "Débit de base",
-    "description": "Data size comparison table header"
+    "message": "Débit de base"
   },
   "components.dataSizeComparison.column.bufferedThroughput": {
-    "message": "Débit avec marges",
-    "description": "Data size comparison table header"
+    "message": "Débit avec marges"
   },
   "components.dataSizeComparison.column.outageCache": {
-    "message": "Cache pour une coupure de {hours} h",
-    "description": "Data size comparison table header; {hours} is the outage duration"
+    "message": "Cache pour une coupure de {hours} h"
   },
   "components.dataSizeComparison.footer": {
-    "message": "La colonne {cacheColumn} indique la valeur minimale à définir pour {maxStorageSize} dans les paramètres de cache du connecteur North. K ne s’applique qu’aux formats en colonnes — augmentez-le pour voir le gain d’efficacité apporté par les horodatages partagés.",
-    "description": "Data size comparison footer hint; {cacheColumn} and {maxStorageSize} are bold labels"
+    "message": "La colonne {cacheColumn} indique la valeur minimale à définir pour {maxStorageSize} dans les paramètres de cache du connecteur North. K ne s’applique qu’aux formats en colonnes — augmentez-le pour voir le gain d’efficacité apporté par les horodatages partagés."
   },
   "components.dataSizeComparison.footer.cacheColumn": {
-    "message": "Cache pour la coupure",
-    "description": "Data size comparison footer: name of the outage cache column"
-  },
-  "components.dataSizeComparison.footer.maxStorageSize": {
-    "message": "Taille maximale de stockage",
-    "description": "Data size comparison footer: North cache setting label"
+    "message": "Cache pour la coupure"
   },
   "components.allowedAddressTester.localhostRule": {
-    "message": "connexion locale (toujours autorisée)",
-    "description": "Allowed address tester: rule shown for local connections"
+    "message": "connexion locale (toujours autorisée)"
   },
   "components.allowedAddressTester.allowedAddresses": {
-    "message": "Adresses autorisées",
-    "description": "Allowed address tester: allowed addresses field label"
+    "message": "Adresses autorisées"
   },
   "components.allowedAddressTester.onePerLine": {
-    "message": "(une par ligne)",
-    "description": "Allowed address tester: allowed addresses field hint"
+    "message": "(une par ligne)"
   },
   "components.allowedAddressTester.ipToTest": {
-    "message": "Adresse IP à tester",
-    "description": "Allowed address tester: IP address field label"
+    "message": "Adresse IP à tester"
   },
   "components.allowedAddressTester.ipPlaceholder": {
-    "message": "ex. {ipv4} ou {ipv6}",
-    "description": "Allowed address tester: IP address placeholder; {ipv4} and {ipv6} are example addresses"
+    "message": "ex. {ipv4} ou {ipv6}"
   },
   "components.allowedAddressTester.test": {
-    "message": "Tester",
-    "description": "Allowed address tester: test button"
+    "message": "Tester"
   },
   "components.allowedAddressTester.allowed": {
-    "message": "Autorisée",
-    "description": "Allowed address tester result: allowed"
+    "message": "Autorisée"
   },
   "components.allowedAddressTester.blocked": {
-    "message": "Bloquée",
-    "description": "Allowed address tester result: blocked"
+    "message": "Bloquée"
   },
   "components.allowedAddressTester.matchedRule": {
-    "message": "correspond à",
-    "description": "Allowed address tester: text before the matched allowed address"
+    "message": "correspond à"
   },
   "components.allowedAddressTester.noRuleMatched": {
-    "message": "aucune adresse autorisée ne lui correspond",
-    "description": "Allowed address tester: no allowed address matched"
+    "message": "aucune adresse autorisée ne lui correspond"
   },
   "components.allowedAddressTester.invalid": {
-    "message": "Ni une adresse IP ni une plage CIDR, rejetée par OIBus :",
-    "description": "Allowed address tester: text before the entries that are not IP addresses or CIDR ranges"
+    "message": "Ni une adresse IP ni une plage CIDR, rejetée par OIBus :"
   },
   "components.ipFilterTester.localhostRule": {
-    "message": "localhost (toujours autorisé)",
-    "description": "IP filter tester: rule shown for localhost addresses"
+    "message": "localhost (toujours autorisé)"
   },
   "components.ipFilterTester.filterRules": {
-    "message": "Règles de filtrage",
-    "description": "IP filter tester: filter rules field label"
+    "message": "Règles de filtrage"
   },
   "components.ipFilterTester.onePerLine": {
-    "message": "(une par ligne)",
-    "description": "IP filter tester: filter rules field hint"
+    "message": "(une par ligne)"
   },
   "components.ipFilterTester.ipToTest": {
-    "message": "Adresse IP à tester",
-    "description": "IP filter tester: IP address field label"
+    "message": "Adresse IP à tester"
   },
   "components.ipFilterTester.ipPlaceholder": {
-    "message": "ex. {ipv4} ou {ipv6}",
-    "description": "IP filter tester: IP address placeholder; {ipv4} and {ipv6} are example addresses"
+    "message": "ex. {ipv4} ou {ipv6}"
   },
   "components.ipFilterTester.test": {
-    "message": "Tester",
-    "description": "IP filter tester: test button"
+    "message": "Tester"
   },
   "components.ipFilterTester.allowed": {
-    "message": "Autorisée",
-    "description": "IP filter tester result: allowed"
+    "message": "Autorisée"
   },
   "components.ipFilterTester.blocked": {
-    "message": "Bloquée",
-    "description": "IP filter tester result: blocked"
+    "message": "Bloquée"
   },
   "components.ipFilterTester.matchedRule": {
-    "message": "règle correspondante",
-    "description": "IP filter tester: text before the matched rule"
+    "message": "règle correspondante"
   },
   "components.ipFilterTester.noRuleMatched": {
-    "message": "aucune règle ne correspond à cette adresse",
-    "description": "IP filter tester: no rule matched"
-  },
-  "components.modbusDataFormatTester.transform.swapBytes": {
-    "message": "inversion des octets",
-    "description": "Modbus tester: byte pipeline transform step"
-  },
-  "components.modbusDataFormatTester.transform.swapWords": {
-    "message": "inversion des mots",
-    "description": "Modbus tester: byte pipeline transform step"
+    "message": "aucune règle ne correspond à cette adresse"
   },
   "components.modbusDataFormatTester.dataType": {
-    "message": "Type de donnée",
-    "description": "Modbus tester: data type field label"
+    "message": "Type de donnée"
   },
   "components.modbusDataFormatTester.endianness": {
-    "message": "Boutisme",
-    "description": "Modbus tester: endianness field label"
+    "message": "Boutisme"
   },
   "components.modbusDataFormatTester.bigEndian": {
-    "message": "Gros-boutiste",
-    "description": "Modbus tester: endianness option"
+    "message": "Gros-boutiste"
   },
   "components.modbusDataFormatTester.littleEndian": {
-    "message": "Petit-boutiste",
-    "description": "Modbus tester: endianness option"
+    "message": "Petit-boutiste"
   },
   "components.modbusDataFormatTester.swapBytes": {
-    "message": "Inverser les octets",
-    "description": "Modbus tester: swap bytes checkbox"
+    "message": "Inverser les octets"
   },
   "components.modbusDataFormatTester.swapWords": {
-    "message": "Inverser les mots",
-    "description": "Modbus tester: swap words checkbox"
+    "message": "Inverser les mots"
   },
   "components.modbusDataFormatTester.registers": {
-    "message": "Registres",
-    "description": "Modbus tester: registers field label"
+    "message": "Registres"
   },
   "components.modbusDataFormatTester.register": {
-    "message": "Registre {index}",
-    "description": "Modbus tester: register input label; {index} is the register number"
+    "message": "Registre {index}"
   },
   "components.modbusDataFormatTester.bytePipeline": {
-    "message": "Pipeline des octets",
-    "description": "Modbus tester: byte pipeline section title"
-  },
-  "components.modbusDataFormatTester.fromRegistersBigEndian": {
-    "message": "Depuis les registres (gros-boutiste)",
-    "description": "Modbus tester: raw bytes caption"
-  },
-  "components.modbusDataFormatTester.fromRegistersLittleEndian": {
-    "message": "Depuis les registres (petit-boutiste)",
-    "description": "Modbus tester: raw bytes caption"
+    "message": "Pipeline des octets"
   },
   "components.modbusDataFormatTester.presets": {
-    "message": "Préréglages",
-    "description": "Modbus tester: presets section title"
+    "message": "Préréglages"
   },
   "components.mqttWildcardTester.preset.allFactoryTopics": {
-    "message": "tous les topics factory",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "tous les topics factory"
   },
   "components.mqttWildcardTester.preset.temperatureAnyLine": {
-    "message": "température de n'importe quelle ligne",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "température de n'importe quelle ligne"
   },
   "components.mqttWildcardTester.preset.allLine1Sensors": {
-    "message": "tous les capteurs de line1",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "tous les capteurs de line1"
   },
   "components.mqttWildcardTester.preset.anyRootLine2AnyLeaf": {
-    "message": "n'importe quelle racine → line2 → n'importe quelle feuille",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "n'importe quelle racine → line2 → n'importe quelle feuille"
   },
   "components.mqttWildcardTester.preset.allAlerts": {
-    "message": "toutes les alertes",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "toutes les alertes"
   },
   "components.mqttWildcardTester.preset.everything": {
-    "message": "tout",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "tout"
   },
   "components.mqttWildcardTester.subscriptionFilter": {
-    "message": "Filtre d'abonnement",
-    "description": "MQTT wildcard tester: filter field label"
+    "message": "Filtre d'abonnement"
   },
   "components.mqttWildcardTester.singleLevel": {
-    "message": "un seul niveau",
-    "description": "MQTT wildcard tester: + wildcard hint"
+    "message": "un seul niveau"
   },
   "components.mqttWildcardTester.multiLevel": {
-    "message": "multi-niveaux",
-    "description": "MQTT wildcard tester: # wildcard hint"
+    "message": "multi-niveaux"
   },
   "components.mqttWildcardTester.placeholder": {
-    "message": "ex. {example}",
-    "description": "MQTT wildcard tester: filter placeholder; {example} is a topic filter"
+    "message": "ex. {example}"
   },
   "components.mqttWildcardTester.topicTree": {
-    "message": "Arborescence des topics",
-    "description": "MQTT wildcard tester: topic tree section title"
+    "message": "Arborescence des topics"
   },
   "components.mqttWildcardTester.matchCount": {
-    "message": "{count} topics sur {total} correspondent",
-    "description": "MQTT wildcard tester: number of matched topics"
+    "message": "{count} topics sur {total} correspondent"
   },
   "components.mqttWildcardTester.enterFilter": {
-    "message": "Saisissez un filtre d'abonnement ci-dessus",
-    "description": "MQTT wildcard tester: shown when the filter is empty"
+    "message": "Saisissez un filtre d'abonnement ci-dessus"
   },
   "components.mqttWildcardTester.examples": {
-    "message": "Exemples",
-    "description": "MQTT wildcard tester: examples section title"
+    "message": "Exemples"
   },
   "components.regexTester.example.allFiles": {
-    "message": "Tous les fichiers",
-    "description": "Regex tester example label"
+    "message": "Tous les fichiers"
   },
   "components.regexTester.example.textFiles": {
-    "message": "Fichiers texte",
-    "description": "Regex tester example label"
+    "message": "Fichiers texte"
   },
   "components.regexTester.example.csvFiles": {
-    "message": "Fichiers CSV",
-    "description": "Regex tester example label"
+    "message": "Fichiers CSV"
   },
   "components.regexTester.example.csvOrExcelFiles": {
-    "message": "Fichiers CSV ou Excel",
-    "description": "Regex tester example label"
+    "message": "Fichiers CSV ou Excel"
   },
   "components.regexTester.example.jsonFilesStartingWith": {
-    "message": "Fichiers JSON commençant par \"{prefix}\"",
-    "description": "Regex tester example label; {prefix} is a file name prefix"
+    "message": "Fichiers JSON commençant par \"{prefix}\""
   },
   "components.regexTester.emptyPattern": {
-    "message": "Le motif est vide.",
-    "description": "Regex tester: error when the pattern is empty"
+    "message": "Le motif est vide."
   },
   "components.regexTester.regexPattern": {
-    "message": "Expression régulière",
-    "description": "Regex tester: pattern field label"
+    "message": "Expression régulière"
   },
   "components.regexTester.patternPlaceholder": {
-    "message": "ex. {example}",
-    "description": "Regex tester: pattern placeholder; {example} is a regex"
+    "message": "ex. {example}"
   },
   "components.regexTester.filenameToTest": {
-    "message": "Nom de fichier à tester",
-    "description": "Regex tester: file name field label"
+    "message": "Nom de fichier à tester"
   },
   "components.regexTester.filenamePlaceholder": {
-    "message": "ex. {example}",
-    "description": "Regex tester: file name placeholder; {example} is a file name"
+    "message": "ex. {example}"
   },
   "components.regexTester.test": {
-    "message": "Tester",
-    "description": "Regex tester: test button"
+    "message": "Tester"
   },
   "components.regexTester.matches": {
-    "message": "Correspondance",
-    "description": "Regex tester result: match"
+    "message": "Correspondance"
   },
   "components.regexTester.invalidPattern": {
-    "message": "Motif invalide",
-    "description": "Regex tester result: invalid pattern"
+    "message": "Motif invalide"
   },
   "components.regexTester.noMatch": {
-    "message": "Aucune correspondance",
-    "description": "Regex tester result: no match"
+    "message": "Aucune correspondance"
   },
   "components.regexTester.matchesDetail": {
-    "message": "le nom de fichier correspond au motif",
-    "description": "Regex tester result detail: match"
+    "message": "le nom de fichier correspond au motif"
   },
   "components.regexTester.noMatchDetail": {
-    "message": "le nom de fichier ne correspond pas au motif",
-    "description": "Regex tester result detail: no match"
+    "message": "le nom de fichier ne correspond pas au motif"
   },
   "components.regexTester.commonExamples": {
-    "message": "Exemples courants",
-    "description": "Regex tester: examples section title"
+    "message": "Exemples courants"
+  },
+  "home.engine.schedule": {
+    "message": "Planifie la collecte, ou s'abonne aux changements"
+  },
+  "home.engine.transform": {
+    "message": "Convertit les données au format de leur destination"
+  },
+  "home.engine.store": {
+    "message": "Les garde sur disque jusqu'à leur réception"
+  },
+  "home.engine.monitor": {
+    "message": "Supervise, journalise et audite l'ensemble"
+  },
+  "home.capability.noCode.title": {
+    "message": "Configurer sans code"
+  },
+  "home.capability.noCode.text": {
+    "message": "Explorez une source de données, choisissez les tags, les tables ou les fichiers à collecter, et testez chaque réglage depuis l'interface web avant de l'enregistrer."
+  },
+  "home.capability.store.title": {
+    "message": "Garder les données quand le réseau tombe"
+  },
+  "home.capability.store.text": {
+    "message": "Chaque connecteur North garde ses données en cache sur disque, réessaie, et rattrape son retard quand sa destination répond à nouveau : c'est le « store and forward »."
+  },
+  "home.capability.history.title": {
+    "message": "Récupérer le passé"
+  },
+  "home.capability.history.text": {
+    "message": "Une requête d'historique rejoue des mois de données d'un historian ou d'une base de données, par intervalles, sans perturber la collecte en cours."
+  },
+  "home.capability.transform.title": {
+    "message": "Mettre les données en forme"
+  },
+  "home.capability.transform.text": {
+    "message": "Les transformateurs convertissent les enregistrements en CSV, JSON, lignes SQL, messages MQTT ou registres. Écrivez les vôtres en JavaScript ou TypeScript si besoin."
+  },
+  "home.capability.fleet.title": {
+    "message": "Gérer un site ou une centaine"
+  },
+  "home.capability.fleet.text": {
+    "message": "Installez en silence avec un fichier d'initialisation, exportez et importez les configurations, automatisez avec l'API REST, ou gérez tous vos OIBus depuis OIAnalytics."
+  },
+  "home.capability.security.title": {
+    "message": "Respecter les règles de vos équipes IT et OT"
+  },
+  "home.capability.security.text": {
+    "message": "Connexions sortantes, proxys, TLS avec vos propres certificats, secrets chiffrés, adresses autorisées, jetons d'API à portée limitée et piste d'audit."
+  },
+  "home.useCase.opcua": {
+    "message": "Envoyer les valeurs d'un serveur OPC UA à OIAnalytics"
+  },
+  "home.useCase.modbus": {
+    "message": "Enregistrer des registres Modbus dans des fichiers CSV"
+  },
+  "home.useCase.mssql": {
+    "message": "Exporter une table SQL Server vers Azure Blob Storage"
+  },
+  "home.useCase.ip21": {
+    "message": "Envoyer l'historique d'un historian Aspen IP.21 vers Amazon S3"
+  },
+  "home.faq.what.question": {
+    "message": "Qu'est-ce qu'OIBus ?"
+  },
+  "home.faq.what.answer": {
+    "message": "OIBus est un logiciel open source de collecte de données industrielles. Installé au plus près des machines, il collecte les données des automates, serveurs OPC, historians, bases de données, fichiers et API, et les envoie vers le cloud, des bases de données, des brokers ou des systèmes industriels."
+  },
+  "home.faq.free.question": {
+    "message": "OIBus est-il gratuit ?"
+  },
+  "home.faq.free.answer": {
+    "message": "Oui. OIBus est gratuit, sans limite sur le nombre de connecteurs, d'items ou d'installations. Son code source est publié sur GitHub sous la licence publique de l'Union européenne (EUPL) et maintenu par Optimistik."
+  },
+  "home.faq.oianalytics.question": {
+    "message": "Faut-il OIAnalytics pour utiliser OIBus ?"
+  },
+  "home.faq.oianalytics.answer": {
+    "message": "Non. OIAnalytics, l'application d'analyse de données industrielles d'Optimistik, est l'une des destinations d'OIBus et peut le gérer à distance. OIBus fonctionne seul avec tous les autres connecteurs."
+  },
+  "home.faq.network.question": {
+    "message": "Que se passe-t-il quand le réseau ou une destination est en panne ?"
+  },
+  "home.faq.network.answer": {
+    "message": "OIBus continue à collecter. Les données attendent sur le disque de la machine OIBus, dans la limite de la taille de cache que vous choisissez, et partent dès que la destination répond à nouveau."
+  },
+  "home.faq.plc.question": {
+    "message": "Quels automates OIBus peut-il lire ?"
+  },
+  "home.faq.plc.answer": {
+    "message": "OIBus lit nativement les automates Siemens S7, Rockwell ControlLogix et CompactLogix, et Beckhoff TwinCAT, tout équipement parlant Modbus TCP ou BACnet/IP, et tout autre automate exposé par un serveur OPC UA ou OPC Classic."
+  },
+  "home.faq.where.question": {
+    "message": "Où OIBus s'exécute-t-il ?"
+  },
+  "home.faq.where.answer": {
+    "message": "Sur un serveur, une machine virtuelle ou un PC industriel, sous Windows, Linux ou macOS, ou dans un conteneur Docker. Il n'a pas besoin de connexion internet, sauf pour joindre des destinations sur internet."
+  },
+  "home.title": {
+    "message": "La collecte de données industrielles open source"
+  },
+  "home.lead": {
+    "message": "OIBus collecte les données de vos automates, serveurs OPC, historians, bases de données et fichiers, et les envoie de façon fiable vers le cloud, vos bases de données ou vos applications. Il s'exécute au plus près de vos machines et se configure sans code."
+  },
+  "home.action.install": {
+    "message": "Installer OIBus"
+  },
+  "home.action.discover": {
+    "message": "Découvrir OIBus"
+  },
+  "home.facts": {
+    "message": "Windows, Linux, macOS, Docker · Licence EUPL"
+  },
+  "home.flow.title": {
+    "message": "De toute source vers toute destination"
+  },
+  "home.flow.south": {
+    "message": "Collecter : {count} connecteurs South"
+  },
+  "home.flow.more": {
+    "message": "Comment fonctionne OIBus"
+  },
+  "home.flow.north": {
+    "message": "Envoyer : {count} connecteurs North"
+  },
+  "home.capabilities.title": {
+    "message": "Ce qu'OIBus fait pour vous"
+  },
+  "home.useCases.title": {
+    "message": "Partir d'un cas d'usage"
+  },
+  "home.useCases.all": {
+    "message": "Tous les cas d'usage"
+  },
+  "home.faq.title": {
+    "message": "Questions fréquentes"
+  },
+  "home.meta.title": {
+    "message": "Logiciel open source de collecte de données industrielles"
+  },
+  "home.meta.description": {
+    "message": "OIBus est un logiciel gratuit et open source qui collecte les données industrielles (OPC UA, Modbus, Siemens S7, bases SQL, MQTT, fichiers) et les envoie vers le cloud, des bases de données et des applications."
+  },
+  "theme.admonition.concept": {
+    "message": "concept",
+    "description": "The default label used for the Concept admonition (:::concept)"
+  },
+  "components.cronTester.timezone": {
+    "message": "Dans le fuseau horaire de votre navigateur. OIBus utilise celui de sa machine."
+  },
+  "connectors.category.iot": {
+    "message": "Protocoles industriels"
+  },
+  "connectors.category.database": {
+    "message": "Bases de données et historians"
+  },
+  "connectors.category.file": {
+    "message": "Fichiers et stockage"
+  },
+  "connectors.category.api": {
+    "message": "API web"
+  },
+  "connectors.category.debug": {
+    "message": "Diagnostic"
+  },
+  "connectors.mode.polling": {
+    "message": "Lecture périodique"
+  },
+  "connectors.mode.subscription": {
+    "message": "Abonnement"
+  },
+  "connectors.mode.history": {
+    "message": "Historique"
+  },
+  "connectors.mode.explore": {
+    "message": "Exploration"
+  },
+  "connectors.mode.windows": {
+    "message": "Windows uniquement"
+  },
+  "connectors.south.opcua": {
+    "message": "Lire les nœuds d'un serveur OPC UA, s'y abonner et récupérer leur historique"
+  },
+  "connectors.south.opc": {
+    "message": "Lire des serveurs OPC DA et OPC HDA, sous Windows"
+  },
+  "connectors.south.modbus": {
+    "message": "Lire les bobines et registres d'automates, de compteurs et de capteurs"
+  },
+  "connectors.south.s7": {
+    "message": "Lire les blocs de données, entrées, sorties et mémentos des automates Siemens S7"
+  },
+  "connectors.south.ethernet-ip": {
+    "message": "Lire les tags des contrôleurs ControlLogix et CompactLogix"
+  },
+  "connectors.south.ads": {
+    "message": "Lire les variables des automates Beckhoff TwinCAT"
+  },
+  "connectors.south.bacnet": {
+    "message": "Lire les objets des équipements de gestion technique du bâtiment"
+  },
+  "connectors.south.mqtt": {
+    "message": "S'abonner aux topics d'un broker MQTT"
+  },
+  "connectors.south.osisoft-pi": {
+    "message": "Lire les valeurs enregistrées par un PI Data Archive"
+  },
+  "connectors.south.mssql": {
+    "message": "Interroger une base de données SQL Server"
+  },
+  "connectors.south.mysql": {
+    "message": "Interroger une base de données MySQL ou MariaDB"
+  },
+  "connectors.south.postgresql": {
+    "message": "Interroger une base de données PostgreSQL"
+  },
+  "connectors.south.oracle": {
+    "message": "Interroger une base de données Oracle"
+  },
+  "connectors.south.sqlite": {
+    "message": "Interroger un fichier de base de données SQLite"
+  },
+  "connectors.south.odbc": {
+    "message": "Interroger toute base de données disposant d'un pilote ODBC"
+  },
+  "connectors.south.oledb": {
+    "message": "Interroger toute base de données disposant d'un fournisseur OLE DB"
+  },
+  "connectors.south.influxdb": {
+    "message": "Interroger InfluxDB 1, 2 ou 3"
+  },
+  "connectors.south.mongodb": {
+    "message": "Interroger les documents d'une collection MongoDB"
+  },
+  "connectors.south.folder-scanner": {
+    "message": "Collecter les fichiers d'un dossier local ou partagé"
+  },
+  "connectors.south.ftp": {
+    "message": "Télécharger les fichiers d'un serveur FTP ou FTPS"
+  },
+  "connectors.south.sftp": {
+    "message": "Télécharger les fichiers d'un serveur SFTP"
+  },
+  "connectors.south.rest": {
+    "message": "Appeler une API HTTP et collecter ses réponses"
+  },
+  "connectors.south.oianalytics": {
+    "message": "Récupérer les valeurs temporelles d'OIAnalytics"
+  },
+  "connectors.north.oianalytics": {
+    "message": "Envoyer des valeurs temporelles et des fichiers à OIAnalytics"
+  },
+  "connectors.north.rest": {
+    "message": "Envoyer des fichiers à tout point d'accès HTTP"
+  },
+  "connectors.north.opcua": {
+    "message": "Écrire les nœuds d'un serveur OPC UA"
+  },
+  "connectors.north.modbus": {
+    "message": "Écrire les bobines et registres d'un équipement"
+  },
+  "connectors.north.mqtt": {
+    "message": "Publier sur les topics d'un broker MQTT"
+  },
+  "connectors.north.mssql": {
+    "message": "Écrire des lignes dans une base de données SQL Server"
+  },
+  "connectors.north.mysql": {
+    "message": "Écrire des lignes dans une base de données MySQL ou MariaDB"
+  },
+  "connectors.north.postgresql": {
+    "message": "Écrire des lignes dans une base de données PostgreSQL"
+  },
+  "connectors.north.oracle": {
+    "message": "Écrire des lignes dans une base de données Oracle"
+  },
+  "connectors.north.sqlite": {
+    "message": "Écrire des lignes dans un fichier de base de données SQLite"
+  },
+  "connectors.north.influxdb": {
+    "message": "Écrire des points dans InfluxDB 1, 2 ou 3"
+  },
+  "connectors.north.azure-data-explorer": {
+    "message": "Ingérer des données dans une table Azure Data Explorer"
+  },
+  "connectors.north.aws-s3": {
+    "message": "Déposer des fichiers dans un bucket Amazon S3"
+  },
+  "connectors.north.azure-blob": {
+    "message": "Déposer des fichiers dans Azure Blob Storage ou Data Lake"
+  },
+  "connectors.north.file-writer": {
+    "message": "Écrire des fichiers dans un dossier local ou partagé"
+  },
+  "connectors.north.ftp": {
+    "message": "Déposer des fichiers sur un serveur FTP ou FTPS"
+  },
+  "connectors.north.sftp": {
+    "message": "Déposer des fichiers sur un serveur SFTP"
+  },
+  "connectors.north.console": {
+    "message": "Afficher les données dans la console, pour vérifier une configuration"
+  },
+  "components.modbusDataFormatTester.fromRegisters": {
+    "message": "Ordre envoyé par l'équipement"
+  },
+  "components.modbusDataFormatTester.readOrder": {
+    "message": "Ordre lu par OIBus, l'octet de poids fort en premier"
+  },
+  "components.dataSizeComparison.format.compact": {
+    "message": "Format compact OIAnalytics"
+  },
+  "components.dataSizeComparison.footer.maxCacheSize": {
+    "message": "Taille maximale du cache"
   }
 }

@@ -1,77 +1,118 @@
 ---
-sidebar_position: 1
+title: Folder scanner South connector
+sidebar_label: Folder scanner
+description: 'Collect the files of a local folder or of a Windows network share with OIBus: pick them by name, keep or delete them, and send them on.'
+keywords: [folder scanner, file collection, network share, SMB, UNC path, regular expression, CSV]
 ---
 
-import RegexTester from '../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
-# Folder Scanner
+# Folder scanner South connector
 
-The **Folder Scanner** South connector periodically scans a specified input folder for new files based on **regular expressions (Regexp)** defined in its items. Matching files are transmitted to North caches.
+The Folder scanner South connector of OIBus reads the files of a **local folder** or of a **network share**, and sends them to the North
+connectors. Use it to collect the files a machine, a laboratory instrument or an application writes in a folder.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
 
-| Setting      | Description                                                                                                                                                                                                                    | Example Value               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| Input folder | Path of the folder to scan. Can be **absolute** or **relative** (relative to the **Data folder** - see the _About_ section). Supports remote paths (e.g., `/remote.server/data` or `Z:\Remote disk\DATA`). **Case-sensitive**. | `/data/input` or `Z:\Files` |
+| Characteristic | Value                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reads          | Files of a folder, chosen by name                                                                          |
+| Collection     | [Polling](../concepts/industrial-networks.mdx#polling-or-subscription): the folder is listed on a schedule |
+| Platforms      | Windows, Linux, macOS                                                                                      |
+| Data sent      | Files, as they are                                                                                         |
+| Explore        | Folders and files: see [Exploring the input folder](#exploring-the-input-folder)                           |
 
-To compress the files (gzip), use the [File](../engine/transformers.mdx#file-from-file)
-transformer with the file type **Any file** and **Compress file** enabled.
+## Prerequisites {#prerequisites}
 
-:::caution User Access Requirements
+- The account running OIBus must be allowed to read the input folder.
+- Without **Preserve files**, it must also be allowed to delete its files.
 
-The user running OIBus (terminal user or service account) **must have read access** to the input folder. If **Preserve files** is disabled, **write access** is also required to delete files.
+## Connection settings {#specific-settings}
+
+| Setting          | Description                                                                                                                      | Example value               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| **Input folder** | Path of the folder to scan, absolute or relative to the data folder. On Linux, upper and lower case matter. Default: `./input/`. | `/data/input`, `D:\Exports` |
+
+:::info[Files of OIBus]
+OIBus never sends nor deletes its own files:
+
+- the content of the `cache`, `certs` and `helpers` folders of the data folder, and of the `binaries` and `update` folders of the installation
+  folder. These folders cannot be scanned nor explored;
+- `oibus.db`, `crypto.db`, the [init file](../administration/init-file.mdx) (`oibus.init.json`, `oibus.init.failed.json`), the memory dumps
+  (`oibus-memory-dump-*.heapsnapshot`), and the files of the launcher (`oibus-launcher`, `update.json`, and the backups made during an
+  update);
+- `logs.db` and `metrics.db`. The log files of the same folder (`journal.log`) are only sent with **Preserve files**.
 
 :::
 
-:::info OIBus files
+### Network share on Windows {#network-share-authentication-windows-only}
 
-The files OIBus uses for its configuration, encryption and cache are never sent or deleted: `oibus.db`, `crypto.db`, the
-[init file](../installation/init-file.mdx) (`oibus.init.json` or `oibus.init.failed.json`), its memory dumps
-(`oibus-memory-dump-*.heapsnapshot`), and everything in the `cache`, `certs` and `helpers` folders of the data folder and
-in the `binaries` and `update` folders of the installation folder. These five folders cannot be used as input folder, nor
-explored. The files of the launcher in the installation folder (`oibus-launcher`, `update.json`, and the backups made
-during an update) are not sent or deleted either. The other folders of the data folder can be scanned.
+When OIBus runs on Windows, set the **Input folder** to the UNC path of the share, such as `\\server\share\data`, and give the account to
+use:
 
-In the `logs` folder, the `logs.db` and `metrics.db` databases are ignored, and the log files (`journal.log`) are sent
-only if **Preserve files** is enabled.
+| Setting          | Description                                                                                               | Example value |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ------------- |
+| **SMB username** | User of the network share. Leave it empty when the account running OIBus already has access to the share. | `svc_oibus`   |
+| **SMB password** | Password of this user.                                                                                    | `••••••••`    |
+| **SMB domain**   | Active Directory domain of this user. Optional.                                                           | `CORP`        |
 
-:::
+OIBus opens a session on the server (`net use`) before scanning, and closes it when the connector stops. It does not use the Windows
+Credential Manager, so this also works when OIBus runs as a Windows service.
 
-### Network Share Authentication (Windows only) {#network-share-authentication-windows-only}
+On Linux and macOS, mount the share on the machine, and set the **Input folder** to its mount point.
 
-To scan a Windows network share, set **Input folder** to a UNC path (`\\server\share\...`) and provide credentials
-for it:
+## Exploring the input folder {#exploring-the-input-folder}
 
-| Setting          | Description                                                        | Example Value |
-| ---------------- | ------------------------------------------------------------------ | ------------- |
-| **SMB username** | Username used to authenticate against the network share.           | `svc_oibus`   |
-| **SMB password** | Password for the SMB username.                                     | `••••••••`    |
-| **SMB domain**   | Domain for the SMB username (optional, e.g. for Active Directory). | `CORP`        |
+**Explore** lists the sub-folders of the input folder with their number of files, and its files with their size and dates. Use it to check
+the actual names of the files before writing a regular expression. It does not create items.
 
-:::info Windows only
-These fields only appear when OIBus runs on Windows. OIBus authenticates an SMB session against the server (`net use`)
-before scanning, and removes it when the connector disconnects. This does not go through the Windows Credential Manager,
-so it also works when OIBus runs as a Windows service, where the interactive-session-only Credential Manager is
-unreliable even under an account that otherwise has access to the share.
-:::
+## Item settings {#item-settings}
 
-## Exploring the Input Folder {#exploring-the-input-folder}
+An item picks up the files of the input folder whose name matches a regular expression.
 
-Click **Explore** to browse the input folder (sub-folders with their file count, files with their size, creation and
-modification dates), for instance to check a regular expression against the actual file names. Folder Scanner
-supports browsing only: neither **Add as items** nor [items synchronisation](./common-settings.md#items-synchronisation)
-are available for it.
+| Setting                      | Description                                                                                                                                                                    | Example value |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| **Regex to pick up files**   | [Regular expression](#regular-expression) the name of a file must match. Default: `.*`.                                                                                        | `.*\.csv$`    |
+| **Min age**                  | Minimum age of a file to be retrieved, in milliseconds, so that a file still being written is not. Default: `1000` ms.                                                         | `1000`        |
+| **Preserve files**           | Leaves the files in the folder once retrieved. A file is retrieved again when its modification date is newer. Default: enabled.                                                | Enabled       |
+| **Ignore modification date** | With **Preserve files**, retrieves all the files again at each scan, even unchanged. Default: disabled.                                                                        | Disabled      |
+| **Max files per scan**       | Maximum number of files the item retrieves at each scan, `0` for no limit. The next scans retrieve the others. Default: `0`.                                                   | `100`         |
+| **Max size per scan**        | Maximum total size of the files the item retrieves at each scan, in MB, `0` for no limit. The first file is always retrieved, the others wait for the next scan. Default: `0`. | `500`         |
+| **Scan sub-folders**         | Also picks up the files of the sub-folders of the input folder. Default: disabled.                                                                                             | Disabled      |
 
-## Item Settings {#item-settings}
+### Regular expression {#regular-expression}
 
-| Setting                  | Description                                                                                                                                                             | Example Value                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Regex to pick up files   | Regular expression to filter files.                                                                                                                                     | `.*\.csv\|.*\.xlsx` → CSV or Excel files |
-| Min age                  | Minimum age (in ms) for files to be retrieved. Avoids corrupted files still being written. Default: `1000` ms.                                                          | `1000`                                   |
-| Preserve files           | If enabled, files are **not deleted** after retrieval. Useful if other applications need access. OIBus tracks modification time to avoid re-retrieving unchanged files. | Enabled/Disabled                         |
-| Ignore modification date | (_Requires **Preserve files**_) Forces retrieval even if the file's modification time hasn't changed. Useful for ensuring files are always processed.                   | Enabled/Disabled                         |
-| Max files per scan       | Maximum number of files to retrieve per scan. Set to **0** for no limit. Remaining files are retrieved in the next scan.                                                | `0` (no limit), `100`                    |
-| Max size per scan        | Maximum total size (in MB) of files per scan. Set to **0** for no limit. The first file is always retrieved, and the remaining ones in the next scan.                   | `0` (no limit), `500`                    |
-| Scan sub-folders         | If enabled, recursively scans sub-folders within the input folder.                                                                                                      | Enabled/Disabled                         |
+A regular expression describes the names to accept. Note the dot, which must be escaped, and the end of the name (`$`):
+
+| Expression         | Files picked up                                 |
+| ------------------ | ----------------------------------------------- |
+| `.*`               | All the files                                   |
+| `.*\.csv$`         | The CSV files                                   |
+| `.*\.(csv\|xlsx)$` | The CSV and Excel files                         |
+| `^report_.*\.txt$` | The text files whose name starts with `report_` |
+
+The expression can match any part of the name: without `$`, `.*\.csv` also picks up `data.csv.bak`. With **Scan sub-folders**, it applies to the path
+relative to the input folder, such as `2024/january/data.csv`.
+
+Try your expression here, or test the item: OIBus lists the matching files, with their modification date.
 
 <RegexTester />
+
+### Files removed or preserved {#preserve-files}
+
+- With **Preserve files**, OIBus remembers the modification date of each file, and only retrieves the new and modified ones.
+- Without **Preserve files**, OIBus removes a file from the folder once it is in the cache. A file modified in the meantime is not removed: it is
+  retrieved again at the next scan. When the removal fails, OIBus logs the error and tries again at the next scan, without sending the
+  file twice.
+
+### Compressing the files {#compress-files}
+
+The files are sent as they are. To compress them with gzip, use the [File](../data-flow/transformers.mdx#file-from-file) transformer, with
+the file type **Any file** and **Compress file** enabled.
+
+## Troubleshooting {#troubleshooting}
+
+| Message or symptom             | What to check                                                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A file is not picked up        | Test the item. Check the regular expression, the **Min age**, and whether the file was already retrieved: with **Preserve files**, it is only retrieved again once modified.                 |
+| Permission error on the folder | The account running OIBus is not the one of your session: give it access to the folder. A drive letter mapped in your session (`Z:`) does not exist for a Windows service: use the UNC path. |

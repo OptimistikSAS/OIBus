@@ -1,0 +1,169 @@
+import CodeBlock from '@theme/CodeBlock';
+import DownloadButton from '@site/src/components/DownloadButton';
+import packageInfo from '@site/package.json';
+
+<h2 id="download-linux">Download</h2>
+
+<div style={{ display: 'flex', justifyContent: 'space-around' }}>
+  <DownloadButton
+    link={`https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-linux_x64-v${packageInfo.version}.zip`}
+  >
+    <div>
+      <div>{`OIBus v${packageInfo.version}`}</div>
+      <div>Linux (x64)</div>
+    </div>
+  </DownloadButton>
+  <DownloadButton
+    link={`https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-linux_arm64-v${packageInfo.version}.zip`}
+  >
+    <div>
+      <div>{`OIBus v${packageInfo.version}`}</div>
+      <div>Linux (ARM64)</div>
+    </div>
+  </DownloadButton>
+</div>
+
+Or download and extract the archive of your architecture from a terminal:
+
+<CodeBlock language="bash">
+  {`# x64
+curl -LO https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-linux_x64-v${packageInfo.version}.zip
+unzip oibus-linux_x64-v${packageInfo.version}.zip -d OIBus/
+
+# ARM64
+
+curl -LO https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-linux_arm64-v${packageInfo.version}.zip
+unzip oibus-linux_arm64-v${packageInfo.version}.zip -d OIBus/`}
+
+</CodeBlock>
+
+The archive contains:
+
+| File                 | Purpose                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `oibus-launcher`     | The [launcher](../administration/launcher.md), which runs OIBus and installs its updates          |
+| `binaries/oibus`     | The OIBus program                                                                                 |
+| `oibus-setup.sh`     | The installation script                                                                           |
+| `oibus-uninstall.sh` | The uninstallation script, completed by the installation                                          |
+| `signatures/`        | The signatures of `oibus-launcher` and `binaries/oibus`, with the certificate they were made with |
+
+:::tip[Verify the binaries]
+Both binaries are signed with the Optimistik code signing certificate. Check them with OpenSSL, from the extracted folder:
+
+```bash
+openssl dgst -sha256 -verify <(openssl x509 -in signatures/oibus-code-signing.crt -pubkey -noout) -signature signatures/oibus.sig binaries/oibus
+openssl dgst -sha256 -verify <(openssl x509 -in signatures/oibus-code-signing.crt -pubkey -noout) -signature signatures/oibus-launcher.sig oibus-launcher
+openssl x509 -in signatures/oibus-code-signing.crt -noout -subject -issuer
+```
+
+The first two commands must print `Verified OK`, and the last one must show `OPTIMISTIK` as subject, issued by Sectigo.
+:::
+
+## Install as a system service {#install-as-a-system-service}
+
+The setup script creates a systemd service. It has been tested on **Ubuntu** and **Debian**: on another distribution, you may
+need to adapt the configuration of the service.
+
+1. Open a terminal in the extracted folder.
+2. Run the setup script as root. It asks for the folders you do not give as options, and whether to keep the configuration when
+   the data folder already contains one.
+
+   ```bash
+   sudo ./oibus-setup.sh -b /opt/OIBus -c /var/lib/OIBusData
+   ```
+
+3. Wait for the message `Installation procedure completed!`.
+4. Open `https://localhost:2223` in a browser and follow the [first access guide](./first-access.mdx).
+
+| Option   | Description                                                                                                                                                        | Example value             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `-b`     | Installation folder. Asked when omitted, `./OIBus` by default.                                                                                                     | `/opt/OIBus`              |
+| `-c`     | Data folder. Asked when omitted, `./OIBusData` by default.                                                                                                         | `/var/lib/OIBusData`      |
+| `-k`     | `Y` to keep the existing configuration, `N` to delete it with the logs and the cache, after a confirmation. Asked when omitted.                                    | `Y`                       |
+| `-n`     | Name of the instance: the name of OIBus, and the name of its [service](#running-multiple-instances). `oibus` by default.                                           | `line1`                   |
+| `-user`  | Account running the service, created if it does not exist. By default, an account named after the service, or the current account of an existing instance.         | `oibus`                   |
+| `-u`     | Username of the administrator.                                                                                                                                     | `oibus-admin`             |
+| `-p`     | Password of the administrator, from 8 to 128 characters.                                                                                                           | —                         |
+| `-port`  | Port of the web interface.                                                                                                                                         | `2223`                    |
+| `-https` | `true` to serve the web interface over HTTPS, with a [self-signed certificate](../administration/engine-settings.mdx#https) generated by OIBus, `false` over HTTP. | `true`                    |
+| `-i`     | [Init file](../administration/init-file.mdx) with the initial configuration of OIBus: its connectors, its registration with OIAnalytics...                         | `./oibus-deployment.json` |
+
+The options `-u`, `-p`, `-port`, `-https` and `-i` only configure a **new** OIBus: they have no effect when the data folder already
+contains a configuration (`oibus.db`). The script writes them in the init file `oibus.init.json` of the data folder, which OIBus
+applies at its first start. An omitted option keeps the value of the file given with `-i`, or of the default one: user `admin`,
+password `pass`, port `2223`, HTTPS. When the file is not valid, the installation stops.
+
+:::info[Service account]
+A new instance runs under a system account of its own, which owns the data folder and the files the launcher updates. Give this
+account access to the folders your connectors read or write. To run OIBus as root instead, pass `-user root`. See
+[Service account](../security/overview.md#service-account).
+:::
+
+### Running multiple instances {#running-multiple-instances}
+
+Give each instance its own name (`-n`), installation folder (`-b`), data folder (`-c`) and port (`-port`):
+
+```bash
+sudo ./oibus-setup.sh -n test -b ./OIBusTest -c ./OIBusTestData -port 2224
+```
+
+The service of the default instance is named `oibus`, and the one of an instance named `test` is `oibus-test`. A name contains
+letters, digits, dots, hyphens and underscores only. The script refuses a folder which already belongs to another instance.
+
+### Service management {#service-management}
+
+Replace `oibus` with `oibus-<name>` for a named instance:
+
+```bash
+sudo systemctl status oibus    # check the service
+sudo systemctl start oibus     # start the service
+sudo systemctl stop oibus      # stop the service
+sudo systemctl restart oibus   # restart the service
+sudo journalctl -u oibus -f    # follow the logs
+```
+
+To troubleshoot a start, `go.sh` in the installation folder stops the service and runs OIBus in the terminal.
+
+<h2 id="update-oibus-linux">Update OIBus</h2>
+
+1. Download the new version and extract it in a new folder.
+2. From this folder, run the setup script with the **same name and the same folders** as the existing instance. The option `-k Y`
+   keeps its configuration:
+
+   ```bash
+   sudo ./oibus-setup.sh -n oibus -b /opt/OIBus -c /var/lib/OIBusData -k Y
+   ```
+
+The script stops the service, replaces the programs and starts the service again, under the same account. OIBus upgrades its
+configuration at this start.
+
+<h2 id="uninstall-oibus-linux">Uninstall OIBus</h2>
+
+From the installation folder, run:
+
+```bash
+sudo ./oibus-uninstall.sh
+```
+
+The script removes the service, the programs and the system account the installation created. It asks whether to remove the data
+of OIBus too:
+
+- **Y** deletes the configuration, the credentials, the certificates, the cache and the logs, then the data folder if nothing else
+  is left in it.
+- Any other answer keeps the data folder, which then belongs to root.
+
+:::danger
+The removal of the data is permanent. To keep the configuration, [export it](../administration/config-export-import.mdx) first, or
+keep the data folder.
+:::
+
+## Run in standalone mode {#run-in-standalone-mode}
+
+To test OIBus without installing a service, create its data folder and run the launcher from the extracted folder:
+
+```bash
+mkdir -p ./OIBusData
+./oibus-launcher --config ./OIBusData
+```
+
+OIBus stops with the terminal, and does not start with the machine.

@@ -1,87 +1,104 @@
 ---
-sidebar_position: 14
+title: PostgreSQL South connector
+sidebar_label: PostgreSQL
+description: 'Collect the rows of PostgreSQL databases with OIBus: SQL queries run on a schedule, reading only the new rows, over an encrypted connection.'
+keywords: [PostgreSQL, Postgres, SQL query, database, TLS, data collection]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# PostgreSQL
+# PostgreSQL South connector
 
-Connect to and query PostgreSQL databases with OIBus.
+The PostgreSQL South connector of OIBus runs SQL queries on a **PostgreSQL** database and collects their rows. Use it when an application
+stores its measurements, batches or events in PostgreSQL.
 
-:::info Compatibility Notes
+## At a glance {#at-a-glance}
 
-- Supports PostgreSQL 9.6 and later
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `5432`                                                                                             |
+| Supported versions | PostgreSQL 9.6 and later                                                                           |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Tables and columns: see [Exploring the tables](#exploring-tables)                                  |
 
+## Prerequisites {#prerequisites}
+
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+- A server accepting TLS, to encrypt the connection.
+
+## Connection settings {#specific-settings}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                  | Example value  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| **Host**                          | IP address or hostname of the PostgreSQL server.                                                                                                                                                                                                                                                                                                                                                             | `192.168.1.10` |
+| **Port**                          | Port of the server. Default: `5432`.                                                                                                                                                                                                                                                                                                                                                                         | `5432`         |
+| **Connection timeout**            | Time given to the server to accept the connection, in milliseconds. Default: `10000` ms.                                                                                                                                                                                                                                                                                                                     | `10000`        |
+| **SSL**                           | Encrypts the connection with TLS, the credentials included. Default: disabled.                                                                                                                                                                                                                                                                                                                               | Enabled        |
+| **Server certificate validation** | With **SSL**. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`     |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                      | `My CA`        |
+| **Database**                      | Name of the database.                                                                                                                                                                                                                                                                                                                                                                                        | `production`   |
+| **Username**                      | User of the database, with read-only permissions.                                                                                                                                                                                                                                                                                                                                                            | `oibus_reader` |
+| **Password**                      | Password of this user.                                                                                                                                                                                                                                                                                                                                                                                       | `••••••••`     |
+| **Idle connection timeout**       | Time an unused connection stays open, in milliseconds. Default: `30000` ms.                                                                                                                                                                                                                                                                                                                                  | `30000`        |
+| **Max parallel queries**          | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.                                                                                                                                                                                                                                                                                                      | `2`            |
+
+:::warning
+Enable **SSL** unless the network between OIBus and the database is trusted: without it, the data cross the network in clear.
 :::
 
-## Specific Settings {#specific-settings}
+A certificate [revoked](../security/certificates.md#revoking-a-certificate) in the store is refused before the credentials are sent, whatever the validation.
 
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Example Value    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Host                          | IP address or hostname of the PostgreSQL server.                                                                                                                                                                                                                                                                                                                                                                                                               | `192.168.1.10`   |
-| Port                          | Server port number. Default: `5432`.                                                                                                                                                                                                                                                                                                                                                                                                                           | `5432`           |
-| SSL                           | Enable encrypted connection. Recommended for production.                                                                                                                                                                                                                                                                                                                                                                                                       | Enabled/Disabled |
-| Server certificate validation | With SSL. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard         |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                | `My CA`          |
-| Database                      | Name of the database to connect to.                                                                                                                                                                                                                                                                                                                                                                                                                            | `production`     |
-| Connection timeout            | Maximum time in milliseconds to establish connection. Default: `10000`.                                                                                                                                                                                                                                                                                                                                                                                        | `10000`          |
-| Username                      | Authentication username.                                                                                                                                                                                                                                                                                                                                                                                                                                       | `db_user`        |
-| Password                      | Authentication password.                                                                                                                                                                                                                                                                                                                                                                                                                                       | `••••••••`       |
-| Idle connection timeout       | Time in milliseconds an unused connection of the pool stays open before being closed. Default: `30000`.                                                                                                                                                                                                                                                                                                                                                        | `30000`          |
-| Max parallel queries          | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                                                                                                                                                                                                                                                                        | `2`              |
+### Performance {#performance-considerations}
 
-:::note Parallel queries
-OIBus keeps a pool of up to this number of connections to the database, opened when the queries need them and closed after the idle connection timeout: each one adds to the load of the source. Keep the value below the connections available to this role (`max_connections`, connection limit of the role).
-:::
+- Filter the rows on indexed columns, and list the columns to read rather than using `SELECT *`.
+- Reduce the **Max read interval** when a query takes too long or returns too many rows.
 
-:::tip Security Best Practices
+### Parallel queries {#parallel-queries}
 
-- Use a read-only database user
+OIBus opens up to **Max parallel queries** connections to the database, when the queries need them, and closes them after the **Idle
+connection timeout**. Each one adds to the load of the database: stay below the number of connections the server allows for this user (`max_connections`, and the connection limit of the role).
 
-:::
+## Exploring the tables {#exploring-tables}
 
-### Performance Considerations {#performance-considerations}
+**Explore** lists the tables of the database, with their number of columns and an approximate number of rows when the database gives it, and the columns of each table, with their type, nullability, primary key and default value when they are available. Then select tables or columns, and click:
 
-**Query Optimization**:
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
 
-- Use indexed columns in WHERE clauses
-- Limit result sets (avoid `SELECT *`)
-
-**Resource Management**:
-
-- SSL encryption adds minimal overhead
-- Increase timeouts for large datasets or complex queries
-
-## Exploring Tables {#exploring-tables}
-
-Click **Explore** to browse the database's tables (with their column count and, where the database gives it, an
-approximate row count) and the columns of each table, with their type and, where available, nullability, primary key
-and default value. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
-
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
 <ItemSettings />
 
-:::note PostgreSQL item request timeout
-Each PostgreSQL item has its own **Request timeout** field (milliseconds), setting the maximum execution time for that
-item's query. **Connection timeout** only bounds how long OIBus waits to establish a connection, and the queries run
-outside an item (connection test, explore, discovery) time out after 15 seconds.
-:::
+### Types of the tracked column {#tracked-column-types}
 
-:::note PostgreSQL datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-| Type                    | Description                                       |
-| ----------------------- | ------------------------------------------------- |
-| String                  | String representation parsed with a custom format |
-| Timestamp               | PostgreSQL `TIMESTAMP` column (no timezone)       |
-| Timestamp with timezone | PostgreSQL `TIMESTAMPTZ` column (with timezone)   |
-| ISO String              | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)          | Unix timestamp in seconds                         |
-| UNIX epoch (ms)         | Unix timestamp in milliseconds                    |
+| Type                      | Column                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `String`                  | Text, read with the **Format**, the **Timezone** and the **Locale**              |
+| `Timestamp`               | `TIMESTAMP`, without timezone: read in the timezone of the machine running OIBus |
+| `Timestamp with timezone` | `TIMESTAMPTZ`                                                                    |
+| `ISO String`              | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                                |
+| `UNIX epoch (s)`          | Number of seconds since 1 January 1970                                           |
+| `UNIX epoch (ms)`         | Number of milliseconds since 1 January 1970                                      |
 
-:::
+The **Timezone** only applies to `String`.
+
+### Query timeout {#query-timeout}
+
+The **Request timeout** of the item is the maximum duration of its query, in milliseconds. Default: `15000` ms. The **Connection timeout** only
+bounds the opening of the connection. The connection test and the exploration stop after 15 seconds.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                              | What to check                                                               |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `Please check host and port`         | The server cannot be reached: check the address, the port and the firewall. |
+| `Please check username and password` | The server refused the login.                                               |
+| `Database "..." does not exist`      | Check the name of the database.                                             |
+| `Database "..." has no tables`       | The current schema of the user, usually `public`, has no tables.            |

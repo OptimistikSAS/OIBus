@@ -1,0 +1,248 @@
+---
+title: Upgrade to OIBus 4
+description: Prepare and carry out the upgrade of OIBus 3.9 to OIBus 4, with what is converted automatically, what to check in your connectors, and what changes in the API.
+keywords: [OIBus upgrade, OIBus 4 migration, upgrade from 3.9, breaking changes, API tokens, transformers, OIBus Agent]
+---
+
+OIBus 4 upgrades an OIBus 3.9 by itself: on its first start, it converts the configuration and the data waiting in the caches. This page
+lists what to prepare before the upgrade, and what to check after it, because a few connectors wait for a decision of yours before they
+connect again. The new features are in [What's new](../whats-new.mdx).
+
+## At a glance {#at-a-glance}
+
+1. [Back up](#back-up) the data folder: an upgrade cannot be undone.
+2. [Prepare](#prepare) what applies to your installation: drivers, command line, Docker, scripts.
+3. [Install OIBus 4](#install) over the existing version.
+4. Open the home page, and handle what **Needs attention**: [review the identity of your servers](#server-identity), select the missing
+   certificates.
+5. Go through the [checks after the upgrade](#check).
+
+:::warning[Plan the review right after the upgrade]
+
+The connectors which accepted any certificate, and the OPC UA and SFTP connectors, **do not connect until you have reviewed the identity of
+their server**. Until then, their South connectors collect nothing, and their North connectors keep their data in their cache.
+
+:::
+
+## Before the upgrade {#before-upgrading}
+
+### Back up the data folder {#back-up}
+
+Stop OIBus and copy its data folder. The conversion is not reversible: to go back to OIBus 3.9, reinstall it and restore this copy.
+
+### Prepare the installation {#prepare}
+
+| If you use                                          | Do this first                                                                                                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The **OIBus Agent** (OPC Classic, ODBC, OLE DB, PI) | Install the drivers on the OIBus machine. OIBus 4 uses them directly, without the agent, whose settings are removed. See the page of each [connector](../connectors.mdx)   |
+| **Large caches**                                    | Plan the first start. OIBus imports the data waiting in the cache of each North connector, in about 4 minutes per million contents, before it sends                        |
+| **Modbus North** connectors                         | If the values are written correctly today, select `Big endian` and turn **Swap Bytes?** off. OIBus 3 ignored these settings, OIBus 4 [applies them](#corrected-connectors) |
+| **Servers with an expired certificate**             | Renew the certificate. OIBus never trusts a certificate out of its validity period                                                                                         |
+| **Scripts calling the API**                         | Read [API](#api): the login and password of a user are no longer accepted                                                                                                  |
+| **OIAnalytics on an `http://` host**                | Register on an `https://` host. OIBus refuses the updates sent from an `http://` host, or without the digest of the release archive                                        |
+| **A modified service or command line**              | Read [Command line](#command-line)                                                                                                                                         |
+| **Docker**                                          | Read [Docker](#docker)                                                                                                                                                     |
+
+### Command line {#command-line}
+
+Check the options of OIBus in its service or in its Docker command.
+
+- **Switches**: `--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--version` and `--reset-password` are on when given alone or with `true`, `1`,
+  `yes` or `y`, and off with `false`, `0`, `no` or `n`. Another value, or an option given twice, stops the launcher with an error.
+  `--ignoreIpFilters false` turned the IP filters off in OIBus 3; it now keeps them on.
+- **`--reset-password`** did nothing in OIBus 3. It now resets the password of the administrator, and does not start OIBus: remove it from the
+  service.
+- **Data folder**: when the launcher was started without `--config`, or with a relative path, OIBus kept its data in the `binaries` folder.
+  It now uses the folder the launcher runs in, or the path relative to it. Move the content of the data folder there before the upgrade, or
+  give the full path of the current folder with `--config`.
+
+### Docker {#docker}
+
+- **No root user**: the image runs OIBus as the user `65532`, whereas the data folder of an older image belongs to root. Start the container
+  once with `--user 0`: the launcher gives the data folder to this user, then runs OIBus as it. Without this, the launcher stops and says so.
+- **Mounted folders**: the folders and files the connectors use must be readable, or writable, by the user `65532`. On Kubernetes,
+  set `fsGroup: 65532` in the `securityContext` of the pod.
+- **No shell**: the image has no shell nor package manager. `docker exec ... sh` does not work. An image which adds packages must start from
+  its own base, and copy OIBus into it:
+
+  ```dockerfile
+  COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus
+  ```
+
+## Install OIBus 4 {#install}
+
+Install the new version as you installed the previous one, in the same folder, with the same data folder: see
+[Installation](./installation.mdx). An OIBus registered with OIAnalytics can also be updated from there.
+
+- **Service account**: an existing instance keeps its account (LocalSystem on Windows, root on Linux). To move to an
+  [account of its own](../security/overview.md#service-account), answer **Yes** in the Windows installer or use `-account virtual`, and
+  `-user oibus` on Linux.
+- **HTTPS**: an upgraded OIBus keeps serving its web interface over HTTP, unlike a new one.
+  [Turn HTTPS on](../administration/engine-settings.mdx#https).
+- **Core dumps**: on Linux, run `oibus-setup.sh` again, so that the service writes no core dump, or add `LimitCORE=0` to its systemd unit. An
+  update from OIAnalytics does not change the service.
+- **File permissions**: on Linux and macOS, OIBus restricts `oibus.db` and `crypto.db` to its user, once.
+
+You can also install OIBus 4 on another machine, and [import the configuration](../administration/config-export-import.mdx) exported from
+OIBus 3.9. The export contains neither passwords nor private keys: enter them again.
+
+## After the upgrade {#check}
+
+The home page lists the connectors which need something. The rest of this page follows the order in which to check them.
+
+### Default password {#default-password}
+
+A user who still has the default password must change it at the next sign-in: until then, OIBus refuses everything else to this user.
+
+### Identity of the servers {#server-identity}
+
+OIBus 4 only connects to a server whose [identity](../security/overview.md#server-identity) it can verify, and never trusts one by itself.
+
+| Connectors                                                                             | After the upgrade                                                                                          | What to do                                                                                 |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **OPC UA**, with a security mode other than None                                       | Refuse their server                                                                                        | Review its certificate, then trust it                                                      |
+| **SFTP**                                                                               | Refuse their server                                                                                        | Review its host key, then trust it                                                         |
+| **REST, OIAnalytics, MQTT** and the **registration**, if they accepted any certificate | Refuse their server                                                                                        | Review its certificate, then trust it                                                      |
+| **MQTT** with a CA file                                                                | Trust this authority, imported into the certificate store. If the file cannot be read, refuse their broker | Nothing, or review the certificate                                                         |
+| **MSSQL**, if they trusted the certificate of their server                             | Accept any certificate, with **No validation (not secure)**                                                | Configure a certificate in SQL Server, then select **Standard** or **Trusted certificate** |
+| The others                                                                             | Validate the certificate as before                                                                         | Nothing                                                                                    |
+
+To trust a server, open its connector from the home page, compare the identity presented with the one of the server, then select **Review and
+trust**. If an internal authority signed the certificates of your servers, import it once into the
+[certificate store](../security/certificates.md#importing-a-trusted-certificate), and select it in each connector.
+
+OIBus also trusts the authorities of the operating system from now on. To refuse one of them,
+[revoke it](../security/certificates.md#certification-authorities) in the certificate store.
+
+### Certificates of OIBus {#client-certificates}
+
+- **OPC UA user certificates**: OIBus no longer reads them from files. Import the certificate and its key into the
+  [certificate store](../security/certificates.md), then select it in **User certificate**. Until then, the connector does not connect.
+- **MQTT client certificates**: the files are imported into the certificate store, and selected in the connector. When a file cannot be read,
+  select a certificate yourself. Delete the files once the connector connects.
+- **OPC UA application certificate**: the certificate OIBus presented until now is imported, so the servers keep trusting it.
+- **Purposes**: the certificates of the store receive [purposes](../security/certificates.md#purposes), from their content and their use. A
+  certificate missing from a list has another purpose: change it in its edit dialog.
+- **Configuration exported from OIBus 3**: it contains no private key. Select the certificates again after the import.
+
+### Transformers {#transformers}
+
+- **Every North connector needs a transformer.** The data a North connector received without one goes through an equivalent transformer after
+  the upgrade. Data without a transformer is dropped from now on: check the sources of each North connector.
+- **Custom transformers** must be adapted:
+
+  | They read or write | In OIBus 4                                                                                        |
+  | ------------------ | ------------------------------------------------------------------------------------------------- |
+  | Time values        | Flat records: `{ pointId, timestamp, value }`. Read `record.value` instead of `record.data.value` |
+  | Setpoints          | Records, with the same `{ reference, value }`                                                     |
+  | `oianalytics`      | The compact format `{ timestamps, values, references }`, instead of a list of values              |
+
+- **JavaScript expressions** of the field processing are converted to operations. An expression no operation can reproduce, such as
+  `value.split('/').pop()`, is removed, with a warning in the logs.
+
+### Items in groups {#groups}
+
+The **Sync with group** switch no longer exists: the items of a group always use its schedule, history and caching settings. The items which
+were in a group without following it now take its settings. To read an item differently, move it to another group, or to none.
+
+### Connectors with a corrected behaviour {#corrected-connectors}
+
+- **Modbus North**: **Endianness** and **Swap Bytes?** had no effect on the values written, and now apply. If your device received the right
+  values in OIBus 3, it needs `Big endian` with **Swap Bytes?** off: set them [before the upgrade](#prepare).
+- **ADS** without a **PLC name**: the references of the values started with `null` (`nullMyVariable`), and are now the name of the item
+  (`MyVariable`). Adapt your transformers and what uses these references at the destination. To keep the former ones, set the **PLC name** to
+  `null`.
+
+### Encryption of the connections {#encryption}
+
+These connectors keep working without encryption, and OIBus warns about them. Encrypt them when their server allows it:
+
+| Connector           | What to do                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| **FTP**             | Select [explicit or implicit FTPS](../south-connectors/ftp.mdx#encryption)                           |
+| **MSSQL**           | Turn **Use encryption** on                                                                           |
+| **MySQL / MariaDB** | Turn **SSL** on. A MySQL 8 server with its default authentication (`caching_sha2_password`) needs it |
+
+Some old algorithms are no longer accepted:
+
+- **OPC UA**: Basic128, Basic192, Basic192-RSA15, Basic256-RSA15 and the PubSub policies are removed. The connectors which used them switch to
+  Basic256-SHA256: check that their server offers it.
+- **SFTP**: the [SSH algorithms](../south-connectors/sftp.mdx#ssh-algorithms) based on SHA-1 are refused. This concerns servers older than
+  OpenSSH 7.2 and some embedded ones. Test the connection to see what the server offers, then enable SHA-2 algorithms on it.
+- **Web server and proxy server**: they accept TLS 1.2 and 1.3 only, with modern cipher suites. Update the tools which cannot connect. See the
+  [TLS inventory](../security/tls-inventory.md#servers).
+
+### Allowed addresses and proxies {#allowed-addresses}
+
+- **IP filters** become the [allowed addresses](../security/allowed-addresses.mdx) of the web server, the content endpoints and the proxy
+  server. Each list starts with all of them: narrow it to the machines which need the service. `192.168.1.*` becomes `192.168.1.0/24`. A filter
+  which allows more addresses than before says so in its description. A filter which cannot be converted, such as an IPv6 pattern, is removed:
+  add its addresses again.
+- **Proxy server**: if it was enabled, it still forwards requests to every destination (`*`). Narrow its
+  [allowed destinations](../administration/engine-settings.mdx#allowed-destinations), and set a username and a password. It no longer
+  reaches the OIBus machine itself unless you list it.
+- **Proxies of the connectors and of the registration**: they keep their values, grouped in the **Proxy** settings. If the proxy itself uses
+  `https://` with an internal certificate, select a **Trusted certificate**. Its URL must start with `http://` or `https://`.
+
+### OIAnalytics {#oianalytics}
+
+- **Tokens**: OIBus exchanges its former token for a short-lived one and a refresh token on its first start, then replaces its key pair. There
+  is nothing to do.
+- **Permissions**: they are [grouped by risk](../administration/oianalytics-registration.mdx#command-permissions). A permission is granted only
+  if all the former ones it gathers were, and **Diagnostics** is revoked. Review them.
+- **IP filters**: OIAnalytics edits the allowed addresses with the web server and proxy server settings. The former commands no longer exist.
+
+### Logs {#logs}
+
+The logs kept by OIBus are removed after a duration instead of beyond a number: 90 days for errors and warnings, 30 days for info, 7 days for
+debug, 1 day for trace. Change it in the [logging parameters](../administration/engine-settings.mdx#oibus-logs).
+
+## API {#api}
+
+### Authentication {#api-authentication}
+
+The API refuses a login and a password (HTTP Basic) with a `401` response. In the **My account** page, create an
+[API token](../security/overview.md#api-tokens) with the scopes each script needs, and send it:
+
+```bash
+curl --header "Authorization: Bearer oibus_..." https://oibus-machine:2223/api/south
+```
+
+This includes the REST North connectors of other OIBus which push data to this one: set their authentication to a Bearer token with the
+**Push content** scope.
+
+### Endpoints {#api-endpoints}
+
+The [public API](../../api/index.mdx) (`/api`) is documented and kept compatible. What only the web interface needs moved to an internal API,
+which is not documented and changes without notice: types and manifests, tests, exploration, caches, audit, users. A script which used these
+endpoints must use the public API instead.
+
+| Before                                                   | Now                                                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `PUT /api/engine/name`                                   | `PUT /api/engine/general`                                                                                   |
+| `/api/ip-filters`                                        | `allowedAddresses` in `PUT /api/engine/web-server` and `PUT /api/engine/proxy`                              |
+| `webServer.enableContentEndpoint`                        | `webServer.contentEndpoint.enabled`. The endpoint is off when no North transformer used the OIBus API       |
+| `useProxy`, `proxyUrl`, `proxyUsername`, `proxyPassword` | A `proxy` object: `enabled`, `url`, `username`, `password`, `certificateValidation`, `trustedCertificateId` |
+| `syncWithGroup`                                          | Removed from the API, the CSV files and the exports                                                         |
+
+New required fields:
+
+| Request                                | Field                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `PUT /api/engine`                      | `transformation`                                                       |
+| Create or update a custom transformer  | `maxInputSize`                                                         |
+| Create or update a North connector     | `maxQueuedContents` and `maxQueuedContentSize` in `caching.throttling` |
+| Create or update a South FTP connector | `encryption`, with `none` for plain FTP                                |
+
+### Secrets left empty {#api-secrets}
+
+A secret left empty keeps the saved one only while its server stays the same. When you change the host, the port, the URL or the connection
+string of a connector, of its proxy, of Loki or of the upstream proxy, send the secret again. Otherwise, OIBus answers with a `400` response.
+The same applies when the connection is no longer encrypted. When the new server needs no authentication, the saved password is removed: leave
+the username empty or, for ODBC and OLE DB, use a connection string with `Trusted_Connection=yes`, `Integrated Security=SSPI` or its own
+password. The forms of the web interface and the OIAnalytics commands follow the same rule.
+
+## Upgrade from an older version {#older-versions}
+
+Any OIBus 3 upgrades to OIBus 4 in the same way. An OIBus 2 must first be upgraded to OIBus 3: see
+[the migration guide of OIBus 3.9](https://oibus.optimistik.com/docs/3.9/guide/installation/migrate).

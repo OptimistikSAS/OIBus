@@ -1,69 +1,79 @@
 ---
-sidebar_position: 20
+title: MongoDB South connector
+sidebar_label: MongoDB
+description: Collect the documents of a MongoDB collection with OIBus, with find queries or aggregation pipelines which only read the new documents.
+keywords: [MongoDB, NoSQL, document database, aggregation pipeline, connection string, JSONPath]
 ---
 
-# MongoDB
+import ThrottlingSettings from './_throttling-settings.mdx';
 
-Query MongoDB document databases with OIBus.
+# MongoDB South connector
 
-:::info Compatibility Notes
+The MongoDB South connector of OIBus queries the collections of a **MongoDB** database and collects their documents. Use it when an
+application stores its measurements or its events in MongoDB.
 
-- Supports MongoDB 4.4 and later
+## At a glance {#at-a-glance}
+
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The documents of a collection, with a filter or an aggregation pipeline                            |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `27017`, set in the connection string                                                              |
+| Supported versions | MongoDB 4.4 and later                                                                              |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per document                                                         |
+| Explore            | Not available                                                                                      |
+
+:::concept[What is MongoDB?]
+MongoDB is a database without tables: it stores **documents**, similar to JSON objects, in **collections**. Two documents of a collection can have
+different fields, and a field can hold a list or another object. The queries are written in JSON too: a filter to find documents, or an
+**aggregation pipeline**, a list of steps which filter, group and compute.
+:::
+
+## Prerequisites {#prerequisites}
+
+- A MongoDB user with a read-only role, limited to the collections OIBus needs: see
+  [Access to the data sources](../security/overview.md#data-source-access).
+- A database with at least one collection, which the connection test checks.
+
+## Connection settings {#specific-settings}
+
+| Setting                | Description                                                                                               | Example value                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Connection string**  | Address of the server or of the replica set, database and options, without the username and the password. | `mongodb://host1:27017,host2:27017/database?replicaSet=rs0&authSource=admin&tls=true` |
+| **Connection timeout** | Time given to the server to accept the connection, in milliseconds. Default: `10000` ms.                  | `10000`                                                                               |
+| **Username**           | User of the database. Optional.                                                                           | `oibus_reader`                                                                        |
+| **Password**           | Password of this user, stored encrypted.                                                                  | `••••••••`                                                                            |
+
+OIBus adds no option to the connection string: write `authSource`, `replicaSet` and the others in it when your server requires them. The items
+query the database it names.
+
+:::warning[Encrypt the connection]
+
+- Add `tls=true`, implied by `mongodb+srv://`, and `tlsCAFile` when the certificate of the server is issued by an internal certification
+  authority. OIBus warns when the connector [sends its credentials](../security/overview.md#credentials-sent-in-clear) without TLS.
+- OIBus also warns when an option turns off TLS or the validation of the certificate (`tls=false`, `ssl=false`, `tlsInsecure=true`,
+  `tlsAllowInvalidCertificates=true`, `tlsAllowInvalidHostnames=true`): see
+  [Connection strings weakening TLS](../security/overview.md#connection-strings-weakening-tls).
 
 :::
 
-## Specific Settings {#specific-settings}
+## Item settings {#item-settings}
 
-| Setting            | Description                                                                                                       | Example Value                                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Connection string  | MongoDB connection string, including hosts, database, and any query parameters (e.g. `replicaSet`, `authSource`). | `mongodb://host1:27017,host2:27017,host3:27017/database?replicaSet=rs0&authSource=admin` |
-| Connection timeout | Maximum time in milliseconds to establish connection. Default: `10000`.                                           | `10000`                                                                                  |
-| Username           | Authentication username. Optional.                                                                                | `db_user`                                                                                |
-| Password           | Authentication password.                                                                                          | `••••••••`                                                                               |
+An item is one query on one collection, run on its schedule.
 
-:::caution TLS options
-`tlsAllowInvalidCertificates=true`, `tlsAllowInvalidHostnames=true`, `tlsInsecure=true`, `tls=false` or `ssl=false` turn
-off the validation of the certificate of the server, or TLS. OIBus warns while the connection string contains one of
-them, without refusing it (see [connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)). To use TLS, add `tls=true` (implied by
-`mongodb+srv://`), and `tlsCAFile` when the certificate of the server is issued by an internal certification
-authority. OIBus also warns while the connector authenticates (a username in its settings or in the connection string)
-without TLS (see [credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
-:::
+| Setting        | Description                                                                                     | Example value        |
+| -------------- | ----------------------------------------------------------------------------------------------- | -------------------- |
+| **Collection** | Name of the collection.                                                                         | `sensor_readings`    |
+| **Query type** | `Find` (default) for a filter, `Aggregation` for a pipeline.                                    | `Find`               |
+| **Query**      | Filter or pipeline, in JSON: see [Query](#query).                                               | See below            |
+| **Sort**       | With `Find`, order of the documents, in JSON: see [Sort](#sort). Default: `{ "timestamp": 1 }`. | `{ "timestamp": 1 }` |
 
-:::tip Security Best Practices
-
-- Credentials are never embedded in the connection string. When a username is set, OIBus authenticates using the
-  driver's native `auth` option, sending the username and (decrypted) password separately from the connection
-  string.
-- Use a read-only MongoDB user/role restricted to the collections OIBus needs to read.
-
-:::
-
-:::note Connection string parameters
-OIBus does not derive or append connection options on your behalf. If your deployment requires `authSource`,
-`replicaSet`, or other parameters, include them directly in the **Connection string** field.
-:::
-
-## Item Settings {#item-settings}
-
-Each item queries a single MongoDB collection and is scheduled independently via its own scan mode.
-
-| Setting           | Description                                                                     | Example Value         |
-| ----------------- | ------------------------------------------------------------------------------- | --------------------- |
-| **Collection**    | Name of the MongoDB collection to query.                                        | `sensor_readings`     |
-| **Query type**    | `find` for a filter document, or `aggregation` for a pipeline.                  | `find`, `aggregation` |
-| **Query**         | JSON filter document (`find`) or JSON array of pipeline stages (`aggregation`). | see below             |
-| **Sort**          | JSON sort specification, applied to `find` queries only.                        | `{ "timestamp": 1 }`  |
-| **Track instant** | Enables incremental cursor tracking via a JSONPath expression (see below).      | on/off                |
-
-A query is stopped, and fails, when it runs for more than one hour.
+A query running for more than one hour is stopped, and fails.
 
 ### Query {#query}
 
-The **Query** field is JSON text, parsed differently depending on **Query type**:
-
-- **find**: a single JSON object used as the filter document passed to
-  [`collection.find()`](https://www.mongodb.com/docs/manual/reference/method/db.collection.find/).
+With `Find`, the query is a JSON object, the filter of [`collection.find()`](https://www.mongodb.com/docs/manual/reference/method/db.collection.find/):
 
 ```json
 {
@@ -71,86 +81,77 @@ The **Query** field is JSON text, parsed differently depending on **Query type**
 }
 ```
 
-- **aggregation**: a JSON array of pipeline stages passed to
-  [`collection.aggregate()`](https://www.mongodb.com/docs/manual/reference/method/db.collection.aggregate/).
+With `Aggregation`, it is a JSON array, the pipeline of
+[`collection.aggregate()`](https://www.mongodb.com/docs/manual/reference/method/db.collection.aggregate/):
 
 ```json
 [
   { "$match": { "timestamp": { "$gt": "@StartTime", "$lte": "@EndTime" } } },
-  { "$group": { "_id": "$deviceId", "value": { "$avg": "$value" }, "timestamp": { "$max": "$timestamp" } } }
+  { "$group": { "_id": "$deviceId", "value": { "$avg": "$value" }, "timestamp": { "$max": "$timestamp" } } },
+  { "$sort": { "timestamp": 1 } }
 ]
 ```
 
-:::note Aggregation pipelines are not auto-sorted
-In `aggregation` mode, OIBus does **not** append a `$sort` stage built from the **Sort** setting — **Sort**
-applies to `find` queries only. A bolted-on sort could reference a field that no longer exists once a `$group`
-(or similar reshaping) stage has run, so include your own `$sort` stage in the pipeline if query results need to
-be sorted.
-:::
+Prefer `Find` to read the documents of a period, and `Aggregation` to group them or compute values in the database.
 
-#### `@StartTime` / `@EndTime` placeholders {#starttime--endtime-placeholders}
+#### Time variables {#starttime--endtime-placeholders}
 
-`@StartTime` and `@EndTime` work the same way as in OIBus's SQL-based connectors, with one MongoDB-specific
-requirement: they must appear as **quoted JSON string literals** inside the query text, e.g.
-`"@StartTime"`. Before the query runs, OIBus substitutes each placeholder and converts it to a native BSON
-`Date` — the string literal in the JSON source becomes a `Date` value in the query actually sent to MongoDB, not
-a string.
+| Variable     | Value                                                                                                                                 | Example value              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `@StartTime` | The tracked instant, plus the **Start time offset**. At the first run, now minus the **Max read interval** (one hour when it is `0`). | `2024-01-15T10:00:00.000Z` |
+| `@EndTime`   | Now, plus the **End time offset**, or the end of the sub-interval when the period is cut.                                             | `2024-01-15T11:00:00.000Z` |
 
-| Setting      | Description                                                                              | Example Value              |
-| ------------ | ---------------------------------------------------------------------------------------- | -------------------------- |
-| `@StartTime` | Initialized to first execution time, then updated to the most recent tracked field value | `2024-01-15T10:00:00.000Z` |
-| `@EndTime`   | Set to current time (`now()`) or sub-interval end when queries are split                 | `2024-01-15T11:00:00.000Z` |
+Write each variable alone between double quotes (`"@StartTime"`): OIBus replaces the whole text by a MongoDB date. Always use both variables,
+so that each run only reads its own period: a long period is cut into sub-intervals only when the query uses both. [Tuning the history settings](../data-flow/history-tuning.md#the-history-query-strategy) explains how the periods are chosen and read.
 
 ### Sort {#sort}
 
-The **Sort** field is a JSON object in MongoDB's native sort-spec shape (e.g. `{ "timestamp": 1 }`), passed
-directly to `.sort()` in `find` mode. Compound sorts (multiple keys) are supported. It has no effect in
-`aggregation` mode and is unrelated to incremental cursor tracking — see **Tracking instant** below.
+The **Sort** is a JSON object, as in the MongoDB documentation. It accepts several fields, `1` for the ascending order and `-1` for the
+descending one. It only applies to `Find`: with `Aggregation`, add a `$sort` stage to the pipeline.
 
 ### Tracking instant {#tracking-instant}
 
-Enabling **Track instant** lets OIBus advance its cursor between scheduled queries, so the next query only picks
-up documents newer than the last one already collected. When disabled (the default), OIBus does not track a
-cursor field — configure the item's **Query** to bound each execution some other way.
+Track the date of the documents, so that each run only reads what is new.
 
-| Setting                    | Description                                                                                                                                                         | Example Value                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Track instant**          | Enables cursor tracking.                                                                                                                                            | on/off                                                                   |
-| **JSON path**              | A [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression evaluated against the raw array of documents returned by the query — reaches into nested fields. | `$[*].timestamp`, `$[*].metadata.recordedAt`                             |
-| **Date time input → Type** | How the extracted raw value should be interpreted before comparison.                                                                                                | `Timestamp`, `ISO String`, `UNIX epoch (s)`, `UNIX epoch (ms)`, `String` |
+| Setting           | Description                                                                                                                                                            | Example value              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Track instant** | Remembers the most recent date of the documents as the next `@StartTime`. Default: disabled.                                                                           | Enabled                    |
+| **JSON path**     | Where the date is in the documents, as a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression: `$[*]` stands for each document. Default: `$[*].timestamp`. | `$[*].metadata.recordedAt` |
+| **Type**          | Type of the date: `Timestamp` (default) for a MongoDB date, `ISO String`, `UNIX epoch (s)`, `UNIX epoch (ms)` or `String`.                                             | `Timestamp`                |
+| **Timezone**      | With the type `String`, timezone of the dates.                                                                                                                         | `Europe/Paris`             |
+| **Format**        | With the type `String`, format of the dates.                                                                                                                           | `yyyy-MM-dd HH:mm:ss`      |
+| **Locale**        | With the type `String`, language of the names of days and months.                                                                                                      | `fr`                       |
 
-`$[*]` matches every document in the batch; the path after it points at the field to compare. After each query,
-OIBus evaluates the JSONPath, converts every matched value to an instant according to **Type**, and keeps the
-maximum as the next `@StartTime`.
+Without tracking, each run reads the same duration, the **Max read interval** up to now (one hour when it is `0`).
 
-A long period is split into sub-intervals only when the query uses both `@StartTime` and `@EndTime`.
-
-**Type** should match the field's actual shape as returned by the MongoDB driver — most commonly `Timestamp`
-for a native BSON `Date` field. Choose `ISO String`, `UNIX epoch (s)`, or `UNIX epoch (ms)` for fields stored as
-text or numbers; `String` additionally requires a **Format**, **Timezone**, and **Locale** for parsing a custom
-text representation.
-
-### Document Flattening {#document-flattening}
-
-Documents are sent downstream as record-list content, one entry per document, flattened to their **top-level
-fields only**:
-
-| Source value                                       | Sent value                         |
-| -------------------------------------------------- | ---------------------------------- |
-| `Date`                                             | ISO 8601 string (`.toISOString()`) |
-| `ObjectId`                                         | Hex string (`.toHexString()`)      |
-| String, number, boolean                            | Sent as-is                         |
-| `null` / `undefined`                               | `null`                             |
-| Nested object, array, `Decimal128`, `Binary`, etc. | JSON-stringified                   |
-
-To render this data as CSV (or another format), attach a compatible transformer — e.g. the
-[File](../engine/transformers.mdx#file-from-records) transformer — to the North connector or history query. See [Transformers](../engine/transformers.mdx) for details.
-
-:::tip Best Practices
-
-1. Choose a tracked field with consistent, increasing values (e.g. an inserted-at timestamp).
-2. Add an index on the tracked field, and on any field used in **Sort**, for query performance.
-3. Prefer `find` mode for straightforward time-range queries; use `aggregation` mode only when reshaping or
-   aggregating documents server-side, and include an explicit `$sort` stage if ordering matters.
-
+:::tip
+Track a date which only increases, such as the insertion date of the document, and add an index on this field and on the fields of the
+**Sort**.
 :::
+
+### Documents sent to the North connectors {#document-flattening}
+
+The documents are sent as a record list, with one record per document. Only their **first level** of fields becomes the fields of the record:
+
+| Value in the document                   | Value sent       |
+| --------------------------------------- | ---------------- |
+| Text, number, boolean                   | As it is         |
+| Date                                    | ISO 8601 text    |
+| `ObjectId`                              | Hexadecimal text |
+| `null`, or no value                     | `null`           |
+| Object, list, `Decimal128`, `Binary`... | JSON text        |
+
+To send a nested field as a field of its own, use an `Aggregation` with a `$project` stage. A
+[transformer](../concepts/data-flow.mdx#transformers) then shapes the records for each North connector, for example the
+[File](../data-flow/transformers.mdx#file-from-records) transformer to write a CSV file.
+
+<ThrottlingSettings />
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                  | What to check                                                                                       |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Please check username and password`     | The server refused the login: check the credentials, and the `authSource` of the connection string. |
+| `Please check connection string`         | The server cannot be reached: check the address, the port, the firewall and the TLS options.        |
+| `Unable to list collections in database` | Give the user the permission to read the database.                                                  |
+| `Database has no collections`            | Check the name of the database in the connection string.                                            |

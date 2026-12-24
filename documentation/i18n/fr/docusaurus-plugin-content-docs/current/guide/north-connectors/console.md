@@ -34,5 +34,5 @@ Après le débogage, n'oubliez pas de :
 - Utilisez le **mode verbeux** pendant le développement ou le dépannage pour inspecter la structure et le contenu des
   données.
 - Ne l'utilisez pas en production afin de réduire l'encombrement de la console.
-- Pour des données persistantes, envisagez d'utiliser le [connecteur North File Writer](../north-connectors/file-writer.md)
+- Pour des données persistantes, envisagez d'utiliser le [connecteur North File Writer](./file-writer.md)
   plutôt que de vous fier uniquement à la sortie console.

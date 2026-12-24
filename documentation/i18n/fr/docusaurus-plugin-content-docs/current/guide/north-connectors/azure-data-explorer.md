@@ -47,7 +47,7 @@ identité managée assignée par le système ou par l'utilisateur).
 
 Si votre infrastructure réseau exige que les requêtes passent par un serveur proxy pour atteindre Azure Data Explorer,
 activez **Utiliser un proxy** et configurez le proxy ci-dessous. Avec un proxy `https://`, OIBus se connecte au proxy
-lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus-security.md#https-proxy).
+lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../security/overview.md#https-proxy).
 
 | Paramètre                             | Description                                                                                                                                                                                                                                                                                                                  | Exemple de valeur               |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
@@ -55,7 +55,7 @@ lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus
 | **URL du proxy**                      | URL du serveur proxy, commençant par `http://` ou `https://`. Requis lorsque **Utiliser un proxy** est activé.                                                                                                                                                                                                               | `http://proxy.example.com:8080` |
 | **Nom d'utilisateur**                 | Nom d'utilisateur pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                              | `proxy_user`                    |
 | **Mot de passe**                      | Mot de passe pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                                   | `••••••••`                      |
-| **Validation du certificat du proxy** | Avec un proxy `https://` uniquement. **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus. | Standard                        |
+| **Validation du certificat du proxy** | Avec un proxy `https://` uniquement. **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) d'OIBus. | Standard                        |
 | **Certificat approuvé** (proxy)       | Avec la validation **Certificat approuvé** du proxy, le certificat approuvé par OIBus pour le proxy. Importez une autorité de certification interne ou un certificat auto-signé depuis le sélecteur.                                                                                                                         | `AC du proxy`                   |
 
 Le support du proxy est partiel. Le SDK Azure Data Explorer n'expose aucune option de proxy, OIBus installe donc le
@@ -73,7 +73,7 @@ réussissent que si le certificat du proxy est émis par une autorité de certif
 ## Remarques importantes {#important-notes}
 
 - **Le format des données doit correspondre au transformateur** : utilisez le
-  [transformateur Fichier](../engine/transformers.mdx#file-from-records) en écrivant un fichier `CSV` avec le format de
+  [transformateur Fichier](../data-flow/transformers.mdx#file-from-records) en écrivant un fichier `CSV` avec le format de
   données `CSV`, ou un fichier `JSON` avec le format de données `JSON` ou `JSON multiligne`. Une incohérence entre le transformateur et le format de données entraîne des échecs d'ingestion
   côté Azure Data Explorer.
 - **L'ingestion est mise en file d'attente, pas en flux continu** : Azure Data Explorer accepte le lot et termine

@@ -61,7 +61,7 @@ describe('ConnectorSecurityWarningsComponent', () => {
       );
     await expect
       .element(tester.warnings.getByRole('link', { name: 'How to fix it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#credentials-sent-in-clear');
+      .toHaveAttribute('href', '/documentation/docs/guide/security/overview#credentials-sent-in-clear');
   });
 
   test('should show the warnings of one side of a history query', async () => {

@@ -1,0 +1,249 @@
+---
+title: Mass deployment of OIBus from a disk image
+sidebar_label: Mass deployment
+description: Deploy OIBus on many Windows machines from one disk image, with a script which installs and configures it at the first boot of each machine.
+keywords: [mass deployment, disk image, unattended installation, install.bat, silent installation, Windows service, provisioning]
+---
+
+## Objective {#objective}
+
+When you deploy OIBus on many Windows machines, a single disk image can install and configure it without any manual step. A script of
+the image runs at the first boot of each machine: it installs OIBus as a service, with the connectors you prepared and the
+registration with [OIAnalytics](./oianalytics-registration.mdx). You then manage every OIBus remotely.
+
+## How it works {#how-it-works}
+
+| File                    | Origin                                     | Role                                                                                              |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `oibus-deployment.json` | You prepare it once                        | [Init file](./init-file.mdx): scan modes and connectors to create, registration with OIAnalytics. |
+| `install.bat`           | Archive of OIBus                           | Installs OIBus as a Windows service and writes the init file in its data folder.                  |
+| `mass-install.bat`      | You copy it from [this page](#full-script) | Runs at each start of the machine, and calls `install.bat` at the first one only.                 |
+
+At its first start, OIBus applies the init file, then registers with OIAnalytics. It tries again every minute until OIAnalytics
+answers.
+
+## Disk image preparation {#disk-image-preparation}
+
+1. Extract the OIBus archive (`oibus-win_x64-v<version>.zip`) to `C:\Program Files\OIBus`.
+2. Add `mass-install.bat` and `oibus-deployment.json` to this folder.
+3. Have Windows run `mass-install.bat` at its startup, as an administrator, with the Task Scheduler or a startup policy.
+4. Capture the disk image **before** the script runs for the first time: OIBus must not be installed yet.
+
+## Preparing the deployment file {#preparing-the-deployment-file}
+
+1. Write the [template](./init-file.mdx#getting-the-template) of the init file in an empty folder, with the OIBus of the archive:
+
+   ```batch
+   mkdir C:\template
+   binaries\oibus.exe --config C:\template --prepareInit
+   ```
+
+2. Copy `C:\template\oibus.init.json` as `oibus-deployment.json`, and fill its [sections](./init-file.mdx#format). Leave
+   `engine.general.name` and `admin` as they are: `install.bat` writes the name and the credentials of each machine in them.
+
+   ```json title="oibus-deployment.json (extract)"
+   {
+     "scanModes": [{ "name": "Every 2 minutes", "description": "Trigger every 2 minutes", "type": "cron", "cron": "0 */2 * * * *" }],
+     "northConnectors": [
+       {
+         "name": "North OIAnalytics",
+         "type": "oianalytics",
+         "description": "",
+         "enabled": true,
+         "settings": { "useOiaModule": true, "compress": true, "timeout": 60000 },
+         "caching": { "trigger": { "scanModeId": null, "scanModeName": "Every 2 minutes", "...": "..." }, "...": "..." },
+         "transformers": []
+       }
+     ],
+     "southConnectors": [
+       { "name": "Modbus", "type": "modbus", "enabled": true, "settings": { "host": "127.0.0.1", "...": "..." }, "...": "..." }
+     ],
+     "registration": {
+       "host": "https://instance.oianalytics.com",
+       "proxy": { "enabled": false },
+       "certificateValidation": "standard",
+       "commandPermissions": { "updateVersion": true, "operate": true, "...": "..." },
+       "...": "..."
+     }
+   }
+   ```
+
+3. Check the file. The command shows the errors, and ends with the code `1` when the file is not valid:
+
+   ```batch
+   mkdir C:\check
+   binaries\oibus.exe --config C:\check --prepareInit oibus-deployment.json
+   ```
+
+:::warning[The disk image may contain passwords]
+The deployment file holds the passwords of the connectors, and the one of the proxy of the registration. Protect the disk image in the
+same way as these passwords. OIBus deletes the copy of its data folder once it is applied.
+:::
+
+## The `install.bat` script {#the-installbat-script}
+
+`install.bat` comes with OIBus. It must run as an administrator, and:
+
+1. Checks that its folder and the data folder do not belong to another OIBus instance.
+2. Creates the data folder if needed, and writes the init file in it with the options received. It stops when the file is not valid.
+3. Registers the OIBus launcher as a Windows service with [NSSM](https://nssm.cc/), under its own virtual account by default, and
+   starts it.
+4. Creates `go.bat`, which stops the service and runs OIBus in a terminal to troubleshoot it.
+
+Its options are described with the [Windows installation](../getting-started/installation.mdx).
+
+## The `mass-install.bat` script {#the-mass-installbat-script}
+
+The [full script](#full-script) goes through these phases. It ends with a code other than `0` when it fails, which the Task Scheduler
+reports.
+
+### Phase 1: variables and parameters {#phase-1--configuration-variables-and-parameters}
+
+The script starts with default values, which its [parameters](#usage) replace. The deployment file is searched in the folder of the
+script. The password has no default value.
+
+### Phase 2: input validation {#phase-2--input-validation}
+
+The script stops without a password, or when the name of the service contains something else than letters, digits, spaces, dots, hyphens
+and underscores.
+
+### Phase 3: administrator check {#phase-3--administrator-check}
+
+The script stops when it does not run as an administrator, as the installation of a Windows service requires it.
+
+### Phase 4: existing installation {#phase-4--idempotency-guard}
+
+When the service already exists, the script ends with the code `0` and changes nothing. The machine can therefore run it at each start.
+
+### Phase 5: network {#phase-5--network-readiness}
+
+The script waits for the DNS Client service of Windows (`Dnscache`), as it may run before the network is ready.
+
+### Phase 6: installation {#phase-6--installation}
+
+The script calls `install.bat`, and forwards its exit code when the installation fails, for instance because the deployment file is not
+valid.
+
+## Checking the result {#checking-the-result}
+
+OIBus applies the init file after the end of the script. Read its [logs](../getting-started/first-access.mdx#logs) to see what it could
+not create, and the attempts to register. In case of error, the file is kept in the data folder as `oibus.init.failed.json`: see
+[When the file cannot be applied](./init-file.mdx#when-the-file-cannot-be-applied).
+
+Each OIBus then waits for its activation in OIAnalytics. OIAnalytics sends the 6-character activation code by email to the address
+configured in OIAnalytics, and the web interface of OIBus shows it. Enter it in **Configuration → OIBus** in OIAnalytics: see
+[Registration process](./oianalytics-registration.mdx#registration-process).
+
+## Full script {#full-script}
+
+```batch title="mass-install.bat"
+@echo off
+:: This script checks if OIBus is already installed. If not, it waits for the network and installs
+:: OIBus with the deployment file, which OIBus applies at its first start.
+
+setlocal
+
+:: Default values — all can be overridden via command-line parameters. The password has none: give it with -p
+set SERVICE_NAME=OIBus
+set DATA_FOLDER_PATH=C:\OIBusData
+set USERNAME=admin
+set PASSWORD=
+set INIT_FILE=%~dp0oibus-deployment.json
+
+:PARSE_PARAMETERS
+if "%~1"=="" goto PARSE_PARAMETERS_DONE
+if "%~1"=="-n" (
+    set "SERVICE_NAME=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+if "%~1"=="-c" (
+    set "DATA_FOLDER_PATH=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+if "%~1"=="-u" (
+    set "USERNAME=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+if "%~1"=="-p" (
+    set "PASSWORD=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+if "%~1"=="-i" (
+    set "INIT_FILE=%~2"
+    shift
+    shift
+    goto PARSE_PARAMETERS
+)
+shift
+goto PARSE_PARAMETERS
+:PARSE_PARAMETERS_DONE
+
+:: OIBus refuses the API calls of an account having its default password: another one is required
+if "%PASSWORD%"=="" (
+    echo ERROR: The OIBus password is required ^(-p^).
+    exit /b 1
+)
+
+:: The service name ends up as a raw argument in the sc.exe commands below: reject anything
+:: outside this safe set rather than trying to escape it
+echo %SERVICE_NAME%| findstr /r /v /c:"^[A-Za-z0-9 ._-]*$" >nul
+if not ERRORLEVEL 1 (
+    echo ERROR: Service name "%SERVICE_NAME%" contains characters that are not allowed.
+    echo Allowed characters: letters, digits, spaces, dots, hyphens and underscores.
+    exit /b 1
+)
+
+:: Check if running as Admin
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo This script must be run as Administrator.
+    exit /b 1
+)
+
+:: Idempotency guard: skip if OIBus service is already installed
+sc query "%SERVICE_NAME%" >nul 2>&1
+if %errorlevel% equ 0 (
+    echo %SERVICE_NAME% service is already installed. Skipping installation.
+    exit /b 0
+)
+
+:: Wait for the network to be available
+echo Waiting for the network service to start...
+:WAIT_FOR_NETWORK
+sc query "Dnscache" | find "RUNNING" >nul
+if %errorlevel% neq 0 (
+    timeout /t 5 >nul
+    goto WAIT_FOR_NETWORK
+)
+echo Network service is running.
+
+:: Install OIBus as a Windows service, configured by the deployment file
+call "%~dp0install.bat" -c "%DATA_FOLDER_PATH%" -n "%SERVICE_NAME%" -u "%USERNAME%" -p "%PASSWORD%" -i "%INIT_FILE%"
+if %errorlevel% neq 0 (
+    echo Error: %SERVICE_NAME% installation failed.
+    exit /b %errorlevel%
+)
+echo %SERVICE_NAME% is installed: it applies the deployment file at its first start.
+```
+
+### Usage {#usage}
+
+```batch
+.\mass-install.bat -n "OIBus" -c "C:\OIBusData" -u "admin" -p "a long password" -i "C:\Program Files\OIBus\oibus-deployment.json"
+```
+
+| Parameter | Description                                                                                     | Example value                     |
+| --------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
+| `-n`      | Name of the Windows service and of OIBus. `OIBus` by default.                                   | `OIBus`                           |
+| `-c`      | Data folder. `C:\OIBusData` by default.                                                         | `D:\OIBusData`                    |
+| `-u`      | Username of the administrator. `admin` by default.                                              | `oibus-admin`                     |
+| `-p`      | Password of the administrator, from 8 to 128 characters. Required.                              | —                                 |
+| `-i`      | [Init file](./init-file.mdx) to apply. `oibus-deployment.json`, next to the script, by default. | `C:\deploy\oibus-deployment.json` |

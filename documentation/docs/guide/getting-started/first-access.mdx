@@ -1,0 +1,165 @@
+---
+title: First access to the OIBus web interface
+sidebar_label: First access
+description: Open the OIBus web interface for the first time, sign in with the default account, change the first settings, then discover its pages.
+keywords: [OIBus web interface, default password, first login, port 2223, self-signed certificate, OIBus logs, home page]
+---
+
+You configure and monitor OIBus from its web interface, in a browser. This page explains how to open the web interface after the
+installation, how to sign in, which settings to change first, and what each page is for.
+
+## Open the web interface {#open-the-web-interface}
+
+1. On the machine running OIBus, open `https://localhost:2223`. If you chose another port during the installation, use it instead
+   of `2223`.
+2. Accept the warning of the browser. OIBus presents a certificate it generated itself, which no authority vouches for yet: see
+   [Replace the self-signed certificate](../administration/engine-settings.mdx#replacing-the-self-signed-certificate).
+3. Sign in with the account chosen during the installation, or with the default one: username **admin**, password **pass**.
+4. If the account has the default password, choose a new one, from 8 to 128 characters. OIBus does nothing else for this account
+   until then: see [Default account](../security/overview.md#default-account).
+
+If the page does not open, check that the OIBus service is running. From another machine, the address of this machine must be allowed
+first: see [the first settings to change](#first-settings).
+
+## First settings to change {#first-settings}
+
+| Setting               | Why                                                                   | Where                                                                                                 |
+| --------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Name of OIBus         | To recognise this OIBus among others, in OIAnalytics and in the logs. | **Engine**, [General settings](../administration/engine-settings.mdx#oibus-name)                      |
+| Timezone and language | To read the dates in your timezone.                                   | [My account](#user-settings)                                                                          |
+| Allowed addresses     | To open the web interface from another machine.                       | **Engine**, [Web server](../administration/engine-settings.mdx#allowed-addresses)                     |
+| Certificate           | To replace the self-signed certificate, so that browsers trust OIBus. | **Engine**, [Web server](../administration/engine-settings.mdx#replacing-the-self-signed-certificate) |
+| Registration          | To send data to OIAnalytics, and to manage OIBus from it.             | **Engine**, [OIAnalytics registration](../administration/oianalytics-registration.mdx)                |
+
+## Pages of the web interface {#pages}
+
+| Page                         | Use it to                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| [Home](#home-page)           | See the data flow at a glance, and what needs your attention                   |
+| [Engine](#engine)            | Configure OIBus itself                                                         |
+| [North](#north-connectors)   | Configure where the data goes                                                  |
+| [South](#south-connectors)   | Configure where the data comes from                                            |
+| [History](#history-queries)  | Retrieve the data of a past period                                             |
+| [Monitoring](#monitoring)    | Read the metrics, the logs and the audit trail                                 |
+| [About](#about)              | Find the version of OIBus and the details of its machine                       |
+| [My account](#user-settings) | Change your password and your preferences, manage your sessions and API tokens |
+
+### Home page {#home-page}
+
+On a new OIBus, the home page guides you to create your first South and North connectors. It then shows how the data flows:
+
+- **Needs attention** lists what requires an action, with a link to the page where to handle it: certificates about to expire, servers
+  whose identity you must review, North connectors with data in error, [security warnings](../security/overview.md#security-warnings).
+  It does not show when all is fine.
+- **Data flow** links each South connector to the North connectors which take its data. A South connector without a link sends its data
+  nowhere. Other sources, such as the API of OIBus or the OIAnalytics setpoints, are listed apart when a North connector uses them.
+- **Running history queries** shows the period and the progress of each query.
+- The engine shows its CPU and memory usage, and its uptime.
+
+![The home page of OIBus, with a South connector linked to a North connector](@site/images/guide/getting-started/home-page.png)
+
+Filter the connectors by name, type or status, and select one to open its page.
+
+### Engine {#engine}
+
+The engine is the core of OIBus, which runs the connectors. Its page groups the settings which concern the whole OIBus:
+
+- The [name and the description](../administration/engine-settings.mdx#oibus-name) of OIBus, and its [metrics](#engine-metrics).
+- The [OIAnalytics registration](../administration/oianalytics-registration.mdx), the
+  [certificate store](../security/certificates.md), the [scan modes](../data-flow/scan-modes.mdx) and the
+  [custom transformers](../data-flow/custom-transformers.mdx).
+- The [logging parameters](../administration/engine-settings.mdx#logging-parameters), the
+  [web server](../administration/engine-settings.mdx#web-server) and the
+  [proxy server](../administration/engine-settings.mdx#proxy-server).
+
+It also lets you [export and import the configuration](../administration/config-export-import.mdx), write a
+[memory dump](../security/overview.md#memory-dumps) for the support, and restart OIBus.
+
+:::warning[Restart from the web interface]
+**Restart** stops the OIBus process, and the [launcher](../administration/launcher.md) starts it again. The installed services run
+OIBus with the launcher. If you started the `oibus` program directly, start it again yourself.
+:::
+
+#### Engine metrics {#engine-metrics}
+
+The page shows the CPU usage, the RAM usage, the free memory and the uptime of OIBus. **Advanced metrics** shows them all, with their
+minimum and maximum since the last **Reset metrics**:
+
+| Metric                      | Description                                           |
+| --------------------------- | ----------------------------------------------------- |
+| **CPU usage (last second)** | CPU used by OIBus over the last second                |
+| **CPU usage (average)**     | Average CPU used by OIBus since the last reset        |
+| **Uptime**                  | Time elapsed since the last start of OIBus            |
+| **Free memory**             | Share of the memory of the machine which is available |
+| **RAM usage**               | Memory OIBus holds in RAM                             |
+| **Heap total**              | Memory allocated for the JavaScript objects of OIBus  |
+| **Heap used**               | Part of the heap in use                               |
+| **External memory**         | Memory used by the native libraries                   |
+| **Array buffer**            | Memory used by binary data                            |
+
+[Monitoring](../administration/monitoring.mdx#metrics) keeps the history of these metrics.
+
+### South connectors {#south-connectors}
+
+A [South connector](../concepts/data-flow.mdx#south-and-north) collects data from one source, such as a PLC, a database or a folder.
+From the list, you create, enable, disable, edit, duplicate or delete a connector. Its page shows its metrics and its items. See
+[the settings common to the South connectors](../south-connectors/common-settings.md).
+
+### North connectors {#north-connectors}
+
+A [North connector](../concepts/data-flow.mdx#south-and-north) sends data to one target, such as OIAnalytics, a database or a file
+server. Its list works like the one of the South connectors. Its page shows its metrics and the content of its cache. See
+[the settings common to the North connectors](../north-connectors/common-settings.md).
+
+### History queries {#history-queries}
+
+A history query retrieves the data of a past period with a South connector, and sends it with a North connector. From the list, you
+start, pause, resume or restart a query, and follow its progress. See [History queries](../data-flow/history-queries.md).
+
+### Monitoring {#monitoring}
+
+**Monitoring** has three tabs: the [metrics history](../administration/monitoring.mdx#metrics), the logs and the
+[audit trail](../administration/audit-trail.mdx#the-audit-page).
+
+#### Logs {#logs}
+
+The **Logs** tab shows what OIBus does, and is the first place to look at when data is missing. It refreshes every 10 seconds, unless
+you pause it.
+
+| Filter             | Description                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| **Start**, **End** | Period to search                                                                    |
+| **Levels**         | Severity of the logs: `trace`, `debug`, `info`, `warn`, `error`                     |
+| **Types**          | Part of OIBus which wrote the log, such as the engine, a South or a North connector |
+| **Scopes**         | A given South connector, North connector or history query                           |
+| **Items**          | A given item of a South connector or of a history query                             |
+| **Groups**         | A given group of items of a South connector                                         |
+| **Log contains**   | Text to find in the message                                                         |
+
+OIBus only keeps the logs from the level **Info** by default. To see more, or to send the logs to other tools, see
+[Logging parameters](../administration/engine-settings.mdx#logging-parameters).
+
+### About {#about}
+
+The **About** page gives the version of OIBus and of its launcher, its data folder, the account which runs it and the details of its
+machine. **Copy system information** copies them all: join them to your support requests.
+
+### My account {#user-settings}
+
+The **My account** page, in the account menu, holds what belongs to you:
+
+| Setting                       | Description                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **First name**, **Last name** | Your name.                                                                                              |
+| **Timezone**                  | Timezone of the dates and times of the web interface.                                                   |
+| **Language**                  | Language of the web interface and of the documentation it opens: **English**, **Français** or **中文**. |
+| **Theme**                     | **Light**, **Dark** or **Same as the system**.                                                          |
+
+**Change password** ends all your sessions: sign in again with the new password. The page also lists your
+[sessions](../security/overview.md#sessions) and your [API tokens](../security/overview.md#api-tokens), which let your scripts call
+the API of OIBus.
+
+## Next step {#next-step}
+
+Your OIBus is ready. Follow [your first data flow](./first-data-flow.mdx) to create a South connector and a North connector, and to
+see your first data go through.

@@ -1,63 +1,81 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 5
+title: 'Tutorial: Aspen IP21 to Amazon S3'
+sidebar_label: Aspen IP21 to Amazon S3
+description: Tutorial - query an Aspen InfoPlus.21 (IP21) historian with OIBus through the SQLplus ODBC driver, and store the results as CSV files in Amazon S3.
+keywords: [Aspen InfoPlus.21, IP21, AspenTech SQLplus, ODBC, Amazon S3, historian export, OIBus use case]
 ---
 
-# Aspen InfoPlus.21® (IP21) → Amazon S3™
+# Aspen InfoPlus.21® (IP21) to Amazon S3™
 
-## Beforehand {#beforehand}
+In this tutorial, OIBus queries an Aspen InfoPlus.21 historian and stores the results as CSV files in Amazon S3. An ODBC South connector
+runs SQL queries through the AspenTech SQLplus driver, and an Amazon S3 North connector uploads the files over HTTPS.
 
-AspenTech IP21 is a real-time data historian that collects, stores, and analyses time-series data from industrial processes. OIBus connects to IP21 via ODBC.
+:::concept[ODBC]
 
-See the [North Amazon S3](../guide/north-connectors/aws-s3.md) and [South ODBC](../guide/south-connectors/odbc) connector pages for full configuration details.
+ODBC is a standard way to query a database, whatever its vendor. The vendor provides a **driver**, which you install on the machine of
+the program, and the program describes the database in a **connection string**. OIBus has no specific connector for IP21: it uses the
+ODBC driver of AspenTech.
 
-This use case requires the **AspenTech SQLplus** ODBC driver on the OIBus machine. The example uses the following fictional network.
-
-<div style={{ textAlign: 'center' }}>
-
-![IP21 -> AWS S3](@site/static/img/use-cases/ip21-aws.svg)
-
-</div>
-
-:::caution Install OIBus close to IP21
-The Aspen SQLplus driver is sensitive to network latency. Install OIBus on the IP21 server, or at least on the same local network. Additional network hops or firewalls between OIBus and the historian can cause data collection issues and performance degradation.
 :::
 
-## South ODBC {#south-odbc}
+## Before you start {#beforehand}
 
-The ODBC connector uses the [node-odbc](https://github.com/markdirish/node-odbc) driver, which relies on the ODBC drivers installed on the OIBus machine. Install the **AspenTech SQLplus** ODBC driver on the machine running OIBus.
+You need:
 
-The connection string follows the standard ODBC format, for example `Driver={AspenTech SQLplus};HOST=192.169.0.2;PORT=10014;MAXROWS=12000000`.
+- OIBus on the IP21 server, or on a machine of the same local network. The SQLplus driver is sensitive to the network latency:
+  firewalls and distance slow the queries down, and can make them fail.
+- The **AspenTech SQLplus** ODBC driver, installed on the OIBus machine.
+- An IP21 account allowed to read the data.
+- An Amazon S3 bucket, with an access key and a secret key allowed to write in it.
+- The firewall open from OIBus to Amazon S3 (port `443`).
 
-<div style={{ textAlign: 'center' }}>
+## Connect to IP21 {#south-odbc}
 
-![ODBC settings](@site/static/img/use-cases/odbc-settings.png)
+Create a South connector of type **ODBC** and enter these settings:
 
-</div>
+| Setting               | Value                                                                     | Why                                                                                            |
+| --------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Connection string** | `Driver={AspenTech SQLplus};HOST=192.168.0.2;PORT=10014;MAXROWS=12000000` | The driver, the IP21 server and its port. Add `UID=<user>` when the server asks for an account |
+| **Password**          | The password of the account                                               | Stored encrypted. Never put it in the connection string                                        |
 
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
-:::
+Select **Test settings** to check the connection.
 
-### Items {#items}
+### Write the query {#items}
 
-The ODBC connector accepts SQL queries. See the [MSSQL item documentation](./use-case-mssql#sql-queries) for guidance on writing queries with `@StartTime` and `@EndTime` variables.
+Create an item for each query:
 
-## North Amazon S3 {#north-amazon-s3}
+| Setting              | Value                                                         |
+| -------------------- | ------------------------------------------------------------- |
+| **Name**             | `IP21 history`                                                |
+| **Schedule**         | `Every 10 minutes`                                            |
+| **Query**            | The SQL query, with the variables `@StartTime` and `@EndTime` |
+| **Track instant**    | Enabled, to only read the new values at each run              |
+| **Field name**       | The name of the column holding the date                       |
+| **Type**, **Format** | How the driver writes this date                               |
 
-You need the following before filling in the connector settings:
+The [SQL Server tutorial](./use-case-mssql.mdx#sql-queries) explains how to write a query with these variables, and how OIBus tracks the
+last date read. Test the item to check the result of the query before saving.
 
-- Bucket: `oibus-test`
-- Region: `eu-west-3`
-- Folder: `north-local-oib` (leave empty to store files at the bucket root)
-- Access key and secret key generated in Amazon S3
+## Send the files to Amazon S3 {#north-amazon-s3}
 
-<div style={{ textAlign: 'center' }}>
+1. Create a North connector of type **Amazon S3** and enter these settings:
 
-![AWS S3 settings](@site/static/img/use-cases/aws-s3-settings.png)
+   | Setting        | Value             | Why                                             |
+   | -------------- | ----------------- | ----------------------------------------------- |
+   | **Bucket**     | `oibus`           | The name of the bucket                          |
+   | **Region**     | `eu-west-3`       | The region of the bucket                        |
+   | **Folder**     | `north-local-oib` | The folder of the files in the bucket. Required |
+   | **Access key** | The access key    | Created in the AWS console                      |
+   | **Secret key** | The secret key    | Stored encrypted                                |
 
-</div>
+2. Select **Test settings** to check the connection.
+3. In the **Data sources** of the North connector, select **Send** next to the ODBC connector. OIBus suggests the transformer
+   [File](../guide/data-flow/transformers.mdx#file-from-records), which writes the rows in a CSV file.
+4. Set the **Filename** to `ip21-@CurrentDate.csv`, and save.
+5. Check that both connectors are enabled.
 
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
-:::
+## Check the result {#result}
+
+Every 10 minutes, when the query returns rows, a file such as `ip21-2024_01_15_10_00_00_000.csv` arrives in the folder
+`north-local-oib` of the bucket. It holds the columns of your query, with their names on the first line.

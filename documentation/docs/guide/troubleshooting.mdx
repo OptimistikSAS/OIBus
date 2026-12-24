@@ -1,0 +1,101 @@
+---
+title: Troubleshooting
+description: Find why OIBus does not collect or send data - connection tests, missing values, full cache, refused certificates, sign-in problems - and what to check first.
+keywords: [OIBus troubleshooting, no data, connection refused, certificate error, reset password, OIBus logs, cache full]
+---
+
+When data is missing, follow it from the source to the destination: the step where it stops tells where to look. This page lists the usual
+causes, and what to send to the support.
+
+## Where does the data stop? {#where}
+
+1. **Home page**: read **Needs attention** first. It lists the servers refused, the expired certificates and the data in error.
+2. **South connector**: test an item. If the test returns a value, the collection works.
+3. **Link between the connectors**: on the home page, a line must link the South connector to the North connector. If there is none, the North
+   connector has [no transformer for this source](#no-transformer).
+4. **North connector**: look at its cache. Data in the **Cache** part waits to be sent, data in the **Error** part was refused.
+5. **Logs**: on the **Monitoring** page, filter the [logs](./getting-started/first-access.mdx#logs) on the connector.
+
+:::tip[Get more details]
+
+The logs start at the **Info** level. Change the level of the [logs kept by OIBus](./administration/engine-settings.mdx#oibus-logs) to **Debug**
+for the time of the search, then set it back: detailed logs take a lot of room.
+
+:::
+
+## The South connector collects nothing {#south}
+
+| Symptom                                              | What to check                                                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The connection test fails with a timeout             | The address, the port, and the [firewall rules](./concepts/industrial-networks.mdx#firewall-ports) from the OIBus machine                                      |
+| The connection is refused at once                    | The machine answers, but nothing listens on this port: check the port, and that the server is started                                                          |
+| The server is refused because of its identity        | [Review its certificate or its host key](./security/overview.md#server-identity), then trust it                                                                |
+| The test works, but no value arrives                 | The connector and the item are enabled, and the item has a [schedule](./data-flow/scan-modes.mdx)                                                              |
+| A query returns rows in your tool, and none in OIBus | The dates: OIBus only asks for the rows more recent than the last ones. Check the timezone and the type of the [tracking field](./data-flow/history-tuning.md) |
+| A file is not collected                              | The regular expression, the rights of the [account running OIBus](./security/overview.md#service-account), and whether the file was already collected          |
+| It works in your session, not in the service         | The service runs under another account: a mapped drive, a user driver or a stored password of your session does not exist for it                               |
+
+## The North connector receives nothing {#no-transformer}
+
+A North connector only receives the data one of its [transformers](./data-flow/transformers.mdx) applies to. Edit the North connector, open the
+**Transformers** step, then **Not sent to this North**: if your source is listed there, click **Send**.
+
+The files collected before you added the transformer are not sent afterwards. To retrieve a past period from a database or a historian, use
+a [history query](./data-flow/history-queries.md).
+
+## The North connector does not send {#north}
+
+| Symptom                                   | What to check                                                                                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The cache grows, and nothing leaves       | Test the connection. The connector keeps the data and retries: nothing is lost until the [maximum size](./north-connectors/common-settings.md#throttling) is reached  |
+| Data goes to the **Error** part           | Open the content in the cache explorer: it shows the last error. Fix the cause, then retry the content                                                                |
+| `401` or `403` answers                    | The credentials, their expiry, and the rights of the account on the destination                                                                                       |
+| It works from another network             | A [proxy](./concepts/industrial-networks.mdx#proxy) is probably required: set it in the connector                                                                     |
+| The certificate is not trusted            | The proxy or the server presents a certificate signed by an internal authority: [import it](./security/certificates.md#importing-a-trusted-certificate) and select it |
+| Data is dropped because the cache is full | Increase the maximum size of the cache, and the disk with it. See [Sizing](./administration/sizing.mdx)                                                               |
+
+## The values are not the expected ones {#values}
+
+- **Values are missing between two readings**: polling only sees the value at the time of the reading. Use a subscription or the history if
+  the source offers it. See [Polling or subscription](./concepts/industrial-networks.mdx#polling-or-subscription).
+- **Fewer values than readings**: the [caching strategy](./south-connectors/common-settings.md#caching-strategy) of the item may only keep the
+  changes.
+- **Dates shifted by a few hours**: the source gives local dates. Set its timezone in the item.
+- **Aberrant numbers from a Modbus device**: the address offset, or the order of the bytes and words. See
+  [Modbus](./south-connectors/modbus.mdx).
+
+## The web interface {#web-interface}
+
+### The page does not open {#page-does-not-open}
+
+- Check that the OIBus service is running, on the OIBus machine.
+- Use `https://` and the right port, `2223` by default.
+- From another machine, your address must be an [allowed address](./security/allowed-addresses.mdx), and the port open in the firewall of the
+  OIBus machine.
+
+### I lost the password of the administrator {#lost-password}
+
+Stop the service, then reset the password from the OIBus machine with the launcher. See
+[Reset the password](./administration/launcher.md#--reset-password).
+
+### I locked myself out with the allowed addresses {#locked-out}
+
+The OIBus machine itself always has access: open `https://localhost:2223` on it, and correct the
+[allowed addresses](./security/allowed-addresses.mdx).
+
+## Ask for help {#help}
+
+- Search the [issues](https://github.com/OptimistikSAS/OIBus/issues) on GitHub, or open a new one.
+- If you are a customer of Optimistik, contact your usual support.
+
+Include:
+
+- the system information of the **About** page (**Copy system information**),
+- the type of the connector, its settings **without any password**, and the result of the connection test,
+- the logs around the problem, at the **Debug** level.
+
+:::warning[A security problem?]
+
+Do not describe a vulnerability in a public issue. Follow the [disclosure procedure](./security/vulnerability-disclosure.md).
+
+:::

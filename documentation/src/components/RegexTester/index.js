@@ -8,9 +8,8 @@ import Translate, { translate } from '@docusaurus/Translate';
 const card = {
   margin: '1.5rem 0',
   padding: '1.25rem 1.5rem',
-  border: '1px solid var(--ifm-color-emphasis-300)',
   borderRadius: 'var(--ifm-global-radius)',
-  backgroundColor: 'var(--ifm-background-surface-color)'
+  backgroundColor: 'var(--oib-surface-sunken)'
 };
 
 const fieldLabel = {
@@ -24,7 +23,7 @@ const fieldLabel = {
 const fieldHint = {
   fontWeight: 400,
   fontSize: '0.8rem',
-  color: 'var(--ifm-color-emphasis-600)'
+  color: 'var(--ifm-color-emphasis-700)'
 };
 
 const inputBase = {
@@ -34,10 +33,9 @@ const inputBase = {
   borderRadius: 'var(--ifm-global-radius)',
   fontFamily: 'var(--ifm-font-family-monospace)',
   fontSize: '0.875rem',
-  backgroundColor: 'var(--ifm-background-color)',
+  backgroundColor: 'var(--ifm-background-surface-color)',
   color: 'var(--ifm-font-color-base)',
-  boxSizing: 'border-box',
-  outline: 'none'
+  boxSizing: 'border-box'
 };
 
 const RESULT_COLORS = {
@@ -164,8 +162,8 @@ const RegexTester = () => {
           onClick={runTest}
           style={{
             padding: '0.5rem 1.5rem',
-            backgroundColor: 'var(--ifm-color-primary)',
-            color: '#000',
+            backgroundColor: 'var(--oib-accent)',
+            color: '#fff',
             fontWeight: 700,
             fontSize: '0.875rem',
             border: 'none',
@@ -182,9 +180,7 @@ const RegexTester = () => {
       {/* ── Result banner ── */}
       {result !== null && (
         <div style={resultBanner(result.type)}>
-          <span style={{ fontSize: '1.15rem', lineHeight: 1 }}>
-            {result.type === 'match' ? '✅' : result.type === 'error' ? '⚠️' : '❌'}
-          </span>
+          <span style={{ fontSize: '1.15rem', lineHeight: 1 }}>{result.type === 'match' ? '✓' : result.type === 'error' ? '!' : '✕'}</span>
           <div style={{ fontSize: '0.9rem' }}>
             <strong style={{ color: RESULT_COLORS[result.type]?.label }}>
               {result.type === 'match'
@@ -252,7 +248,7 @@ const RegexTester = () => {
                 padding: '0.2rem 0.6rem',
                 border: '1px solid var(--ifm-color-emphasis-300)',
                 borderRadius: 'var(--ifm-global-radius)',
-                backgroundColor: 'var(--ifm-background-color)',
+                backgroundColor: 'var(--ifm-background-surface-color)',
                 color: 'var(--ifm-font-color-base)',
                 fontFamily: 'var(--ifm-font-family-monospace)',
                 fontSize: '0.8rem',

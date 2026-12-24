@@ -1,100 +1,103 @@
 ---
+title: Local test stack
+sidebar_label: Local test stack
+description: Start simulated OPC UA, Modbus, MQTT, S7, BACnet, database and file servers with Docker, to develop and test OIBus connectors.
+keywords: [Docker Compose, simulator, test servers, OPC UA, Modbus, MQTT, integration tests]
 displayed_sidebar: developerSidebar
-sidebar_position: 6
 ---
 
-import DownloadButton from '../../src/components/DownloadButton';
+import DownloadButton from '@site/src/components/DownloadButton';
 
-# Local Test Stack
+# Local test stack
 
-The repository ships a `docker-compose.yml` at its root that spins up a complete set of protocol
-servers and simulators so you can develop and test OIBus connectors without access to real industrial
-equipment. This page documents every service, what it simulates, how to configure it, and how to bring
-it up.
+The repository contains a Docker Compose file that starts simulated industrial servers, databases and file servers. Use it to develop and test the connectors of OIBus without real equipment.
 
-## Quick Start {#quick-start}
+You only need Docker, with Docker Compose.
 
-The easiest way to start the stack is via the npm scripts defined in `backend/package.json`.
-Run them from the `backend/` directory:
+## Quick start {#quick-start}
 
-```bash
-# IoT protocol servers only (OPC UA, Modbus, MQTT, BACnet)
-npm run docker:iot
+Run these commands from `backend/`:
 
-# IoT servers + database servers + simulator (recommended for connector development)
-npm run docker:simulator
+| Command                    | What it starts                                             |
+| -------------------------- | ---------------------------------------------------------- |
+| `pnpm run docker:dev`      | Protocol servers, databases and simulator. **Recommended** |
+| `pnpm run docker:iot`      | Protocol servers only: OPC UA, Modbus, MQTT, BACnet, S7    |
+| `pnpm run docker:database` | Databases only: PostgreSQL, InfluxDB, MongoDB              |
+| `pnpm run docker:ftp`      | FTP and SFTP servers                                       |
+| `pnpm run docker:logging`  | Syslog receiver                                            |
+| `pnpm run docker:proxy`    | Proxy with authentication                                  |
+| `pnpm run docker:all`      | Everything, with OIBus and nginx in Docker                 |
+| `pnpm run docker:down`     | Stops and removes all the containers                       |
 
-# PostgreSQL + InfluxDB
-npm run docker:database
+`pnpm run docker:simulator` starts the same services as `docker:dev`.
 
-# FTP / SFTP servers only
-npm run docker:ftp
-
-# Syslog test receiver only
-npm run docker:logging
-
-# Squid forward proxy (with auth) only
-npm run docker:proxy
-
-# Full development stack: IoT + simulator + database
-npm run docker:dev
-
-# Everything including OIBus runtime and nginx
-npm run docker:all
-
-# Tear down all containers
-npm run docker:down
-```
-
-You can also invoke Docker Compose directly if you need a custom combination of profiles:
+Each service belongs to a **profile** of Docker Compose. A plain `docker compose up` starts nothing: choose the profiles, for example to add the file servers to the recommended stack:
 
 ```bash
-docker compose --profile iot --profile database --profile simulator up -d
+docker compose --profile iot --profile database --profile simulator --profile ftp up -d
 ```
 
-Services are grouped into **Docker Compose profiles**:
+| Profile     | Services                                                                     |
+| ----------- | ---------------------------------------------------------------------------- |
+| `iot`       | `opcua-server`, `modbus-server`, `mqtt-broker`, `bacnet-server`, `s7-server` |
+| `database`  | `postgres`, `influxdb`, `mongo`                                              |
+| `simulator` | `simulator`, which writes data to the servers of the other profiles          |
+| `ftp`       | `ftp-server`, `sftp-server`                                                  |
+| `logging`   | `syslog-server`                                                              |
+| `proxy`     | `squid-proxy`                                                                |
+| `oibus`     | `oibus`, `nginx`                                                             |
 
-| Profile     | Services                                                        |
-| ----------- | --------------------------------------------------------------- |
-| `iot`       | `opcua-server`, `modbus-server`, `mqtt-broker`, `bacnet-server` |
-| `simulator` | `simulator`                                                     |
-| `database`  | `postgres`, `influxdb`                                          |
-| `ftp`       | `ftp-server`, `sftp-server`                                     |
-| `logging`   | `syslog-server`                                                 |
-| `proxy`     | `squid-proxy`                                                   |
-| `oibus`     | `oibus`, `nginx`                                                |
+An OIBus started on your machine reaches the services on `localhost`. A container reaches them by their name, on the network `oibus-network`.
 
-:::note Profile independence
-The `simulator` profile requires the `iot` and `database` profile services to be running (Modbus
-server, MQTT broker, InfluxDB and PostgreSQL). Always start them together: `--profile iot --profile
-database --profile simulator` (or use `npm run docker:simulator`, which does this automatically).
+## Credentials {#passwords-and-secrets}
 
-The simulator also generates [rolling CSV files](#ftp--sftp-threads) on the FTP and SFTP servers, but
-only while the `ftp` profile is up. Add `--profile ftp` to your command if you need those files.
-:::
+Every service uses the login `oibus` and the password `pass`, except InfluxDB, whose password is `oibuspassword` because it requires at least 8 characters.
 
-All services share the internal bridge network `oibus-network`. Ports are forwarded to `localhost` so
-OIBus running outside Docker (i.e. `npm start` in the `backend/` directory) can reach them directly.
+To change them, create a file `.env` at the root of the repository. Git ignores it.
 
----
+```dotenv title=".env"
+MQTT_PASSWORD=my_mqtt_secret
+POSTGRES_PASSWORD=my_pg_secret
+INFLUXDB_PASSWORD=my_influx_secret
+INFLUXDB_TOKEN=my_influx_token
+MONGO_PASSWORD=my_mongo_secret
+FTP_PASSWORD=my_ftp_secret
+SFTP_PASSWORD=my_sftp_secret
+OPCUA_DEFAULT_PASSWORD=my_opcua_secret
+OPCUA_ADMIN_PASSWORD=my_admin_secret
+SQUID_PASSWORD=my_squid_secret
+DOMAIN=oibus.example.com
+```
 
 ## Services {#services}
 
-### OPC UA® Server — `opcua-server` {#opc-ua-server--opcua-server}
+### OPC UA server (`opcua-server`) {#opc-ua-server--opcua-server}
 
-| Property    | Value                                                               |
-| ----------- | ------------------------------------------------------------------- |
-| **Image**   | `python:3.14-slim` running `docker/opcua/opcua_server.py` (asyncua) |
-| **Port**    | `50000` (OPC UA TCP)                                                |
-| **Config**  | `docker/opcua/nodes_config.json`                                    |
-| **History** | SQLite, in the `opcua-history` Docker volume                        |
+| Property      | Value                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Port          | `50000`                                                                                    |
+| Script        | `docker/opcua/opcua_server.py`, with [asyncua](https://github.com/FreeOpcUa/opcua-asyncio) |
+| Configuration | `docker/opcua/nodes_config.json`                                                           |
+| History       | In the Docker volume `opcua-history`                                                       |
 
-A small OPC UA server built on [asyncua](https://github.com/FreeOpcUa/opcua-asyncio), exposing the nodes
-defined in `nodes_config.json` under the `OIBus` folder of the Objects root. Every node has a Description,
-a simulated value and history; analog nodes are typed `AnalogItemType` and carry the `EngineeringUnits`
-and `EURange` properties, so OIBus's Explore and Configuration Workflows can read their unit and range.
+To connect the [OPC UA South connector](../guide/south-connectors/opcua.mdx):
 
-**Nodes** (folder `OIBus`):
+| Setting             | Value                                      |
+| ------------------- | ------------------------------------------ |
+| **URL**             | `opc.tcp://localhost:50000`                |
+| **Security mode**   | **None**, **Sign** or **Sign and encrypt** |
+| **Security policy** | **None**, or **Basic256-SHA256**           |
+| **Authentication**  | **Username/Password**                      |
+| **Username**        | `oibus`                                    |
+| **Password**        | `pass`                                     |
+
+The server refuses anonymous connections. A second user, `admin`, has the password `pass` too (`OPCUA_ADMIN_PASSWORD`).
+
+<div style={{ display: 'flex', justifyContent: 'center' }}>
+  <DownloadButton link="/files/opcua-item-list.csv">Download the item list (CSV)</DownloadButton>
+</div>
+
+The nodes are in the folder `OIBus` of the server, in the namespace 3: the node ID of `Temperature` is `ns=3;i=1023`.
 
 | Node ID | Name            | Data type | Unit    | EURange (min – max) | Simulation  | Parameters                          |
 | ------- | --------------- | --------- | ------- | ------------------- | ----------- | ----------------------------------- |
@@ -107,70 +110,39 @@ and `EURange` properties, so OIBus's Explore and Configuration Workflows can rea
 | `1029`  | `Voltage`       | `Double`  | `V`     | 200 – 240           | Random Walk | 210 – 230 V, step 0.5, every 2 s    |
 | `1030`  | `Current`       | `Double`  | `A`     | 0 – 32              | Sine Wave   | 15.2 ± 2 A, period 12 s             |
 
-Node IDs follow the OPC UA namespace `ns=3;i=<NodeId>`. The OPC UA address of temperature, for
-example, is `ns=3;i=1023`. To add a node, append it to `nodes_config.json` (`EngineeringUnits` takes a
-[UNECE code](https://reference.opcfoundation.org/Core/Part8/v105/docs/5.6.3), a display name and a
-description; `EngineeringUnits` and `EURange` are both optional) and recreate the container.
+To add a node, add it to `nodes_config.json` and create the container again. `EngineeringUnits` (a [UNECE code](https://reference.opcfoundation.org/Core/Part8/v105/docs/5.6.3), a display name and a description) and `EURange` are optional.
 
-**Historian support:** every node is historized and answers raw `HistoryRead` requests, making the
-server suitable to test OIBus history-query mode. History is persisted in the `opcua-history` volume, so
-it survives restarts, and is capped per node:
+The server keeps the history of every node, so you can test a [history query](../guide/data-flow/history-queries.md). Two limits apply, whichever comes first:
 
 | Variable                        | Default  | Effect                                              |
 | ------------------------------- | -------- | --------------------------------------------------- |
 | `OPCUA_HISTORY_MAX_VALUES`      | `100000` | Max values kept per node — the oldest are dropped   |
 | `OPCUA_HISTORY_RETENTION_HOURS` | `168`    | Values older than this are dropped too (`0`: never) |
 
-Whichever limit is reached first applies. Run `docker volume rm oibus_opcua-history` (container
-stopped) to start again from an empty history.
+To start again with an empty history, stop the container and run `docker volume rm oibus_opcua-history`.
 
-**Authentication:** anonymous access is disabled. Use the credentials configured via the environment
-variables `OPCUA_DEFAULT_PASSWORD` (default `pass`) and `OPCUA_ADMIN_PASSWORD` (default `pass`), with
-the usernames `oibus` and `admin` respectively (set in `docker-compose.yml`).
+### Modbus server (`modbus-server`) {#modbus-server--modbus-server}
 
-**Connecting from OIBus:** create a South OPC UA connector with the following settings:
+| Property      | Value                                                               |
+| ------------- | ------------------------------------------------------------------- |
+| Port          | `5020`                                                              |
+| Image         | [`oitc/modbus-server`](https://hub.docker.com/r/oitc/modbus-server) |
+| Configuration | `docker/modbus/server_config.json`                                  |
 
-| Setting             | Value                                   |
-| ------------------- | --------------------------------------- |
-| **URL**             | `opc.tcp://localhost:50000`             |
-| **Security mode**   | `none` (or `sign` / `sign-and-encrypt`) |
-| **Security policy** | `none` (or `basic256-sha256`, …)        |
-| **Authentication**  | `basic`                                 |
-| **Username**        | `oibus`                                 |
-| **Password**        | `pass` (or `$OPCUA_DEFAULT_PASSWORD`)   |
+To connect the [Modbus South connector](../guide/south-connectors/modbus.mdx):
+
+| Setting            | Value       |
+| ------------------ | ----------- |
+| **Host**           | `localhost` |
+| **Port**           | `5020`      |
+| **Slave ID**       | `1`         |
+| **Address offset** | **Modbus**  |
 
 <div style={{ display: 'flex', justifyContent: 'center' }}>
-  <DownloadButton link="/files/opcua-item-list.csv">Download item list (CSV)</DownloadButton>
+  <DownloadButton link="/files/modbus-item-list.csv">Download the item list (CSV)</DownloadButton>
 </div>
 
----
-
-### Modbus Server — `modbus-server` {#modbus-server--modbus-server}
-
-| Property   | Value                                                               |
-| ---------- | ------------------------------------------------------------------- |
-| **Image**  | [`oitc/modbus-server`](https://hub.docker.com/r/oitc/modbus-server) |
-| **Port**   | `5020` (Modbus TCP)                                                 |
-| **Config** | `docker/modbus/server_config.json`                                  |
-
-A lightweight Modbus TCP server. Its register map is declared in `server_config.json`. The server
-accepts writes from any Modbus TCP client, so the [Simulator](#unified-simulator--simulator)
-can dynamically update holding registers and coils in real time.
-
-:::note server_config.json key numbering vs OIBus Address offset
-The configuration file uses **1-based register keys** (`"1"`, `"2"`, …) because the server is
-configured with `"zeroMode": false`. This is a detail of the server's config file format only —
-Modbus TCP at the wire level is always 0-based, so the mapping is simply
-`config key = protocol address + 1`.
-
-This is independent of the [**Address offset**](../guide/south-connectors/modbus.mdx#connection-configuration)
-setting in OIBus (Modbus vs JBus). When connecting OIBus to this server, keep the default
-**Modbus** offset (no offset): OIBus sends 0-based protocol addresses, and the server resolves
-them against its 1-based keys internally. The JBus offset would only be needed for devices that
-expose 1-based addresses at the Modbus protocol level itself.
-:::
-
-**Initial register values** (overwritten by the simulator after it connects):
+The [simulator](#modbus-thread) updates the holding registers and the coils every 2 seconds. The input registers and the discrete inputs are read-only, with fixed values:
 
 | Register type  | Protocol address | Initial value | Description               |
 | -------------- | :--------------: | :-----------: | ------------------------- |
@@ -182,112 +154,96 @@ expose 1-based addresses at the Modbus protocol level itself.
 | Discrete Input |        2         |    `false`    | Network connected         |
 | Discrete Input |        3         |    `false`    | E-stop pressed            |
 
-Input registers and discrete inputs are **read-only** from a Modbus client's perspective, so their
-values are static and come from `server_config.json`. Holding registers and coils are updated every
-2 seconds by the simulator.
+:::note
+The keys of `server_config.json` start at 1, while Modbus addresses start at 0 on the network: the key is the address plus one. This does not change the settings of OIBus, which keep the **Modbus** offset.
+:::
 
-**Connecting from OIBus:** create a South Modbus connector with the following settings:
+### MQTT broker (`mqtt-broker`) {#mqtt-broker--mqtt-broker}
 
-| Setting            | Value       |
-| ------------------ | ----------- |
-| **Host**           | `localhost` |
-| **Port**           | `5020`      |
-| **Slave ID**       | `1`         |
-| **Address offset** | `Modbus`    |
+| Property      | Value                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| Ports         | `1883` (MQTT), `9001` (WebSocket)                                                                       |
+| Image         | [`eclipse-mosquitto`](https://hub.docker.com/_/eclipse-mosquitto)                                       |
+| Configuration | `docker/mosquitto/config/`. The script `docker/mosquitto/entrypoint.sh` creates the user at each start. |
 
-<div style={{ display: 'flex', justifyContent: 'center' }}>
-  <DownloadButton link="/files/modbus-item-list.csv">Download item list (CSV)</DownloadButton>
-</div>
+To connect the [MQTT South connector](../guide/south-connectors/mqtt.mdx):
 
----
+| Setting            | Value                   |
+| ------------------ | ----------------------- |
+| **URL**            | `mqtt://localhost:1883` |
+| **QoS**            | **1**                   |
+| **Authentication** | **Username/Password**   |
+| **Username**       | `oibus`                 |
+| **Password**       | `pass`                  |
 
-### MQTT Broker — `mqtt-broker` {#mqtt-broker--mqtt-broker}
-
-| Property   | Value                                                             |
-| ---------- | ----------------------------------------------------------------- |
-| **Image**  | [`eclipse-mosquitto`](https://hub.docker.com/_/eclipse-mosquitto) |
-| **Ports**  | `1883` (MQTT), `9001` (WebSocket)                                 |
-| **Config** | `docker/mosquitto/config/`                                        |
-
-Eclipse Mosquitto with a custom entrypoint (`docker/mosquitto/entrypoint.sh`) that injects the
-`MQTT_USER` / `MQTT_PASSWORD` credentials at startup. Anonymous access is disabled.
-
-The `9001` WebSocket port is available for browser-based MQTT clients if needed.
-
-**Connecting from OIBus:** create a South MQTT connector with the following settings:
-
-| Setting            | Value                        |
-| ------------------ | ---------------------------- |
-| **URL**            | `mqtt://localhost:1883`      |
-| **QoS**            | `1`                          |
-| **Authentication** | `basic`                      |
-| **Username**       | `oibus`                      |
-| **Password**       | `pass` (or `$MQTT_PASSWORD`) |
-
-Items subscribe to the [scalar topics](#scalar-topics) published by the simulator (the JSON topics
-are meant for file / custom-transformer testing, not point-value items):
+The broker refuses anonymous connections. The items of this list subscribe to the [scalar topics](#scalar-topics) of the simulator:
 
 <div style={{ display: 'flex', justifyContent: 'center' }}>
-  <DownloadButton link="/files/mqtt-item-list.csv">Download item list (CSV)</DownloadButton>
+  <DownloadButton link="/files/mqtt-item-list.csv">Download the item list (CSV)</DownloadButton>
 </div>
 
----
+### BACnet devices (`bacnet-server`) {#bacnet-ip-devices--bacnet-server}
 
-### BACnet/IP Devices — `bacnet-server` {#bacnet-ip-devices--bacnet-server}
+| Property | Value                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------- |
+| Port     | `47809` (UDP) on your machine, `47808` in the container                                     |
+| Script   | `docker/bacnet/bacnet_server.py`, with [BACpypes3](https://github.com/JoelBender/bacpypes3) |
 
-| Property  | Value                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Image** | `python:3.14-slim` running `docker/bacnet/bacnet_server.py` ([BACpypes3](https://github.com/JoelBender/bacpypes3)) |
-| **Port**  | `47809` (host, UDP) → `47808` (container, BACnet/IP)                                                               |
-
-A small BACnet network whose objects change over time, to test the
-[BACnet south connector](../guide/south-connectors/bacnet.mdx) end to end: discovery, polling, COV
-subscriptions, Explore, and [devices behind a router](../guide/south-connectors/bacnet.mdx#devices-behind-a-bacnet-router).
-One process runs two devices:
+This service simulates two devices, to test the [BACnet South connector](../guide/south-connectors/bacnet.mdx): discovery, polling, change of value (COV) subscriptions, **Explore**, and [devices behind a router](../guide/south-connectors/bacnet.mdx#devices-behind-a-bacnet-router).
 
 ```text
 OIBus ── BACnet/IP, network 1 ── room device 1001 (also a router) ── virtual network 2 ── AHU device 1002, MAC 5
 ```
 
-The room device is a BACnet/IP controller that also routes to a virtual network, standing in for the MS/TP
-trunk of a building controller. The AHU sits on that network: it has no IP address of its own and is reached
-through the room device.
+| Device | Instance | Name                | Address                                  | What it tests                                                                                                                                    |
+| ------ | -------- | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Room   | `1001`   | `oibus-bacnet-room` | `127.0.0.1:47809`, routes to network `2` | A complete controller: `Who-Is`, `ReadProperty`, `ReadPropertyMultiple`, `SubscribeCOV`, `SubscribeCOVProperty`, `ReadRange`                     |
+| AHU    | `1002`   | `oibus-bacnet-ahu`  | Network `2`, MAC `5`, through the room   | A small MS/TP controller: only `Who-Is`, `ReadProperty` and `SubscribeCOV`. It has no segmentation: its object list is read one entry at a time. |
 
-| Device | Instance | Name                | Address                                                | Services                                                                                                                                                                                                        |
-| ------ | -------- | ------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Room   | `1001`   | `oibus-bacnet-room` | `127.0.0.1:47809` from the host; routes to network `2` | `Who-Is`, `ReadProperty`, `ReadPropertyMultiple`, `SubscribeCOV`, plus a minimal `SubscribeCOVProperty` and `ReadRange` (missing from BACpypes3) so that items reading another property can use COV too         |
-| AHU    | `1002`   | `oibus-bacnet-ahu`  | Network `2`, MAC `5`, through the room device          | `Who-Is`, `ReadProperty`, `SubscribeCOV` only, like a small MS/TP controller: rejects `ReadPropertyMultiple` and `SubscribeCOVProperty`, and its object list must be read one entry at a time (no segmentation) |
+To connect the connector:
 
-The AHU exercises the connector's routed addressing and its fallbacks: `ReadProperty` instead of
-`ReadPropertyMultiple` when polling, the object list read entry by entry in **Explore**, and the warning
-logged when a `SubscribeCOVProperty` is refused.
+| Setting            | Value                |
+| ------------------ | -------------------- |
+| **Port**           | `47808`              |
+| **Discovery**      | **Router (unicast)** |
+| **Router address** | `127.0.0.1:47809`    |
 
-:::caution COV subscriptions to the AHU
-`@bacnet-js/client` 3.3.2 sends COV subscription requests with a hop count of `0`, which routers — the room
-device included — discard. Until OIBus ships the library update, poll the AHU's items.
+Use this discovery from your machine, because broadcasts do not cross the port mapping of Docker. An OIBus in a container on `oibus-network` can also use **Broadcast Who-Is**. The simulated device is on the port `47809` because OIBus itself uses the standard port `47808`.
+
+Then add items, or browse the devices with **Explore**:
+
+| Device | Device address    | Device instance | Routed device | Network number | MAC address |
+| ------ | ----------------- | --------------- | ------------- | -------------- | ----------- |
+| Room   | `127.0.0.1:47809` | `1001`          | Disabled      | —              | —           |
+| AHU    | `127.0.0.1:47809` | `1002`          | Enabled       | `2`            | `5`         |
+
+<div style={{ display: 'flex', justifyContent: 'center' }}>
+  <DownloadButton link="/files/bacnet-item-list.csv">Download the item list (CSV)</DownloadButton>
+</div>
+
+:::caution[Subscriptions to the AHU]
+The library `@bacnet-js/client` 3.3.2, which OIBus uses, cannot subscribe to the changes of a device behind a router. Poll the items of the AHU instead.
 :::
 
-**Room device objects:**
+Objects of the room device:
 
-| Object                    | Name             | Unit  | Simulation                                                                                                            | COV increment |
-| ------------------------- | ---------------- | ----- | --------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `analog-input 1`          | `Temperature`    | `°C`  | Sine wave, 20 ± 5 °C, period ~190 s                                                                                   | `0.1`         |
-| `analog-input 2`          | `Pressure`       | `hPa` | Sine wave, 1013 ± 3 hPa, period ~280 s. In fault 15 s every minute: status flags `0100`, reliability unreliable-other | `0.5`         |
-| `analog-value 1`          | `Setpoint`       | `°C`  | Fixed, 21.5                                                                                                           | `0.1`         |
-| `binary-input 1`          | `Door`           | —     | Square wave, period 20 s                                                                                              | —             |
-| `binary-value 1`          | `Fan`            | —     | Fixed, active                                                                                                         | —             |
-| `multi-state-value 1`     | `Mode`           | —     | Cycles Off / Eco / Comfort (`1` – `3`) every 15 s                                                                     | —             |
-| `integer-value 1`         | `Occupancy`      | —     | People in the room, 0 – 30, changes every 30 s                                                                        | —             |
-| `large-analog-value 1`    | `Energy`         | `kWh` | Meter index, +0.01 kWh per second                                                                                     | —             |
-| `characterstring-value 1` | `StatusText`     | —     | `Normal`, or `Pressure sensor fault` while `Pressure` is in fault                                                     | —             |
-| `trend-log 1`             | `TemperatureLog` | —     | `Temperature` logged every 10 s (real values)                                                                         | —             |
-| `trend-log 2`             | `DoorLog`        | —     | `Door` logged every 10 s (enumerated values)                                                                          | —             |
+| Object                    | Name             | Unit  | Simulation                                                                               | COV increment |
+| ------------------------- | ---------------- | ----- | ---------------------------------------------------------------------------------------- | ------------- |
+| `analog-input 1`          | `Temperature`    | `°C`  | Sine wave, 20 ± 5 °C, period ~190 s                                                      | `0.1`         |
+| `analog-input 2`          | `Pressure`       | `hPa` | Sine wave, 1013 ± 3 hPa, period ~280 s. In fault 15 s every minute (status flags `0100`) | `0.5`         |
+| `analog-value 1`          | `Setpoint`       | `°C`  | Fixed, 21.5                                                                              | `0.1`         |
+| `binary-input 1`          | `Door`           | —     | Square wave, period 20 s                                                                 | —             |
+| `binary-value 1`          | `Fan`            | —     | Fixed, active                                                                            | —             |
+| `multi-state-value 1`     | `Mode`           | —     | Cycles Off / Eco / Comfort (`1` – `3`) every 15 s                                        | —             |
+| `integer-value 1`         | `Occupancy`      | —     | People in the room, 0 – 30, changes every 30 s                                           | —             |
+| `large-analog-value 1`    | `Energy`         | `kWh` | Meter index, +0.01 kWh per second                                                        | —             |
+| `characterstring-value 1` | `StatusText`     | —     | `Normal`, or `Pressure sensor fault` while `Pressure` is in fault                        | —             |
+| `trend-log 1`             | `TemperatureLog` | —     | `Temperature` logged every 10 s (real values)                                            | —             |
+| `trend-log 2`             | `DoorLog`        | —     | `Door` logged every 10 s (enumerated values)                                             | —             |
 
-Both trend logs start with 2 hours of records and hold up to 1000 records, the oldest dropped first. Their
-timestamps are the container's local time, UTC: set the trend log items' **Device time zone** to `UTC`
-(the item list below does).
+Both trend logs start with 2 hours of records and keep the last 1000. Their timestamps are in UTC: set the **Device time zone** of the items to `UTC`, as in the item list above.
 
-**AHU device objects:**
+Objects of the AHU:
 
 | Object                | Name             | Unit | Simulation                                                        | COV increment |
 | --------------------- | ---------------- | ---- | ----------------------------------------------------------------- | ------------- |
@@ -298,31 +254,7 @@ timestamps are the container's local time, UTC: set the trend log items' **Devic
 | `binary-input 1`      | `FilterAlarm`    | —    | Active 20 s every 90 s, with the in-alarm status flag (`1000`)    | —             |
 | `multi-state-input 1` | `UnitState`      | —    | Cycles Off / Starting / Running / Stopping (`1` – `4`) every 10 s | —             |
 
-:::note Port and discovery
-OIBus running on the host binds the standard BACnet port `47808` itself, so the room device is published on
-`47809`. Broadcasts don't go through Docker's port mapping: from the host, use the **Router (unicast)**
-discovery on the room device, `127.0.0.1:47809`, which forwards the `Who-Is` to network 2: both devices are
-listed. OIBus running in a container on `oibus-network` discovers both by broadcast.
-:::
-
-**Connecting from OIBus:** create a South BACnet/IP connector with the following settings:
-
-| Setting            | Value             |
-| ------------------ | ----------------- |
-| **Port**           | `47808`           |
-| **Discovery**      | Router (unicast)  |
-| **Router address** | `127.0.0.1:47809` |
-
-Then add items, or browse the devices with **Explore**:
-
-| Device | Device address    | Device instance | Routed device | Network number | MAC address |
-| ------ | ----------------- | --------------- | ------------- | -------------- | ----------- |
-| Room   | `127.0.0.1:47809` | `1001`          | Disabled      | —              | —           |
-| AHU    | `127.0.0.1:47809` | `1002`          | Enabled       | `2`            | `5`         |
-
-<div style={{ display: 'flex', justifyContent: 'center' }}>
-  <DownloadButton link="/files/bacnet-item-list.csv">Download item list (CSV)</DownloadButton>
-</div>
+The script reads these environment variables:
 
 | Variable                    | Default | Description                                                   |
 | --------------------------- | ------- | ------------------------------------------------------------- |
@@ -331,72 +263,34 @@ Then add items, or browse the devices with **Explore**:
 | `BACNET_TREND_LOG_INTERVAL` | `10`    | Seconds between two trend log records                         |
 | `BACNET_UPDATE_INTERVAL`    | `1`     | Seconds between value updates                                 |
 
----
+### S7 PLC (`s7-server`) {#s7-plc--s7-server}
 
-### Syslog Server — `syslog-server` _(profile: `logging`)_ {#syslog-server--syslog-server-_profile-logging_}
+| Property | Value                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------- |
+| Port     | `102`                                                                                     |
+| Script   | `docker/s7/s7_server.py`, with [python-snap7](https://github.com/gijzelaerr/python-snap7) |
 
-| Property   | Value                                                 |
-| ---------- | ----------------------------------------------------- |
-| **Image**  | [`python:3.14-slim`](https://hub.docker.com/_/python) |
-| **Ports**  | `514` (UDP), `514` (TCP)                              |
-| **Script** | `docker/syslog/syslog_server.py`                      |
+To connect the [S7 South connector](../guide/south-connectors/s7.mdx), set **Host** to `localhost`, **Port** to `102` and **Rack** to `0`. Any **Slot** works.
 
-A minimal syslog receiver used to test OIBus's Syslog logger (Engine settings → Logging → Syslog). It
-listens on both UDP and TCP on the same port and prints every received line to stdout — no parsing or
-authentication, it exists purely to let you see exactly what OIBus sends over the wire:
+| Area     | Content                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------- |
+| DB1      | Fixed values of every data type, then 250 `REAL` values from the byte 200                    |
+| DB2      | Values updated every second: a `DINT` counter at 0, a `REAL` sine wave at 4, a `BOOL` at 8.0 |
+| Merkers  | `MB0` = `0x5A`, `M32.2` = `true`, `MR4` = `1.25`, `MW8` = `4242`                             |
+| Inputs   | `IB0` = `0x0F`, `IW2` = `1000`                                                               |
+| Outputs  | `QB0` = `0xF0`                                                                               |
+| Timers   | `T0` to `T7`. The simulated PLC answers with the value of `T0` for each of them.             |
+| Counters | `C0` to `C7`, with the same limit                                                            |
 
-```bash
-docker compose logs -f syslog-server
-```
+### PostgreSQL (`postgres`) {#postgresql--postgres}
 
-**Connecting from OIBus**: in Engine settings → Logging → Syslog, set **Host** `localhost`, **Port**
-`514`, **Protocol** `udp4` (or `tcp`), then enable the log level you want to test.
+| Property | Value                                           |
+| -------- | ----------------------------------------------- |
+| Port     | `5432`                                          |
+| Image    | [`postgres`](https://hub.docker.com/_/postgres) |
+| Database | `oibus-db`                                      |
 
----
-
-### Squid Proxy — `squid-proxy` _(profile: `proxy`)_ {#squid-proxy--squid-proxy-_profile-proxy_}
-
-| Property   | Value                                                         |
-| ---------- | ------------------------------------------------------------- |
-| **Image**  | [`ubuntu/squid`](https://hub.docker.com/r/ubuntu/squid)       |
-| **Port**   | `3128` (HTTP/HTTPS forward proxy)                             |
-| **Config** | `docker/squid/conf.d/auth.conf`, `docker/squid/entrypoint.sh` |
-
-A real Squid forward proxy requiring HTTP Basic authentication, used to test OIBus's
-[proxy server](../guide/engine/engine-settings.mdx#proxy-server) — specifically the
-["Forward to upstream proxy"](../guide/engine/engine-settings.mdx#forward-to-an-upstream-proxy)
-feature. `docker/squid/entrypoint.sh` generates `/etc/squid/passwords` at container startup from the
-`SQUID_USER` (default `oibus`) / `SQUID_PASSWORD` (default `pass`) environment variables using
-`openssl passwd -6`; `docker/squid/conf.d/auth.conf` is picked up by the default squid.conf's
-`include /etc/squid/conf.d/*.conf` and requires `proxy_auth` on every request.
-
-To test the forward-proxy feature: enable OIBus's own proxy server, then enable
-**Forward to upstream proxy** with **URL** `http://localhost:3128` and the credentials above.
-Requests through OIBus's proxy only succeed if it correctly attaches the upstream
-`Proxy-Authorization` header — watch `docker compose logs -f squid-proxy`, or try wrong credentials,
-to confirm.
-
----
-
-### PostgreSQL — `postgres` {#postgresql--postgres}
-
-| Property  | Value                                           |
-| --------- | ----------------------------------------------- |
-| **Image** | [`postgres`](https://hub.docker.com/_/postgres) |
-| **Port**  | `5432`                                          |
-
-A vanilla PostgreSQL instance for testing the South-PostgreSQL connector. Credentials are:
-
-| Variable            | Default    |
-| ------------------- | ---------- |
-| `POSTGRES_USER`     | `oibus`    |
-| `POSTGRES_PASSWORD` | `pass`     |
-| `POSTGRES_DB`       | `oibus-db` |
-
-Override passwords via the `.env` file or shell environment (e.g. `POSTGRES_PASSWORD=secret docker compose up`).
-
-The [Simulator](#unified-simulator--simulator) writes rows into a `sensor_readings` table every
-`POSTGRES_UPDATE_INTERVAL` seconds (default 10 s), created automatically on first connect:
+Use it to test the PostgreSQL [South](../guide/south-connectors/postgresql.mdx) and [North](../guide/north-connectors/postgresql.md) connectors. Every 10 seconds, the [simulator](#postgresql-thread) adds rows to the table `sensor_readings`, which it creates at its first connection:
 
 ```sql
 CREATE TABLE IF NOT EXISTS sensor_readings (
@@ -409,48 +303,23 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
 );
 ```
 
----
+The data does not survive the removal of the container.
 
-### InfluxDB — `influxdb` {#influxdb--influxdb}
+### InfluxDB (`influxdb`) {#influxdb--influxdb}
 
-| Property  | Value                                             |
-| --------- | ------------------------------------------------- |
-| **Image** | [`influxdb:2`](https://hub.docker.com/_/influxdb) |
-| **Port**  | `8088` (host) → `8086` (container)                |
+| Property     | Value                                             |
+| ------------ | ------------------------------------------------- |
+| Port         | `8088` on your machine, `8086` in the container   |
+| Image        | [`influxdb:2`](https://hub.docker.com/_/influxdb) |
+| Organisation | `oibus`                                           |
+| Bucket       | `oibus-bucket`                                    |
+| Token        | `oibus-admin-token` (`INFLUXDB_TOKEN`)            |
 
-An InfluxDB 2.x instance for testing the South-InfluxDB connector, initialized on first start via the
-image's built-in setup mode. Credentials / connection details are:
+Use it to test the InfluxDB [South](../guide/south-connectors/influxdb.mdx) and [North](../guide/north-connectors/influxdb.md) connectors, with the URL `http://localhost:8088`. The web interface of InfluxDB is at the same address, with the user `oibus` and the password `oibuspassword`.
 
-| Variable                        | Default             |
-| ------------------------------- | ------------------- |
-| `DOCKER_INFLUXDB_INIT_USERNAME` | `oibus`             |
-| `INFLUXDB_PASSWORD`             | `oibuspassword`     |
-| `DOCKER_INFLUXDB_INIT_ORG`      | `oibus`             |
-| `DOCKER_INFLUXDB_INIT_BUCKET`   | `oibus-bucket`      |
-| `INFLUXDB_TOKEN`                | `oibus-admin-token` |
+The [simulator](#influxdb-thread) writes points to the bucket every 10 seconds. The data does not survive the removal of the container.
 
-:::note Why not `pass`?
-Every other service in this stack defaults to the `oibus` / `pass` credentials, but InfluxDB 2
-rejects passwords shorter than 8 characters during setup, so `pass` cannot be used here. Override it
-with your own value (8+ characters) via `INFLUXDB_PASSWORD` if needed.
-:::
-
-The [Simulator](#unified-simulator--simulator) writes points to this bucket every
-`INFLUXDB_UPDATE_INTERVAL` seconds (default 10 s). Data is not persisted across container recreation
-(no volume is mounted), matching the `postgres` service's ephemeral setup.
-
-The container listens on `8086` internally, mapped to host port `8088` to avoid clashing with a
-locally-installed InfluxDB. Other containers on `oibus-network` (like the simulator) reach it at
-`http://influxdb:8086`; from the host (e.g. OIBus running via `npm start`, or the InfluxDB UI in a
-browser) use `http://localhost:8088`.
-
-Override the password/token via the `.env` file or shell environment (e.g.
-`INFLUXDB_PASSWORD=secret docker compose up`).
-
-**Example item query (`version: 2`, Flux):** OIBus substitutes `@StartTime` / `@EndTime` directly
-(unquoted) into the item's `query` setting, so they can be used as Flux time literals in `range()`.
-This queries the `temperature` measurement written by the simulator, filtered down to one sensor via
-its tags:
+This Flux query reads the temperature of one sensor. OIBus replaces `@StartTime` and `@EndTime` with the time range:
 
 ```flux title="South-InfluxDB item query"
 from(bucket: "oibus-bucket")
@@ -461,103 +330,91 @@ from(bucket: "oibus-bucket")
   |> keep(columns: ["_time", "_value", "workshop", "sensor_id"])
 ```
 
-Drop the last two `filter()` calls (or adjust the tag values) to pull every workshop/sensor for a
-measurement, or swap `"temperature"` for any of the other measurements the simulator writes
-(`humidity`, `pressure`, `vibration`, `co2` — see the [sensor table below](#influxdb-thread)).
-
-:::tip Excluding the start of the range
-Flux's `range()` is inclusive of `start` (`start <= _time < stop`). Since OIBus's next poll starts
-exactly where the previous one's `@EndTime` left off, a point landing exactly on that boundary would
-be returned twice. Add an explicit filter on `_time` to make the start exclusive too:
-
-```flux
-from(bucket: "oibus-bucket")
-  |> range(start: @StartTime, stop: @EndTime)
-  |> filter(fn: (r) => r._time > @StartTime)
-  |> filter(fn: (r) => r._measurement == "temperature")
-  |> filter(fn: (r) => r._field == "value")
-```
-
+:::tip[Avoid reading a point twice]
+In Flux, `range()` includes its start. The point at the exact end of a query would be read again by the next one. Add this filter to exclude it: `|> filter(fn: (r) => r._time > @StartTime)`.
 :::
 
----
+### MongoDB (`mongo`) {#mongodb--mongo}
 
-### FTP Server — `ftp-server` _(profile: `ftp`)_ {#ftp-server--ftp-server-_profile-ftp_}
+| Property | Value                                     |
+| -------- | ----------------------------------------- |
+| Port     | `27017`                                   |
+| Image    | [`mongo`](https://hub.docker.com/_/mongo) |
 
-| Property  | Value                                                     |
-| --------- | --------------------------------------------------------- |
-| **Image** | [`fauria/vsftpd`](https://hub.docker.com/r/fauria/vsftpd) |
-| **Ports** | `20`, `21`, `21100–21110` (passive)                       |
+Use it to test the [MongoDB South connector](../guide/south-connectors/mongodb.mdx). The database is empty: the simulator does not write to it.
 
-Passive-mode vsftpd. Credentials: `oibus` / `pass` (override the password via `FTP_PASSWORD`). The
-`oibus` user's home directory is mounted at `docker/ftp/data/oibus/`.
+### FTP server (`ftp-server`) {#ftp-server--ftp-server-_profile-ftp_}
 
-When the [Simulator](#unified-simulator--simulator) is running, it uploads a
-[rolling CSV file](#ftp--sftp-threads) to the root of the home directory (`/`) every minute. To collect
-these files, point an OIBus FTP south at `localhost:21` and use the remote folder `/`.
+| Property | Value                                                     |
+| -------- | --------------------------------------------------------- |
+| Ports    | `21`, `20`, and `21100` to `21110` (passive mode)         |
+| Image    | [`fauria/vsftpd`](https://hub.docker.com/r/fauria/vsftpd) |
+| Files    | `docker/ftp/data/oibus/` on your machine                  |
 
----
+Use it to test the FTP [South](../guide/south-connectors/ftp.mdx) and [North](../guide/north-connectors/ftp.md) connectors on `localhost:21`, with **Encryption** set to **None (plain FTP)**. The [simulator](#ftp--sftp-threads) adds a CSV file to the folder `/` every minute.
 
-### SFTP Server — `sftp-server` _(profile: `ftp`)_ {#sftp-server--sftp-server-_profile-ftp_}
+### SFTP server (`sftp-server`) {#sftp-server--sftp-server-_profile-ftp_}
 
-| Property  | Value                                               |
-| --------- | --------------------------------------------------- |
-| **Image** | [`atmoz/sftp`](https://hub.docker.com/r/atmoz/sftp) |
-| **Port**  | `2222` (SSH)                                        |
+| Property | Value                                               |
+| -------- | --------------------------------------------------- |
+| Port     | `2222`                                              |
+| Image    | [`atmoz/sftp`](https://hub.docker.com/r/atmoz/sftp) |
+| Files    | `docker/sftp/data/` on your machine                 |
 
-Single-user SFTP server. Credentials: `oibus` / `pass` (override the password via `SFTP_PASSWORD`).
-The server's `/upload` directory is mounted at `docker/sftp/data/`.
+Use it to test the SFTP [South](../guide/south-connectors/sftp.mdx) and [North](../guide/north-connectors/sftp.md) connectors on `localhost:2222`. The [simulator](#ftp--sftp-threads) adds a CSV file to the folder `/upload` every minute.
 
-When the [Simulator](#unified-simulator--simulator) is running, it uploads a
-[rolling CSV file](#ftp--sftp-threads) to `/upload` every minute. To collect these files, point an
-OIBus SFTP south at `localhost:2222` and use the remote folder `/upload`.
+### Syslog receiver (`syslog-server`) {#syslog-server--syslog-server-_profile-logging_}
 
----
+| Property | Value                            |
+| -------- | -------------------------------- |
+| Port     | `514` (UDP and TCP)              |
+| Script   | `docker/syslog/syslog_server.py` |
 
-### OIBus Runtime — `oibus` _(profile: `oibus`)_ {#oibus-runtime--oibus-_profile-oibus_}
+It prints each line it receives, to show what the [syslog export](../guide/administration/engine-settings.mdx#syslog) of OIBus sends. In the logging settings of the engine, set **Host** to `localhost`, **Port** to `514`, and a UDP or TCP **Protocol**. Then watch the lines:
 
-| Property  | Value                                                                                        |
-| --------- | -------------------------------------------------------------------------------------------- |
-| **Image** | [`ghcr.io/optimistiksas/oibus`](https://github.com/OptimistikSAS/OIBus/pkgs/container/oibus) |
-| **Port**  | `2223` (web UI / API)                                                                        |
-| **Data**  | `./data-folder` → `/app/OIBus/OIBusData`                                                     |
+```bash
+docker compose logs -f syslog-server
+```
 
-The OIBus runtime itself, useful when you want to test the full stack inside Docker rather than running
-the backend with `npm start`. See [Docker Image](./docker.mdx) for details about this image.
+### Proxy (`squid-proxy`) {#squid-proxy--squid-proxy-_profile-proxy_}
 
----
+| Property      | Value                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Port          | `3128`                                                                                     |
+| Image         | [`ubuntu/squid`](https://hub.docker.com/r/ubuntu/squid)                                    |
+| Configuration | `docker/squid/conf.d/auth.conf`. The script `docker/squid/entrypoint.sh` creates the user. |
 
-### Nginx — `nginx` _(profile: `oibus`)_ {#nginx--nginx-_profile-oibus_}
+This proxy requires a login and a password. Use it to test a connector behind a proxy, or the [upstream proxy](../guide/administration/engine-settings.mdx#forward-to-an-upstream-proxy) of the proxy server of OIBus, with the URL `http://localhost:3128`. To see the requests, run `docker compose logs -f squid-proxy`.
 
-| Property   | Value                                     |
-| ---------- | ----------------------------------------- |
-| **Image**  | [`nginx`](https://hub.docker.com/_/nginx) |
-| **Ports**  | `80` (HTTP), `443` (HTTPS)                |
-| **Config** | `docker/nginx/`                           |
+### OIBus (`oibus`) {#oibus-runtime--oibus-_profile-oibus_}
 
-Reverse proxy in front of the OIBus container. Requires the `DOMAIN` environment variable and TLS
-certificates in `docker/nginx/certs/`. Only needed when testing the full TLS / reverse-proxy setup.
+| Property    | Value                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| Port        | `2223`                                                                                       |
+| Image       | [`ghcr.io/optimistiksas/oibus`](https://github.com/OptimistikSAS/OIBus/pkgs/container/oibus) |
+| Data folder | `data-folder/`, at the root of the repository                                                |
 
----
+The last stable version of OIBus, to test everything in Docker. It uses the same port and the same data folder as the development version: do not run both. See [Docker image](./docker.mdx).
 
-### Unified Simulator — `simulator` {#unified-simulator--simulator}
+### nginx (`nginx`) {#nginx--nginx-_profile-oibus_}
 
-| Property      | Value                                                                            |
-| ------------- | -------------------------------------------------------------------------------- |
-| **Image**     | [`python:3.14-slim`](https://hub.docker.com/_/python)                            |
-| **Script**    | `docker/simulator/simulator.py`                                                  |
-| **Libraries** | `pymodbus==3.6.9`, `paho-mqtt`, `influxdb-client`, `psycopg2-binary`, `paramiko` |
+| Property      | Value                                     |
+| ------------- | ----------------------------------------- |
+| Ports         | `80` (HTTP), `443` (HTTPS)                |
+| Image         | [`nginx`](https://hub.docker.com/_/nginx) |
+| Configuration | `docker/nginx/`                           |
 
-A single Python script that drives the Modbus server, the MQTT broker, InfluxDB, PostgreSQL and the
-FTP/SFTP servers. It runs one daemon thread per target. Each thread has its own retry loop, so a failure
-in one target, or a target whose profile isn't running, doesn't affect the others.
+A reverse proxy in front of the `oibus` container. It needs the environment variable `DOMAIN` and TLS certificates in `docker/nginx/certs/`.
 
-#### Modbus thread {#modbus-thread}
+## Simulator (`simulator`) {#unified-simulator--simulator}
 
-Writes to the Modbus server every `MODBUS_UPDATE_INTERVAL` seconds (default 2 s). All values are
-sinusoidal with 5 % random noise unless stated otherwise.
+The script `docker/simulator/simulator.py` writes data to the Modbus server, the MQTT broker, the databases and the file servers. When a server is not started, it tries again every 10 seconds, and the others still receive their data.
 
-**Holding registers — uint16 (1 word):**
+Most values follow a sine wave, with 5 % of random noise: **Base** is the middle value, **Amplitude** the maximum difference, **Period** the duration of a cycle.
+
+### Modbus values {#modbus-thread}
+
+Updated every 2 seconds. Holding registers of one word (`uint16`):
 
 | Protocol addr | Name        | Base | Amplitude | Period |
 | :-----------: | ----------- | ---: | --------: | -----: |
@@ -568,7 +425,7 @@ sinusoidal with 5 % random noise unless stated otherwise.
 |       4       | co2         |  600 |       200 |  300 s |
 |       5       | flow_rate   |  150 |        80 |   90 s |
 
-**Holding registers — extended data types (multi-word):**
+Holding registers of other types:
 
 | Protocol addr | Name             | Data type |    Base | Amplitude | Period |
 | :-----------: | ---------------- | --------- | ------: | --------: | -----: |
@@ -579,7 +436,7 @@ sinusoidal with 5 % random noise unless stated otherwise.
 |    13 – 16    | shaft_speed      | double    | 1 500.0 |     300.0 |  120 s |
 |      17       | status_flags     | bitfield  |       — |         — |      — |
 
-`status_flags` is a 16-bit register whose individual bits are independent square waves:
+Each bit of `status_flags` changes on its own period:
 
 | Bit | Name            | Period |
 | :-: | --------------- | -----: |
@@ -588,7 +445,7 @@ sinusoidal with 5 % random noise unless stated otherwise.
 |  2  | maintenance_due |  600 s |
 |  3  | overload        |  120 s |
 
-**Coils (square wave, 1 = on for first half of period):**
+Coils, on during the first half of each period:
 
 | Protocol addr | Name         | Period |
 | :-----------: | ------------ | -----: |
@@ -597,26 +454,15 @@ sinusoidal with 5 % random noise unless stated otherwise.
 |       2       | alarm_active |  120 s |
 |       3       | machine_on   |   20 s |
 
-:::info Multi-word encoding
-OIBus applies an unconditional `swap32() + swap16()` on multi-word values before reading them. The
-simulator accounts for this by writing the **low 16-bit word before the high 16-bit word** within each
-32-bit dword. This matches the default OIBus settings (`swapWordsInDWords: false`,
-`endianness: big-endian`).
-:::
+The values of several words are written with the low word first, which matches the default settings of OIBus.
 
-#### MQTT thread {#mqtt-thread}
+### MQTT topics {#mqtt-thread}
 
-Publishes to the MQTT broker every `MQTT_UPDATE_INTERVAL` seconds (default 2 s). Each publish cycle
-sends **two families** of topics:
+Published every 2 seconds.
 
-- **Scalar topics** — a single number, for value-based items.
-- **JSON topics** (under `<workshop>/json/<shape>`) — structured payloads of different shapes. OIBus's
-  MQTT south ingests these as a JSON file held in memory, which makes them ideal for exercising custom transformers.
+#### Scalar topics {#scalar-topics}
 
-##### Scalar topics {#scalar-topics}
-
-Topics follow the pattern `<workshop>/<sensor>/<type>` and carry a bare number (e.g. `23.5`). All
-values are sinusoidal with 5 % random noise.
+These topics contain a single number, such as `23.5`:
 
 | Topic                           |    Base | Amplitude | Period |
 | ------------------------------- | ------: | --------: | -----: |
@@ -629,11 +475,9 @@ values are sinusoidal with 5 % random noise.
 | `workshop2/sensor3/pressure`    |   990.0 |      40.0 |  210 s |
 | `workshop2/sensor4/vibration`   |     4.0 |       4.0 |   45 s |
 
-##### JSON topics {#json-topics}
+#### JSON topics {#json-topics}
 
-Each topic publishes a different JSON **shape**, so connectors and custom transformers can be tested
-against the full range of payloads OIBus may receive over MQTT. Numeric values vary every cycle
-(sinusoidal with noise).
+These topics contain JSON in different shapes. OIBus collects them as files: use them to test the [transformers](../guide/data-flow/transformers.mdx).
 
 | Topic                   | Shape                                   |
 | ----------------------- | --------------------------------------- |
@@ -643,8 +487,6 @@ against the full range of payloads OIBus may receive over MQTT. Numeric values v
 | `workshop2/json/mixed`  | Every JSON scalar type + array + object |
 | `workshop2/json/string` | A JSON string                           |
 | `workshop2/json/number` | A bare JSON number                      |
-
-Example payloads:
 
 ```json title="workshop1/json/flat"
 { "value": 35.17, "unit": "celsius", "timestamp": "2026-06-04T08:15:06.673+00:00", "quality": "good" }
@@ -685,19 +527,9 @@ Example payloads:
 42.7
 ```
 
-:::tip Testing custom transformers
-The `nested`, `array` and `mixed` payloads contain fields that are themselves objects or arrays. They
-are useful to test a custom transformer that derives the output filename or content from a payload
-field — returning a non-string value there must never reach the metrics database, and these topics
-make that edge case easy to reproduce.
-:::
+### InfluxDB points {#influxdb-thread}
 
-#### InfluxDB thread {#influxdb-thread}
-
-Writes to InfluxDB every `INFLUXDB_UPDATE_INTERVAL` seconds (default **10 s**). Each write cycle
-writes one point per sensor, each tagged with `workshop` and `sensor_id` and carrying a single `value`
-field, spread across several measurements so OIBus's InfluxDB south connector has multiple
-measurements/tags to query against:
+Written every 10 seconds. Each point has the tags `workshop` and `sensor_id`, and a field `value`:
 
 | Measurement | Workshop  | Sensor id |   Base | Amplitude | Period |
 | ----------- | --------- | --------- | -----: | --------: | -----: |
@@ -708,28 +540,13 @@ measurements/tags to query against:
 | vibration   | workshop2 | sensor2   |    3.0 |       2.0 |   40 s |
 | co2         | workshop2 | sensor3   |  500.0 |     150.0 |  200 s |
 
-#### PostgreSQL thread {#postgresql-thread}
+### PostgreSQL rows {#postgresql-thread}
 
-Writes to PostgreSQL every `POSTGRES_UPDATE_INTERVAL` seconds (default **10 s**), inserting one row per
-sensor into the `sensor_readings` table (see [PostgreSQL](#postgresql--postgres) above). It uses the
-exact same sensor list as the InfluxDB thread, with `workshop`/`sensor_id`/`measurement` columns
-standing in for InfluxDB's tags — so both databases end up with the same data, shaped for their
-respective query models (Flux/InfluxQL tags vs a SQL `WHERE` clause).
+Written every 10 seconds, one row for each sensor of the table above, in the table [`sensor_readings`](#postgresql--postgres).
 
-#### FTP / SFTP threads {#ftp--sftp-threads}
+### CSV files {#ftp--sftp-threads}
 
-Two threads, one for the [FTP server](#ftp-server--ftp-server-profile-ftp) and one for the
-[SFTP server](#sftp-server--sftp-server-profile-ftp), each upload a new CSV file every
-`FILE_UPDATE_INTERVAL` seconds (default **60 s**). They keep retrying until their server is reachable,
-so files are only generated while the `ftp` profile is up.
-
-- **File name:** `sensors-<UTC timestamp>Z.csv`, for example `sensors-20260923T103401Z.csv`. Names sort
-  chronologically.
-- **Destination:** `/` on the FTP server (`docker/ftp/data/oibus/` on the host), and `/upload` on the
-  SFTP server (`docker/sftp/data/` on the host).
-- **Content:** a header row followed by 5 to 30 random rows. Each row is a reading from one of the
-  [sensors used by the InfluxDB thread](#influxdb-thread). Timestamps are spread over the elapsed
-  interval and sorted:
+Sent every 60 seconds to the FTP server (folder `/`) and to the SFTP server (folder `/upload`), when the profile `ftp` is started. Each file has 5 to 30 rows, from the same sensors, and is named after its UTC time:
 
 ```csv title="sensors-20260923T103408Z.csv"
 timestamp,workshop,sensor_id,measurement,value
@@ -739,18 +556,18 @@ timestamp,workshop,sensor_id,measurement,value
 2026-09-23T10:34:07.099+00:00,workshop2,sensor1,temperature,21.59
 ```
 
-- **Atomic upload:** each file is uploaded as `<name>.tmp` and then renamed. A south connector filtering
-  on `.*\.csv` never picks up a partially written file.
-- **Rolling window:** after each upload, only the `FILE_MAX_COUNT` most recent `sensors-*.csv` files
-  (default **10**) are kept on each server, and older ones are deleted. Files that OIBus has already
-  retrieved and deleted no longer count toward the limit.
+- The file is first named `<name>.tmp`, then renamed. A connector that only reads `.*\.csv` files never sees an incomplete one.
+- The simulator keeps the last 10 files on each server and deletes the others.
 
-:::tip Faster iterations
-To test a south connector without waiting a minute between files, lower the interval for a single run:
-`docker compose --profile simulator run --rm -e FILE_UPDATE_INTERVAL=5 simulator`.
-:::
+To get a file every 5 seconds:
 
-#### Environment variables {#environment-variables}
+```bash
+docker compose --profile simulator run --rm -e FILE_UPDATE_INTERVAL=5 simulator
+```
+
+### Environment variables {#environment-variables}
+
+The defaults suit the Docker Compose file. Change them to run the script elsewhere:
 
 | Variable                   | Default                | Description                                             |
 | -------------------------- | ---------------------- | ------------------------------------------------------- |
@@ -788,88 +605,39 @@ To test a south connector without waiting a minute between files, lower the inte
 | `FILE_UPDATE_INTERVAL`     | `60`                   | Seconds between two generated FTP/SFTP files            |
 | `FILE_MAX_COUNT`           | `10`                   | Generated files kept on each server (oldest deleted)    |
 
----
-
-## Passwords and Secrets {#passwords-and-secrets}
-
-Every service uses the same default credentials, `oibus` / `pass`, so there's a single pair to
-remember when connecting OIBus to any of them. The one exception is InfluxDB, whose password must be
-at least 8 characters (see [its note above](#influxdb--influxdb)). Sensitive values are read from
-environment variables — create a `.env` file at the repository root to override them locally without
-touching `docker-compose.yml`:
-
-```dotenv title=".env"
-MQTT_PASSWORD=my_mqtt_secret
-POSTGRES_PASSWORD=my_pg_secret
-INFLUXDB_PASSWORD=my_influx_secret
-INFLUXDB_TOKEN=my_influx_token
-FTP_PASSWORD=my_ftp_secret
-SFTP_PASSWORD=my_sftp_secret
-OPCUA_DEFAULT_PASSWORD=my_opcua_secret
-OPCUA_ADMIN_PASSWORD=my_admin_secret
-SQUID_PASSWORD=my_squid_secret
-DOMAIN=oibus.example.com
-```
-
-`.env` is listed in `.gitignore` — it will never be committed.
-
----
-
 ## Integration tests {#integration-tests}
 
-The integration tests check a whole OIBus against real servers: they create connectors through the public
-API, make the data of the servers change, and compare what OIBus sends with what was written. They cover the
-OPC UA, Modbus, MQTT, PostgreSQL and SFTP South connectors, and the MQTT and File Writer North connectors.
+The integration tests run a whole OIBus against real servers. They create connectors with the public API, change the data of the servers, and compare what OIBus sends with what was written.
 
-One of them, `upgrade`, checks the upgrade from the previous version: it configures a published 3.9 release, stops it with
-contents waiting in the caches of its North connectors, starts the tested OIBus on the same data folder, and checks that the
-configuration, the secrets and the certificates are kept, that the collection goes on where it stopped, and that the
-contents are delivered. The release is downloaded from GitHub on the first run and kept in `backend/integration/.cache`.
-Its version and the digests of its archives are in `backend/integration/harness/previous-release.ts`.
+They cover the OPC UA, Modbus, MQTT, PostgreSQL and SFTP South connectors, and the PostgreSQL, MQTT and File Writer North connectors. The test `upgrade` starts the tested OIBus on the data folder of a published 3.9 version, and checks that the configuration, the secrets, the certificates, the progress of the collection and the waiting data are kept.
 
-They have their own servers, separate from the stack above: `backend/integration/docker-compose.yml`, with
-pinned versions and other ports, so both can run at the same time. With Docker running, from the `backend/`
-directory:
+They have their own servers, in `backend/integration/docker-compose.yml`, on other ports: you can keep the test stack running. With Docker started, run from `backend/`:
 
 ```bash
 # Compile the backend and test it
 pnpm run test:integration
 
-# Only some of the test files
+# Run some tests only
 pnpm run test:integration mqtt opcua
-pnpm run test:integration upgrade
 
-# Test a packaged binary instead, as before a release
+# Test a binary, as before a release
 pnpm run test:integration --binary ../build/bin/macos-arm64/binaries/oibus
 
-# Leave the servers running, to run the tests again faster
+# Leave the servers running, for the next run
 pnpm run test:integration --keep
 ```
 
-The logs and the files OIBus wrote stay in `backend/integration/.run` until the next run. In GitHub Actions,
-the tests run [before a release is published](./release.mdx#integration), or by hand on a branch.
+The logs and the files of OIBus stay in `backend/integration/.run` until the next run. The published version is downloaded once, into `backend/integration/.cache`. Its version number and the digests of its archives are in `backend/integration/harness/previous-release.ts`.
 
-## Useful Commands {#useful-commands}
+GitHub Actions runs these tests [before it publishes a release](./release.mdx#integration).
+
+## Useful commands {#useful-commands}
 
 ```bash
-# Start the recommended development stack (IoT servers + simulator + database)
-npm run docker:dev
-
-# Development stack + FTP/SFTP servers with rolling CSV files
-docker compose --profile iot --profile database --profile ftp --profile simulator up -d
-
-# Tail simulator logs (Modbus, MQTT, InfluxDB, PostgreSQL and FTP/SFTP writes)
+# See what the simulator writes
 docker compose logs -f simulator
 
-# Restart the simulator after changing docker/simulator/simulator.py
+# Apply a change of a script or of a configuration file
 docker compose --profile simulator up -d --force-recreate simulator
-
-# Restart the Modbus server after changing docker/modbus/server_config.json
-docker compose --profile iot up -d --force-recreate modbus-server
-
-# Restart the BACnet devices after changing docker/bacnet/bacnet_server.py
-docker compose --profile iot up -d --force-recreate bacnet-server
-
-# Stop everything and remove containers (data volumes are kept)
-npm run docker:down
+docker compose --profile iot up -d --force-recreate modbus-server bacnet-server
 ```

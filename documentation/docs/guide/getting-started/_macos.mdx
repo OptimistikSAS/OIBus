@@ -1,0 +1,58 @@
+import DownloadButton from '@site/src/components/DownloadButton';
+import packageInfo from '@site/package.json';
+
+<h2 id="download-macos">Download</h2>
+
+<div style={{ display: 'flex', justifyContent: 'space-around' }}>
+  <DownloadButton
+    link={`https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-macos_x64-v${packageInfo.version}.zip`}
+  >
+    <div>
+      <div>{`OIBus v${packageInfo.version}`}</div>
+      <div>macOS (Intel)</div>
+    </div>
+  </DownloadButton>
+  <DownloadButton
+    link={`https://github.com/OptimistikSAS/OIBus/releases/download/v${packageInfo.version}/oibus-macos_arm64-v${packageInfo.version}.zip`}
+  >
+    <div>
+      <div>{`OIBus v${packageInfo.version}`}</div>
+      <div>macOS (Apple Silicon)</div>
+    </div>
+  </DownloadButton>
+</div>
+
+On macOS, OIBus runs from a terminal and is meant for development and tests. In production, use Windows, Linux or Docker, where OIBus
+runs as a service.
+
+## Run OIBus {#run-oibus}
+
+1. Extract the archive to the folder of your choice.
+2. Open **Terminal** and go to the extracted folder: the launcher must be run from its own folder.
+3. Create the data folder, which holds the configuration, the cache and the logs, then start OIBus:
+
+   ```bash
+   mkdir -p ~/oibus-data
+   ./oibus-launcher --config ~/oibus-data
+   ```
+
+Administrator rights are required to run the programs.
+
+## Allow the programs to run {#allow-app-execution}
+
+macOS blocks the programs it does not know at their first launch. Allow both of them, `oibus-launcher` and the `oibus` program it
+starts:
+
+1. Run the launcher. macOS shows a security warning and blocks it.
+2. Open **System Settings → Privacy & Security**.
+3. In the **Security** section, click **Allow Anyway** next to the name of the blocked program.
+4. Run the launcher again, and repeat these steps for `oibus`.
+
+<div style={{ textAlign: 'center' }}>
+  ![Privacy & Security settings of macOS, with the Allow Anyway button for
+  oibus-launcher](@site/images/guide/installation/macos-security.png)
+</div>
+
+## Access OIBus {#access-oibus}
+
+Once OIBus is running, open `https://localhost:2223` in a browser and follow the [first access guide](./first-access.mdx).

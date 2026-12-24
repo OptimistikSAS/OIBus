@@ -1,56 +1,122 @@
 ---
-sidebar_position: 2
+title: FTP and FTPS South connector
+sidebar_label: FTP / FTPS
+description: Collect the files of a remote FTP server with OIBus, encrypted with explicit or implicit FTPS or over plain FTP, and send them on.
+keywords: [FTP, FTPS, AUTH TLS, explicit FTPS, implicit FTPS, file collection, regular expression]
 ---
 
-import RegexTester from '../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
-# FTP
+# FTP and FTPS South connector
 
-Transfer and read files from remote FTP servers.
+The FTP South connector of OIBus reads the files of an **FTP server**, over FTPS (FTP encrypted with TLS) or plain FTP, and sends them to the
+North connectors. If the server also offers SFTP, prefer the [SFTP](./sftp.mdx) South connector.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
 
-| Setting            | Description                                                                                                       | Example Value   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Host**           | IP address or hostname of the FTP server.                                                                         | `192.168.1.100` |
-| **Port**           | Port for the connection. Default: `21`.                                                                           | `21`            |
-| **Retry interval** | Delay (in ms) before reconnecting after a connection failure or an unexpected disconnection. Default: `10000` ms. | `10000`         |
+| Characteristic | Value                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reads          | Files of a folder of the server, chosen by name                                                            |
+| Collection     | [Polling](../concepts/industrial-networks.mdx#polling-or-subscription): the folder is listed on a schedule |
+| Default port   | `21` (plain FTP and explicit FTPS), usually `990` for implicit FTPS                                        |
+| Platforms      | Windows, Linux, macOS                                                                                      |
+| Data sent      | Files, as they are                                                                                         |
+| Explore        | Not available                                                                                              |
 
-To compress the files (gzip), use the [File](../engine/transformers.mdx#file-from-file)
-transformer with the file type **Any file** and **Compress file** enabled.
+:::concept[What are FTP, FTPS and SFTP?]
+FTP is an old and widespread protocol to exchange files with a server. Everything crosses the network in clear, the password included. FTPS
+is the same protocol encrypted with TLS, like HTTPS for HTTP. SFTP is another protocol, part of SSH: despite its name, it has nothing in
+common with FTP. FTP uses one connection for the commands, and opens another one for each list or file.
+:::
+
+## Prerequisites {#prerequisites}
+
+- A user allowed to list and read the files of the remote folder, and to delete them without **Preserve files**.
+- A firewall letting OIBus reach the port of the server, and the range of ports of its passive mode, used for the files.
+
+## Connection settings {#specific-settings}
+
+| Setting            | Description                                                                                                    | Example value   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**           | IP address or hostname of the FTP server.                                                                      | `192.168.1.100` |
+| **Port**           | Port of the server. Default: `21`.                                                                             | `21`            |
+| **Retry interval** | Time to wait before connecting again after a failure or a disconnection, in milliseconds. Default: `10000` ms. | `10000`         |
 
 ### Encryption {#encryption}
 
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Example Value   |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Encryption                    | **Explicit FTPS (AUTH TLS)**: OIBus connects to the FTP port and asks the server to switch to TLS (`AUTH TLS`) before logging in. **Implicit FTPS**: the connection uses TLS from its start, usually on port `990`. **None (plain FTP)**: the username, the password and the files cross the network in clear. Default: `Explicit FTPS (AUTH TLS)`.                                                                                                             | `Explicit FTPS` |
-| Server certificate validation | With FTPS. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard        |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                 | `My CA`         |
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                               | Example value              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Encryption**                    | `Explicit FTPS (AUTH TLS)` (default): OIBus connects to the FTP port, and asks the server to switch to TLS before logging in. `Implicit FTPS`: the connection uses TLS from its start. `None (plain FTP)`: no encryption.                                                                                                                                                                                 | `Explicit FTPS (AUTH TLS)` |
+| **Server certificate validation** | With FTPS. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                 |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                   | `My CA`                    |
 
-With FTPS, the file listings and transfers are encrypted too: each data connection resumes the TLS session of the
-control connection, as most FTPS servers require. Explicit FTPS is the standard way: prefer it when the server offers
-both. A server refusing `AUTH TLS` offers no explicit FTPS: the connection test tells it. Keep **None** only for a server
-offering no TLS, on a network you trust.
+- Prefer explicit FTPS, the standard way, when the server offers both.
+- With FTPS, the lists and the files are encrypted too: their connections resume the TLS session of the commands, as most servers require.
+- The connection test tells when the server does not offer explicit FTPS.
+
+:::warning
+With `None (plain FTP)`, the username, the password and the files cross the network in clear. Keep it for a server without TLS, on a network
+you trust. See [Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
+:::
 
 ### Authentication {#authentication}
 
-| Setting        | Description                                                                           | Example Value               |
-| -------------- | ------------------------------------------------------------------------------------- | --------------------------- |
-| Authentication | Authentication type: `None` (anonymous login, as `anonymous`) or `Username/Password`. | `None`, `Username/Password` |
-| Username       | Username for FTP server authentication (when using Username/Password).                | `ftp_user`                  |
-| Password       | Password for FTP server authentication (when using Username/Password).                | `••••••••`                  |
+| Setting            | Description                                                        | Example value       |
+| ------------------ | ------------------------------------------------------------------ | ------------------- |
+| **Authentication** | `Username/Password` (default), or `None` to log in as `anonymous`. | `Username/Password` |
+| **Username**       | User of the FTP server.                                            | `ftp_user`          |
+| **Password**       | Password of this user.                                             | `••••••••`          |
 
-## File Retrieval Settings {#file-retrieval-settings}
+## Item settings {#file-retrieval-settings}
 
-| Setting                  | Description                                                                                                                                                             | Example Value         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Remote folder            | Source directory path on the FTP server.                                                                                                                                | `/incoming/data`      |
-| Regex to pick up files   | File pattern filter (regular expression).                                                                                                                               | `.*\.txt`, `.*\.csv`  |
-| Min age                  | Minimum age (in ms) for files to be retrieved. Avoids corrupted files still being written. Default: `1000` ms.                                                          | `1000`                |
-| Preserve files           | If enabled, files are **not deleted** after retrieval. Useful if other applications need access. OIBus tracks modification time to avoid re-retrieving unchanged files. | Enabled/Disabled      |
-| Ignore modification date | (_Requires **Preserve files**_) Forces retrieval even if the file's modification time hasn't changed. Useful for ensuring files are always processed.                   | Enabled/Disabled      |
-| Max files per scan       | Maximum number of files to retrieve per scan. Set to **0** for no limit. Remaining files are retrieved in the next scan.                                                | `0` (no limit), `100` |
-| Max size per scan        | Maximum total size (in MB) of files per scan. Set to **0** for no limit. The first file is always retrieved, and the remaining ones in the next scan.                   | `0` (no limit), `500` |
-| Scan sub-folders         | If enabled, recursively scans sub-folders within the remote folder.                                                                                                     | Enabled/Disabled      |
+An item picks up the files of the remote folder whose name matches a regular expression.
+
+| Setting                      | Description                                                                                                                                                                    | Example value    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| **Remote folder**            | Folder of the server where the files are. Default: `/remote-folder`.                                                                                                           | `/incoming/data` |
+| **Regex to pick up files**   | [Regular expression](#regular-expression) the name of a file must match. Default: `.*.csv`.                                                                                    | `.*\.csv$`       |
+| **Min age**                  | Minimum age of a file to be retrieved, in milliseconds, so that a file still being written is not. Default: `1000` ms.                                                         | `1000`           |
+| **Preserve files**           | Leaves the files in the folder once retrieved. A file is retrieved again when its modification date is newer. Default: enabled.                                                | Enabled          |
+| **Ignore modification date** | With **Preserve files**, retrieves all the files again at each scan, even unchanged. Default: disabled.                                                                        | Disabled         |
+| **Max files per scan**       | Maximum number of files the item retrieves at each scan, `0` for no limit. The next scans retrieve the others. Default: `0`.                                                   | `100`            |
+| **Max size per scan**        | Maximum total size of the files the item retrieves at each scan, in MB, `0` for no limit. The first file is always retrieved, the others wait for the next scan. Default: `0`. | `500`            |
+| **Scan sub-folders**         | Also picks up the files of the sub-folders of the remote folder. Default: disabled.                                                                                            | Disabled         |
+
+### Regular expression {#regular-expression}
+
+A regular expression describes the names to accept. Note the dot, which must be escaped, and the end of the name (`$`):
+
+| Expression         | Files picked up                                 |
+| ------------------ | ----------------------------------------------- |
+| `.*`               | All the files                                   |
+| `.*\.csv$`         | The CSV files                                   |
+| `.*\.(csv\|xlsx)$` | The CSV and Excel files                         |
+| `^report_.*\.txt$` | The text files whose name starts with `report_` |
+
+The expression can match any part of the name: without `$`, `.*\.csv` also picks up `data.csv.bak`. With **Scan sub-folders**, it still applies to
+the name of the file only.
+
+Try your expression here, or test the item: OIBus lists the matching files, with their modification date.
 
 <RegexTester />
+
+### Files removed or preserved {#preserve-files}
+
+- With **Preserve files**, OIBus remembers the modification date of each file, and only retrieves the new and modified ones.
+- Without **Preserve files**, OIBus removes a file from the folder once it is in the cache. A file modified in the meantime is not removed: it is
+  retrieved again at the next scan. When the removal fails, OIBus logs the error and tries again at the next scan, without sending the
+  file twice.
+
+### Compressing the files {#compress-files}
+
+The files are sent as they are. To compress them with gzip, use the [File](../data-flow/transformers.mdx#file-from-file) transformer, with
+the file type **Any file** and **Compress file** enabled.
+
+## Troubleshooting {#troubleshooting}
+
+| Message or symptom                                                           | What to check                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Access error on "..."`                                                      | The server cannot be reached or refused the login: check the address, the port, the firewall and the credentials.                                                                                   |
+| `Implicit FTPS servers usually listen on port 990, not 21`                   | Set the port to `990`, or select `Explicit FTPS (AUTH TLS)`.                                                                                                                                        |
+| `Port 990 is usually the port of implicit FTPS, explicit FTPS using port 21` | Set the port to `21`, or select `Implicit FTPS`.                                                                                                                                                    |
+| A file is not picked up                                                      | Test the item. Check the regular expression, the **Min age**, and whether the file was already retrieved. The server must also give the modification date of its files (commands `MLSD` or `MDTM`). |

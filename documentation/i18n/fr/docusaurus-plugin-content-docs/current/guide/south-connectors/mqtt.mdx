@@ -2,7 +2,7 @@
 sidebar_position: 5
 ---
 
-import MqttWildcardTester from '../../../../../../src/components/MqttWildcardTester/index';
+import MqttWildcardTester from '@site/src/components/MqttWildcardTester/index';
 
 # MQTT
 
@@ -19,7 +19,7 @@ interagir avec les courtiers MQTT.
 | URL                              | Adresse du courtier MQTT. Accepte `mqtt://`, `mqtts://`, `tcp://`, `tls://`, `ws://`, ou `wss://` (utilisez `mqtts://`/`tls://` pour l'authentification par certificat). Port par défaut : `1883`.                                                                                                                                                                                                                                                                                                                       | `mqtt://broker.example.com:1883` |
 | Période de reconnexion           | Temps (en millisecondes) à attendre avant les tentatives de reconnexion                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `5000`                           |
 | Délai de connexion               | Temps maximal (en millisecondes) à attendre pour l'établissement de la connexion                                                                                                                                                                                                                                                                                                                                                                                                                                         | `30000`                          |
-| Validation du certificat serveur | **Standard** : le certificat du broker est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du broker lui-même, qui doit correspondre exactement. Utilisé uniquement avec TLS (`mqtts://`, `tls://`, `wss://`). | Standard                         |
+| Validation du certificat serveur | **Standard** : le certificat du broker est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du broker lui-même, qui doit correspondre exactement. Utilisé uniquement avec TLS (`mqtts://`, `tls://`, `wss://`). | Standard                         |
 | Certificat approuvé              | Avec la validation **Certificat approuvé**, le certificat approuvé par OIBus. Importez une autorité de certification interne ou un certificat de broker auto-signé depuis le sélecteur, ou approuvez le certificat présenté par le broker depuis le test de connexion.                                                                                                                                                                                                                                                   | `Mon AC`                         |
 
 ### Qualité de service {#quality-of-service}
@@ -47,17 +47,17 @@ interagir avec les courtiers MQTT.
 :::caution Identifiants en clair
 Sur une URL `mqtt://`, `ws://` ou `tcp://`, le nom d'utilisateur et le mot de passe circulent en clair sur le réseau :
 utilisez une URL `mqtts://` ou `wss://`, sauf si le réseau entre OIBus et le broker est de confiance. OIBus en avertit,
-sans refuser les paramètres (voir [identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+sans refuser les paramètres (voir [identifiants envoyés en clair](../security/overview.md#credentials-sent-in-clear)).
 :::
 
 #### Authentification par certificat {#certificate-authentication}
 
 | Paramètre         | Description                                                                                                                                                                                                                                                                                                                 | Exemple de valeur |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Certificat client | Le certificat qu'OIBus présente au broker, choisi dans le [magasin de certificats](../engine/certificates.md) : un certificat avec sa clé privée et l'usage **Authentification client**. Importez le certificat émis pour OIBus avec sa clé privée (et sa chaîne) depuis le sélecteur, ou générez un certificat auto-signé. | `Client MQTT`     |
+| Certificat client | Le certificat qu'OIBus présente au broker, choisi dans le [magasin de certificats](../security/certificates.md) : un certificat avec sa clé privée et l'usage **Authentification client**. Importez le certificat émis pour OIBus avec sa clé privée (et sa chaîne) depuis le sélecteur, ou générez un certificat auto-signé. | `Client MQTT`     |
 
 Le certificat et sa clé privée sont lus dans le magasin à chaque connexion, la clé n'étant déchiffrée qu'en mémoire : un
-certificat [révoqué](../engine/certificates.md#revoking-a-certificate), ou sans l'usage **Authentification client**, est
+certificat [révoqué](../security/certificates.md#revoking-a-certificate), ou sans l'usage **Authentification client**, est
 refusé, et le connecteur indique pourquoi dans ses logs. Utilisez une URL avec TLS (`mqtts://`, `tls://` ou `wss://`) : le
 broker ne demande un certificat client que pendant une négociation TLS.
 

@@ -1,214 +1,203 @@
 ---
-sidebar_position: 10
+title: OPC Classic South connector (DA and HDA)
+sidebar_label: OPC Classic
+description: Read live values and history from OPC DA and OPC HDA servers with OIBus on Windows, over COM/DCOM, with the prerequisites and the DCOM rights to set.
+keywords: [OPC Classic, OPC DA, OPC HDA, DCOM, COM, ProgID, OPC Core Components, historian]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
 # OPC Classic
 
-Connect OIBus to OPC Classic servers (DA and HDA). OIBus talks to the server itself through a small Windows helper
-process shipped with it.
+The OPC Classic South connector reads the current values of an OPC DA server, or the history of an OPC HDA server. OIBus must run on
+Windows, ideally on the same machine as the OPC server. For any new installation, prefer [OPC UA](./opcua.mdx).
 
-:::info Technology Context
+## At a glance {#at-a-glance}
 
-- Industrial communication protocol by the [OPC Foundation®](https://opcfoundation.org/)
-- Supports both HDA and DA mode
-- OIBus must run on Windows
-- For OPC UA, see [OPC UA connector](./opcua.mdx)
+|                  |                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| **Reads**        | The items of an OPC DA server (current values) or of an OPC HDA server (history)       |
+| **How**          | On a scan mode, or with a history query. No subscription                               |
+| **Default port** | None on the same machine. To another machine, DCOM: `135` (TCP), then a range of ports |
+| **Platforms**    | Windows x64 only                                                                       |
+| **Gives**        | A record list: one record per value, with its quality                                  |
 
+:::concept[OPC servers, COM and DCOM]
+An **OPC server** is a program that knows the language of a machine or of a historian, and offers its data to other programs in a
+common form. OPC Classic is the first generation of this standard. **DA** gives the current values, **HDA** the recorded ones.
+
+It relies on **COM**, the mechanism by which Windows programs call each other on one machine. **DCOM** is its version between two
+machines. It uses the accounts and the permissions of Windows: most connection problems come from there.
+
+A program finds a server by its **ProgID**, a name such as `Matrikon.OPC.Simulation`.
 :::
 
-:::caution System Requirements
+## OPC Classic or OPC UA {#opc-classic-vs-opc-ua}
 
-- OIBus **must** run on Windows (x64, x86 or ARM64) to use this connector.
-- The [OPC Core Components](https://opcfoundation.org/developer-tools/samples-and-tools-classic/core-components/)
-  of the OPC Foundation (proxy/stub DLLs and OpcEnum) **must** be installed on the OIBus machine. Most OPC server
-  installers already deploy them; otherwise install the OPC Foundation's redistributable package.
-- To reach a server on another machine, DCOM must be configured between both machines.
+|                         | OPC Classic                                                                       | OPC UA                                                 |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Standard**            | Separate specifications: **DA** (live values), **HDA** (history), **AE** (alarms) | One specification: **DA**, **HA** (history) and alarms |
+| **Transport**           | COM/DCOM, between Windows programs                                                | TCP/IP or HTTPS, over any IP network                   |
+| **Platform**            | Windows only                                                                      | Windows, Linux, macOS, embedded devices                |
+| **Security**            | Windows accounts and DCOM permissions                                             | Signature, encryption and certificates in the protocol |
+| **Introduced**          | 1996                                                                              | 2006                                                   |
+| **What OIBus requires** | Windows, with the OPC Core Components                                             | Nothing to install                                     |
 
+- **Choose OPC Classic** when you already have OPC DA or OPC HDA servers that cannot be replaced.
+- **Choose OPC UA** in every other case. Many servers offer both.
+
+:::info[HDA and HA]
+The history is called **HDA** (_Historical Data Access_) in OPC Classic and **HA** (_Historical Access_) in OPC UA. The idea is the same,
+but the two protocols are not compatible: an OPC HDA server cannot be read with the OPC UA connector.
 :::
 
-## OPC Classic vs OPC UA {#opc-classic-vs-opc-ua}
+## Common OPC Classic servers {#common-opc-classic-servers}
 
-|                          | OPC Classic                                                                                         | OPC UA                                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Standard**             | Three separate specs: **DA** (live values), **HDA** (historical data), **AE** (alarms &amp; events) | Single unified standard: **DA** (live values) + **HA** (historical access) + alarms        |
-| **Historical mode name** | **HDA** — Historical Data Access                                                                    | **HA** — Historical Access (OPC UA Part 11). Same concept, different name — see note below |
-| **Transport**            | COM/DCOM — Windows inter-process communication only                                                 | TCP/IP or HTTPS — works over any IP network                                                |
-| **Platform**             | Windows only                                                                                        | Cross-platform: Windows, Linux, macOS, embedded                                            |
-| **Security**             | Relies on Windows domain/DCOM security                                                              | Built-in: message signing, encryption, certificate-based auth                              |
-| **Introduced**           | 1996                                                                                                | 2006                                                                                       |
-| **OIBus requirement**    | OIBus running on Windows, with the OPC Core Components installed                                    | Connects directly from OIBus                                                               |
+| Server                                                                                                                                                           | Vendor              | Modes   | Notes                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| [KEPServerEX](https://www.ptc.com/en/products/kepware/kepserverex)                                                                                               | PTC (Kepware)       | DA, HDA | Gateway to hundreds of types of PLC and DCS. Also an OPC UA server                                       |
+| [FactoryTalk Linx](https://www.rockwellautomation.com/en-us/products/software/factorytalk/operationsuite/linx.html)                                              | Rockwell Automation | DA      | For Allen-Bradley PLCs. See also the [EtherNet/IP](./ethernet-ip.mdx) connector                          |
+| [SIMATIC NET PC Software](https://www.siemens.com/global/en/products/automation/industry-software/automation-software/simatic-net-industrial-communication.html) | Siemens             | DA      | For S7-300 and S7-400 PLCs. The S7-1500 has its own OPC UA server. See also the [S7](./s7.mdx) connector |
+| [Matrikon OPC](https://www.matrikon.com)                                                                                                                         | Honeywell           | DA, HDA | Many servers dedicated to a type of device, and a free simulation server                                 |
+| [PI Server](https://www.aveva.com/en/products/aveva-pi-system/)                                                                                                  | AVEVA (OSIsoft)     | DA, HDA | Historian. See also the [PI System](./osisoft-pi.mdx) connector                                          |
+| [Proficy Historian](https://www.ge.com/digital/applications/proficy-historian)                                                                                   | GE Digital          | HDA     | Historian                                                                                                |
+| [InfoPlus.21](https://www.aspentech.com/en/products/mss/aspen-infoplus-21)                                                                                       | AspenTech           | DA, HDA | Historian, common in the oil, gas and chemical industries                                                |
 
-:::note HDA vs HA — the naming confusion
-Users coming from an OPC Classic background often look for **HDA** in OPC UA and cannot find it.
-OPC UA renames the equivalent feature **HA** (Historical Access, defined in OPC UA Part 11).
-The concept is identical — querying a server for values recorded in the past — but the acronym
-changed. In OIBus, this connector calls the mode `HDA`, and the OPC UA connector calls it `HA`.
-Do not confuse OPC UA HA with OPC Classic HDA: they are separate protocols and are **not
-interoperable**.
-:::
+## Prerequisites {#prerequisites}
 
-**Choose OPC Classic** when your infrastructure already runs OPC DA or OPC HDA servers that cannot be
-migrated. The COM/DCOM technology that OPC Classic relies on is Windows-only and does not travel over
-standard IP networks without DCOM tunnelling — hence the requirement for OIBus to run on Windows, ideally on
-the same host as the OPC server.
+- **Windows x64** on the OIBus machine.
+- The [OPC Core Components](https://opcfoundation.org/developer-tools/samples-and-tools-classic/core-components/) of the OPC Foundation on
+  the OIBus machine. Most installers of OPC servers include them. Otherwise, install the package of the OPC Foundation.
+- The **Windows account of the OIBus service** must be allowed to use the OPC server, see below.
 
-**Choose OPC UA** for any new deployment. OPC UA is the current industry standard, supported on all
-platforms and with security built in. See the [OPC UA connector](./opcua.mdx) for details.
+OIBus talks to the OPC server through a helper program that it starts itself, with the same account. There is no other agent to
+install.
 
-## Common OPC Classic Servers {#common-opc-classic-servers}
+### Allowing OIBus to use the server {#dcom-setup}
 
-| Server                                                                                                                                                           | Vendor              | Modes   | Notes                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [KEPServerEX](https://www.ptc.com/en/products/kepware/kepserverex)                                                                                               | PTC (Kepware)       | DA, HDA | Most widely deployed OPC gateway; supports hundreds of PLC, DCS and device types. Also exposes an OPC UA endpoint — see the OPC UA page |
-| [FactoryTalk Linx](https://www.rockwellautomation.com/en-us/products/software/factorytalk/operationsuite/linx.html)                                              | Rockwell Automation | DA      | Standard OPC DA server for Allen-Bradley / ControlLogix PLCs                                                                            |
-| [SIMATIC NET PC Software](https://www.siemens.com/global/en/products/automation/industry-software/automation-software/simatic-net-industrial-communication.html) | Siemens             | DA      | OPC DA access for S7-300 and S7-400 PLCs. S7-1500 and newer expose native OPC UA — use the OPC UA connector instead                     |
-| [Matrikon OPC](https://www.matrikon.com)                                                                                                                         | Honeywell           | DA, HDA | Large catalogue of device-specific OPC servers, including a widely used free simulation server                                          |
-| [PI Server](https://www.aveva.com/en/products/aveva-pi-system/)                                                                                                  | AVEVA (OSIsoft)     | DA, HDA | Industry-leading process historian; also exposes an OPC UA interface                                                                    |
-| [Proficy Historian](https://www.ge.com/digital/applications/proficy-historian)                                                                                   | GE Digital          | HDA     | Common historian in manufacturing and utilities                                                                                         |
-| [InfoPlus.21](https://www.aspentech.com/en/products/mss/aspen-infoplus-21)                                                                                       | AspenTech           | DA, HDA | Widely used in oil & gas and chemical industries                                                                                        |
+The OIBus service runs by default under its [own account](../security/overview.md#service-account), `NT SERVICE\<service name>`. The connector
+has no username or password setting: Windows checks this account.
 
-## Specific Settings {#specific-settings}
+| The OPC server is on | Account to allow                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The OIBus machine    | `NT SERVICE\<service name>`, if the server only allows `SYSTEM` and the administrators                                                                                                           |
+| Another machine      | A domain account under which you run the OIBus service, or the account of the OIBus machine (`DOMAIN\MACHINE$`). Without a domain, a local user with the same name and password on both machines |
 
-| Setting            | Description                                                                      | Example Value             |
-| ------------------ | -------------------------------------------------------------------------------- | ------------------------- |
-| Retry interval     | Time (ms) before connection retry                                                | 10000                     |
-| Connection timeout | Maximum time (ms) to connect to the server. Default: `120000`.                   | `120000`                  |
-| Read timeout       | Maximum time (ms) the server may take to answer each request. Default: `300000`. | `300000`                  |
-| Server host        | Host of the OPC server, seen from OIBus                                          | `localhost` or IP address |
-| Server name        | OPC server name (ProgID)                                                         | `Matrikon.OPC.Simulation` |
-| Mode               | Data access mode (DA or HDA)                                                     | `HDA`                     |
+DCOM is often managed by the IT team. On the machine of the OPC server:
 
-:::note Timeouts
-The history of a long period is read in several requests: the **Read timeout** applies to each of them, not to the whole
-read. It also applies to each request of **Explore**. Past it, OIBus closes the connection and opens a new one.
-:::
+1. Run `dcomcnfg`, then open **Component Services > Computers > My Computer**.
+2. In its properties, check that **Enable Distributed COM on this computer** is selected.
+3. Under **DCOM Config**, open the properties of the OPC server. In **Security**, allow the account to launch, activate and access it,
+   locally or remotely.
+4. For a remote access, add the account to the Windows group **Distributed COM Users**.
+5. For a remote access, open the TCP port `135` in the [firewalls](../concepts/industrial-networks.mdx#firewall-ports), and the range of
+   dynamic ports of DCOM (`49152` to `65535` by default).
 
-## Group Settings {#group-settings}
+To check the first port from the OIBus machine, run `Test-NetConnection <server> -Port 135` in PowerShell.
 
-Items are organised into **groups**. Each group defines a shared schedule and, for HDA mode, the
-throttling parameters for all items it contains.
+## Connection settings {#specific-settings}
 
-| Setting       | Description                                             | Example Value |
-| ------------- | ------------------------------------------------------- | ------------- |
-| **Name**      | Unique label for the group within this connector.       | `Group A`     |
-| **Scan mode** | Collection schedule applied to every item in the group. | `Every 1 min` |
+| Setting                | Description                                                                                                                                    | Example value             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **Retry interval**     | Time in milliseconds before OIBus connects again after a failure. Default: `10000`                                                             | `10000`                   |
+| **Connection timeout** | Maximum time in milliseconds to connect to the server. Default: `120000`                                                                       | `120000`                  |
+| **Read timeout**       | Maximum time in milliseconds for the server to answer one request. Past it, OIBus closes the connection and opens a new one. Default: `300000` | `300000`                  |
+| **Server host**        | Name or IP address of the machine running the OPC server. Default: `localhost`                                                                 | `localhost`               |
+| **Server name**        | ProgID of the OPC server. Default: `Matrikon.OPC.Simulation`                                                                                   | `Matrikon.OPC.Simulation` |
+| **Mode**               | `HDA` to read the history, `DA` to read the current values. The server must support this mode. Default: `HDA`                                  | `HDA`                     |
+
+A long history is read in several requests, and the **Read timeout** applies to each of them. It also applies to each request of
+**Explore**.
+
+**Test settings** connects to the server and shows its vendor, its version and its state.
+
+## Group settings {#group-settings}
+
+The items of a [group](./common-settings.md#groups) share its schedule and its throttling settings.
 
 <ThrottlingSettings />
 
-:::tip Reading an item with other throttling settings
-The items of a group always use its throttling settings. To read an item with other settings, put it in another group
-or in none.
+## Item settings {#item-settings}
+
+| Setting        | Description                                                                                                                                                                         | Example value           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| **Node ID**    | Identifier of the item in the OPC server                                                                                                                                            | `Channel1.Device1.Tag1` |
+| **Aggregate**  | In `HDA` mode, calculation made by the server, see the table below. Default: `Raw`, the recorded values                                                                             | `Average`               |
+| **Resampling** | In `HDA` mode, interval of the calculation: `None`, `1 second`, `10 seconds`, `30 seconds`, `1 minute`, `1 hour` or `1 day`. Not used with `Raw` and `Annotations`. Default: `None` | `1 minute`              |
+
+:::tip[Start with raw values]
+`Raw` is the choice supported by the most servers. Before using another aggregate, check in the documentation of the server that it
+supports it, and test the item.
 :::
 
-## Item Settings {#item-settings}
+| Aggregate                                    | Value returned for each interval                             |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `Raw`                                        | All the recorded values                                      |
+| `Interpolative`                              | Value interpolated at the requested time                     |
+| `Total`                                      | Sum of the values                                            |
+| `Average`, `Time average`                    | Arithmetic mean, mean weighted by the duration of each value |
+| `Count`                                      | Number of values                                             |
+| `Minimum`, `Maximum`                         | Lowest and highest values                                    |
+| `Minimum actual time`, `Maximum actual time` | Lowest and highest values, at the time they were recorded    |
+| `Start`, `End`, `Delta`                      | First value, last value, difference between them             |
+| `Range`                                      | Maximum minus minimum                                        |
+| `STDEV`, `Variance`                          | Standard deviation and variance                              |
+| `Reg slope`, `Reg const`, `Reg dev`          | Slope, intercept and deviation of the linear regression      |
+| `Duration good`, `Duration bad`              | Duration of the values of good or bad quality                |
+| `Percent good`, `Percent bad`                | Percentage of the values of good or bad quality              |
+| `Worst quality`                              | Worst quality                                                |
+| `Annotations`                                | Annotations of the item                                      |
 
-| Setting    | Description                                                                                                  | Example Value                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| Node ID    | Path to data in OPC server namespace                                                                         | `Channel1.Device1.Tag1`         |
-| Aggregate  | Data aggregation method (verify server support). See note below for full list.                               | `Raw`, `Average`, `Minimum`, …  |
-| Resampling | Resample aggregated values at requested interval (not available with the `Raw` and `Annotations` aggregates) | `None`, `1 second`, `1 hour`, … |
+The items can also filter the values to send with a [caching strategy](./common-settings.md#caching-strategy).
 
-:::caution Compatibility Notes
+### Examples {#configuration-examples}
 
-1. **Aggregation Support**: Not all servers support all aggregation methods
-2. **Resampling**: Only available when aggregate is neither `Raw` nor `Annotations`
-3. **Recommended Settings**: Use `Raw` aggregation and `None` resampling for maximum compatibility
-4. **Server Capabilities**: Verify supported features with your OPC server documentation
+| Need                                   | **Node ID**                    | **Aggregate** | **Resampling** |
+| -------------------------------------- | ------------------------------ | ------------- | -------------- |
+| All the recorded values                | `Simulation Random.Int4`       | `Raw`         | `None`         |
+| The average temperature of each minute | `Production.Line1.Temperature` | `Average`     | `1 minute`     |
+| The lowest pressure of each second     | `Process.Vessel.Pressure`      | `Minimum`     | `1 second`     |
 
-:::
+## Exploring the server {#exploring-the-server}
 
-:::note Aggregate values
-
-| Value               | Description                              |
-| ------------------- | ---------------------------------------- |
-| Raw                 | All raw values in the interval           |
-| Interpolative       | Interpolated value at the requested time |
-| Total               | Sum of all values in the interval        |
-| Average             | Arithmetic mean                          |
-| Time average        | Time-weighted average                    |
-| Count               | Number of data points                    |
-| STDEV               | Standard deviation                       |
-| Minimum actual time | Minimum value with its actual timestamp  |
-| Minimum             | Minimum value in the interval            |
-| Maximum actual time | Maximum value with its actual timestamp  |
-| Maximum             | Maximum value in the interval            |
-| Start               | First value in the interval              |
-| End                 | Last value in the interval               |
-| Delta               | Difference between first and last value  |
-| Reg slope           | Linear regression slope                  |
-| Reg const           | Linear regression y-intercept            |
-| Reg dev             | Linear regression deviation              |
-| Variance            | Statistical variance                     |
-| Range               | Maximum minus minimum                    |
-| Duration good       | Duration of good-quality data            |
-| Duration bad        | Duration of bad-quality data             |
-| Percent good        | Percentage of good-quality samples       |
-| Percent bad         | Percentage of bad-quality samples        |
-| Worst quality       | Worst quality code in the interval       |
-| Annotations         | Annotation events                        |
-
-:::
-
-:::note Resampling values
-
-`None` · `1 second` · `10 seconds` · `30 seconds` · `1 minute` · `1 hour` · `1 day`
-
-:::
-
-### Configuration Examples {#configuration-examples}
-
-1. **Basic Configuration**:
-
-- Node ID: `Simulation Random.Int4`
-- Aggregate: `Raw`
-- Resampling: `None`
-
-2. **Aggregated Values**:
-
-- Node ID: `Production.Line1.Temperature`
-- Aggregate: `Average`
-- Resampling: `1 minute`
-
-3. **High-Frequency Data**:
-
-- Node ID: `Process.Vessel.Pressure`
-- Aggregate: `Minimum`
-- Resampling: `1 second`
-
-## Exploring the Server {#exploring-the-server}
-
-[**Explore**](./common-settings.md#exploring-the-data-source) browses the address space of the server, in DA or HDA
-mode, one branch at a time. A node is a branch, an item, or both, and shows these fields:
+[**Explore**](./explore-and-sync.md#exploring-the-data-source) browses the items of the server one level at a time, in `DA` and `HDA` modes.
+Select nodes, then **Add as items** or **Keep in sync…** (see [Selecting nodes](./explore-and-sync.md#selecting-nodes)). Each node shows:
 
 | Field    | Content                                                |
 | -------- | ------------------------------------------------------ |
-| `nodeId` | The item ID of the node, the **Node ID** of an item    |
+| `nodeId` | Identifier of the node, the **Node ID** of an item     |
 | `type`   | `Item` for a node that can be read, `Branch` otherwise |
 
-An [items synchronisation](./common-settings.md#items-synchronisation) run records every item under the selected
-nodes, with these fields:
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) records every item under the selected nodes, with these fields:
 
 | Field    | Content                                                              |
 | -------- | -------------------------------------------------------------------- |
-| `id`     | The item ID, identifying the record across runs                      |
-| `nodeId` | The item ID                                                          |
-| `name`   | The name of the item                                                 |
-| `path`   | The names of the nodes from the root down to the item, joined by `/` |
+| `id`     | Identifier of the item, which recognises it from one run to the next |
+| `nodeId` | The same identifier, for the **Node ID** setting                     |
+| `name`   | Name of the item                                                     |
+| `path`   | Names of the nodes from the root to the item, joined by `/`          |
 
-The [discovery defaults](./common-settings.md#discovery-defaults) name each item after its `path`, which stays unique
-across branches, unlike the name alone, and use its item ID as **Node ID**. OPC Classic servers expose neither the
-parents of a node nor its metadata in a standard way: a synchronisation run browses the whole address space once to
-find the selected nodes and their path.
+By default ([discovery defaults](./explore-and-sync.md#discovery-defaults)), the items are named after their `path`, because the same name
+can exist in several branches.
 
-Selected nodes can be added as items, or kept in sync, straight from the Explore modal — see
-[Selecting Nodes](./common-settings.md#selecting-nodes).
+Each run browses all the items of the server once to find the selected nodes: it can be long on a large server. It fails if a selected
+node no longer exists.
 
-## Third-Party Components {#third-party-components}
+## Troubleshooting {#troubleshooting}
 
-The Windows helper uses the OPC Foundation's OPC Classic .NET API, under the OPC Foundation MIT License. The OPC Core
+| Symptom                        | What to check                                                                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| The RPC server is unavailable  | The name of the machine in **Server host**, then the TCP port `135` and the dynamic ports of DCOM in the firewalls               |
+| Access is denied               | The [rights of the account](#dcom-setup) of the OIBus service on the OPC server, and its membership of **Distributed COM Users** |
+| The server is not found        | The ProgID in **Server name**, and the OPC Core Components on the OIBus machine                                                  |
+| A read never ends or times out | A shorter **Max read interval** in the throttling settings, then a longer **Read timeout**                                       |
+
+After changing the account of the OIBus service or its groups, restart the service.
+
+## Third-party components {#third-party-components}
+
+The helper program uses the OPC Classic .NET API of the OPC Foundation, under the OPC Foundation MIT License. The OPC Core
 Components are not shipped with OIBus.
 
-OPC Foundation® and OPC UA® are registered trademarks of the OPC Foundation. OIBus is not affiliated with or endorsed by
-the OPC Foundation; OPC Classic, OPC DA and OPC HDA are used only to describe the protocols OIBus communicates with.
+OPC Foundation® and OPC UA® are registered trademarks of the OPC Foundation. OIBus is not affiliated with or endorsed by the OPC
+Foundation. OPC Classic, OPC DA and OPC HDA are used only to describe the protocols OIBus communicates with.

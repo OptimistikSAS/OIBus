@@ -1,104 +1,162 @@
 ---
-sidebar_position: 5
+title: MQTT South connector
+sidebar_label: MQTT
+description: Subscribe to the topics of an MQTT broker with OIBus, with wildcards, TLS and client certificates, and forward the messages as JSON files.
+keywords: [MQTT, MQTT broker, MQTT subscription, topic wildcard, QoS, MQTT TLS, client certificate, IoT data collection]
 ---
 
-import MqttWildcardTester from '../../../src/components/MqttWildcardTester/index';
+import MqttWildcardTester from '@site/src/components/MqttWildcardTester/index';
 
 # MQTT
 
-MQTT (Message Queuing Telemetry Transport) is a lightweight protocol designed for real-time messaging using a
-publish/subscribe model. OIBus acts as an MQTT client using the [MQTT.js](https://github.com/mqttjs/MQTT.js) library to
-interact with MQTT brokers.
+The MQTT South connector subscribes to the topics of an MQTT broker and receives their messages as soon as they are published. OIBus
+groups the messages in JSON files and stores them in the cache of the North connectors.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
+
+|                   |                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| **Reads**         | The messages published on the topics of a broker                                             |
+| **How**           | Subscription: the items have no scan mode                                                    |
+| **Default ports** | `1883` for `mqtt://`, `8883` for `mqtts://` and `tls://`, `443` for `wss://`                 |
+| **Platforms**     | Windows, Linux, macOS                                                                        |
+| **Gives**         | JSON files holding the messages. A [transformer](#messages) extracts the values they contain |
+
+:::concept[Broker, topics and subscriptions]
+With MQTT, devices and applications never talk to each other directly: they all connect to a server, the **broker**. A device
+**publishes** a message on a **topic**, a name written like a path, such as `plant/line1/temperature`. The broker sends the message to
+every client that **subscribed** to this topic.
+
+A subscriber such as OIBus does not ask for values at regular intervals. It waits, and receives each message when it is published.
+
+MQTT does not define what a message contains: often JSON, sometimes a bare number. You need to know the format chosen by the
+publisher to use the values.
+:::
+
+## Connection settings {#specific-settings}
 
 ### Connection {#connection}
 
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Example Value                    |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| URL                           | Address of the MQTT broker. Accepts `mqtt://`, `mqtts://`, `tcp://`, `tls://`, `ws://`, or `wss://` (use `mqtts://`/`tls://` for Certificate authentication). Default port is `1883`.                                                                                                                                                                                                                                                                                                                     | `mqtt://broker.example.com:1883` |
-| Reconnect period              | Time (in milliseconds) to wait before reconnection attempts                                                                                                                                                                                                                                                                                                                                                                                                                                               | `5000`                           |
-| Connect timeout               | Maximum time (in milliseconds) to wait for connection establishment                                                                                                                                                                                                                                                                                                                                                                                                                                       | `30000`                          |
-| Server certificate validation | **Standard**: the certificate of the broker is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the broker itself, which must match exactly. Only used with TLS (`mqtts://`, `tls://`, `wss://`). | Standard                         |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed broker certificate from the selector, or trust the certificate the broker presents from the connection test.                                                                                                                                                                                                                                                           | `My CA`                          |
+| Setting                           | Description                                                                                                                                                                                                                                                                       | Example value                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| **URL**                           | Address of the broker, starting with `mqtt://` or `tcp://`, `ws://` (WebSocket), or their TLS versions `mqtts://` or `tls://`, and `wss://`                                                                                                                                       | `mqtts://broker.example.com:8883` |
+| **Server certificate validation** | With TLS. `Standard`: validate the certificate of the broker against the public certification authorities. `Trusted certificate`: validate it against a certificate of the certificate store. Default: `Standard`. See [Server identity](../security/overview.md#server-identity) | `Standard`                        |
+| **Trusted certificate**           | With `Trusted certificate`, the internal certification authority or the certificate of the broker, [imported in the certificate store](../security/certificates.md#importing-a-trusted-certificate) or trusted from the connection test                                           | `My CA`                           |
+| **Reconnect period**              | Time in milliseconds before OIBus connects again. Default: `10000`                                                                                                                                                                                                                | `10000`                           |
+| **Connect timeout**               | Maximum time in milliseconds to connect. Default: `10000`                                                                                                                                                                                                                         | `10000`                           |
 
-### Quality of Service {#quality-of-service}
+### Quality of service {#quality-of-service}
 
-| Setting        | Description                                                                                                                                            | Example Value    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| QoS            | Quality of Service level: `0` (at most once), `1` (at least once, possible duplicates), `2` (exactly once).                                            | `0`, `1`, `2`    |
-| **Persistent** | When enabled, the broker retains messages and queued deliveries across reconnections (requires QoS 1 or 2). When disabled, a clean session is started. | Enabled/Disabled |
+The quality of service (QoS) is the guarantee of delivery between the broker and OIBus.
+
+| Setting        | Description                                                                                                                                                                                   | Example value |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **QoS**        | `0`: at most once, a message can be lost. `1`: at least once, a message can be received twice. `2`: exactly once. Default: `1`                                                                | `1`           |
+| **Persistent** | With QoS `1` or `2`, the broker keeps the subscriptions of OIBus and the messages it missed while it was disconnected. When disabled, each connection starts a new session. Default: disabled | Enabled       |
 
 ### Authentication {#authentication}
 
-#### No Authentication {#no-authentication}
+Select in **Authentication** what the broker expects from its clients. Default: `None`.
 
-| Setting | Description                               | Example Value |
-| ------- | ----------------------------------------- | ------------- |
-| (None)  | No authentication required for connection | -             |
+#### None {#no-authentication}
 
-#### Username / Password {#username--password}
+The broker accepts OIBus without credentials.
 
-| Setting  | Description                        | Example Value |
-| -------- | ---------------------------------- | ------------- |
-| Username | Username for broker authentication | `mqtt_user`   |
-| Password | Password for broker authentication | `••••••••`    |
+#### Username and password {#username--password}
 
-:::caution Credentials in clear
-On an `mqtt://`, `ws://` or `tcp://` URL, the username and the password cross the network in clear: use an `mqtts://`
-or `wss://` URL, unless the network between OIBus and the broker is trusted. OIBus warns about it, without refusing
-the settings (see [credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+| Setting      | Description                 | Example value |
+| ------------ | --------------------------- | ------------- |
+| **Username** | User declared on the broker | `mqtt_user`   |
+| **Password** | Password of this user       | `••••••••`    |
+
+:::danger[Use TLS with a password]
+With an `mqtt://`, `tcp://` or `ws://` URL, the username and the password cross the network in clear. Use `mqtts://` or `wss://`
+unless the network up to the broker is trusted. OIBus warns about it, without refusing the settings: see
+[Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
 :::
 
-#### Certificate Authentication {#certificate-authentication}
+#### Certificate {#certificate-authentication}
 
-| Setting            | Description                                                                                                                                                                                                                                                                                                         | Example Value |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Client certificate | The certificate OIBus presents to the broker, from the [certificate store](../engine/certificates.md): a certificate with its private key and the **Client authentication** purpose. Import the certificate issued for OIBus with its private key (and its chain) from the selector, or generate a self-signed one. | `MQTT client` |
+| Setting                | Description                                                                                                                                                                                                                                                                     | Example value |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Client certificate** | Certificate OIBus presents to the broker, from the [certificate store](../security/certificates.md). It needs its private key and the [purpose](../security/certificates.md#purposes) **Client authentication**. Import the one issued for OIBus, or generate a self-signed one | `MQTT client` |
 
-The certificate and its private key are read from the store at each connection, the key decrypted in memory only: a
-[revoked](../engine/certificates.md#revoking-a-certificate) certificate, or one without the **Client authentication**
-purpose, is refused, and the connector logs why. Use a URL with TLS (`mqtts://`, `tls://` or `wss://`): the broker only
-asks for a client certificate during a TLS handshake.
+Use a URL with TLS (`mqtts://`, `tls://` or `wss://`): the broker only asks for a client certificate when a TLS connection opens.
 
-### Data Throttling {#data-throttling}
+OIBus reads the certificate at each connection. It refuses a certificate that is
+[revoked](../security/certificates.md#revoking-a-certificate) or without the purpose **Client authentication**, does not connect,
+and logs the reason.
 
-| Setting                         | Description                                                                    | Example Value |
-| ------------------------------- | ------------------------------------------------------------------------------ | ------------- |
-| Number of messages before flush | Number of messages to accumulate before flushing to North caches               | `1000`        |
-| Delay between flush             | Time delay (in milliseconds) between automatic flushes of accumulated messages | `1000`        |
+### Data throttling {#data-throttling}
 
-## Item Settings {#item-settings}
+OIBus writes the messages to the cache in batches, when one of these limits is reached:
 
-Each item subscribes to one MQTT topic. MQTT uses a hierarchical topic structure with wildcard support:
+| Setting                             | Description                                               | Example value |
+| ----------------------------------- | --------------------------------------------------------- | ------------- |
+| **Number of messages before flush** | Number of messages received. Default: `1000`              | `1000`        |
+| **Delay between flush**             | Time in milliseconds between two batches. Default: `1000` | `1000`        |
 
-| Setting   | Description                                          | Example Value            |
-| --------- | ---------------------------------------------------- | ------------------------ |
-| **Topic** | The MQTT topic to subscribe to. Wildcards supported. | `sensors/#`, `plant/+/T` |
+## Item settings {#item-settings}
 
-### Topic Wildcards {#topic-wildcards}
+| Setting   | Description                                      | Example value         |
+| --------- | ------------------------------------------------ | --------------------- |
+| **Topic** | Topic to subscribe to, with or without wildcards | `plant/+/temperature` |
 
-| Setting | Description           | Example Value           |
-| ------- | --------------------- | ----------------------- |
-| `#`     | Multi-level wildcard  | `sensors/#`             |
-| `+`     | Single-level wildcard | `sensors/+/temperature` |
+The [caching strategy](./common-settings.md#caching-strategy) of an item can be `All values` or `On change`.
 
-Use the tester below to see which topics a given subscription filter matches:
+### Topic wildcards {#topic-wildcards}
+
+A wildcard subscribes to several topics with one item:
+
+| Wildcard | Replaces                                                | Example         | Matches                                            |
+| -------- | ------------------------------------------------------- | --------------- | -------------------------------------------------- |
+| `+`      | Exactly one level                                       | `plant/+/speed` | `plant/line1/speed`, not `plant/line1/motor/speed` |
+| `#`      | Any number of levels. It can only be the last character | `plant/#`       | `plant/line1`, `plant/line1/motor/speed`           |
+
+Use the tester to see which topics a subscription matches:
 
 <MqttWildcardTester />
 
-Each message is sent with the topic it was received on (`topic`), and the topic of the item, wildcards included
-(`item.topic`).
+:::warning[One item per topic]
+Each topic must match a single enabled item. When a message matches several items, for example `plant/#` and `plant/line1/speed`,
+OIBus logs an error and does not collect it.
+:::
 
-### Sending Only the Changes {#on-change}
+### Sending only the changes {#on-change}
 
-With the **On change** [caching strategy](./common-settings.md#caching-strategy), a message is sent only when it differs
-from the last one sent. The whole messages are compared, as text: `10` and `10.0` are different, and a message containing
-its own timestamp is always sent.
+With the caching strategy `On change`, a message is sent only when it differs from the last one sent. The whole messages are compared, as
+text: `10` and `10.0` are different, and a message holding its own timestamp is always sent.
 
-An item with a wildcard compares the messages of each topic separately, and its **Max caching interval** applies to each
-topic. The last message of each topic is only kept in memory:
+An item with a wildcard compares the messages of each topic separately, and its **Max caching interval** applies to each topic. OIBus only
+keeps the last message of each topic in memory:
 
-- After a restart of OIBus, the first message of each topic is sent, even if it did not change.
-- An item keeps up to 10,000 topics. Beyond that, OIBus logs a warning and forgets the topics it received least recently:
-  their next message is sent, even if it did not change.
+- After a restart, the first message of each topic is sent, even if it did not change.
+- An item keeps up to 10,000 topics. Beyond that, OIBus logs a warning and forgets the topics it received least recently: their next message
+  is sent, even if it did not change.
+
+## Messages {#messages}
+
+At each batch, OIBus creates one JSON file per item, holding the messages received:
+
+```json
+[
+  {
+    "message": "{\"value\":21.5}",
+    "timestamp": "2026-01-15T10:00:00.000Z",
+    "topic": "plant/line1/temperature",
+    "item": { "id": "a1b2c3", "name": "Temperatures", "topic": "plant/+/temperature" }
+  }
+]
+```
+
+- `message` is the content of the message, as text.
+- `timestamp` is the time at which OIBus received it. If the publisher writes its own date in the message, prefer it.
+- `topic` is the topic the message was received on. With a wildcard, it tells the sources apart.
+- `item.topic` is the topic of the item, with its wildcards.
+
+To send values rather than files to a North connector, select a transformer that reads JSON files. The page about transformers shows
+[an example with MQTT messages](../data-flow/transformers.mdx#example--mqtt-messages-with-a-json-stringified-payload).
+
+**Test settings** connects to the broker and shows its details. The test of an item waits for the next message on its topic.
+
+_OIBus uses the open-source [MQTT.js](https://github.com/mqttjs/MQTT.js) library and speaks MQTT 3.1.1._

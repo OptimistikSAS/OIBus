@@ -1,0 +1,136 @@
+import CodeBlock from '@theme/CodeBlock';
+import packageInfo from '@site/package.json';
+
+## Pull the image {#pull-the-image}
+
+<CodeBlock language="bash">{`docker pull ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}</CodeBlock>
+
+## Run the container {#run-the-container}
+
+<CodeBlock language="bash">
+  {`docker run -d \\
+  --name oibus-container \\
+  -p 2223:2223 \\
+  -v oibus-data:/app/OIBus/OIBusData \\
+  --restart unless-stopped \\
+  ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
+</CodeBlock>
+
+Then open `https://localhost:2223` in a browser and follow the [first access guide](./first-access.mdx).
+
+:::danger[Mount the data folder on a volume]
+Without the `-v` option, the configuration, the cache and the logs are lost when the container is removed or recreated, which
+happens at each update.
+:::
+
+OIBus runs as the `nonroot` user of the image (uid and gid `65532`), which must be able to write the data folder. Otherwise the
+launcher stops, and its message says how to give the folder to this user:
+
+- A **named volume** (`oibus-data` above) belongs to this user from the start.
+- A **host folder** must be given to it: run `sudo chown -R 65532:65532 ./OIBusData`, or start the container once with `--user 0`. The
+  launcher then gives the data folder to this user before running OIBus as it.
+- On **Kubernetes**, a pod with `runAsNonRoot: true` starts as it is. Set `fsGroup: 65532` in its `securityContext` so that this
+  user can write the volume.
+
+See [Service account](../security/overview.md#service-account) for the other options.
+
+:::warning[The container does not filter the addresses of its clients]
+The image starts OIBus with `--ignoreIpFilters true`: the [allowed addresses](../security/allowed-addresses.mdx) of OIBus are not
+checked. Limit who reaches the published port with the firewall of the host, or publish it on one address of the host only, for
+instance `-p 127.0.0.1:2223:2223`.
+:::
+
+## Initial configuration {#initial-configuration-first-run}
+
+These environment variables configure OIBus at its very first start. They have no effect once the data folder contains a
+configuration (`oibus.db`), and are not read when it contains an [init file](../administration/init-file.mdx).
+
+| Variable              | Description                                                                                                                    | Example value             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `ENGINE_NAME`         | Name of OIBus.                                                                                                                 | `Factory-Line-1`          |
+| `ADMIN_USERNAME`      | Username of the administrator. `admin` by default.                                                                             | `oibus-admin`             |
+| `ADMIN_PASSWORD`      | Password of the administrator. `pass` by default, to change at the first sign-in.                                              | —                         |
+| `ADMIN_USERNAME_FILE` | Path, inside the container, of a file holding the username (Docker secrets). It takes priority over `ADMIN_USERNAME`.          | `/run/secrets/oibus_user` |
+| `ADMIN_PASSWORD_FILE` | Path, inside the container, of a file holding the password (Docker secrets). It takes priority over `ADMIN_PASSWORD`.          | `/run/secrets/oibus_pass` |
+| `DEFAULT_PORT`        | Port OIBus listens on **inside the container**. `2223` by default. Publish the same port: `-p 8080:8080 -e DEFAULT_PORT=8080`. | `8080`                    |
+| `DEFAULT_HTTPS`       | `false` to serve the web interface over HTTP, for instance behind a reverse proxy which terminates TLS. `true` by default.     | `false`                   |
+
+<CodeBlock language="bash">
+  {`docker run -d \\
+  --name oibus-container \\
+  -p 2223:2223 \\
+  -v oibus-data:/app/OIBus/OIBusData \\
+  -e ENGINE_NAME=MyOIBus \\
+  -e ADMIN_USERNAME=admin \\
+  -e ADMIN_PASSWORD=changeme \\
+  --restart unless-stopped \\
+  ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
+</CodeBlock>
+
+To also create scan modes and connectors, or to register with OIAnalytics, put an
+[init file](../administration/init-file.mdx#docker) in the data volume before the first start.
+
+One variable applies at every start: `OIBUS_RUN_AS` is the account (`uid` or `uid:gid`, `65532:65532` by default) which runs
+OIBus and receives the data folder when the container is started as root (`--user 0`). Leave it empty to keep running as root.
+
+## Docker Compose {#docker-compose}
+
+<CodeBlock language="yaml">
+  {`services:
+  oibus:
+    image: ghcr.io/optimistiksas/oibus:v${packageInfo.version}
+    container_name: oibus-container
+    ports:
+      - '2223:2223'
+    volumes:
+      - oibus-data:/app/OIBus/OIBusData
+    restart: unless-stopped
+    environment:
+      - TZ=UTC
+    # Uncomment to apply resource limits:
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '2'
+    #       memory: 2G
+volumes:
+  oibus-data:
+`}
+</CodeBlock>
+
+## Port configuration {#port-configuration}
+
+| Port       | Purpose                                                                                         | Option                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `2223`     | Web interface and API of OIBus                                                                  | `-p 2223:2223`                                                   |
+| _(custom)_ | [Proxy server](../administration/engine-settings.mdx#proxy-server) of OIBus, when it is enabled | `-p 9000:9000`, for a proxy server listening on its default port |
+
+:::warning
+Do not change the port of the web server in the settings of OIBus without publishing the new port: the web interface would become
+unreachable.
+:::
+
+<h2 id="update-oibus-docker">Update OIBus</h2>
+
+An update of the container comes with a new image: OIAnalytics cannot update OIBus in Docker. Pull the new image, then recreate
+the container with the same volume and the same options. The data folder is kept, and OIBus upgrades its configuration at the
+next start.
+
+<CodeBlock language="bash">
+  {`docker pull ghcr.io/optimistiksas/oibus:v${packageInfo.version}
+docker stop oibus-container
+docker rm oibus-container
+docker run -d \\
+  --name oibus-container \\
+  -p 2223:2223 \\
+  -v oibus-data:/app/OIBus/OIBusData \\
+  --restart unless-stopped \\
+  ghcr.io/optimistiksas/oibus:v${packageInfo.version}`}
+</CodeBlock>
+
+With Docker Compose, change the version of the image in the file first, then run:
+
+```bash
+docker compose pull
+docker compose up -d
+```

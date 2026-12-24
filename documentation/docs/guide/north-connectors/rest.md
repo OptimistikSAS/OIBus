@@ -1,109 +1,125 @@
-# REST API
+---
+title: REST API North connector
+sidebar_label: REST API
+description: Send the data collected by OIBus to any HTTP REST API, as a JSON body or a file upload, with a password, a bearer token or an API key.
+keywords: [REST API, HTTP POST, webhook, JSON payload, file upload, bearer token, API key]
+---
 
-The **REST API North Connector** enables OIBus to **send data to any HTTP REST endpoint**, making it ideal for
-integrating with custom APIs, webhooks, and cloud services that accept JSON payloads or file uploads.
+# REST API North connector
 
-OIBus can transmit:
+The REST API North connector of OIBus sends files to an **HTTP REST API**, one request per file. Use it to push data to the API of an
+internal application, to a cloud platform or to a webhook.
 
-- **Record lists**: Converted into a JSON file by the [File transformer](../engine/transformers.mdx#file-from-records), then
-  sent as a JSON body or a JSON file via FormData.
-- **Files**: Forwarded as-is (compressed or uncompressed) via FormData.
+## At a glance {#at-a-glance}
 
-**Example Use Cases**:
+| Characteristic | Value                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Writes         | One HTTP request (`POST`, `PUT` or `PATCH`) per file                                                                |
+| Data accepted  | Files. Record lists are written in files by the [File](../data-flow/transformers.mdx#file-from-records) transformer |
+| Network        | Outbound HTTP or HTTPS, usually port `443`, directly or through a proxy                                             |
+| Platforms      | Windows, Linux, macOS                                                                                               |
 
-- **Custom API Integration**: Push OIBus data directly to an internal or third-party REST API.
-- **Webhook Delivery**: Trigger external systems with event-driven HTTP calls.
-- **Cloud Ingestion**: Forward data to cloud platforms that expose an HTTP ingest endpoint.
+:::concept[What is a REST API?]
+A REST API is the way an application lets other programs use it over HTTP, the protocol of the web. A program sends a _request_ to an
+address, with a _method_ such as `POST` (add data) or `GET` (read data), and often a JSON document. The server answers with a status code:
+`2xx` means success, `4xx` a problem in the request, `5xx` a problem in the server.
+:::
 
-## Specific Settings {#specific-settings}
+## Request {#specific-settings}
 
-### Connection Configuration {#connection-configuration}
+### Server and endpoint {#connection-configuration}
 
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                   | Example Value             |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| **Host**                          | Base URL of the REST API server. Must start with `http://` or `https://`.                                                                                                                                                                                                                                                                                                                                                                     | `https://api.example.com` |
-| **Server certificate validation** | **Standard**: the server certificate is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard                  |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                               | `My CA`                   |
-| **Method**                        | HTTP method used when sending data.                                                                                                                                                                                                                                                                                                                                                                                                           | `POST`, `PUT`, `PATCH`    |
-| **Endpoint**                      | Path appended to the host to form the full request URL.                                                                                                                                                                                                                                                                                                                                                                                       | `/api/data`               |
-| **Request timeout**               | Maximum time (in seconds) to wait for a response before the request is considered failed.                                                                                                                                                                                                                                                                                                                                                     | `30`                      |
-| **Send payload as**               | How the payload is sent: as a raw **Body** or as a **File (FormData)** multipart attachment.                                                                                                                                                                                                                                                                                                                                                  | `Body`                    |
-| **Expected success code**         | HTTP status code that indicates a successful transmission. Any other `2xx` code is a success as well.                                                                                                                                                                                                                                                                                                                                         | `200`                     |
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                    | Example value             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **Host**                          | URL of the server, starting with `https://` or `http://`.                                                                                                                                                                                                                                                                                                                                                      | `https://api.example.com` |
+| **Server certificate validation** | With HTTPS. **Standard** (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. **Trusted certificate**: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                |
+| **Trusted certificate**           | With the **Trusted certificate** validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                      | `My CA`                   |
+| **Method**                        | HTTP method: `POST` (default), `PUT` or `PATCH`.                                                                                                                                                                                                                                                                                                                                                               | `POST`                    |
+| **Endpoint**                      | Path of the request on the host.                                                                                                                                                                                                                                                                                                                                                                               | `/api/data`               |
+| **Request timeout**               | Time, in seconds, given to the server to answer. Default: `30`.                                                                                                                                                                                                                                                                                                                                                | `30`                      |
+| **Send payload as**               | `Body` (default): the content of the file is the body of the request. `File`: the file is attached to a `multipart/form-data` request, in the field `file`, as a web form does.                                                                                                                                                                                                                                | `Body`                    |
+| **Expected success code**         | Status code the server answers when it accepts the file. Default: `200`. Any `2xx` code is a success as well.                                                                                                                                                                                                                                                                                                  | `200`                     |
 
-:::tip Send payload as
-
-- **Body**: The payload (JSON or file content) is sent directly as the request body. OIBus sets the `Content-Type`
-  header automatically based on the file extension (`.json`, `.xml`, `.txt`, `.csv`).
-- **File (FormData)**: The payload is attached as a file in a `multipart/form-data` request. Use this when the API
-  expects a file upload rather than a raw body.
-  :::
+With `Body`, the `Content-Type` header follows the extension of the file: `.json`, `.xml`, `.txt` or `.csv`. For another one, set it in the
+[headers](#headers).
 
 ### Authentication {#authentication}
 
-| Setting          | Description                                                                                                                                    | Example Value                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **Type**         | Authentication method.                                                                                                                         | `None`, `Basic (username/password)`, `Bearer token`, `API key` |
-| **Username**     | Username. Required for Basic authentication.                                                                                                   | `api_user`                                                     |
-| **Password**     | Password used with Basic authentication (leave blank when editing to keep the existing password).                                              | `••••••••`                                                     |
-| **Bearer token** | Token sent in the `Authorization: Bearer` header, used with Bearer token authentication (leave blank when editing to keep the existing token). | `••••••••`                                                     |
-| **API key**      | Name of the API key parameter. Required for API key authentication.                                                                            | `X-API-Key`                                                    |
-| **API value**    | Value of the API key, used with API key authentication (leave blank when editing to keep the existing value).                                  | `••••••••`                                                     |
-| **Add to**       | Where to attach the API key: `Header` or `Query parameters`. Required for API key.                                                             | `Header`                                                       |
+| Setting          | Description                                                                                                                    | Example value  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| **Type**         | `None`, `Basic (username/password)`, `Bearer token` or `API key`.                                                              | `Bearer token` |
+| **Username**     | User, with `Basic`.                                                                                                            | `api_user`     |
+| **Password**     | Password of this user.                                                                                                         | `••••••••`     |
+| **Bearer token** | Token sent in the `Authorization: Bearer` header.                                                                              | `••••••••`     |
+| **API key**      | Name of the header or of the query parameter holding the key.                                                                  | `X-API-Key`    |
+| **API value**    | Value of the key.                                                                                                              | `••••••••`     |
+| **Add to**       | Where the key is sent: `Header` (default) or `Query parameters`. Prefer the header: many servers write the URLs in their logs. | `Header`       |
 
-:::caution Credentials in clear
-On an `http://` host, the credentials, the token or the API key cross the network in clear: use an `https://` host,
-unless the network between OIBus and the server is trusted. OIBus warns about it, without refusing the settings (see
-[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::warning
+With an `http://` host, the credentials and the data cross the network in clear. Prefer `https://`. See [Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
 :::
 
-### Proxy Configuration {#proxy-configuration}
+### Proxy {#proxy-configuration}
 
-If your network infrastructure requires requests to pass through a proxy server to reach the target REST API, enable
-**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
-and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
+When the requests must go through a [proxy](../concepts/industrial-networks.mdx#proxy) to reach the API, turn on **Use a proxy**.
 
-| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
-| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
-| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
-| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
-| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
-| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
+| Setting                          | Description                                                                                                                                                                                                                                             | Example value                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Send the requests through a proxy server. Default: disabled.                                                                                                                                                                                            | Enabled                         |
+| **Proxy URL**                    | URL of the proxy, starting with `http://` or `https://`.                                                                                                                                                                                                | `http://proxy.example.com:8080` |
+| **Username**                     | Username, if the proxy requires one.                                                                                                                                                                                                                    | `proxy_user`                    |
+| **Password**                     | Password, if the proxy requires one.                                                                                                                                                                                                                    | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy. **Standard**: the certificate of the proxy is validated like a browser does. **Trusted certificate**: it is validated against a certificate of the certificate store. See [HTTPS proxy](../security/overview.md#https-proxy). | `Standard`                      |
+| **Trusted certificate**          | With the **Trusted certificate** validation, the certificate OIBus trusts for the proxy. Import it from the selector.                                                                                                                                   | `Proxy CA`                      |
 
-### Query Parameters {#query-parameters}
+### Query parameters {#query-parameters}
 
-Add static query parameters appended to every request URL. Each entry has a **Key** and a **Value**.
+These parameters are added to the URL of every request.
 
-| Field     | Description            | Example Value |
-| --------- | ---------------------- | ------------- |
-| **Key**   | Query parameter name.  | `source`      |
-| **Value** | Query parameter value. | `oibus`       |
+| Setting   | Description             | Example value |
+| --------- | ----------------------- | ------------- |
+| **Key**   | Name of the parameter.  | `source`      |
+| **Value** | Value of the parameter. | `oibus`       |
 
 ### Headers {#headers}
 
-Add custom HTTP headers sent with every request. Each entry has a key name and a value.
+These headers are added to every request. The ones of the authentication take precedence over a header with the same name.
 
-| Field                    | Description        | Example Value     |
-| ------------------------ | ------------------ | ----------------- |
-| **HTTP header key name** | HTTP header name.  | `X-Custom-Header` |
-| **HTTP header value**    | HTTP header value. | `my-value`        |
+| Setting                  | Description          | Example value     |
+| ------------------------ | -------------------- | ----------------- |
+| **HTTP header key name** | Name of the header.  | `X-Custom-Header` |
+| **HTTP header value**    | Value of the header. | `my-value`        |
 
-:::info Authentication headers
-Headers set in the **Headers** section are merged with any headers generated by the authentication configuration.
-Authentication headers (e.g., `Authorization`) take precedence if the same header name is defined in both places.
-:::
+## Data to send {#data-to-send}
 
-## Connection Test {#connection-test}
+The connector sends files. A [transformer](./common-settings.md#transformers) prepares the data of each source:
 
-Use the **Connection Test** section to verify connectivity before OIBus starts sending real data.
+| Data of the source                                                      | Transformer                                             | What is sent                                                              |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Record lists (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...)  | [File](../data-flow/transformers.mdx#file-from-records) | A CSV or JSON file holding the records                                    |
+| Files and JSON payloads (FTP, folder scanner, REST, MQTT, OIBus API...) | [File](../data-flow/transformers.mdx#file-from-file)    | The file as it is, renamed, compressed, or converted between CSV and JSON |
 
-| Setting                   | Description                                                                          | Example Value |
-| ------------------------- | ------------------------------------------------------------------------------------ | ------------- |
-| **Method**                | HTTP method used for the test request.                                               | `GET`         |
-| **Test Endpoint**         | Path used for the test request (appended to the configured **Host**).                | `/health`     |
-| **Body**                  | JSON body sent with the test request. Only available when method is `POST` or `PUT`. | `{}`          |
-| **Expected success code** | HTTP status code that indicates a successful test response.                          | `200`         |
+For another format, write a [custom transformer](../data-flow/transformers.mdx#custom-transformers). The data of a source without a transformer is
+not sent.
 
-The test uses the same host, authentication, and proxy settings as the live configuration. It does **not** reuse the
-configured query parameters or headers — those are only sent with real data.
+To send values as JSON, select the JSON format in the [File](../data-flow/transformers.mdx#file-from-records) transformer, and keep `Body`.
+
+## Connection test {#connection-test}
+
+These settings define the request the connection test sends.
+
+| Setting                   | Description                                                                            | Example value |
+| ------------------------- | -------------------------------------------------------------------------------------- | ------------- |
+| **Method**                | HTTP method of the test: `GET` (default), `POST` or `PUT`.                             | `GET`         |
+| **Test Endpoint**         | Path of the test on the host. Default: `/`.                                            | `/health`     |
+| **Body**                  | JSON body of the test, with `POST` or `PUT`.                                           | `{}`          |
+| **Expected success code** | Status code the server must answer. The test fails with any other one. Default: `200`. | `200`         |
+
+The test uses the host, the authentication and the proxy of the connector, but neither its query parameters nor its headers.
+
+## Errors and retries {#errors}
+
+- As long as the server cannot be reached, refuses the credentials, does not know the endpoint or is overloaded (status codes `401`, `403`,
+  `404`, `407`, `408`, `429`, `500`, `502`, `503`, `504` and `511`), the file stays in the cache and is sent again.
+- With any other error code, such as `400`, the file is sent again as many times as set in the [error settings](./common-settings.md#errors),
+  then moved to the error folder. The answer of the server is in the logs.

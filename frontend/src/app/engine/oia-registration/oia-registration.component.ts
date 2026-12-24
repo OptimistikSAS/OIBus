@@ -92,7 +92,7 @@ export class OIARegistrationComponent {
   private readonly pageLoader = inject(PageLoader);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(NonNullableFormBuilder);
-  readonly helpUrl = inject(DocsUrlService).resolve('guide/installation/oianalytics');
+  readonly helpUrl = inject(DocsUrlService).resolve('guide/administration/oianalytics-registration');
 
   readonly registration = signal<RegistrationSettingsDTO | null>(null);
   /** Whether OIBus reaches OIAnalytics with TLS: the validation of its certificate only applies then */

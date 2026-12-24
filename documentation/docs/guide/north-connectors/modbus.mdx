@@ -1,46 +1,71 @@
-import ModbusDataFormatTester from '../../../src/components/ModbusDataFormatTester/index';
+---
+title: Modbus North connector
+sidebar_label: Modbus
+description: Write values from OIBus to the coils and holding registers of a PLC or another Modbus TCP device, such as setpoints and commands.
+keywords: [Modbus, Modbus TCP, write to PLC, holding register, coil, setpoint, slave ID]
+---
 
-# Modbus
+# Modbus North connector
 
-The **Modbus North Connector** enables OIBus to **write data to Modbus-compatible devices**, allowing seamless integration with PLCs, RTUs, and other industrial equipment that supports the Modbus protocol.
+The Modbus North connector of OIBus writes values in the coils and the holding registers of a **Modbus TCP** device, such as a PLC. Use
+it to send setpoints, commands or parameters to a machine.
 
-**Example Use Cases**
+## At a glance {#at-a-glance}
 
-- **Process Control**: Write setpoints and control values to PLCs
-- **Configuration Management**: Update device parameters remotely
-- **System Integration**: Bridge OIBus data with Modbus-compatible equipment
+| Characteristic | Value                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Writes         | Single coils (one bit) and single holding registers (16 bits)                                                                                                                                 |
+| Data accepted  | Values prepared by the **Modbus values** transformers, for [record lists](../data-flow/transformers.mdx#modbus-values) and for [files](../data-flow/transformers.mdx#modbus-values-from-file) |
+| Default port   | `502`                                                                                                                                                                                         |
+| Platforms      | Windows, Linux, macOS                                                                                                                                                                         |
 
-## Specific Settings {#specific-settings}
-
-### Connection Configuration {#connection-configuration}
-
-| Setting                | Description                                                                                                              | Example Value   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| **Host**               | IP address or hostname of the Modbus server machine.                                                                     | `192.168.1.100` |
-| **Port**               | Port to use for connection (502 by default).                                                                             | `502`           |
-| **Connection timeout** | Maximum time to wait for a connection (in milliseconds).                                                                 | `10000`         |
-| **Retry interval**     | Time to wait (in milliseconds) before reconnecting after a connection failure.                                           | `10000`         |
-| **Slave ID**           | Identifies the Modbus source machine (default is 1).                                                                     | `1`             |
-| **Address offset**     | For most PLCs, there is no offset (Modbus option). Some PLCs may start the address range at 1 instead of 0 (JBus option) | `Modbus`        |
-
-### Data Format Options {#data-format-options}
-
-| Setting        | Description                                                   | Example Value    |
-| -------------- | ------------------------------------------------------------- | ---------------- |
-| **Endianness** | Type of bit encoding.                                         | `Big endian`     |
-| **Swap Bytes** | Whether bytes within a 16-bit word should be swapped.         | Enabled/Disabled |
-| **Swap Words** | Whether 16-bit words should be swapped within a 32-bit group. | Enabled/Disabled |
-
-Use the tester below to preview how different endianness and swap settings affect the byte layout of a value written to a Modbus register:
-
-<ModbusDataFormatTester />
-
-:::note Single registers
-This connector writes one coil or one 16-bit register at a time. **Endianness** and **Swap Bytes** each swap the two bytes
-of the written register (enabling both leaves it as it is). **Swap Words** changes nothing, as no 32-bit value is written.
+:::concept[What is Modbus?]
+Modbus is a simple and widespread protocol to read and write the memory of industrial devices. This memory is made of numbered cells. A
+_coil_ holds one bit, on or off. A _holding register_ holds 16 bits, a number from 0 to 65,535. The meaning of each address is only
+given by the documentation of the device. Modbus has no names, no types and no authentication.
 :::
 
-When the device refuses a write (an address it does not have, a value it does not accept…), the write is tried again as
-many times as the **Number of retries** of the [error settings](./common-settings.md), then the content goes to the error
-folder. A write is retried until it succeeds when the device cannot be reached, by OIBus or by its gateway, or answers that
-it is busy (exceptions 5, 6, 10 and 11).
+:::warning
+Writing in a device acts on a machine. Check each address with the person in charge of the device, and test the data flow on equipment
+which can be stopped safely.
+:::
+
+## Connection settings {#specific-settings}
+
+### Device {#connection-configuration}
+
+| Setting                | Description                                                                                                      | Example value   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**               | IP address or hostname of the device.                                                                            | `192.168.1.100` |
+| **Port**               | Port of the device. Default: `502`.                                                                              | `502`           |
+| **Connection timeout** | Time, in milliseconds, given to the connection. Default: `10000`.                                                | `10000`         |
+| **Retry interval**     | Time, in milliseconds, before OIBus connects again after a failed connection. Default: `10000`.                  | `10000`         |
+| **Slave ID**           | Identifier of the device, useful behind a Modbus gateway. Default: `1`.                                          | `1`             |
+| **Address offset**     | `Modbus` (default): the addresses are used as they are. `JBus`: they are numbered from 1, and OIBus subtracts 1. | `Modbus`        |
+
+### Data format options {#data-format-options}
+
+The connector writes one coil or one 16-bit register at a time. These settings set the order of the two bytes of a register:
+
+- **Endianness** `Little endian` and **Swap Bytes?** each swap the two bytes. Using both leaves them in the usual order.
+- **Swap Words?** changes nothing, because no value uses two registers.
+
+Keep the default values unless the device expects its bytes in another order. The
+[Modbus South connector](../south-connectors/modbus.mdx#data-format-options) explains these settings, with a tester.
+
+## Values written {#values}
+
+The address and the type (coil or register) of each value are set in the **Modbus values** transformer of each source, for
+[record lists](../data-flow/transformers.mdx#modbus-values) (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...) or for [files](../data-flow/transformers.mdx#modbus-values-from-file) (CSV and JSON
+files, MQTT and REST payloads, OIBus API...). The data of a source without a transformer is not sent.
+
+- An address is a decimal number (`100`) or a hexadecimal one (`0x64`).
+- The values of a content are written one after the other, in order.
+- To know how a value becomes a bit or a number, see [Conversion of the values](../data-flow/transformers.mdx#modbus-value-conversion).
+
+## Errors and retries {#errors}
+
+- **The device cannot be reached**, by OIBus or by its gateway, **or is busy** (exceptions 5, 6, 10 and 11): OIBus sends the whole content
+  again until it succeeds. It connects again after the **Retry interval** when the connection is lost.
+- **The device refuses a value**, such as one with an unknown address: the whole content is sent again as many times as the **Number of
+  retries** of the [error settings](./common-settings.md#errors), then moved to the error folder. Correct the address in the transformer.

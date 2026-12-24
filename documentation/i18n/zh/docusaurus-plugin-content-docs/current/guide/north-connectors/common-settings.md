@@ -41,7 +41,7 @@ sidebar_position: 0
 
 | 设置         | 描述                                                                   | 示例值     |
 | ------------ | ---------------------------------------------------------------------- | ---------- |
-| **计划**     | 定义数据传输的频率。使用[扫描模式](../engine/scan-modes.mdx)进行配置。 | `每 10 秒` |
+| **计划**     | 定义数据传输的频率。使用[扫描模式](../data-flow/scan-modes.mdx)进行配置。 | `每 10 秒` |
 | **元素数量** | （记录列表）当达到指定数量的元素时发送数据，忽略计划。`0` 禁用此触发。 | `1000`     |
 | **文件数量** | （文件）当达到指定数量的文件时发送数据，忽略计划。`0` 禁用此触发。     | `10`       |
 
@@ -129,7 +129,7 @@ OIBus 会记录每个缓存内容的大小，并在发送该内容之前进行�
 
 每个转换器都与一个**来源**（南向连接器、OIBus API 或 OIAnalytics 设定值）相关联，对于南向连接器，还与其适用的数据项
 相关联。添加转换器时，您需要先选择来源，然后为该北向连接器类型选择兼容的转换器。参见
-[配置转换器](../engine/transformers.mdx#configuring-a-transformer)。
+[配置转换器](../data-flow/transformers.mdx#configuring-a-transformer)。
 
 :::info 标准转换器
 标准转换器是预先构建好的，根据来源和北向连接器类型提供。这些转换器涵盖常见用例，可直接在 UI 中配置。
@@ -138,7 +138,7 @@ OIBus 会记录每个缓存内容的大小，并在发送该内容之前进行�
 :::tip 自定义转换器
 对于高级用例，您可以创建自定义转换器：
 
-- 前往[引擎转换器部分](../engine/transformers.mdx)。
+- 前往[引擎转换器部分](../data-flow/transformers.mdx)。
 - 使用您自己的代码创建新的转换器。
 - 为转换器定义可配置的选项。
 
@@ -152,5 +152,5 @@ OIBus 会记录每个缓存内容的大小，并在发送该内容之前进行�
 **没有转换器的数据会被忽略。**
 
 要按原样发送数据，请使用直通转换器：文件和 JSON 有效载荷使用
-[文件](../engine/transformers.mdx#file-from-file)，记录列表（包括 OIAnalytics
-设定值）使用[文件](../engine/transformers.mdx#file-from-records)。
+[文件](../data-flow/transformers.mdx#file-from-file)，记录列表（包括 OIAnalytics
+设定值）使用[文件](../data-flow/transformers.mdx#file-from-records)。

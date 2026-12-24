@@ -7,21 +7,9 @@
     "message": "社区",
     "description": "The title of the footer links column with title=Community in the footer"
   },
-  "link.title.More": {
-    "message": "更多",
-    "description": "The title of the footer links column with title=More in the footer"
-  },
-  "link.item.label.User Guide": {
-    "message": "用户指南",
-    "description": "The label of footer link with label=User Guide linking to /docs/guide/"
-  },
   "link.item.label.Use cases": {
     "message": "使用案例",
     "description": "The label of footer link with label=Use cases linking to /docs/use-cases/"
-  },
-  "link.item.label.Developer Guide": {
-    "message": "开发者指南",
-    "description": "The label of footer link with label=Developer Guide linking to /docs/developer/"
   },
   "link.item.label.API": {
     "message": "API",
@@ -42,5 +30,37 @@
   "copyright": {
     "message": "Copyright © 2026 Optimistik. 使用 Docusaurus 构建。所有商标、标志和品牌名称均为其各自所有者的财产。本网站使用的所有公司、产品和服务名称仅用于标识目的。使用这些名称、商标和品牌并不意味着任何形式的认可或背书。",
     "description": "The footer copyright"
+  },
+  "link.title.Reference": {
+    "message": "参考",
+    "description": "The title of the footer links column with title=Reference in the footer"
+  },
+  "link.item.label.What is OIBus": {
+    "message": "什么是 OIBus",
+    "description": "The label of footer link with label=What is OIBus linking to /docs/guide/"
+  },
+  "link.item.label.Install OIBus": {
+    "message": "安装 OIBus",
+    "description": "The label of footer link with label=Install OIBus linking to /docs/guide/getting-started/installation"
+  },
+  "link.item.label.Connectors": {
+    "message": "连接器",
+    "description": "The label of footer link with label=Connectors linking to /docs/guide/connectors"
+  },
+  "link.item.label.Security": {
+    "message": "安全",
+    "description": "The label of footer link with label=Security linking to /docs/guide/security/overview"
+  },
+  "link.item.label.Troubleshooting": {
+    "message": "故障排除",
+    "description": "The label of footer link with label=Troubleshooting linking to /docs/guide/troubleshooting"
+  },
+  "link.item.label.Developer guide": {
+    "message": "开发者指南",
+    "description": "The label of footer link with label=Developer guide linking to /docs/developer/"
+  },
+  "link.item.label.Optimistik": {
+    "message": "Optimistik",
+    "description": "The label of footer link with label=Optimistik linking to https://optimistik.com"
   }
 }

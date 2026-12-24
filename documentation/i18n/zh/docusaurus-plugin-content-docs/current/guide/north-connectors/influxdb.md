@@ -7,7 +7,7 @@
 | 设置 | 描述 | 示例值 |
 | --- | --- | --- |
 | **版本** | InfluxDB 服务器的版本：`1`、`2` 或 `3`。 | `2` |
-| **服务器证书验证** | 使用 `https` 或 `https://` URL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准 |
+| **服务器证书验证** | 使用 `https` 或 `https://` URL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准 |
 | **受信任的证书** | 使用**受信任的证书**验证时，OIBus 信任的证书。可以从选择器导入内部证书颁发机构或自签名服务器证书，也可以通过连接测试信任服务器提供的证书。 | `我的 CA` |
 | **请求超时** | 服务器响应请求的时限。默认值：`15000` 毫秒。 | `15000` |
 
@@ -43,12 +43,12 @@
 
 :::caution 明文凭据
 使用 `http` 协议或 `http://` URL 时，用户名和密码或令牌会以明文在网络上传输：OIBus
-会对此发出警告，但不会拒绝这些设置（参见[以明文发送的凭据](../advanced/oibus-security.md#credentials-sent-in-clear)）。
+会对此发出警告，但不会拒绝这些设置（参见[以明文发送的凭据](../security/overview.md#credentials-sent-in-clear)）。
 :::
 
 ## 写入的数据点 {#points}
 
-数据点的测量、标签、字段和时间在每个数据源的[转换器](../engine/transformers.mdx)中设置：该连接器接受 **InfluxDB 数据点**转换器，适用于[记录列表](../engine/transformers.mdx#influxdb-points)和[文件](../engine/transformers.mdx#influxdb-points-from-file)。
+数据点的测量、标签、字段和时间在每个数据源的[转换器](../data-flow/transformers.mdx)中设置：该连接器接受 **InfluxDB 数据点**转换器，适用于[记录列表](../data-flow/transformers.mdx#influxdb-points)和[文件](../data-flow/transformers.mdx#influxdb-points-from-file)。
 
 数据点按每批最多 10,000 个发送，时间以毫秒为单位。InfluxDB 通过测量、标签和时间来标识一个数据点：已存在的数据点会被更新，因此重新发送的内容不会产生重复的数据点。
 

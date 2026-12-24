@@ -15,7 +15,7 @@ Assurez-vous de sélectionner OPC UA comme protocole — il est entièrement dif
 
 <div style={{ textAlign: 'center' }}>
 
-![Cas d'usage OPC UA -> OIAnalytics](@site/static/img/use-cases/opcua-oia.svg)
+![Cas d'usage OPC UA -> OIAnalytics](@site/images/use-cases/opcua-oia.svg)
 
 </div>
 
@@ -37,7 +37,7 @@ Définissez le mode de sécurité requis par votre serveur. S'il diffère de **A
 
 <div style={{ textAlign: 'center' }}>
 
-![Paramètres OPC UA](@site/static/img/use-cases/opcua-settings.png)
+![Paramètres OPC UA](@site/images/use-cases/opcua-settings.png)
 
 </div>
 
@@ -51,11 +51,11 @@ Ajoutez les identifiants de nœud (node IDs) que vous souhaitez lire. Demandez �
 
 Choisissez le **mode** d'accès (DA ou HA). En mode HA, OIBus récupère toutes les valeurs enregistrées depuis la dernière requête et peut les agréger ou les rééchantillonner — vérifiez avec l'administrateur du serveur quels agrégats sont pris en charge. En cas de doute, utilisez l'agrégat **Brut**. En mode DA, OIBus interroge une valeur par élément à chaque scan — sauf si l'élément se voit attribuer le mode de scan intégré **Subscription**, auquel cas OIBus reçoit à la place les changements de valeur envoyés par le serveur en temps réel.
 
-Sélectionnez un [mode de scan](../guide/engine/scan-modes.mdx) pour contrôler l'intervalle de collecte.
+Sélectionnez un [mode de scan](../guide/data-flow/scan-modes.mdx) pour contrôler l'intervalle de collecte.
 
 <div style={{ textAlign: 'center' }}>
 
-![Paramètres d'élément OPC UA](@site/static/img/use-cases/opcua-item.png)
+![Paramètres d'élément OPC UA](@site/images/use-cases/opcua-item.png)
 
 </div>
 

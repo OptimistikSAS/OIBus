@@ -262,9 +262,9 @@ export class EditHistoryQueryComponent implements DismissibleEditor {
     north: this.formServerTrustService.track('history-north')
   };
 
-  readonly generalSettingsHelpUrl = this.docsUrlService.resolve('guide/history-queries');
-  readonly cachingHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#caching');
-  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
+  readonly generalSettingsHelpUrl = this.docsUrlService.resolve('guide/data-flow/history-queries');
+  readonly cachingHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#cache-settings');
+  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#items');
 
   readonly mode = signal<'create' | 'edit'>('create');
   private historyId = 'create';

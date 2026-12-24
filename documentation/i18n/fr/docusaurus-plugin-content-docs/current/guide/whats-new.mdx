@@ -28,17 +28,17 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
   [**Microsoft SQL Server™**](./north-connectors/mssql.md), [**MySQL® / MariaDB™**](./north-connectors/mysql.md), [**Oracle Database™**](./north-connectors/oracle.md) et
   [**SQLite™**](./north-connectors/sqlite.md) : insèrent ou mettent à jour des lignes dans les tables d'une base
   de données. La table et ses colonnes sont définies dans les nouveaux transformateurs
-  [**Lignes SQL**](./engine/transformers.mdx#sql-rows).
+  [**Lignes SQL**](./data-flow/transformers.mdx#sql-rows).
 - North [**FTP**](./north-connectors/ftp.md) : téléverse des fichiers vers un serveur FTP, en FTPS explicite ou implicite, ou en FTP simple.
 - North [**InfluxDB**](./north-connectors/influxdb.md) : écrit des points dans InfluxDB 1, 2 ou 3. La mesure, les tags et les champs
-  sont définis dans les nouveaux transformateurs [**Points InfluxDB**](./engine/transformers.mdx#influxdb-points).
+  sont définis dans les nouveaux transformateurs [**Points InfluxDB**](./data-flow/transformers.mdx#influxdb-points).
 
 ## Découvrir et synchroniser les éléments {#discover-and-synchronise-items}
 
-- [**Explorez la source de données**](./south-connectors/common-settings.md#exploring-the-data-source) d'un connecteur
+- [**Explorez la source de données**](./south-connectors/explore-and-sync.md#exploring-the-data-source) d'un connecteur
   South (OPC UA®, BACnet, EtherNet/IP, bases de données SQL, Folder Scanner) et ajoutez les nœuds, tags ou tables cochés
   comme éléments. Un élément SQL peut lire plusieurs tables avec une seule requête jointe.
-- Les [**synchronisations des points**](./south-connectors/common-settings.md#items-synchronisation) découvrent les
+- Les [**synchronisations des points**](./south-connectors/explore-and-sync.md#items-synchronisation) découvrent les
   nœuds ou les lignes d'une source de données, traitent et filtrent leurs champs, et créent ou mettent à jour à partir
   d'eux les éléments du connecteur South, à la demande ou selon une planification. Elles peuvent aussi envoyer les
   enregistrements découverts à OIAnalytics.
@@ -50,7 +50,7 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
   Les listes d'enregistrements remplacent les valeurs temporelles, les consignes envoyées par OIAnalytics sont des
   listes d'enregistrements, et les connecteurs South de type SQL (ODBC, OLE DB, InfluxDB...) envoient des listes
   d'enregistrements qu'un transformateur convertit en CSV, en JSON ou en valeurs OIAnalytics.
-- Un connecteur North ne reçoit que les données pour lesquelles un [**transformateur**](./engine/transformers.mdx) est
+- Un connecteur North ne reçoit que les données pour lesquelles un [**transformateur**](./data-flow/transformers.mdx) est
   configuré : les transformateurs _Mettre en cache tel quel_ et _Ignorer_ disparaissent. Le connecteur North montre les
   sources qu'il reçoit et par quel transformateur, et des éléments peuvent être exclus d'un transformateur.
 - De nouveaux transformateurs standards lisent et écrivent des **fichiers CSV et JSON** (vers OIAnalytics, MQTT,
@@ -61,7 +61,7 @@ changements demandent tout de même votre attention : voir [Avant la mise à niv
   North ou depuis l'élément lui-même.
 - La mémoire utilisée pour transformer les données est bornée : les exécutions de transformateurs personnalisés et les
   gros fichiers qu'ils transforment à la fois, et la mémoire de chaque exécution, se règlent dans les
-  [**limites d'exécution**](./engine/transformers.mdx#run-limits) des transformateurs personnalisés, et le plus gros contenu transmis
+  [**limites d'exécution**](./data-flow/transformers.mdx#run-limits) des transformateurs personnalisés, et le plus gros contenu transmis
   à un transformateur personnalisé dans ses paramètres, et les contenus en attente de mise en cache d'un connecteur North
   dans ses [paramètres de limitation](./north-connectors/common-settings.md#throttling).
 - Une [**stratégie de mise en cache**](./south-connectors/common-settings.md#caching-strategy) par élément (toutes les
@@ -90,38 +90,38 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 
 ## Moteur et administration {#engine-and-administration}
 
-- Le serveur web peut servir en [**HTTPS**](./engine/engine-settings.mdx#https), avec un certificat du magasin de
-  certificats, et envoyer [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security) une
+- Le serveur web peut servir en [**HTTPS**](./administration/engine-settings.mdx#https), avec un certificat du magasin de
+  certificats, et envoyer [**Strict-Transport-Security**](./administration/engine-settings.mdx#strict-transport-security) une
   fois son certificat reconnu par les navigateurs.
 - OIBus avertit tant que le serveur web ou le serveur proxy sert en HTTP, ou en HTTPS avec un certificat auto-signé :
   dans ses journaux au démarrage du serveur, et sur la page d'accueil, où chaque utilisateur peut ignorer un
-  avertissement qui ne le concerne pas (voir [**Avertissements de sécurité**](./advanced/oibus-security.md#security-warnings)).
+  avertissement qui ne le concerne pas (voir [**Avertissements de sécurité**](./security/overview.md#security-warnings)).
 - OIBus avertit aussi tant qu'il envoie ses identifiants en clair : enregistré auprès d'OIAnalytics sur un hôte
   `http://`, ou exportant ses journaux vers Loki avec des identifiants sur une adresse `http://`. Ces deux paramètres
   restent acceptés, pour un réseau de confiance.
 - OIBus avertit aussi tant qu'un connecteur MQTT, REST, InfluxDB, FTP ou MongoDB envoie ses identifiants sans TLS (voir
-  [**Identifiants envoyés en clair**](./advanced/oibus-security.md#credentials-sent-in-clear)) : à sa connexion, sur la
+  [**Identifiants envoyés en clair**](./security/overview.md#credentials-sent-in-clear)) : à sa connexion, sur la
   page d'accueil, sur la page du connecteur et dans son formulaire. Ces paramètres restent acceptés.
 - OIBus avertit aussi tant que la chaîne de connexion d'un connecteur MongoDB, ODBC ou OLE DB désactive la validation du
   certificat du serveur, ou le chiffrement (`TrustServerCertificate=yes`, `Encrypt=no`, `SSLMode=disable`,
   `tlsAllowInvalidCertificates=true`..., voir
-  [**Chaînes de connexion affaiblissant TLS**](./advanced/oibus-security.md#connection-strings-weakening-tls)) : à sa
+  [**Chaînes de connexion affaiblissant TLS**](./security/overview.md#connection-strings-weakening-tls)) : à sa
   connexion, sur la page d'accueil, sur la page du connecteur et dans son formulaire. Ces chaînes de connexion restent
   acceptées.
-- Le serveur proxy peut aussi servir en [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https), et valide le
-  certificat d'un [**proxy en amont**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
+- Le serveur proxy peut aussi servir en [**HTTPS**](./administration/engine-settings.mdx#proxy-server-https), et valide le
+  certificat d'un [**proxy en amont**](./administration/engine-settings.mdx#forward-to-an-upstream-proxy) joint en HTTPS avec la
   validation standard ou avec un certificat de confiance du magasin de certificats, qu'un test du proxy en amont peut
   ajouter.
-- Le serveur proxy exige que ses clients s'[**authentifient**](./engine/engine-settings.mdx#authentication), ne
-  transmet les requêtes qu'à ses [**destinations autorisées**](./engine/engine-settings.mdx#allowed-destinations) (noms
+- Le serveur proxy exige que ses clients s'[**authentifient**](./administration/engine-settings.mdx#authentication), ne
+  transmet les requêtes qu'à ses [**destinations autorisées**](./administration/engine-settings.mdx#allowed-destinations) (noms
   d'hôte, jokers `*.domaine`, adresses ou plages IP, avec un port facultatif), jamais à l'hôte d'OIBus sauf s'il est
-  listé, et [**journalise chaque requête**](./engine/engine-settings.mdx#connection-logs) au niveau `trace` avec son
+  listé, et [**journalise chaque requête**](./administration/engine-settings.mdx#connection-logs) au niveau `trace` avec son
   client, son utilisateur, sa destination et son résultat.
-- Le [**magasin de certificats**](./engine/certificates.md) a sa propre page, avec des filtres, le détail et les
-  utilisations de chaque certificat. Ses certificats ont des [**usages**](./engine/certificates.md#purposes) (approuver
+- Le [**magasin de certificats**](./security/certificates.md) a sa propre page, avec des filtres, le détail et les
+  utilisations de chaque certificat. Ses certificats ont des [**usages**](./security/certificates.md#purposes) (approuver
   un serveur ou une autorité de certification, OIBus en tant que serveur, OIBus en tant que client) qui déterminent où ils
-  peuvent être sélectionnés, il contient les [**clés d'hôte des serveurs SFTP**](./engine/certificates.md#adding-an-ssh-host-key),
-  et un certificat peut être [**révoqué**](./engine/certificates.md#revoking-a-certificate) : il n'est plus présenté ni
+  peuvent être sélectionnés, il contient les [**clés d'hôte des serveurs SFTP**](./security/certificates.md#adding-an-ssh-host-key),
+  et un certificat peut être [**révoqué**](./security/certificates.md#revoking-a-certificate) : il n'est plus présenté ni
   approuvé, et un serveur qui le présente est refusé. Les certificats utilisés qui expirent dans les 30 jours, ou ont
   expiré, sont affichés sur la page d'accueil.
 - Le magasin de certificats génère et importe des certificats EC (ECDSA P-256 et P-384) en plus des certificats RSA, pour
@@ -139,10 +139,10 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   chiffrer, sélectionnez le certificat qu'OIBus présente au serveur : celui qu'OIBus génère en mémoire sans lui change à
   chaque démarrage, et le serveur ne lui fait plus confiance. Sa liste crée sur place un certificat du magasin. OIBus avertit lorsqu'un connecteur OPC UA utilise le
   mode de sécurité Aucun, une politique obsolète (Basic256, Basic128-RSA15), ou les modes Signer sans certificat, dans son formulaire, dans ses journaux, et
-  sur la page d'accueil (voir [**Avertissements de sécurité**](./advanced/oibus-security.md#security-warnings)) : les
+  sur la page d'accueil (voir [**Avertissements de sécurité**](./security/overview.md#security-warnings)) : les
   connecteurs existants gardent leurs paramètres.
 - Les connecteurs OPC UA et SFTP ne se connectent qu'à un serveur présentant
-  [**l'identité qu'ils approuvent**](./advanced/oibus-security.md#server-identity) : un certificat (une autorité de
+  [**l'identité qu'ils approuvent**](./security/overview.md#server-identity) : un certificat (une autorité de
   certification ou le certificat du serveur) ou une clé d'hôte du magasin de certificats, sélectionné dans leurs
   paramètres, ou approuvé par un utilisateur en testant la connexion ou en enregistrant le connecteur, et depuis OIAnalytics. La page
   d'accueil liste les connecteurs, requêtes d'historique et l'enregistrement qui refusent l'identité de leur serveur.
@@ -151,7 +151,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   chiffrements CBC. Une clé d'hôte ou une clé privée RSA continue de fonctionner, signée avec `rsa-sha2-512` ou
   `rsa-sha2-256`. Une négociation qui échoue nomme les algorithmes que le serveur propose et ceux qu'OIBus accepte.
 - Les connecteurs REST, OIAnalytics, MQTT et PostgreSQL, et l'enregistrement d'OIBus auprès d'OIAnalytics, valident le
-  certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./engine/certificates.md#importing-a-trusted-certificate) du
+  certificat de leur serveur avec la validation standard, ou avec un [**certificat approuvé**](./security/certificates.md#importing-a-trusted-certificate) du
   magasin de certificats (une autorité de certification, ou le certificat du serveur lui-même), au lieu d'accepter tout
   certificat.
 - Le [**connecteur FTP**](./south-connectors/ftp.mdx#encryption) propose le FTPS, explicite (`AUTH TLS`) ou implicite,
@@ -174,80 +174,80 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   avec un certificat approuvé du magasin de certificats, à travers un proxy aussi. Le test de connexion affiche un
   certificat qu'il n'approuve pas, pour lui faire confiance.
 - Les connecteurs REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et l'enregistrement d'OIBus auprès
-  d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./advanced/oibus-security.md#https-proxy) avec la
+  d'OIAnalytics, valident le certificat d'un [**proxy `https://`**](./security/overview.md#https-proxy) avec la
   validation standard, ou avec un certificat approuvé du magasin de certificats (une autorité de certification, ou le
   certificat du proxy lui-même).
-- L'[**envoi des journaux à Loki**](./engine/engine-settings.mdx#loki) valide le certificat d'un serveur Loki
+- L'[**envoi des journaux à Loki**](./administration/engine-settings.mdx#loki) valide le certificat d'un serveur Loki
   `https://` avec la validation standard, ou avec un certificat approuvé du magasin de certificats. **Tester Loki**
   vérifie le serveur Loki et ses identifiants, et affiche son certificat pour lui faire confiance.
-- L'[**envoi des journaux à syslog**](./engine/engine-settings.mdx#syslog) peut utiliser TLS (RFC 5425, port 6514),
+- L'[**envoi des journaux à syslog**](./administration/engine-settings.mdx#syslog) peut utiliser TLS (RFC 5425, port 6514),
   avec la validation standard du certificat du serveur syslog ou un certificat approuvé du magasin de certificats, et un
   certificat client facultatif pour le TLS mutuel. **Tester syslog** vérifie le serveur syslog en TCP ou en TLS, et
   affiche son certificat pour lui faire confiance. Les paramètres enregistrés auparavant conservent leur protocole.
-- La [**validation standard des certificats**](./engine/engine-settings.mdx#standard-certificate-validation) fait aussi
+- La [**validation standard des certificats**](./administration/engine-settings.mdx#standard-certificate-validation) fait aussi
   confiance aux autorités de certification du système d'exploitation (magasin de certificats Windows, trousseaux macOS,
   `/etc/ssl/certs` sous Linux), en plus de celles de Node.js : les serveurs dont le certificat a été émis par une
   autorité de certification interne déployée sur la machine sont validés sans l'importer dans le magasin de
   certificats. Un OIBus mis à jour leur fait aussi confiance : révoquez-en une dans le magasin de certificats pour ne
   plus lui faire confiance.
-- Le [magasin de certificats](./engine/certificates.md#certification-authorities) liste les autorités de certification
+- Le [magasin de certificats](./security/certificates.md#certification-authorities) liste les autorités de certification
   de Node.js et du système d'exploitation, avec les serveurs atteints par chacune : l'une d'elles peut être révoquée dans
   OIBus, sans modifier Node.js ni le système d'exploitation, pour que tous les serveurs qu'elle a certifiés soient
   refusés, puis rétablie.
-- Les [**points d'accès de contenu**](./engine/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
+- Les [**points d'accès de contenu**](./administration/engine-settings.mdx#content-endpoints) de l'API OIBus (`/api/content`)
   peuvent être désactivés, et leurs limites de taille (1 Gio pour un fichier, 20 Mio pour un contenu JSON par défaut) se
   règlent dans les paramètres du serveur web.
-- Les filtres IP sont remplacés par des [**adresses autorisées**](./engine/allowed-addresses.mdx), une liste pour chaque
+- Les filtres IP sont remplacés par des [**adresses autorisées**](./security/allowed-addresses.mdx), une liste pour chaque
   service : le serveur web, les points d'accès de contenu et le serveur proxy. Une adresse est une adresse IP ou une
   plage CIDR (`192.168.1.0/24`), et les paramètres du serveur web sont refusés lorsqu'ils bloqueraient l'utilisateur qui
   les enregistre.
-- Le moteur a une [**description**](./engine/engine-settings.mdx#description).
-- Une [**piste d'audit**](./engine/audit-trail.mdx) enregistre qui a modifié quoi dans la configuration, avec une durée
+- Le moteur a une [**description**](./administration/engine-settings.mdx#description).
+- Une [**piste d'audit**](./administration/audit-trail.mdx) enregistre qui a modifié quoi dans la configuration, avec une durée
   de rétention.
-- Les scripts et les intégrations appellent l'API OIBus avec des [**jetons d'API**](./advanced/oibus-security.md#api-tokens)
+- Les scripts et les intégrations appellent l'API OIBus avec des [**jetons d'API**](./security/overview.md#api-tokens)
   au lieu du mot de passe d'un utilisateur. Créé depuis la page **Mon compte**, un jeton agit en tant que son
   utilisateur, limité à ses périmètres (lire la configuration, les métriques, les données ou les logs, piloter OIBus,
   modifier chaque partie de la configuration, envoyer du contenu), que chaque point d'accès indique dans la
   spécification OpenAPI. Il expire après la durée choisie ou jamais, et peut être révoqué à tout moment. Son secret est affiché une seule fois et stocké haché, sa dernière utilisation est
   enregistrée, et la piste d'audit affiche les modifications faites avec lui. L'API n'accepte plus l'identifiant et le
   mot de passe d'un utilisateur (authentification HTTP Basic) : seule la connexion à l'interface web les accepte.
-- Les [**sessions**](./advanced/oibus-security.md#sessions) de l'interface web sont enregistrées par OIBus : se
+- Les [**sessions**](./security/overview.md#sessions) de l'interface web sont enregistrées par OIBus : se
   déconnecter termine la session, dont le jeton est refusé dès lors, même s'il a été copié. La page **Mon compte**, qui
   rassemble aussi les paramètres utilisateur et les jetons d'API, liste les sessions actives de l'utilisateur, ou de tous les utilisateurs, avec leur navigateur, leur adresse et leur dernière
   utilisation, et chacune peut être terminée. Terminer une session est enregistré dans la piste d'audit.
-- OIBus conserve un [**historique de ses métriques**](./engine/engine-settings.mdx#metrics-history-retention), affiché
-  sous forme de graphiques sur la page [**Supervision**](./engine/monitoring.mdx) et sur la page de chaque connecteur et
+- OIBus conserve un [**historique de ses métriques**](./administration/engine-settings.mdx#metrics-history-retention), affiché
+  sous forme de graphiques sur la page [**Supervision**](./administration/monitoring.mdx) et sur la page de chaque connecteur et
   requête historique, avec les modifications de configuration marquées dessus. La page Supervision regroupe aussi les
   journaux et la piste d'audit, en onglets : la page Journaux et l'entrée Audit du menu du compte disparaissent.
-- Les [**logs conservés par OIBus**](./engine/engine-settings.mdx#oibus-logs) sont supprimés après un nombre de jours
+- Les [**logs conservés par OIBus**](./administration/engine-settings.mdx#oibus-logs) sont supprimés après un nombre de jours
   défini par niveau (erreurs et avertissements, info, debug, trace) au lieu d'au-delà d'un nombre de logs. À la mise à
   jour, ils sont conservés 90 jours pour les erreurs et avertissements, 30 jours pour info, 7 jours pour debug et 1 jour
   pour trace.
-- Toute la configuration peut être [**exportée et importée**](./engine/config-export-import.mdx), depuis un fichier ou
+- Toute la configuration peut être [**exportée et importée**](./administration/config-export-import.mdx), depuis un fichier ou
   depuis OIAnalytics, avec un aperçu avant l'import. Un import conserve les utilisateurs qu'il décrit, avec leurs mots de
   passe, leurs jetons d'API et leurs sessions.
-- Les [**modes d'acquisition**](./engine/scan-modes.mdx) peuvent s'exécuter à intervalle fixe, et seulement dans une
+- Les [**modes d'acquisition**](./data-flow/scan-modes.mdx) peuvent s'exécuter à intervalle fixe, et seulement dans une
   fenêtre d'activation.
-- Un nouvel OIBus est configuré à son premier démarrage par un [**fichier d'initialisation**](./installation/init-file.mdx) :
+- Un nouvel OIBus est configuré à son premier démarrage par un [**fichier d'initialisation**](./administration/init-file.mdx) :
   ses paramètres du moteur, son compte administrateur, les modes de scan et les connecteurs à créer, et son enregistrement
   auprès d'OIAnalytics, renvoyé jusqu'à ce qu'OIAnalytics réponde. Les installateurs le prennent avec `-i`, et
-  l'[**installation automatisée**](./installation/disk-image.mdx) n'appelle plus l'API.
+  l'[**installation automatisée**](./administration/mass-deployment.mdx) n'appelle plus l'API.
 - Depuis OIAnalytics, OIBus peut aussi importer une configuration ou un certificat, démarrer ou arrêter un connecteur South
   ou North, et envoyer sa base de logs ou un dump mémoire.
-- Les [**dumps mémoire**](./advanced/oibus-security.md#memory-dumps) ne contiennent plus les textes qu'OIBus a en mémoire,
+- Les [**dumps mémoire**](./security/overview.md#memory-dumps) ne contiennent plus les textes qu'OIBus a en mémoire,
   comme les secrets et les données. Les dumps écrits dans le dossier de données par les versions précédentes sont supprimés
   lors de la mise à jour.
-- Sous Linux, le service n'écrit pas de [**core dump**](./advanced/oibus-security.md#memory-dumps) quand OIBus plante. Une mise
+- Sous Linux, le service n'écrit pas de [**core dump**](./security/overview.md#memory-dumps) quand OIBus plante. Une mise
   à jour depuis OIAnalytics ne modifie pas le service : relancez `oibus-setup.sh` sur une instance existante.
-- Les [**permissions accordées à OIAnalytics**](./installation/oianalytics.mdx#command-permissions) sont moins nombreuses
+- Les [**permissions accordées à OIAnalytics**](./administration/oianalytics-registration.mdx#command-permissions) sont moins nombreuses
   et regroupées selon ce qu'elles mettent en jeu (flux de données, certificats, connexion aux sources de données, cache, diagnostic,
   consignes…) au lieu d'une par commande. Lors de la mise à jour, une permission n'est accordée que si toutes les
   anciennes permissions qu'elle regroupe l'étaient.
-- Les mises à jour envoyées depuis OIAnalytics sont [**vérifiées**](./advanced/oibus-security.md#software-integrity) :
+- Les mises à jour envoyées depuis OIAnalytics sont [**vérifiées**](./security/overview.md#software-integrity) :
   OIAnalytics vérifie l'attestation de provenance de build de l'archive de la release et envoie son empreinte SHA-256,
   et OIBus n'installe l'archive que si son empreinte correspond, reçue d'OIAnalytics sur un hôte `https://` dont il
   valide le certificat.
-- Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./advanced/oibus-security.md#service-account) :
+- Une nouvelle installation exécute OIBus sous un [**compte qui lui est propre**](./security/overview.md#service-account) :
   un utilisateur système par instance sous Linux, un compte virtuel sous Windows et un utilisateur non root (65532) dans
   Docker. Sous Linux et Windows, une instance existante garde son compte (root, LocalSystem) quand elle est réinstallée
   ou mise à jour, et n'en change que sur demande : avec `-user oibus` sous Linux, en répondant **Oui** dans l'installeur
@@ -257,7 +257,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   OIBus, avec sa propre recherche, pour être consultée hors ligne.
 - Interface revue : les connecteurs, requêtes d'historique et éléments se créent et se modifient par étapes, les pages
   de détail montrent le résumé des paramètres, et les colonnes des tableaux peuvent être redimensionnées.
-- L'[**image Docker**](./installation/installation.mdx) est deux fois plus légère, construite sur une base distroless, et
+- L'[**image Docker**](./getting-started/installation.mdx) est deux fois plus légère, construite sur une base distroless, et
   `docker stop` laisse OIBus s'arrêter proprement au lieu de le tuer.
 
 ## Corrections {#fixes}
@@ -290,7 +290,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   mise à niveau, et l'installeur attend que le service tourne avant de signaler un échec.
 - **Logs** : une erreur d'un transport de logs n'arrête plus OIBus.
 - **Envois de fichiers** : deux fichiers de même nom envoyés en même temps (au
-  [point d'accès de contenu](./engine/engine-settings.mdx#content-endpoints) ou pour importer des éléments, une
+  [point d'accès de contenu](./administration/engine-settings.mdx#content-endpoints) ou pour importer des éléments, une
   configuration ou un certificat) ne s'écrasent plus. Un fichier envoyé est limité à 1 Gio (la limite du point d'accès
   de contenu se règle dans les paramètres du serveur web), et est stocké dans le dossier de données au lieu du dossier
   temporaire du système.
@@ -338,11 +338,11 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
 - **Sélectionnez le certificat utilisateur de vos connecteurs OPC UA** : les connecteurs et requêtes d'historique OPC UA
   qui authentifient leur utilisateur par certificat ne le lisent plus depuis des fichiers. Les chemins de ses fichiers
   sont supprimés lors de la mise à niveau : importez le certificat et sa clé privée dans le
-  [magasin de certificats](./engine/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
+  [magasin de certificats](./security/certificates.md), et sélectionnez-le dans leur paramètre **Certificat utilisateur**.
   D'ici là, ils ne peuvent pas se connecter, et la page d'accueil les liste.
 - **Vérifiez le certificat client de vos connecteurs MQTT** : les connecteurs et requêtes d'historique MQTT qui
   s'authentifient par certificat ne le lisent plus depuis des fichiers. Lors de la mise à niveau, les fichiers du
-  certificat et de la clé privée sont importés dans le [magasin de certificats](./engine/certificates.md) (au nom du
+  certificat et de la clé privée sont importés dans le [magasin de certificats](./security/certificates.md) (au nom du
   connecteur, avec l'usage authentification client) et sélectionnés dans leur paramètre **Certificat client**, et leurs
   chemins sont supprimés. Quand un fichier ne peut pas être lu (ou que la clé ne correspond pas au certificat), le
   connecteur ne sélectionne aucun certificat et ne peut pas se connecter : la mise à niveau l'indique dans les logs et la
@@ -359,31 +359,31 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   sélectionnée lors de la mise à niveau : les connecteurs et requêtes d'historique OPC UA (avec un mode de sécurité autre
   que None) et SFTP n'approuvent aucune identité après la mise à niveau. Pour approuver d'un coup une autorité de
   certification interne pour tous vos serveurs OPC UA, importez-la dans le
-  [magasin de certificats](./engine/certificates.md#importing-a-trusted-certificate) et sélectionnez-la dans leurs
+  [magasin de certificats](./security/certificates.md#importing-a-trusted-certificate) et sélectionnez-la dans leurs
   paramètres. Les connecteurs et requêtes d'historique REST,
   OIAnalytics et MQTT, et l'enregistrement d'OIBus auprès d'OIAnalytics, qui acceptaient tout certificat (**Accepter
   certificat non autorisé** activé, ou **Rejeter les connexions non autorisées** désactivé pour MQTT), valident le
-  certificat de leur serveur avec un [certificat approuvé](./engine/certificates.md#importing-a-trusted-certificate) du
+  certificat de leur serveur avec un [certificat approuvé](./security/certificates.md#importing-a-trusted-certificate) du
   magasin de certificats, aucun n'étant encore sélectionné. Tous refusent leur serveur jusqu'à ce qu'un utilisateur
   vérifie son identité et l'approuve : leurs connecteurs South ne collectent rien, et leurs connecteurs North gardent
   leurs données dans leur cache. La page d'accueil liste ce qui refuse son serveur, avec un lien vers sa page : comparez
   l'identité qui y est présentée avec celle du serveur, puis **Vérifier et approuver** (voir
-  [Identité des serveurs](./advanced/oibus-security.md#server-identity)). Prévoyez cette vérification juste après la mise
+  [Identité des serveurs](./security/overview.md#server-identity)). Prévoyez cette vérification juste après la mise
   à niveau.
 - **Vérifiez les certificats approuvés par vos connecteurs TLS** : les connecteurs MQTT validant le certificat de leur
   broker avec un fichier CA approuvent cette autorité de certification, ajoutée au
-  [magasin de certificats](./engine/certificates.md#importing-a-trusted-certificate) (quand le fichier ne peut pas être
+  [magasin de certificats](./security/certificates.md#importing-a-trusted-certificate) (quand le fichier ne peut pas être
   lu, ils refusent leur broker jusqu'à ce qu'un utilisateur vérifie son certificat). Les autres gardent la validation
   standard. Un certificat hors de sa période de validité n'est jamais approuvé : renouvelez les certificats expirés de
   vos serveurs avant la mise à niveau.
 - **Vérifiez les usages de vos certificats** : les certificats du magasin reçoivent des
-  [usages](./engine/certificates.md#purposes) lors de la mise à niveau, d'après leurs usages étendus de clé
+  [usages](./security/certificates.md#purposes) lors de la mise à niveau, d'après leurs usages étendus de clé
   (l'authentification serveur et l'authentification client quand ils n'en ont pas) et d'après ce qui les utilise (le
   serveur web : authentification serveur, un connecteur : authentification client). Un certificat n'est proposé que là où
   son usage convient : modifiez ses usages depuis sa boîte de dialogue de modification si besoin.
 - **Vérifiez les proxys de vos connecteurs et de l'enregistrement** : les paramètres de proxy des connecteurs et requêtes
   d'historique REST, OIAnalytics, Amazon S3, Azure Blob et Azure Data Explorer, et de l'enregistrement d'OIBus auprès
-  d'OIAnalytics, sont regroupés dans leurs paramètres [**Proxy**](./advanced/oibus-security.md#proxy), avec les mêmes
+  d'OIAnalytics, sont regroupés dans leurs paramètres [**Proxy**](./security/overview.md#proxy), avec les mêmes
   valeurs. Le certificat d'un proxy `https://` garde la validation standard (les autorités de certification publiques) :
   pour le valider avec une autorité de certification interne ou un certificat auto-signé, sélectionnez un **Certificat
   approuvé** après la mise à niveau. Une URL de proxy sans schéma, que le connecteur Azure Blob acceptait, devient l'URL
@@ -399,7 +399,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   de création, de modification et de suppression des filtres IP sont supprimées : OIAnalytics modifie les adresses
   autorisées avec les paramètres du serveur web et du serveur proxy.
 - **Vérifiez votre serveur proxy** : un serveur proxy activé avant la mise à niveau transmet les requêtes à toutes les
-  destinations (`*`) : restreignez ses [destinations autorisées](./engine/engine-settings.mdx#allowed-destinations) aux
+  destinations (`*`) : restreignez ses [destinations autorisées](./administration/engine-settings.mdx#allowed-destinations) aux
   hôtes dont ses clients ont besoin. `localhost` et les adresses de bouclage ne sont plus atteints à travers lui sauf
   s'ils sont listés. Activé sans authentification, il continue d'accepter tous les clients, avec un avertissement,
   jusqu'à ce que vous définissiez un nom d'utilisateur et un mot de passe, désormais requis pour enregistrer ses
@@ -416,7 +416,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   ou ChaCha20-Poly1305), et ne suivent plus les options Node.js qui les abaissent (`NODE_OPTIONS`). Un client ne
   proposant que des suites CBC ou l'échange de clés RSA, comme un ancien script ou outil sur un système obsolète, échoue
   à la négociation TLS : mettez-le à jour. Voir
-  l'[inventaire TLS](./advanced/tls-inventory.md#servers).
+  l'[inventaire TLS](./security/tls-inventory.md#servers).
 - **Vérifiez les algorithmes SSH de vos serveurs SFTP** : les connecteurs et requêtes d'historique SFTP refusent les
   [algorithmes SSH](./south-connectors/sftp.mdx#ssh-algorithms) basés sur SHA-1. Un serveur ne proposant que la
   signature de clé d'hôte `ssh-rsa`, `hmac-sha1` ou un échange de clés `diffie-hellman-*-sha1` (OpenSSH antérieur à
@@ -433,7 +433,7 @@ PI AF Client, et peut filtrer les valeurs sur le PI Data Archive.
   par défaut) en a besoin.
 - **Remplacez les mots de passe de vos scripts par des jetons d'API** : l'API OIBus refuse l'authentification HTTP Basic
   (un identifiant et un mot de passe, comme `curl --user`) avec une réponse `401`. Créez depuis la page **Mon compte** un
-  [jeton d'API](./advanced/oibus-security.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en
+  [jeton d'API](./security/overview.md#api-tokens) avec les périmètres dont chaque script a besoin, et envoyez-le en
   tant que `Authorization: Bearer oibus_…`. Cela inclut les connecteurs North REST d'autres OIBus qui envoient des
   données aux points d'accès de contenu de celui-ci : passez leur authentification à un jeton Bearer avec le périmètre
   **Envoi de contenu**.

@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-import RegexTester from '../../../../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
 # 文件夹扫描器
 
@@ -15,7 +15,7 @@ import RegexTester from '../../../../../../src/components/RegexTester/index';
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | 输入文件夹 | 要扫描的文件夹路径。可以是**绝对路径**或**相对路径**（相对于**数据文件夹**——参见 _关于_ 部分）。支持远程路径（例如 `/remote.server/data` 或 `Z:\Remote disk\DATA`）。**区分大小写**。 | `/data/input` 或 `Z:\Files` |
 
-要压缩文件（gzip），请使用[文件](../engine/transformers.mdx#file-from-file)转换器，
+要压缩文件（gzip），请使用[文件](../data-flow/transformers.mdx#file-from-file)转换器，
 将文件类型设为 **任意文件** 并启用 **压缩文件**。
 
 :::caution 用户访问权限要求
@@ -27,7 +27,7 @@ import RegexTester from '../../../../../../src/components/RegexTester/index';
 
 :::info OIBus 自身的文件
 
-OIBus 用于其配置、加密和缓存的文件从不会被发送或删除：`oibus.db`、`crypto.db`、[初始化文件](../installation/init-file.mdx)
+OIBus 用于其配置、加密和缓存的文件从不会被发送或删除：`oibus.db`、`crypto.db`、[初始化文件](../administration/init-file.mdx)
 （`oibus.init.json` 或 `oibus.init.failed.json`）、内存转储（`oibus-memory-dump-*.heapsnapshot`），以及数据文件夹的 `cache`、
 `certs` 和 `helpers` 文件夹和安装文件夹的 `binaries` 和 `update` 文件夹中的所有内容。这五个文件夹不能用作输入文件夹，也不能浏览。
 安装文件夹中启动器的文件（`oibus-launcher`、`update.json` 以及更新期间创建的备份）同样不会被发送或删除。数据文件夹中的其他文件夹
@@ -57,7 +57,7 @@ OIBus 用于其配置、加密和缓存的文件从不会被发送或删除：`o
 ## 浏览输入文件夹 {#exploring-the-input-folder}
 
 点击 **浏览** 可浏览输入文件夹（子文件夹及其文件数量，文件及其大小、创建日期和修改日期），例如用于根据实际文件名
-检查正则表达式。Folder Scanner 仅支持浏览：**添加为项**和[项同步](./common-settings.md#items-synchronisation)均不可用。
+检查正则表达式。Folder Scanner 仅支持浏览：**添加为项**和[项同步](./explore-and-sync.md#items-synchronisation)均不可用。
 
 ## 项目设置 {#item-settings}
 

@@ -139,7 +139,7 @@ export class CertificateStoreComponent {
 
   private readonly docsUrlService = inject(DocsUrlService);
 
-  readonly helpUrl = this.docsUrlService.resolve('guide/engine/certificates');
+  readonly helpUrl = this.docsUrlService.resolve('guide/security/certificates');
   readonly searchControl = this.fb.control('');
   readonly displayKind = certificateDisplayKind;
   readonly needsRenewal = needsRenewal;

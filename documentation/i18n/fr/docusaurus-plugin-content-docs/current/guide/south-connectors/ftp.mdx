@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import RegexTester from '../../../../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
 # FTP
 
@@ -17,7 +17,7 @@ Transférez et lisez des fichiers depuis des serveurs FTP distants.
 | **Intervalle de nouvelle tentative** | Délai (en ms) avant de se reconnecter après un échec de connexion ou une déconnexion inattendue. Par défaut : `10000` ms. | `10000`           |
 
 Pour compresser les fichiers (gzip), utilisez le transformateur
-[Fichier](../engine/transformers.mdx#file-from-file) avec le type de
+[Fichier](../data-flow/transformers.mdx#file-from-file) avec le type de
 fichier **Tout fichier** et **Compresser le fichier** activé.
 
 ### Chiffrement {#encryption}
@@ -25,7 +25,7 @@ fichier **Tout fichier** et **Compresser le fichier** activé.
 | Paramètre                        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Exemple de valeur |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | Chiffrement                      | **FTPS explicite (AUTH TLS)** : OIBus se connecte au port FTP et demande au serveur de passer en TLS (`AUTH TLS`) avant de s'authentifier. **FTPS implicite** : la connexion utilise TLS dès son début, généralement sur le port `990`. **Aucun (FTP en clair)** : le nom d'utilisateur, le mot de passe et les fichiers traversent le réseau en clair. Par défaut : `FTPS explicite (AUTH TLS)`.                                                                       | `FTPS explicite`  |
-| Validation du certificat serveur | Avec FTPS. **Standard** : le certificat du serveur est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du serveur lui-même, qui doit correspondre exactement. | Standard          |
+| Validation du certificat serveur | Avec FTPS. **Standard** : le certificat du serveur est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du serveur lui-même, qui doit correspondre exactement. | Standard          |
 | Certificat approuvé              | Avec la validation **Certificat approuvé**, le certificat approuvé par OIBus. Importez une autorité de certification interne ou un certificat serveur auto-signé depuis le sélecteur, ou approuvez le certificat présenté par le serveur depuis le test de connexion.                                                                                                                                                                                                   | `Mon AC`          |
 
 Avec FTPS, les listes de fichiers et les transferts sont chiffrés eux aussi : chaque connexion de données reprend la

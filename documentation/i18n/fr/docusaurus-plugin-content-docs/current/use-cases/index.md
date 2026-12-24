@@ -11,14 +11,14 @@ Chaque cas d'usage couvre une association South → North spécifique. Avant de 
 
 | Cas d'usage                                                     | Connecteur South             | Connecteur North   |
 | --------------------------------------------------------------- | ---------------------------- | ------------------ |
-| [OPC UA® → OIAnalytics](./use-case-opcua)                        | OPC UA                       | OIAnalytics        |
-| [Microsoft SQL Server → Azure Blob Storage](./use-case-mssql)   | MSSQL                        | Azure Blob Storage |
-| [ADS / TwinCAT → OIAnalytics](./use-case-ads)                   | ADS                          | OIAnalytics        |
-| [Modbus → File Writer](./use-case-modbus)                       | Modbus                       | File Writer        |
-| [Aspen IP21 → Amazon S3](./use-case-ip21)                       | ODBC                         | Amazon S3          |
-| [OSIsoft PI → OIAnalytics](./use-case-pi)                       | OSIsoft PI                   | OIAnalytics        |
-| [Configuration réseau avancée multi-sites](./use-case-advanced) | Multiple                     | Multiple           |
+| [OPC UA® → OIAnalytics](./use-case-opcua.mdx)                        | OPC UA                       | OIAnalytics        |
+| [Microsoft SQL Server → Azure Blob Storage](./use-case-mssql.mdx)   | MSSQL                        | Azure Blob Storage |
+| [ADS / TwinCAT → OIAnalytics](./use-case-ads.mdx)                   | ADS                          | OIAnalytics        |
+| [Modbus → File Writer](./use-case-modbus.mdx)                       | Modbus                       | File Writer        |
+| [Aspen IP21 → Amazon S3](./use-case-ip21.mdx)                       | ODBC                         | Amazon S3          |
+| [OSIsoft PI → OIAnalytics](./use-case-pi.mdx)                       | OSIsoft PI                   | OIAnalytics        |
+| [Configuration réseau avancée multi-sites](./use-case-advanced.mdx) | Multiple                     | Multiple           |
 
 :::tip Nouveau sur OIBus ?
-Commencez par le cas d'usage [OPC UA → OIAnalytics](./use-case-opcua) — il couvre le modèle de déploiement le plus courant et introduit les concepts clés utilisés dans tous les autres cas d'usage.
+Commencez par le cas d'usage [OPC UA → OIAnalytics](./use-case-opcua.mdx) — il couvre le modèle de déploiement le plus courant et introduit les concepts clés utilisés dans tous les autres cas d'usage.
 :::

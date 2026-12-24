@@ -1,53 +1,83 @@
 ---
-sidebar_position: 17
+title: SQLite™ South connector
+sidebar_label: SQLite
+description: Collect the rows of a SQLite database file with OIBus, with SQL queries run on a schedule which only read the rows recorded since the last run.
+keywords: [SQLite, SQL query, database file, local database, data collection]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# SQLite™
+# SQLite™ South connector
 
-Connect to and query SQLite™ database files with OIBus.
+The SQLite South connector of OIBus runs SQL queries on a **SQLite™** database file, and collects their rows. Use it when an application or
+a machine stores its data in such a file.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
 
-| Setting       | Description                       | Example Value                    |
-| ------------- | --------------------------------- | -------------------------------- |
-| Database path | Full path to SQLite database file | `C:\databases\production.sqlite` |
+| Characteristic | Value                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| Reads          | The rows returned by an SQL query                                                                  |
+| Collection     | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Platforms      | Windows, Linux, macOS                                                                              |
+| Data sent      | Record lists, with one record per row                                                              |
+| Explore        | Tables and columns: see [Exploring the tables](#exploring-tables)                                  |
 
-:::info OIBus databases
-The databases OIBus uses for its configuration, encryption and cache (`oibus.db`, `crypto.db`, and everything in the
-`cache`, `certs` and `helpers` folders of the data folder) cannot be opened by this connector. The `logs.db` and
-`metrics.db` databases can be queried, but not changed.
+:::concept[What is SQLite?]
+SQLite is a database held in a single file, without any server: the applications read and write the file directly. There is no network
+connection, no username and no password. The permission to read the file is the only access control.
 :::
 
-### Best Practices {#best-practices}
+## Prerequisites {#prerequisites}
 
-- Place database on fast storage (SSD recommended)
-- Avoid concurrent writes from multiple processes
-- Use WAL mode for better concurrency (PRAGMA journal_mode=WAL)
+- The database file, reachable from the OIBus machine. The account running OIBus must be allowed to read it.
 
-## Exploring Tables {#exploring-tables}
+## Connection settings {#specific-settings}
 
-Click **Explore** to browse the database's tables (with their column count and, where the database gives it, an
-approximate row count) and the columns of each table, with their type and, where available, nullability, primary key
-and default value. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
+| Setting           | Description                                                                               | Example value                    |
+| ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
+| **Database path** | Path of the database file, absolute or relative to the data folder. Default: `./test.db`. | `C:\databases\production.sqlite` |
 
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
+:::info[Databases of OIBus]
+OIBus refuses to open the databases of its configuration, encryption and cache: `oibus.db`, `crypto.db`, and the content of the `cache`,
+`certs` and `helpers` folders of the data folder. Its `logs.db` and `metrics.db` databases can be read, but not changed.
+:::
+
+### Best practices {#best-practices}
+
+- Store the database on a fast disk, preferably an SSD.
+- Avoid several processes writing at the same time.
+- Use the WAL mode (`PRAGMA journal_mode=WAL`), which lets OIBus read while the application writes.
+
+## Exploring the tables {#exploring-tables}
+
+**Explore** lists the tables of the database, with their number of columns and rows, and the columns of each table, with their type, nullability, primary key and default value. Then select tables or columns, and click:
+
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
+
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
 <ItemSettings />
 
-:::note SQLite datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+### Types of the tracked column {#tracked-column-types}
 
-| Type            | Description                                       |
-| --------------- | ------------------------------------------------- |
-| String          | String representation parsed with a custom format |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)  | Unix timestamp in seconds                         |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                    |
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-:::
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
+
+The **Timezone** only applies to `String`.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                                                    | What to check                                                                    |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `Access error on "..."`                                                    | The file does not exist, or the account running OIBus is not allowed to read it. |
+| `Database "..." has no tables`                                             | The path designates an empty database: check it.                                 |
+| `"..." is used by OIBus itself and cannot be opened by a SQLite connector` | The path designates a database of OIBus: select another one.                     |

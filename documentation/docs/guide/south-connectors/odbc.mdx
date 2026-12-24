@@ -1,93 +1,126 @@
 ---
-sidebar_position: 7
+title: ODBC South connector
+sidebar_label: ODBC
+description: Collect the rows of any database with an ODBC driver installed on the OIBus machine, such as Aspen InfoPlus.21, with scheduled SQL queries.
+keywords: [ODBC, ODBC driver, connection string, Aspen InfoPlus.21, IP21, SQLplus, unixODBC]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# ODBC
+# ODBC South connector
 
-Connect to ODBC data sources through an ODBC driver installed on the OIBus machine. Particularly useful for systems like Aspen InfoPlus.21® (IP21) and other ODBC-compatible applications.
+The ODBC South connector of OIBus runs SQL queries through an **ODBC driver** installed on the OIBus machine, and collects their rows. Use it
+for the databases without a dedicated connector, such as **Aspen InfoPlus.21®** (IP21).
 
-:::info Compatibility Notes
+## At a glance {#at-a-glance}
 
-- Works with any ODBC-compatible data source
-- Recommended for Aspen IP21 connections
-- Requires the ODBC driver of the data source on the OIBus machine
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | Set by the driver                                                                                  |
+| Supported versions | Any data source with an ODBC driver                                                                |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Not available                                                                                      |
+
+:::concept[What is ODBC?]
+ODBC (Open Database Connectivity) is a standard way to query a database, whatever its vendor. The application speaks ODBC, and a
+**driver**, provided by the vendor and installed on the same machine, translates it for the database. A **connection string** names the driver
+and gives it what it needs to connect: server, port, database, user.
+:::
+
+## Prerequisites {#prerequisites}
+
+- The ODBC driver of the data source, installed on the OIBus machine: see [Installing the driver](#driver-installation).
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+
+## Connection settings {#specific-settings}
+
+| Setting                  | Description                                                                                                            | Example value                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Connection timeout**   | Time given to the server to accept the connection, in milliseconds. Default: `15000` ms.                               | `15000`                                           |
+| **Connection string**    | Connection string, in the format of the driver, without the password: see the [examples](#connection-string-examples). | `Driver={AspenTech SQLplus};HOST=ip21;PORT=10014` |
+| **Password**             | Password of the user, stored encrypted. OIBus adds it at the end of the connection string (`PWD=...;`).                | `••••••••`                                        |
+| **Max parallel queries** | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.                | `2`                                               |
+
+:::warning
+
+- Never write the password in the connection string, where it is stored in clear: use the **Password** field.
+- The driver validates the certificate of the server by itself, with its own trust store. OIBus warns when an option of the connection
+  string turns off the encryption or this validation, such as `TrustServerCertificate=yes`, `Encrypt=no` or `SSLMode=disable`: see
+  [Connection strings weakening TLS](../security/overview.md#connection-strings-weakening-tls).
 
 :::
 
-## Specific Settings {#specific-settings}
+### Connection string examples {#connection-string-examples}
 
-| Setting              | Description                                                                                                                                                                                                       | Example Value                                     |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Connection timeout   | Maximum time in milliseconds to establish connection. Default: `15000`.                                                                                                                                           | `15000`                                           |
-| Connection string    | ODBC connection string in driver-specific format.                                                                                                                                                                 | `Driver={AspenTech SQLplus};HOST=ip21;PORT=10014` |
-| Password             | Authentication password (stored securely). Always appended as `PWD=<password>;` — if your connection string already includes its own `PWD=`/`Pwd=` entry, remove it here or from the string to avoid a duplicate. | `••••••••`                                        |
-| Max parallel queries | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                           | `2`                                               |
+| Platform     | Format                                                                 | Example                                                                   |
+| ------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Windows      | `Driver={driver name};SERVER=host;PORT=port;Database=db;UID=user`      | `Driver={AspenTech SQLplus};HOST=ip21-server;PORT=10014;MAXROWS=12000000` |
+| Linux, macOS | `Driver=/path/to/driver.so;SERVER=host;PORT=port;Database=db;UID=user` | `Driver=/opt/lib/libmsodbcsql.18.dylib;SERVER=localhost;Database=test`    |
 
-:::note Parallel queries
-Each query running in parallel opens its own connection to the database and adds to the load of the source. The ODBC driver calls run on the Node.js thread pool (4 threads by default, shared with file access): a value above `4` does not speed them up.
-:::
+The names of the options depend on the driver: refer to its documentation.
 
-:::caution TLS options
-The driver validates the certificate of the server with its own trust store, not with the certificate store of OIBus.
-Options such as `TrustServerCertificate=yes`, `Encrypt=no` or `SSLMode=disable` turn off this validation, or the
-encryption: OIBus warns while the connection string contains one of them, without refusing it (see
-[connection strings weakening TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
-:::
+### Installing the driver {#driver-installation}
 
-### Connection String Examples {#connection-string-examples}
+| Platform | Installation                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | Install the driver. The **ODBC Data Source Administrator** of Windows lists the installed drivers, and their exact names.                                         |
+| Linux    | Install the driver, then give its full path in the connection string.                                                                                             |
+| macOS    | Install unixODBC with `brew install unixodbc`, check it with `odbcinst -j`, then install the driver. The file `/opt/homebrew/etc/odbcinst.ini` lists the drivers. |
 
-**Windows**:
-`Driver={driver name};SERVER=host;PORT=10014;Database=db;UID=user`
+### Aspen InfoPlus.21 {#aspen-ip21-configuration}
 
-> Example: `Driver={AspenTech SQLplus};HOST=ip21-server;PORT=10014;MAXROWS=12000000`
+1. Install OIBus on the IP21 machine, or at least on the same local network: the SQLplus driver is sensitive to the network latency.
+2. Install the `AspenTech SQLplus` ODBC driver on the OIBus machine.
+3. Set the connection string `Driver={AspenTech SQLplus};HOST=<host>;PORT=10014;MAXROWS=12000000`.
 
-**UNIX-like systems**:
-`Driver=/path/to/driver.so;SERVER=host;PORT=10014;Database=db;UID=user`
+When IP21 authenticates the Windows account, check that the account running the OIBus service has the permission to read the data.
 
-> Example: `Driver=/opt/lib/libmsodbcsql.18.dylib;SERVER=localhost;Database=test`
+### Parallel queries {#parallel-queries}
 
-:::tip macOS Setup
-
-1. Install unixodbc: `brew install unixodbc`
-2. Verify installation: `odbcinst -j`
-3. List drivers: `cat /opt/homebrew/etc/odbcinst.ini`
-   :::
-
-### Driver Installation {#driver-installation}
-
-| Platform   | Installation Method                                        |
-| ---------- | ---------------------------------------------------------- |
-| Windows    | Use ODBC Data Source Administrator to configure drivers    |
-| UNIX/Linux | Install driver then specify full path in connection string |
-| macOS      | `brew install unixodbc` + driver installation              |
-
-### Aspen IP21 Configuration {#aspen-ip21-configuration}
-
-For optimal IP21 performance:
-
-1. Install OIBus on the IP21 machine, or at least on the same local network (the SQLplus driver is sensitive to network latency)
-2. Install the `AspenTech SQLplus` ODBC driver on the OIBus machine
-3. Use connection string: `Driver={AspenTech SQLplus};HOST=<host>;PORT=10014;MAXROWS=12000000`
-
-:::caution Authentication
-
-- Passwords in connection strings are stored in plain text. Use **Password** field instead.
-- For local authentication, ensure the OIBus service runs with proper permissions
-
-:::
+Each query opens its own connection, and adds to the load of the database. A **Max parallel queries** above `4` does not make the queries
+faster.
 
 <ItemSettings />
 
-:::note ODBC datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+### Types of the tracked column {#tracked-column-types}
 
-| Type            | Description                                       |
-| --------------- | ------------------------------------------------- |
-| String          | String representation parsed with a custom format |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)  | Unix timestamp in seconds                         |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                    |
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-:::
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
+
+The **Timezone** only applies to `String`.
+
+### Variables in the query {#variables-as-text}
+
+ODBC receives `@StartTime` and `@EndTime` as text: write them between single quotes, except with the UNIX epoch types.
+
+```sql
+SELECT name, ts, value
+FROM history
+WHERE ts > '@StartTime'
+  AND ts <= '@EndTime'
+```
+
+The database must understand the format of the date. With the type `String`, the **Format** sets how the variables are written, for example
+`dd-MMM-yy HH:mm:ss`.
+
+### Query timeout {#query-timeout}
+
+There is no setting for the duration of a query: OIBus gives up after one hour.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                                 | What to check                                                                                            |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Driver not found. Check connection string and driver.` | The driver is not installed on the OIBus machine, or its name or path in the connection string is wrong. |
+| `Please check host and port`                            | The server cannot be reached: check the address, the port and the firewall.                              |
+| `Please check username and password`                    | The server refused the login.                                                                            |
+| `User does not have access to database`                 | Grant the user the permission to read the database.                                                      |

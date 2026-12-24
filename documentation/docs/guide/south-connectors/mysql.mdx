@@ -1,82 +1,107 @@
 ---
-sidebar_position: 6
+title: MySQL® and MariaDB™ South connector
+sidebar_label: MySQL / MariaDB
+description: 'Collect the rows of MySQL and MariaDB databases with OIBus: SQL queries run on a schedule, new rows only, over a connection encrypted with TLS.'
+keywords: [MySQL, MariaDB, SQL query, database, TLS, data collection]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# MySQL® / MariaDB™
+# MySQL® and MariaDB™ South connector
 
-Connect to and query MySQL® or MariaDB™ databases with OIBus.
+The MySQL South connector of OIBus runs SQL queries on a **MySQL®** or **MariaDB™** database and collects their rows. Use it when an
+application stores its measurements, batches or events in one of these databases.
 
-:::info Compatibility Notes
+## At a glance {#at-a-glance}
 
-- Supports MySQL 5.7+
-- Supports MariaDB 10.2+
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `3306`                                                                                             |
+| Supported versions | MySQL 5.7 and later, MariaDB 10.2 and later                                                        |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Tables and columns: see [Exploring the tables](#exploring-tables)                                  |
 
+## Prerequisites {#prerequisites}
+
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+- A server accepting TLS, to encrypt the connection.
+
+## Connection settings {#specific-settings}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                  | Example value  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| **Host**                          | IP address or hostname of the MySQL or MariaDB server.                                                                                                                                                                                                                                                                                                                                                       | `192.168.1.10` |
+| **Port**                          | Port of the server. Default: `3306`.                                                                                                                                                                                                                                                                                                                                                                         | `3306`         |
+| **Connection timeout**            | Time given to the server to accept the connection, in milliseconds. Default: `5000` ms.                                                                                                                                                                                                                                                                                                                      | `5000`         |
+| **SSL**                           | Encrypts the connection with TLS, the credentials included. Default: enabled.                                                                                                                                                                                                                                                                                                                                | Enabled        |
+| **Server certificate validation** | With **SSL**. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`     |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                      | `My CA`        |
+| **Database**                      | Name of the database.                                                                                                                                                                                                                                                                                                                                                                                        | `production`   |
+| **Username**                      | User of the database, with read-only permissions.                                                                                                                                                                                                                                                                                                                                                            | `oibus_reader` |
+| **Password**                      | Password of this user.                                                                                                                                                                                                                                                                                                                                                                                       | `••••••••`     |
+| **Idle connection timeout**       | Time an unused connection stays open, in milliseconds. Default: `30000` ms.                                                                                                                                                                                                                                                                                                                                  | `30000`        |
+| **Max parallel queries**          | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.                                                                                                                                                                                                                                                                                                      | `2`            |
+
+Only disable **SSL** for a server which does not accept TLS, such as MariaDB before 11.4 without a TLS configuration, on a network you
+trust.
+
+:::tip[Certificate generated by MySQL]
+MySQL generates its own certificate when none is configured, and the `Standard` validation refuses it. Click **Test settings**: OIBus shows
+the certificate the server presents. Compare its fingerprint with the one of the server, then click **Trust this identity** to add it to the
+certificate store and select it.
 :::
 
-## Specific Settings {#specific-settings}
+A certificate [revoked](../security/certificates.md#revoking-a-certificate) in the store is refused before the credentials are sent, whatever the validation.
 
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Example Value    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Host                          | IP address or hostname of the MySQL/MariaDB server.                                                                                                                                                                                                                                                                                                                                                                                                            | `192.168.1.10`   |
-| Port                          | Server port number. Default: `3306`.                                                                                                                                                                                                                                                                                                                                                                                                                           | `3306`           |
-| Connection timeout            | Maximum time in milliseconds to establish connection. Default: `5000`.                                                                                                                                                                                                                                                                                                                                                                                         | `5000`           |
-| SSL                           | Encrypt the connection with TLS, the credentials included. Default: enabled. Turn it off only for a server which does not accept TLS (MariaDB before 11.4 without TLS configured).                                                                                                                                                                                                                                                                             | Enabled/Disabled |
-| Server certificate validation | With SSL. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard         |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                            | `My CA`          |
-| Database                      | Name of the database to connect to.                                                                                                                                                                                                                                                                                                                                                                                                                            | `production`     |
-| Username                      | Authentication username.                                                                                                                                                                                                                                                                                                                                                                                                                                       | `db_user`        |
-| Password                      | Authentication password.                                                                                                                                                                                                                                                                                                                                                                                                                                       | `••••••••`       |
-| Idle connection timeout       | Time in milliseconds an unused connection of the pool stays open before being closed. Default: `30000`.                                                                                                                                                                                                                                                                                                                                                        | `30000`          |
-| Max parallel queries          | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                                                                                                                                                                                                                                                                        | `2`              |
+### Parallel queries {#parallel-queries}
 
-:::tip Certificate of the server
-MySQL generates its own certificate when none is configured, issued by an authority of its own: the **Standard**
-validation refuses it. Test the connection: OIBus shows the certificate the server presents, and **Review and trust**
-adds it to the certificate store and selects it as the trusted certificate. Whatever the validation, a certificate
-revoked in the store is refused before the credentials are sent.
-:::
+OIBus opens up to **Max parallel queries** connections to the database, when the queries need them, and closes them after the **Idle
+connection timeout**. Each one adds to the load of the database: stay below the number of connections the server allows for this user (`max_connections`).
 
-:::note Parallel queries
-OIBus keeps a pool of up to this number of connections to the database, opened when the queries need them and closed after the idle connection timeout: each one adds to the load of the source. Keep the value within the `max_connections` budget of the server for this user.
-:::
+## Exploring the tables {#exploring-tables}
 
-:::caution User Permissions
+**Explore** lists the tables of the database, with their number of columns and an approximate number of rows when the database gives it, and the columns of each table, with their type, nullability, primary key and default value when they are available. Then select tables or columns, and click:
 
-Always use a read-only database user
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
 
-:::
-
-## Exploring Tables {#exploring-tables}
-
-Click **Explore** to browse the database's tables (with their column count and, where the database gives it, an
-approximate row count) and the columns of each table, with their type and, where available, nullability, primary key
-and default value. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
-
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
 <ItemSettings />
 
-:::note MySQL / MariaDB datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+### Types of the tracked column {#tracked-column-types}
 
-| Type            | Description                                       |
-| --------------- | ------------------------------------------------- |
-| String          | String representation parsed with a custom format |
-| DateTime        | MySQL `DATETIME` or `TIMESTAMP` column            |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)  | Unix timestamp in seconds                         |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                    |
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-:::
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `DateTime`        | `DATETIME` or `TIMESTAMP`                                           |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
 
-:::note MySQL item request timeout
-Each MySQL item has its own **Request timeout** field (milliseconds), setting the maximum execution time for that
-item's query. There is no connection-level equivalent to override — **Connection timeout** only bounds how long
-OIBus waits to establish the connection itself, not how long a query may run.
-:::
+The **Timezone** applies to `String` and `DateTime`.
+
+### Query timeout {#query-timeout}
+
+The **Request timeout** of the item is the maximum duration of its query, in milliseconds. Default: `15000` ms. The **Connection timeout** only
+bounds the opening of the connection.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                                         | What to check                                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Please check host and port`                                    | The server cannot be reached: check the address, the port and the firewall.         |
+| `Please check username and password`                            | The server refused the login. MySQL also checks the machine the user connects from. |
+| `The server does not accept TLS connections`                    | Configure TLS on the server.                                                        |
+| `The server only accepts TLS connections`                       | Enable **SSL**.                                                                     |
+| `The server authenticates this user with caching_sha2_password` | This authentication needs an encrypted connection: enable **SSL**.                  |
+| `User "..." does not have access to database "..."`             | Grant the user the permission to read the database.                                 |
+| `Database "..." does not exist`                                 | Check the name of the database.                                                     |
+| `Database "..." has no tables`                                  | The database is empty, or the user is not allowed to read its tables.               |

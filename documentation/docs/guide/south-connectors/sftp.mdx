@@ -1,57 +1,74 @@
 ---
-sidebar_position: 16
+title: SFTP South connector
+sidebar_label: SFTP
+description: Collect the files of a remote SFTP server with OIBus over SSH, with a password or a private key and a trusted host key, and send them on.
+keywords: [SFTP, SSH, host key, private key, SSH algorithms, file collection, regular expression]
 ---
 
-import RegexTester from '../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
-# SFTP
+# SFTP South connector
 
-Securely transfer and read files from remote SFTP servers.
+The SFTP South connector of OIBus reads the files of an **SFTP server**, and sends them to the North connectors. The connection is encrypted by
+SSH, and OIBus only connects to a server whose host key it trusts.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
 
-| Setting              | Description                                                                                                                                                    | Example Value   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Host**             | IP address or hostname of the SFTP server.                                                                                                                     | `192.168.1.100` |
-| **Port**             | Port for the connection. Default: `22`.                                                                                                                        | `22`            |
-| **Trusted host key** | Host key of the SFTP server, selected from the [certificate store](../engine/certificates.md#adding-an-ssh-host-key). See [Server Host Key](#server-host-key). | `SFTP server`   |
-| **Retry interval**   | Delay (in ms) before reconnecting after a connection failure or an unexpected disconnection. Default: `10000` ms.                                              | `10000`         |
+| Characteristic | Value                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reads          | Files of a folder of the server, chosen by name                                                            |
+| Collection     | [Polling](../concepts/industrial-networks.mdx#polling-or-subscription): the folder is listed on a schedule |
+| Default port   | `22`                                                                                                       |
+| Platforms      | Windows, Linux, macOS                                                                                      |
+| Data sent      | Files, as they are                                                                                         |
+| Explore        | Not available                                                                                              |
 
-To compress the files (gzip), use the [File](../engine/transformers.mdx#file-from-file)
-transformer with the file type **Any file** and **Compress file** enabled.
+:::concept[What is SFTP?]
+SFTP (SSH File Transfer Protocol) exchanges files over SSH, the protocol used to administer Linux servers. A single connection, encrypted,
+carries the commands and the files, which makes firewall rules simple. The server proves its identity with a _host key_: a client which knows
+this key cannot be fooled by another machine. It is not FTP with encryption: that is [FTPS](./ftp.mdx#encryption).
+:::
+
+## Prerequisites {#prerequisites}
+
+- A user allowed to list and read the files of the remote folder, and to delete them without **Preserve files**.
+- The host key of the server, or its fingerprint, to check the identity the server presents.
+
+## Connection settings {#specific-settings}
+
+| Setting              | Description                                                                                                                                        | Example value   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**             | IP address or hostname of the SFTP server.                                                                                                         | `192.168.1.100` |
+| **Port**             | Port of the server. Default: `22`.                                                                                                                 | `22`            |
+| **Trusted host key** | Host key of the server, from the [certificate store](../security/certificates.md#adding-an-ssh-host-key): see [Server host key](#server-host-key). | `SFTP server`   |
+| **Retry interval**   | Time to wait before connecting again after a failure or a disconnection, in milliseconds. Default: `10000` ms.                                     | `10000`         |
 
 ### Authentication {#authentication}
 
-| Setting        | Description                                                                  | Example Value                      |
-| -------------- | ---------------------------------------------------------------------------- | ---------------------------------- |
-| Authentication | Authentication method.                                                       | `Username/Password`, `Private key` |
-| Username       | Username for SFTP authentication.                                            | `sftp_user`                        |
-| Password       | Password (for Username/Password authentication).                             | `••••••••`                         |
-| Private key    | Path to the private key file in PEM format (for Private key authentication). | `/home/user/.ssh/id_rsa`           |
-| Passphrase     | Passphrase for the private key, if protected (optional).                     | `••••••••`                         |
+| Setting            | Description                                                                                                          | Example value            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| **Authentication** | `Username/Password` (default) or `Private key`.                                                                      | `Private key`            |
+| **Username**       | User of the SFTP server.                                                                                             | `sftp_user`              |
+| **Password**       | Password of this user, with `Username/Password`.                                                                     | `••••••••`               |
+| **Private key**    | Path of the private key file (PEM format), with `Private key`. The account running OIBus must be allowed to read it. | `/home/user/.ssh/id_rsa` |
+| **Passphrase**     | Passphrase of the private key, if it has one.                                                                        | `••••••••`               |
 
-:::info Private Key Notes
+### Server host key {#server-host-key}
 
-- Supports passphrase-protected keys
-- Key format: PEM
-- Example path: `/home/user/.ssh/id_rsa` or `C:\Users\user\.ssh\id_rsa`
+OIBus only connects to a server presenting the **Trusted host key**, and otherwise sends no credential. To select it, either:
 
-:::
+- **trust the key the server presents**: click **Test settings**, compare the fingerprint shown with the output of
+  `ssh-keygen -l -f <host key file>` on the server, then click **Trust this identity**;
+- **add it beforehand** from the selector of the setting, by pasting its line of the `.pub` file of the server, or of a `known_hosts` file.
 
-### Server Host Key {#server-host-key}
+When the server later presents another host key, OIBus refuses to connect. The page of the connector shows the new key, with **Review and
+trust**: check that the server was reinstalled or its key renewed before trusting it. A
+[revoked](../security/certificates.md#revoking-a-certificate) host key is never trusted. See
+[Server identity](../security/overview.md#server-identity).
 
-OIBus checks the host key of the SFTP server, and only connects to a server presenting the **Trusted host key** selected
-from the [certificate store](../engine/certificates.md#adding-an-ssh-host-key): it otherwise refuses to connect, without
-sending any credential. Add the host key from the selector of the setting (its OpenSSH line, from the `.pub` file of
-the server or a `known_hosts` file), or trust the host key the server presents when testing the connection: OIBus shows
-its fingerprint, to compare with the output of `ssh-keygen -l -f <host key file>` on the server, and **Trust this
-identity** adds it to the store and selects it. When the server later presents another host key, the page of the
-connector shows it, with **Review and trust**. A [revoked](../engine/certificates.md#revoking-a-certificate) host key is
-never trusted. See [Server Identity](../advanced/oibus-security.md#server-identity).
+### SSH algorithms {#ssh-algorithms}
 
-### SSH Algorithms {#ssh-algorithms}
-
-OIBus only negotiates the SSH connection with these algorithms, the first one the server also offers being used:
+OIBus only accepts these algorithms, and uses the first one the server also offers:
 
 | Category     | Algorithms, most preferred first                                                                                                                                                                                                                                 |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,32 +77,75 @@ OIBus only negotiates the SSH connection with these algorithms, the first one th
 | Cipher       | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com`, `chacha20-poly1305@openssh.com`, `aes128-ctr`, `aes192-ctr`, `aes256-ctr`                                                                                                                                    |
 | MAC          | `hmac-sha2-256-etm@openssh.com`, `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256`, `hmac-sha2-512`                                                                                                                                                               |
 
-The algorithms based on SHA-1 (the `ssh-rsa` signature, `hmac-sha1`, `hmac-sha1-etm@openssh.com`,
-`diffie-hellman-group1-sha1`, `diffie-hellman-group14-sha1`, `diffie-hellman-group-exchange-sha1`), DSA keys
-(`ssh-dss`) and the CBC ciphers are refused. An RSA host key or private key works, signed with `rsa-sha2-512` or
-`rsa-sha2-256`. The server must accept these signatures for an RSA private key (OpenSSH does since version 7.2):
-otherwise, OIBus refuses to authenticate rather than sign with SHA-1. An Ed25519 or ECDSA private key avoids this.
+OIBus refuses, without any setting to accept them:
 
-When the server offers none of the algorithms of a category, the connection fails with an error naming the algorithms
-the server offers and those OIBus accepts, for example
-`No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`. Enable one
-of the algorithms OIBus accepts on the server (with OpenSSH: `HostKeyAlgorithms`, `KexAlgorithms`, `Ciphers`, `MACs`
-and `PubkeyAcceptedAlgorithms`, named `PubkeyAcceptedKeyTypes` before OpenSSH 8.5, in `sshd_config`), or add an Ed25519
-or ECDSA host key: OIBus has no setting to accept the algorithms based on SHA-1.
+- the algorithms based on SHA-1: the `ssh-rsa` signature, `hmac-sha1`, `hmac-sha1-etm@openssh.com`, `diffie-hellman-group1-sha1`,
+  `diffie-hellman-group14-sha1` and `diffie-hellman-group-exchange-sha1`;
+- the DSA keys (`ssh-dss`) and the CBC ciphers.
 
-## File Retrieval Settings {#file-retrieval-settings}
+An RSA host key or private key works, signed with `rsa-sha2-512` or `rsa-sha2-256`. For a private key, the server must accept these signatures,
+as OpenSSH does since its version 7.2. An Ed25519 or ECDSA private key avoids the question.
 
-| Setting                  | Description                                                                                                                                                             | Example Value         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Remote folder            | Source directory path on the SFTP server.                                                                                                                               | `/incoming/data`      |
-| Regex to pick up files   | File pattern filter (regular expression).                                                                                                                               | `.*\.txt`, `.*\.csv`  |
-| Min age                  | Minimum age (in ms) for files to be retrieved. Avoids corrupted files still being written. Default: `1000` ms.                                                          | `1000`                |
-| Preserve files           | If enabled, files are **not deleted** after retrieval. Useful if other applications need access. OIBus tracks modification time to avoid re-retrieving unchanged files. | Enabled/Disabled      |
-| Ignore modification date | (_Requires **Preserve files**_) Forces retrieval even if the file's modification time hasn't changed. Useful for ensuring files are always processed.                   | Enabled/Disabled      |
-| Max files per scan       | Maximum number of files to retrieve per scan. Set to **0** for no limit. Remaining files are retrieved in the next scan.                                                | `0` (no limit), `100` |
-| Max size per scan        | Maximum total size (in MB) of files per scan. Set to **0** for no limit. The first file is always retrieved, and the remaining ones in the next scan.                   | `0` (no limit), `500` |
-| Scan sub-folders         | If enabled, recursively scans sub-folders within the remote folder.                                                                                                     | Enabled/Disabled      |
+When the server and OIBus have no algorithm in common, the error names the ones each of them accepts, for example
+`No SSH host key algorithm in common with the server: it offers ssh-rsa, OIBus accepts ssh-ed25519, ...`. Then, on the server:
+
+- add an Ed25519 or ECDSA host key;
+- or enable one of the algorithms OIBus accepts. With OpenSSH, the options of `sshd_config` are `HostKeyAlgorithms`, `KexAlgorithms`,
+  `Ciphers`, `MACs` and `PubkeyAcceptedAlgorithms` (`PubkeyAcceptedKeyTypes` before OpenSSH 8.5).
+
+## Item settings {#file-retrieval-settings}
+
+An item picks up the files of the remote folder whose name matches a regular expression.
+
+| Setting                      | Description                                                                                                                                                                    | Example value    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| **Remote folder**            | Folder of the server where the files are. Default: `/remote-folder`.                                                                                                           | `/incoming/data` |
+| **Regex to pick up files**   | [Regular expression](#regular-expression) the name of a file must match. Default: `.*`.                                                                                        | `.*\.csv$`       |
+| **Min age**                  | Minimum age of a file to be retrieved, in milliseconds, so that a file still being written is not. Default: `1000` ms.                                                         | `1000`           |
+| **Preserve files**           | Leaves the files in the folder once retrieved. A file is retrieved again when its modification date is newer. Default: enabled.                                                | Enabled          |
+| **Ignore modification date** | With **Preserve files**, retrieves all the files again at each scan, even unchanged. Default: disabled.                                                                        | Disabled         |
+| **Max files per scan**       | Maximum number of files the item retrieves at each scan, `0` for no limit. The next scans retrieve the others. Default: `0`.                                                   | `100`            |
+| **Max size per scan**        | Maximum total size of the files the item retrieves at each scan, in MB, `0` for no limit. The first file is always retrieved, the others wait for the next scan. Default: `0`. | `500`            |
+| **Scan sub-folders**         | Also picks up the files of the sub-folders of the remote folder. Default: disabled.                                                                                            | Disabled         |
+
+### Regular expression {#regular-expression}
+
+A regular expression describes the names to accept. Note the dot, which must be escaped, and the end of the name (`$`):
+
+| Expression         | Files picked up                                 |
+| ------------------ | ----------------------------------------------- |
+| `.*`               | All the files                                   |
+| `.*\.csv$`         | The CSV files                                   |
+| `.*\.(csv\|xlsx)$` | The CSV and Excel files                         |
+| `^report_.*\.txt$` | The text files whose name starts with `report_` |
+
+The expression can match any part of the name: without `$`, `.*\.csv` also picks up `data.csv.bak`. With **Scan sub-folders**, it still applies to
+the name of the file only.
+
+Try your expression here, or test the item: OIBus lists the matching files, with their modification date.
+
+<RegexTester />
+
+### Files removed or preserved {#preserve-files}
+
+- With **Preserve files**, OIBus remembers the modification date of each file, and only retrieves the new and modified ones.
+- Without **Preserve files**, OIBus removes a file from the folder once it is in the cache. A file modified in the meantime is not removed: it is
+  retrieved again at the next scan. When the removal fails, OIBus logs the error and tries again at the next scan, without sending the
+  file twice.
 
 Symbolic links are not retrieved.
 
-<RegexTester />
+### Compressing the files {#compress-files}
+
+The files are sent as they are. To compress them with gzip, use the [File](../data-flow/transformers.mdx#file-from-file) transformer, with
+the file type **Any file** and **Compress file** enabled.
+
+## Troubleshooting {#troubleshooting}
+
+| Message or symptom                                                | What to check                                                                                                                                                                |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Access error on "..."`                                           | The server cannot be reached or refused the login: check the address, the port, the firewall and the credentials.                                                            |
+| `Cannot parse the private key`                                    | The file is not a private key in PEM format, or the passphrase is wrong.                                                                                                     |
+| `DSA private keys (ssh-dss) sign with SHA-1, which OIBus refuses` | Create an Ed25519, ECDSA or RSA key, and add its public key on the server.                                                                                                   |
+| `No SSH ... algorithm in common with the server`                  | See [SSH algorithms](#ssh-algorithms).                                                                                                                                       |
+| A file is not picked up                                           | Test the item. Check the regular expression, the **Min age**, and whether the file was already retrieved: with **Preserve files**, it is only retrieved again once modified. |

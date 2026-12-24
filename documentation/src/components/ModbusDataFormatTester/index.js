@@ -3,13 +3,15 @@ import Translate, { translate } from '@docusaurus/Translate';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const DATA_TYPES = ['UInt16', 'Int16', 'UInt32', 'Int32', 'Float', 'Double'];
+const DATA_TYPES = ['UInt16', 'Int16', 'UInt32', 'Int32', 'UInt64', 'Int64', 'Float', 'Double'];
 
 const REGISTER_COUNT = {
   UInt16: 1,
   Int16: 1,
   UInt32: 2,
   Int32: 2,
+  UInt64: 4,
+  Int64: 4,
   Float: 2,
   Double: 4
 };
@@ -31,15 +33,9 @@ function parseReg(str) {
   return isNaN(v) ? 0 : v & 0xffff;
 }
 
-/** Extract raw bytes from registers, respecting endianness setting. */
-function extractBytes(registers, bigEndian) {
-  const bytes = [];
-  for (const reg of registers) {
-    const high = (reg >> 8) & 0xff;
-    const low = reg & 0xff;
-    bigEndian ? bytes.push(high, low) : bytes.push(low, high);
-  }
-  return bytes;
+/** Extract the bytes of the registers, in the order the device sends them. */
+function extractBytes(registers) {
+  return registers.flatMap(reg => [(reg >> 8) & 0xff, reg & 0xff]);
 }
 
 /** Swap bytes within each 16-bit word of a byteMap (in-place copy). */
@@ -54,6 +50,17 @@ function doSwapWords(map) {
   const r = [...map];
   for (let i = 0; i + 3 < r.length; i += 4) [r[i], r[i + 1], r[i + 2], r[i + 3]] = [r[i + 2], r[i + 3], r[i], r[i + 1]];
   return r;
+}
+
+/**
+ * Order the bytes as OIBus does (backend/src/service/utils-modbus.ts), from the most significant one: without Swap Words, the
+ * connector reads the low word of each 32-bit group first.
+ */
+function orderBytes(byteMap, { bigEndian, swapBytes, swapWords }) {
+  let map = byteMap;
+  if (map.length > 2 && !swapWords) map = doSwapWords(map);
+  if (swapBytes) map = doSwapBytes(map);
+  return bigEndian ? map : [...map].reverse();
 }
 
 /** Interpret the final byte array as the chosen data type (always Big Endian at this point). */
@@ -71,6 +78,10 @@ function interpretBytes(bytes, dataType) {
         return view.getUint32(0, false);
       case 'Int32':
         return view.getInt32(0, false);
+      case 'UInt64':
+        return view.getBigUint64(0, false);
+      case 'Int64':
+        return view.getBigInt64(0, false);
       case 'Float': {
         const v = view.getFloat32(0, false);
         return isFinite(v) ? parseFloat(v.toPrecision(7)) : String(v);
@@ -92,9 +103,8 @@ function interpretBytes(bytes, dataType) {
 const card = {
   margin: '1.5rem 0',
   padding: '1.25rem 1.5rem',
-  border: '1px solid var(--ifm-color-emphasis-300)',
   borderRadius: 'var(--ifm-global-radius)',
-  backgroundColor: 'var(--ifm-background-surface-color)'
+  backgroundColor: 'var(--oib-surface-sunken)'
 };
 
 const fieldLabel = {
@@ -108,14 +118,14 @@ const fieldLabel = {
 const fieldHint = {
   fontWeight: 400,
   fontSize: '0.8rem',
-  color: 'var(--ifm-color-emphasis-600)'
+  color: 'var(--ifm-color-emphasis-700)'
 };
 
 const selectStyle = {
   padding: '0.4rem 0.6rem',
   border: '1px solid var(--ifm-color-emphasis-300)',
   borderRadius: 'var(--ifm-global-radius)',
-  backgroundColor: 'var(--ifm-background-color)',
+  backgroundColor: 'var(--ifm-background-surface-color)',
   color: 'var(--ifm-font-color-base)',
   fontSize: '0.875rem',
   cursor: 'pointer'
@@ -145,7 +155,7 @@ const ByteChip = ({ value, color }) => (
   </span>
 );
 
-const Toggle = ({ label, checked, onChange, disabled }) => (
+const Toggle = ({ label, checked, onChange, disabled = false }) => (
   <label
     style={{
       display: 'flex',
@@ -168,21 +178,17 @@ const Toggle = ({ label, checked, onChange, disabled }) => (
   </label>
 );
 
-Toggle.defaultProps = {
-  disabled: false
-};
-
 const RegInput = ({ label, value, onChange }) => {
   const valid = /^[0-9a-fA-F]{0,4}$/.test(value);
   return (
     <div>
-      <div style={{ fontSize: '0.75rem', color: 'var(--ifm-color-emphasis-600)', marginBottom: '0.25rem' }}>{label}</div>
+      <div style={{ fontSize: '0.75rem', color: 'var(--ifm-color-emphasis-700)', marginBottom: '0.25rem' }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
         <span
           style={{
             fontFamily: 'var(--ifm-font-family-monospace)',
             fontSize: '0.875rem',
-            color: 'var(--ifm-color-emphasis-500)'
+            color: 'var(--ifm-color-emphasis-700)'
           }}
         >
           0x
@@ -199,10 +205,9 @@ const RegInput = ({ label, value, onChange }) => {
             borderRadius: 'var(--ifm-global-radius)',
             fontFamily: 'var(--ifm-font-family-monospace)',
             fontSize: '0.875rem',
-            backgroundColor: 'var(--ifm-background-color)',
+            backgroundColor: 'var(--ifm-background-surface-color)',
             color: 'var(--ifm-font-color-base)',
             textTransform: 'uppercase',
-            outline: 'none',
             boxSizing: 'border-box'
           }}
           placeholder="0000"
@@ -219,27 +224,21 @@ const ModbusDataFormatTester = () => {
   const [regHex, setRegHex] = useState(['4120', '0000', '0000', '0000']);
   const [bigEndian, setBigEndian] = useState(true);
   const [swapBytes, setSwapBytes] = useState(false);
-  const [swapWords, setSwapWords] = useState(false);
+  const [swapWords, setSwapWords] = useState(true);
 
   const regCount = REGISTER_COUNT[dataType];
   const activeRegs = regHex.slice(0, regCount).map(parseReg);
 
   // ── Byte pipeline ──
-  const rawBytes = extractBytes(activeRegs, bigEndian);
-  let byteMap = rawBytes.map((value, i) => ({ value, originalIdx: i }));
-  if (swapBytes) byteMap = doSwapBytes(byteMap);
-  if (swapWords && regCount > 1) byteMap = doSwapWords(byteMap);
-
-  const finalBytes = byteMap.map(b => b.value);
-  const value = interpretBytes(finalBytes, dataType);
-  const isTransformed = rawBytes.some((b, i) => b !== finalBytes[i]);
-
-  const transformLabel = [
-    swapBytes && translate({ id: 'components.modbusDataFormatTester.transform.swapBytes', message: 'swap bytes' }),
-    swapWords && regCount > 1 && translate({ id: 'components.modbusDataFormatTester.transform.swapWords', message: 'swap words' })
-  ]
-    .filter(Boolean)
-    .join(' + ');
+  const rawBytes = extractBytes(activeRegs);
+  const byteMap = orderBytes(
+    rawBytes.map((value, i) => ({ value, originalIdx: i })),
+    { bigEndian, swapBytes, swapWords }
+  );
+  const value = interpretBytes(
+    byteMap.map(b => b.value),
+    dataType
+  );
 
   // ── Handlers ──
   const updateReg = (i, val) => {
@@ -253,7 +252,7 @@ const ModbusDataFormatTester = () => {
     setRegHex([...p.registers]);
     setBigEndian(true);
     setSwapBytes(false);
-    setSwapWords(false);
+    setSwapWords(REGISTER_COUNT[p.dataType] > 1);
   };
 
   // ── Render ──
@@ -323,7 +322,7 @@ const ModbusDataFormatTester = () => {
           padding: '1rem 1.1rem',
           border: '1px solid var(--ifm-color-emphasis-200)',
           borderRadius: 'var(--ifm-global-radius)',
-          backgroundColor: 'var(--ifm-background-color)',
+          backgroundColor: 'var(--ifm-background-surface-color)',
           marginBottom: '1rem'
         }}
       >
@@ -334,7 +333,7 @@ const ModbusDataFormatTester = () => {
             fontWeight: 700,
             letterSpacing: '0.07em',
             textTransform: 'uppercase',
-            color: 'var(--ifm-color-emphasis-600)',
+            color: 'var(--ifm-color-emphasis-700)',
             marginBottom: '0.75rem'
           }}
         >
@@ -342,17 +341,15 @@ const ModbusDataFormatTester = () => {
         </div>
 
         {/* Raw bytes — grouped by register */}
-        <div style={{ marginBottom: isTransformed ? 0 : 0 }}>
+        <div>
           <div
             style={{
               fontSize: '0.75rem',
-              color: 'var(--ifm-color-emphasis-500)',
+              color: 'var(--ifm-color-emphasis-700)',
               marginBottom: '0.4rem'
             }}
           >
-            {bigEndian
-              ? translate({ id: 'components.modbusDataFormatTester.fromRegistersBigEndian', message: 'From registers (Big Endian)' })
-              : translate({ id: 'components.modbusDataFormatTester.fromRegistersLittleEndian', message: 'From registers (Little Endian)' })}
+            <Translate id="components.modbusDataFormatTester.fromRegisters">Order sent by the device</Translate>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
             {Array.from({ length: regCount }).map((_, regIdx) => (
@@ -363,35 +360,35 @@ const ModbusDataFormatTester = () => {
                     return <ByteChip key={bi} value={rawBytes[idx]} color={BYTE_COLORS[idx]} />;
                   })}
                 </div>
-                <span style={{ fontSize: '0.7rem', color: 'var(--ifm-color-emphasis-500)' }}>R{regIdx + 1}</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--ifm-color-emphasis-700)' }}>R{regIdx + 1}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Arrow + transformed bytes */}
-        {isTransformed && (
-          <>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                margin: '0.75rem 0',
-                color: 'var(--ifm-color-emphasis-500)',
-                fontSize: '0.8rem'
-              }}
-            >
-              <span style={{ fontSize: '1.1rem' }}>↓</span>
-              <span>{transformLabel}</span>
-            </div>
-            <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              {byteMap.map((b, i) => (
-                <ByteChip key={i} value={b.value} color={BYTE_COLORS[b.originalIdx]} />
-              ))}
-            </div>
-          </>
-        )}
+        {/* Arrow + ordered bytes */}
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              margin: '0.75rem 0',
+              color: 'var(--ifm-color-emphasis-700)',
+              fontSize: '0.8rem'
+            }}
+          >
+            <span style={{ fontSize: '1.1rem' }}>↓</span>
+            <span>
+              <Translate id="components.modbusDataFormatTester.readOrder">Order read by OIBus, the most significant byte first</Translate>
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {byteMap.map((b, i) => (
+              <ByteChip key={i} value={b.value} color={BYTE_COLORS[b.originalIdx]} />
+            ))}
+          </div>
+        </>
       </div>
 
       {/* ── Result ── */}
@@ -412,7 +409,7 @@ const ModbusDataFormatTester = () => {
             fontWeight: 700,
             letterSpacing: '0.07em',
             textTransform: 'uppercase',
-            color: 'var(--ifm-color-emphasis-600)'
+            color: 'var(--ifm-color-emphasis-700)'
           }}
         >
           {dataType}
@@ -458,7 +455,7 @@ const ModbusDataFormatTester = () => {
                 padding: '0.2rem 0.75rem',
                 border: '1px solid var(--ifm-color-emphasis-300)',
                 borderRadius: 'var(--ifm-global-radius)',
-                backgroundColor: 'var(--ifm-background-color)',
+                backgroundColor: 'var(--ifm-background-surface-color)',
                 color: 'var(--ifm-font-color-base)',
                 fontFamily: 'var(--ifm-font-family-monospace)',
                 fontSize: '0.8rem',

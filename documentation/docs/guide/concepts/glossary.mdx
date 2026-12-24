@@ -1,0 +1,53 @@
+---
+title: Glossary
+description: Short definitions of the terms of OIBus and of industrial data collection, from API token and cache to historian, node, PLC, scan mode and transformer.
+keywords: [OIBus glossary, industrial data vocabulary, PLC, SCADA, historian, OPC node, scan mode, store and forward]
+---
+
+These are short definitions of the terms used in the interface of OIBus and in this documentation.
+
+## OIBus terms {#oibus-terms}
+
+| Term                  | Definition                                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allowed address**   | An IP address, or a range of addresses, allowed to reach a service of OIBus. See [Allowed addresses](../security/allowed-addresses.mdx).                                                                      |
+| **API token**         | A secret a program uses to call the OIBus API, limited to the scopes chosen when it is created. See [API tokens](../security/overview.md#api-tokens).                                                         |
+| **Archive**           | The part of the cache of a North connector keeping the data already sent, for a set duration.                                                                                                                 |
+| **Audit trail**       | The record of who changed what in the configuration. See [Audit trail](../administration/audit-trail.mdx).                                                                                                    |
+| **Cache**             | The folder where a North connector keeps its data on disk until it is sent. See [Cache](./data-flow.mdx#cache).                                                                                               |
+| **Caching strategy**  | The rule deciding which values an item keeps: all of them, only the ones which change, or the ones which exceed a threshold. See [Caching strategy](../south-connectors/common-settings.md#caching-strategy). |
+| **Certificate store** | The list of the certificates OIBus trusts or presents. See [Certificates](../security/certificates.md).                                                                                                       |
+| **Command**           | An action OIAnalytics asks a registered OIBus to run, such as an update. See [OIAnalytics registration](../administration/oianalytics-registration.mdx).                                                      |
+| **Content endpoint**  | The address of the OIBus API which receives data pushed by another program. See [Content endpoints](../administration/engine-settings.mdx#content-endpoints).                                                 |
+| **Data folder**       | The folder holding the configuration, the caches and the logs of an OIBus. It is the folder to back up.                                                                                                       |
+| **Engine**            | The part of OIBus which runs the connectors, the web interface, the logs and the metrics.                                                                                                                     |
+| **Group**             | A set of items of a South connector sharing their schedule and settings.                                                                                                                                      |
+| **History query**     | A transfer of the data of a past period from a source to a destination. See [History queries](../data-flow/history-queries.md).                                                                               |
+| **Item**              | What a South connector reads: a node, a register, a tag, a topic, a query or a file name pattern.                                                                                                             |
+| **Launcher**          | The program which starts OIBus, restarts it after a failure and installs its updates. See [Launcher](../administration/launcher.md).                                                                          |
+| **North connector**   | A connection to a destination, to which OIBus sends data.                                                                                                                                                     |
+| **Record list**       | Data made of rows with named fields, as opposed to a file.                                                                                                                                                    |
+| **Scan mode**         | A schedule with a name, used by the connectors. See [Scan modes](../data-flow/scan-modes.mdx).                                                                                                                |
+| **South connector**   | A connection to a data source, from which OIBus collects data.                                                                                                                                                |
+| **Transformer**       | A conversion between the data of a source and the format of a destination. See [Transformers](../data-flow/transformers.mdx).                                                                                 |
+
+## Industrial and network terms {#industrial-terms}
+
+| Term                    | Definition                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Broker**              | A server receiving the messages of the publishers and distributing them to the subscribers, in MQTT.   |
+| **DMZ**                 | A small network between two others, whose machines are the only ones reachable from both sides.        |
+| **Edge**                | The place where the data is produced, close to the machines, as opposed to the cloud.                  |
+| **Historian**           | A database made to record the values of a process over time, such as OSIsoft PI System or Aspen IP.21. |
+| **MES**                 | _Manufacturing execution system_: the software following the production orders on the shop floor.      |
+| **Node**                | A variable, an object or a folder of an OPC UA server, identified by a node id.                        |
+| **OPC**                 | A family of industrial communication standards: OPC Classic, on Windows, and OPC UA, its successor.    |
+| **OT**                  | _Operational technology_: the equipment, networks and software which run a process, as opposed to IT.  |
+| **PLC**                 | _Programmable logic controller_: the industrial computer which controls a machine.                     |
+| **Polling**             | Asking for a value at a regular interval, rather than being notified of its changes.                   |
+| **Register**            | A numbered memory cell of 16 bits, read or written with Modbus.                                        |
+| **SCADA**               | The supervision software displaying a process and letting the operators act on it.                     |
+| **Setpoint**            | The value a process must reach, sent to a machine. OIAnalytics can send setpoints through OIBus.       |
+| **Store and forward**   | Writing data on disk before sending it, so that a failure delays it instead of losing it.              |
+| **Tag**                 | A named variable of a PLC, a SCADA system or a historian.                                              |
+| **Trusted certificate** | The certificate of a server, or of a certification authority, OIBus accepts for a connection.          |

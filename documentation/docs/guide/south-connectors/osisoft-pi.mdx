@@ -1,251 +1,253 @@
 ---
-sidebar_position: 13
+title: OSIsoft PI System South connector (AVEVA PI)
+sidebar_label: OSIsoft PI System
+description: Read the recorded values of an AVEVA PI Data Archive with OIBus through the PI AF Client, and explore its points and the PI AF asset hierarchy.
+keywords: [PI System, PI Data Archive, OSIsoft, AVEVA PI, AF SDK, PI AF, PI mapping, historian]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
 # OSIsoft PI System™
 
-Read the recorded values of a PI Data Archive, and explore its points and the asset hierarchy of PI AF to pick them.
+The PI South connector reads the values recorded in an AVEVA PI Data Archive. OIBus can also browse its points, and the asset hierarchy of
+PI AF, to choose what to read. It runs on Windows only and requires the PI AF Client of AVEVA.
 
-OIBus talks to PI through a small Windows helper process that ships with OIBus. When a connection opens, the helper
-loads the **AF SDK** of the PI AF Client installed on the OIBus machine. OIBus does not include any AVEVA software, so
-the connector works once that machine has been prepared as described below.
+## At a glance {#at-a-glance}
+
+|                   |                                                                         |
+| ----------------- | ----------------------------------------------------------------------- |
+| **Reads**         | The recorded values of the points of a PI Data Archive                  |
+| **How**           | History, on a scan mode or with a history query                         |
+| **Default ports** | `5450` (TCP) for the PI Data Archive, `5457` (TCP) for the PI AF Server |
+| **Platforms**     | Windows x64 only, with .NET Framework 4.8 and PI AF Client              |
+| **Gives**         | A record list: one record per recorded value                            |
+
+:::concept[PI Data Archive, points and PI AF]
+The PI System, by OSIsoft then AVEVA, is a **historian**: it records the measurements of a plant over the years. Its database is the **PI
+Data Archive**. Each measurement is a **PI point** (or _tag_), with a name such as `FIC101.PV`.
+
+**PI AF** (_Asset Framework_) is an optional layer that describes the plant: sites, lines, machines. Its **elements** have **attributes**, such
+as the flow of a pump, often linked to a PI point. It helps to find a point without knowing its name.
+
+The PI Data Archive grants access through **PI identities**, to which it maps the Windows accounts.
+:::
+
+OIBus talks to PI through a helper program that it starts itself. The helper loads the **AF SDK** of the PI AF Client installed on
+the OIBus machine. OIBus contains no AVEVA software: prepare the machine first, as described below.
 
 ## Prerequisites {#prerequisites}
 
-Whatever the setup, the OIBus machine needs:
+Every OIBus machine needs:
 
-- **Windows x64**. The connector is not available on Linux or macOS.
-- **.NET Framework 4.8**. It is part of Windows 10 (1903 and later), Windows 11 and Windows Server 2022 and later.
-  Install it on Windows Server 2016 and 2019.
-- A **PI System Access (PSA) licence**. AVEVA requires one for any non-AVEVA program that reads PI data, OIBus
-  included.
+- **Windows x64**.
+- **.NET Framework 4.8**, included in Windows 10 (since version 1903), Windows 11 and Windows Server 2022. Install it on Windows
+  Server 2016 and 2019.
+- A **PI System Access (PSA) licence**. AVEVA requires one for any other program that reads PI data, OIBus included.
 
-The other requirements depend on where OIBus runs: on the PI Data Archive server itself (**local access**), or on
-another machine (**remote access**). OIBus always connects with the Windows account that runs its service, through
-Windows integrated security, so there is no username or password field.
+The rest depends on where OIBus runs:
 
-| Requirement                                          | Local access (OIBus on the PI server)                                                                                                                                                                                                                         | Remote access (OIBus on another machine)                                                                                                                                                                                             |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Install PI AF Client](#install-pi-af-client)        | Usually already there: the PI Server setup installs it. Check that **PI System Explorer** is present.                                                                                                                                                         | Install it on the OIBus machine. Having it on the PI server is not enough.                                                                                                                                                           |
-| [Register the PI Data Archive](#known-servers-table) | The local server is normally already in the known servers table and set as the default. You can leave the **PI Data Archive** setting empty.                                                                                                                  | Add the remote PI Data Archive by its name. The OIBus machine must be able to resolve that name (DNS or `hosts` file).                                                                                                               |
-| Network access (TCP 5450)                            | Nothing to open.                                                                                                                                                                                                                                              | Open TCP port **5450** from the OIBus machine to the PI Data Archive, in every firewall between them, including the Windows firewall on the PI server.                                                                               |
-| [Service account](#user-configuration)               | **Local System** works and is seen as `NT AUTHORITY\SYSTEM`. A dedicated local or domain account is still better, so that it can be given read-only rights.                                                                                                   | The account must be known to the PI server: a domain account, the machine account `DOMAIN\MACHINE$` when the service runs as Local System, or a local user with the same name and password on both machines when there is no domain. |
-| [PI access (mapping or trust)](#pi-access)           | Map the service account (or `NT AUTHORITY\SYSTEM`) to a read-only PI identity. Default PI installs often map `BUILTIN\Administrators` to `piadmins`, which also matches Local System. This gives OIBus admin rights, so prefer an explicit read-only mapping. | Map the remote account (as above) to a read-only PI identity. A trust, if used, must match the IP address of the OIBus machine.                                                                                                      |
+| Requirement                                        | OIBus on the PI server                                                              | OIBus on another machine                                                                                                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [PI AF Client](#install-pi-af-client)              | Usually installed with PI Server. Check that **PI System Explorer** is there        | Install it on the OIBus machine. Having it on the PI server is not enough                                                                                                           |
+| [PI Data Archive registered](#known-servers-table) | Usually done, as the default server. The setting **PI Data Archive** can stay empty | Add it by its name, which the OIBus machine must resolve (DNS or `hosts` file)                                                                                                      |
+| Network                                            | Nothing to open                                                                     | Open the TCP port `5450` to the PI Data Archive, and `5457` to the PI AF Server to explore it, in every [firewall](../concepts/industrial-networks.mdx#firewall-ports) between them |
+| [Service account](#user-configuration)             | The default account of the service, or a dedicated one                              | An account known to the PI server, preferably a domain account                                                                                                                      |
+| [PI access](#pi-access)                            | Map the account to a read-only PI identity                                          | Map the account to a read-only PI identity                                                                                                                                          |
 
-## Setting Up the OIBus Machine {#pi-af-client-configuration}
+## Setting up the OIBus machine {#pi-af-client-configuration}
 
 ### 1. Install PI AF Client {#install-pi-af-client}
 
-Install PI AF Client from the AVEVA customer portal. It places the AF SDK (`OSIsoft.AFSDK`) in the Global Assembly
-Cache, where OIBus finds it. If it is not in the Global Assembly Cache, OIBus looks in
-`%PIHOME%\AF\PublicAssemblies\4.0`.
+Download PI AF Client from the customer portal of AVEVA and install it. OIBus finds its AF SDK (`OSIsoft.AFSDK`) in the Global Assembly
+Cache, or in `%PIHOME%\AF\PublicAssemblies\4.0`.
 
 ### 2. Register the PI Data Archive {#known-servers-table}
 
-Add the PI Data Archive to the known servers table of PI AF Client. For example, in PI System Explorer go to
-**File** → **Connections** → **Add Data Archive**. If the connector's **PI Data Archive** setting will be left empty,
-make this server the default one.
+PI AF Client keeps a list of the servers it knows, the **known servers table**. In PI System Explorer, open **File** → **Connections** →
+**Add Data Archive**, and add your PI Data Archive.
 
-The connector's **PI Data Archive** setting must match the name shown in this table.
+The setting **PI Data Archive** of the connector must be the name shown in this table. To leave it empty, make this server the default one.
 
-### 3. Choose the OIBus Service Account {#user-configuration}
+### 3. Choose the account of the OIBus service {#user-configuration}
 
-The installer creates the OIBus Windows service under the **Local System** account, and the PI Data Archive sees
-whichever account runs the service. Pick one of these options:
+OIBus connects with the Windows account that runs its service. There is no username or password in the connector.
 
-- **Keep Local System.** The OIBus machine then connects with its computer account (`DOMAIN\MACHINE$`), so the PI
-  mapping must target that account. This works only when both machines are in the same domain.
-- **Use a dedicated domain account (recommended).** Create a domain user such as `DOMAIN\svc-oibus`. Open
-  **services.msc**, open the OIBus service, go to the **Log On** tab, choose **This account** and enter the user. Then
-  restart the service. The account needs full control of the OIBus data folder.
-- **No domain.** Create a local user with the same name and password on both machines, and run the OIBus service with
-  it.
+| Account of the service                                                                   | Seen by a PI server on the same machine as | Seen by a remote PI server as                                         |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| [Virtual account](../security/overview.md#service-account), the default of the installer | `NT SERVICE\<service name>`                | The account of the machine, `DOMAIN\MACHINE$`, within the same domain |
+| Local System                                                                             | `NT AUTHORITY\SYSTEM`                      | The account of the machine, `DOMAIN\MACHINE$`, within the same domain |
+| Domain account, such as `DOMAIN\svc-oibus`                                               | Itself                                     | Itself                                                                |
+| Local user, without a domain                                                             | Itself                                     | Itself, if it has the same name and password on both machines         |
 
-### 4. Grant Access on the PI Data Archive {#pi-access}
+For a remote PI server, a **dedicated domain account** is recommended:
 
-On the PI Data Archive, give the service account a PI identity that has read access to the points. A **mapping** is the
-recommended way to do this. A **trust** is a legacy mechanism and should only be used when a mapping is not possible.
+1. Create a domain user, such as `DOMAIN\svc-oibus`.
+2. Give it full control of the data folder of OIBus.
+3. Open `services.msc`, then the properties of the OIBus service. In the **Log On** tab, select **This account** and enter the user.
+4. Restart the service.
+
+### 4. Grant access on the PI Data Archive {#pi-access}
+
+Give the account a PI identity that can read the points and their data, and nothing more. Use a **mapping**. A **trust** is an older mechanism,
+to use only when a mapping is not possible.
+
+:::warning[Check the rights of Local System]
+Many PI servers map `BUILTIN\Administrators` to the identity `piadmins`. This mapping also applies to Local System on the same machine, and gives
+OIBus the rights of an administrator. Create an explicit mapping to a read-only identity.
+:::
 
 #### Mapping (recommended) {#mapping-configuration}
 
 1. Open **PI System Management Tools** and connect to the PI Data Archive.
-2. Go to **Security** → **Mappings & Trusts**, **Mappings** tab.
+2. Open **Security** → **Mappings & Trusts**, then the **Mappings** tab.
 3. Create a mapping:
-   - **Windows Account**: the OIBus service account (or `DOMAIN\MACHINE$` for Local System)
-   - **PI Identity**: an identity that has read access to the points and their data, for example `PIWorld` or a
-     dedicated one
+   - **Windows Account**: the account of the OIBus service, as the PI server sees it (see the table above).
+   - **PI Identity**: an identity that can read the points and their data, such as `PIWorld` or a dedicated one.
 
-![PI add mapping](@site/static/img/guide/south/osisoft-pi/3-add-mapping.png)
+![Adding a mapping in PI System Management Tools](@site/images/guide/south/osisoft-pi/3-add-mapping.png)
 
-![PI list mapping](@site/static/img/guide/south/osisoft-pi/4-mapping-list.png)
+![List of the mappings in PI System Management Tools](@site/images/guide/south/osisoft-pi/4-mapping-list.png)
 
 #### Trust (legacy) {#trust-configuration}
 
-1. In **PI System Management Tools**, go to **Security** → **Mappings & Trusts**, **Trusts** tab.
-2. Create a trust that matches the OIBus machine: its IP address and net mask, and its domain or account if applicable.
-3. Select the **PI Identity** to connect with.
+1. In **PI System Management Tools**, open **Security** → **Mappings & Trusts**, then the **Trusts** tab.
+2. Create a trust for the OIBus machine: its IP address and network mask, and its domain or its account if needed.
+3. Select the **PI Identity** to give.
 
-![PI add trust](@site/static/img/guide/south/osisoft-pi/1-add-trust.png)
+![Adding a trust in PI System Management Tools](@site/images/guide/south/osisoft-pi/1-add-trust.png)
 
-![PI list trust](@site/static/img/guide/south/osisoft-pi/2-trust-list.png)
+![List of the trusts in PI System Management Tools](@site/images/guide/south/osisoft-pi/2-trust-list.png)
 
-### 5. Test the Connection {#test-connection}
+### 5. Test the connection {#test-connection}
 
-Create the connector in OIBus and click **Test connection**. A successful test shows the server name and version, which
-confirms that the AF SDK loads and that the account can sign in. Then test an item to check that the account can read
-its points. See [Troubleshooting](#troubleshooting) when a test fails.
+1. Create the connector in OIBus and click **Test settings**. The test shows the name and the version of the server when the AF SDK is loaded and
+   the account is accepted.
+2. Test an item, to check that the account can read its points.
 
-## Connection Settings {#connection-settings}
+If a test fails, see [Troubleshooting](#troubleshooting).
 
-| Setting                 | Description                                                                                                                                                                                                        | Example Value |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| PI Data Archive         | Name of the PI Data Archive in the [known servers table](#known-servers-table). Empty: the default PI Data Archive of that table.                                                                                  | `MYPISERVER`  |
-| Retry interval          | Time in milliseconds to wait before retrying the connection. Default: `10000`.                                                                                                                                     | `10000`       |
-| PI AF Server to explore | Name of the PI AF Server in the [known servers table](#known-servers-table), only used to [explore](#exploring-the-pi-system) its asset hierarchy. Empty: the default PI AF Server of that table, if there is one. | `MYAFSERVER`  |
-| Connection timeout      | Maximum time in milliseconds to connect to the PI Data Archive, and to the PI AF Server. Default: `120000`.                                                                                                        | `120000`      |
-| Read timeout            | Maximum time in milliseconds PI may go without sending anything. Default: `300000`.                                                                                                                                | `300000`      |
+## Connection settings {#connection-settings}
 
-:::note Connection
-OIBus connects when the connector starts, and retries every **Retry interval** until it succeeds. If the connection to
-the PI Data Archive is lost, the read in progress fails and the next read connects again.
+| Setting                     | Description                                                                                                                                                                                  | Example value |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **PI Data Archive**         | Name of the server in the [known servers table](#known-servers-table). When empty, OIBus uses the default server of this table                                                               | `MYPISERVER`  |
+| **PI AF Server to explore** | Name of the PI AF Server in the same table, only used to [explore](#exploring-the-pi-system) its assets. When empty, OIBus uses the default one, if there is one                             | `MYAFSERVER`  |
+| **Retry interval**          | Time in milliseconds before OIBus connects again after a failure. Default: `10000`                                                                                                           | `10000`       |
+| **Connection timeout**      | Maximum time in milliseconds to connect to the PI Data Archive or to the PI AF Server. Default: `120000`                                                                                     | `120000`      |
+| **Read timeout**            | Maximum time in milliseconds without receiving anything from PI. Past it, OIBus closes the connection and opens a new one. A long read continues as long as PI sends data. Default: `300000` | `300000`      |
 
-A long read or exploration goes on as long as PI keeps sending data. When PI sends nothing for the **Read timeout**, OIBus
-closes the connection and opens a new one.
-:::
+If the connection is lost, the read in progress fails, and the next one connects again.
 
-## Group Settings {#group-settings}
+## Group settings {#group-settings}
 
-Items are organised into **groups**. Each group has its own schedule and the throttling parameters for
-reading historical data.
-
-| Setting       | Description                                             | Example Value |
-| ------------- | ------------------------------------------------------- | ------------- |
-| **Name**      | Unique label for the group within this connector.       | `Group A`     |
-| **Scan mode** | Collection schedule applied to every item in the group. | `Every 1 min` |
+The items of a [group](./common-settings.md#groups) share its schedule and its throttling settings.
 
 <ThrottlingSettings />
 
-:::tip Reading an item with other throttling settings
-The items of a group always use its throttling settings. To read an item with other settings, put it in another group
-or in none.
+## Item settings {#item-configuration}
+
+| Setting          | Description                                                                                                                                                                                                                                                                       | Example value                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Type**         | `PI point` to read one point, `PI query` to read every point matching a query. Default: `PI point`                                                                                                                                                                                | `PI point`                       |
+| **PI point**     | With `PI point`, exact name of the point, without the name of the server. Case insensitive                                                                                                                                                                                        | `SINUSOID`                       |
+| **PI query**     | With `PI query`, query in the [PI point query syntax](https://docs.aveva.com/bundle/af-sdk/page/html/pipoint-query-syntax-overview.htm). The attribute `tag` is the name of the point. A query without attribute, such as `sinus*`, searches the names. Default: `*`, every point | `tag:=SINUS* AND pointsource:=R` |
+| **Value filter** | Optional. Condition in the [performance equation syntax](https://docs.aveva.com/bundle/af-sdk/page/html/M_OSIsoft_AF_PI_PIPoint_RecordedValues.htm). The PI Data Archive only sends the values that meet it. When empty, every value is sent                                      | `'SINUSOID' > 50`                |
+
+:::warning[The query _ reads every point]
+The default query `_` selects all the points of the PI Data Archive. Restrict it before enabling the item.
 :::
 
-## Item Settings {#item-configuration}
+### How the items are read {#how-items-are-read}
 
-| Setting      | Description                                                                                                                                                                                                                                                                                                          | Example Value                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Type         | `PI point` reads one point by name. `PI query` reads every point matched by a query.                                                                                                                                                                                                                                 | `PI point`                       |
-| PI point     | Exact point name, without the server name. Not case-sensitive. Used when Type is `PI point`.                                                                                                                                                                                                                         | `SINUSOID`                       |
-| PI query     | Query that selects several points (see [PI Point Query Syntax](https://docs.aveva.com/bundle/af-sdk/page/html/pipoint-query-syntax-overview.htm)). Name the point with the `tag` attribute (`tag:=SINUS*`). A query with no attribute name, such as `sinus*`, searches the point names. Default: `*` (all points).   | `tag:=SINUS* AND pointsource:=R` |
-| Value filter | Optional condition in [performance equation syntax](https://docs.aveva.com/bundle/af-sdk/page/html/M_OSIsoft_AF_PI_PIPoint_RecordedValues.htm). The PI Data Archive evaluates it and sends only the values that pass, which saves transfer. The condition can name the point it filters. Empty: every value is sent. | `'SINUSOID' > 50`                |
+- The `PI point` items of a group are read together, in one call per distinct value filter.
+- Each `PI query` item is read in its own call. Its value filter applies to all its points.
+- When a point does not exist, or a query fails or finds nothing, OIBus logs a warning and still reads the other items. The test of the item
+  shows this message.
 
-:::caution PI query `*`
-The default query `*` reads every point of the PI Data Archive. Narrow it before enabling the item.
-:::
+## Values {#values}
 
-:::note How items are read
+OIBus reads the recorded (compressed) values of each interval, its start and its end included. The next interval starts just after the
+last value read. Each record contains:
 
-- `PI point` items of a group are read in bulk: one call per distinct value filter, or a single call if none of them
-  has a filter.
-- Each `PI query` item gets its own call, and its value filter applies to every point the query matches.
-- If a point is not found, or a query fails or matches no point, OIBus logs a warning and still reads the other items.
-  Testing the item shows that message instead of an empty result.
-
-:::
-
-## Collected Values {#values}
-
-OIBus reads the recorded (archived, compressed) values between the start and the end of each interval, both included.
-The next interval starts just after the last value read.
-
-Each record contains:
-
-- `pointId`: the item name for a `PI point` item, or the PI point name for each point matched by a `PI query` item
-- `timestamp`: an ISO 8601 UTC string
-- `value`: a number for numeric points, the state name for digital states (system states included, such as
-  `I/O Timeout`), or a string otherwise
+- `pointId`: the name of the item for a `PI point` item, or the name of each point found for a `PI query` item.
+- `timestamp`: the date of the value, in UTC and in the ISO 8601 format.
+- `value`: a number for a numeric point, the name of the state for a digital state (system states included, such as `I/O Timeout`), or a
+  text. A missing value gives an empty text.
 
 ## Exploring the PI System {#exploring-the-pi-system}
 
-[**Explore**](./common-settings.md#exploring-the-data-source) browses two trees, one level at a time:
+[**Explore**](./explore-and-sync.md#exploring-the-data-source) browses two trees, one level at a time:
 
-- **The PI Data Archive.** Its points are listed by **point source** (the interface that feeds them). A point source with
-  more than 500 points lists groups of points instead, by the first characters of their name (`FIC*`, then `FIC1*`...),
-  until a group has 500 points or fewer.
-- **The PI AF Server**, when one is set or the known servers table has a default one. It lists its databases, then their
-  elements (the plant, its areas, its equipment...), each with its child elements and its attributes.
+- **The PI Data Archive**: its points, by **point source** (the interface that feeds them). Above 500 points, a point source is split in
+  groups by the first characters of the names (`FIC*`, then `FIC1*`).
+- **The PI AF Server**, when it is set or when there is a default one: its databases, their elements and their attributes.
 
-Each node shows these fields:
+Select nodes, then **Add as items** or **Keep in sync…** (see [Selecting nodes](./explore-and-sync.md#selecting-nodes)).
+
+To explore PI AF, register the PI AF Server in PI System Explorer (**File** → **Connections** → **Add Asset Server**), allow the account of the OIBus
+service to read its databases, and open the TCP port `5457`.
 
 | Field           | Content                                                                                                          |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `type`          | `PI Data Archive`, `Point source`, `Point group`, `PI point`, `PI AF Server`, `Database`, `Element`, `Attribute` |
-| `points`        | The number of points of a point source or a point group                                                          |
-| `description`   | The descriptor of a point, or the description of an AF object                                                    |
-| `unit`          | The engineering units of a point, or the default unit of measure of an attribute                                 |
-| `dataType`      | The point type of a point (`Float32`, `Digital`...), or the value type of an attribute (`Double`, `Int32`...)    |
-| `pointSource`   | The point source of a point                                                                                      |
-| `template`      | The element template of an element                                                                               |
-| `dataReference` | The data reference of an attribute: `PI Point`, `Formula`, `Table Lookup`... Empty for a static attribute        |
-| `piPoint`       | The PI point an attribute with a `PI Point` data reference reads                                                 |
+| `version`       | Version of the PI Data Archive                                                                                   |
+| `points`        | Number of points of a point source or of a point group                                                           |
+| `description`   | Descriptor of a point, or description of a PI AF object                                                          |
+| `unit`          | Engineering units of a point, or default unit of measure of an attribute                                         |
+| `dataType`      | Type of a point (`Float32`, `Digital`), or type of the value of an attribute (`Double`, `Int32`)                 |
+| `pointSource`   | Point source of a point                                                                                          |
+| `template`      | Template of an element                                                                                           |
+| `dataReference` | Data reference of an attribute: `PI Point`, `Formula`, `Table Lookup` and others. Empty for a static attribute   |
+| `piPoint`       | PI point read by an attribute whose data reference is `PI Point`                                                 |
+| `excluded`      | The attribute is excluded in PI AF                                                                               |
 
-An [items synchronisation](./common-settings.md#items-synchronisation) run records every PI point under the selected
-nodes, with these fields:
+### Synchronising the items {#synchronising-the-items}
 
-| Field         | Content                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | The point name, or the full AF path of an attribute (`\\MYAFSERVER\Plant\Line 1\Pump 3\|Flow`), identifying the record across runs |
-| `name`        | The point name, or the path of an attribute on its PI AF Server (`Plant\Line 1\Pump 3\|Flow`)                                      |
-| `path`        | The full AF path of an attribute                                                                                                   |
-| `piPoint`     | The PI point to read                                                                                                               |
-| `description` | The descriptor of the point, or the description of the attribute                                                                   |
-| `unit`        | The engineering units of the point, or the default unit of measure of the attribute                                                |
-| `type`        | The point type of the point, or the value type of the attribute                                                                    |
-| `pointSource` | The point source of the point                                                                                                      |
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) records every PI point under the selected nodes, with these fields:
 
-The [discovery defaults](./common-settings.md#discovery-defaults) make each record a `PI point` item named after
-`name`, reading `piPoint`. An AF attribute is therefore read through its PI point: only the attributes with a
-`PI Point` data reference are recorded. The others (formulas, table lookups, static values...) and the attributes whose
-point is on another PI Data Archive than the connector's are left out, and listed in the logs.
+| Field         | Content                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Name of the point, or full path of the attribute (`\\MYAFSERVER\Plant\Line 1\Pump 3\|Flow`). It recognises the record from one run to the next |
+| `name`        | Name of the point, or path of the attribute without the server (`Plant\Line 1\Pump 3\|Flow`)                                                   |
+| `path`        | Full path of the attribute                                                                                                                     |
+| `piPoint`     | PI point to read                                                                                                                               |
+| `description` | Descriptor of the point, or description of the attribute                                                                                       |
+| `unit`        | Engineering units of the point, or default unit of measure of the attribute                                                                    |
+| `type`        | Type of the point, or type of the value of the attribute                                                                                       |
+| `pointSource` | Point source of the point                                                                                                                      |
 
-A synchronisation of the whole PI System (no node selected) still records the PI points when the PI AF Server, or a
-part of it, cannot be browsed: the logs tell why. When AF nodes are selected, the run fails instead.
+By default ([discovery defaults](./explore-and-sync.md#discovery-defaults)), each record gives a `PI point` item, named after `name` and reading
+`piPoint`.
 
-:::caution Large PI Systems
-Listing the point sources finds every point of the PI Data Archive, and synchronising a database or a large element
-walks every element under it: both take time on a large PI System. Select the point sources, groups or elements you
-need rather than a whole server.
+OIBus reads a PI AF attribute through its PI point. It leaves out the attributes without a PI point (formulas, table lookups, static values) and those
+whose point is on another PI Data Archive, and lists them in the logs.
+
+When PI AF, or a part of it, cannot be browsed, a synchronisation of the whole PI System still records the PI points and logs the reason. If
+PI AF nodes are selected, the run fails instead.
+
+:::tip[Select what you need]
+On a large PI System, listing the point sources or synchronising a whole database takes time. Select point sources, groups or elements rather
+than a whole server.
 :::
-
-Exploring PI AF needs the same account as reading: PI AF Client must know the PI AF Server (add it in PI System
-Explorer, **File** → **Connections** → **Add Asset Server**), the account must be allowed to read its databases, and
-TCP port **5457** must be open from the OIBus machine to the PI AF Server.
-
-Selected nodes can be added as items, or kept in sync, straight from the Explore modal — see
-[Selecting Nodes](./common-settings.md#selecting-nodes).
 
 ## Troubleshooting {#troubleshooting}
 
-| Symptom                                       | What to check                                                                                                                                                                     |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The AF SDK cannot be loaded                   | Check that PI AF Client is installed on the OIBus machine (not only on the PI server), and that .NET Framework 4.8 is present.                                                    |
-| Server not found                              | Check that the **PI Data Archive** setting matches a name in the known servers table, or that a default server is set there when the setting is empty.                            |
-| Connection refused or timeout                 | Check that TCP port 5450 is open between the OIBus machine and the PI Data Archive (firewall).                                                                                    |
-| Access denied, or no mapping or trust matches | Check which account runs the OIBus service, and that a mapping targets exactly that account (`DOMAIN\MACHINE$` for Local System). Restart the service after changing its account. |
-| Point not found                               | Check the point name, and that the PI identity is allowed to read it (point security and data security).                                                                          |
-| No PI AF Server in the Explore modal          | Set the **PI AF Server to explore** setting, or make a PI AF Server the default one of the known servers table.                                                                   |
-| PI AF Server cannot be explored               | Check that the PI AF Server is in the known servers table, that TCP port 5457 is open, and that the service account may read its databases (PI AF security).                      |
+| Symptom                                       | What to check                                                                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The AF SDK cannot be loaded                   | PI AF Client is installed on the OIBus machine, not only on the PI server, with .NET Framework 4.8                                               |
+| The server is not found                       | The setting **PI Data Archive** is a name of the known servers table. If it is empty, this table has a default server                            |
+| The connection is refused or times out        | The TCP port `5450` is open from the OIBus machine to the PI Data Archive                                                                        |
+| Access denied, or no mapping or trust matches | A mapping exists for the [account of the service](#user-configuration), as the PI server sees it. Restart the service after changing its account |
+| A point is not found                          | The name of the point, and the right of the PI identity to read it (point security and data security)                                            |
+| **Explore** shows no PI AF Server             | Fill in **PI AF Server to explore**, or set a default PI AF Server in the known servers table                                                    |
+| The PI AF Server cannot be explored           | It is in the known servers table, the TCP port `5457` is open, and the account can read its databases                                            |
 
-To see why a connection was rejected, look at the PI Data Archive messages in **PI System Management Tools** →
-**Operation** → **Message Logs**.
+To see why the PI Data Archive refused a connection, open **PI System Management Tools** → **Operation** → **Message Logs**.
 
-## Third-Party Components {#third-party-components}
+## Third-party components {#third-party-components}
 
-The Windows helper is the [`@oibus/pi`](https://github.com/OptimistikSAS/oibus-pi) package, released under the Apache
-License 2.0. It contains no AVEVA software. At runtime it loads the AF SDK of the PI AF Client installed on the OIBus
-machine, which remains under your own agreement with AVEVA.
+The helper program is the [`@oibus/pi`](https://github.com/OptimistikSAS/oibus-pi) package, under the Apache License 2.0. It contains no AVEVA
+software. It loads the AF SDK of the PI AF Client installed on the OIBus machine, which remains under your own agreement with AVEVA.
 
-AVEVA, PI System, PI AF and PI Data Archive are trademarks of AVEVA Group Limited or its subsidiaries. OIBus is not
-affiliated with, sponsored by or endorsed by AVEVA. These names are used only to describe what OIBus connects to.
+AVEVA, PI System, PI AF and PI Data Archive are trademarks of AVEVA Group Limited or its subsidiaries. OIBus is not affiliated with,
+sponsored by or endorsed by AVEVA. These names are used only to describe what OIBus connects to.

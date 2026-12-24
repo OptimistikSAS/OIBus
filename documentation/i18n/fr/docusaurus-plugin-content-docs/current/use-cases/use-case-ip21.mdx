@@ -9,13 +9,13 @@ sidebar_position: 5
 
 AspenTech IP21 est un historien de données temps réel qui collecte, stocke et analyse les données de séries temporelles issues des processus industriels. OIBus se connecte à IP21 via ODBC.
 
-Consultez les pages des connecteurs [North Amazon S3](../guide/north-connectors/aws-s3.md) et [South ODBC](../guide/south-connectors/odbc) pour tous les détails de configuration.
+Consultez les pages des connecteurs [North Amazon S3](../guide/north-connectors/aws-s3.md) et [South ODBC](../guide/south-connectors/odbc.mdx) pour tous les détails de configuration.
 
 Ce cas d'usage nécessite le pilote ODBC **AspenTech SQLplus** sur la machine OIBus. L'exemple utilise le réseau fictif suivant.
 
 <div style={{ textAlign: 'center' }}>
 
-![IP21 -> AWS S3](@site/static/img/use-cases/ip21-aws.svg)
+![IP21 -> AWS S3](@site/images/use-cases/ip21-aws.svg)
 
 </div>
 
@@ -31,7 +31,7 @@ La chaîne de connexion suit le format ODBC standard, par exemple `Driver={Aspen
 
 <div style={{ textAlign: 'center' }}>
 
-![Paramètres ODBC](@site/static/img/use-cases/odbc-settings.png)
+![Paramètres ODBC](@site/images/use-cases/odbc-settings.png)
 
 </div>
 
@@ -41,7 +41,7 @@ Cliquez sur **Tester les paramètres** pour vérifier la connexion avant d'enreg
 
 ### Éléments {#items}
 
-Le connecteur ODBC accepte les requêtes SQL. Consultez la [documentation des éléments MSSQL](./use-case-mssql#sql-queries) pour des conseils sur l'écriture de requêtes avec les variables `@StartTime` et `@EndTime`.
+Le connecteur ODBC accepte les requêtes SQL. Consultez la [documentation des éléments MSSQL](./use-case-mssql.mdx#sql-queries) pour des conseils sur l'écriture de requêtes avec les variables `@StartTime` et `@EndTime`.
 
 ## North Amazon S3 {#north-amazon-s3}
 
@@ -54,7 +54,7 @@ Vous avez besoin des éléments suivants avant de renseigner les paramètres du 
 
 <div style={{ textAlign: 'center' }}>
 
-![Paramètres AWS S3](@site/static/img/use-cases/aws-s3-settings.png)
+![Paramètres AWS S3](@site/images/use-cases/aws-s3-settings.png)
 
 </div>
 

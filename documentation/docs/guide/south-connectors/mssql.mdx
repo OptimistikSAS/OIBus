@@ -1,112 +1,128 @@
 ---
-sidebar_position: 3
+title: Microsoft SQL Server™ South connector
+sidebar_label: Microsoft SQL Server
+description: Collect the rows of Microsoft SQL Server databases with OIBus, including those of AVEVA Historian and Ignition, over an encrypted connection.
+keywords: [SQL Server, MSSQL, SQL query, AVEVA Historian, Wonderware, Ignition, TLS]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# Microsoft SQL Server™
+# Microsoft SQL Server™ South connector
 
-Connect to and query Microsoft SQL Server™ (MSSQL) databases with OIBus.
+The SQL Server South connector of OIBus runs SQL queries on a **Microsoft SQL Server™** database and collects their rows. Use it to read the
+databases of industrial applications, such as **AVEVA™ Historian** (formerly Wonderware® InSQL) or **Inductive Automation Ignition®**.
 
-This connector is commonly used to extract process and historian data from industrial platforms that store their data in SQL Server, such as **AVEVA™ Historian** (formerly Wonderware® InSQL) or **Inductive Automation Ignition®**.
+## At a glance {#at-a-glance}
 
-:::info Compatibility Notes
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `1433`                                                                                             |
+| Supported versions | SQL Server 2012 and later                                                                          |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Tables and columns: see [Exploring the tables](#exploring-tables)                                  |
 
-- Supports SQL Server 2012 and later
-- Requires TCP/IP protocol to be enabled on SQL Server
-- Encryption uses TLS 1.2: SQL Server 2016 and later, or an earlier version with its TLS 1.2 update
+## Prerequisites {#prerequisites}
 
+- The TCP/IP protocol, enabled in the SQL Server Configuration Manager.
+- For an encrypted connection, TLS 1.2: SQL Server 2016 and later, or an earlier version with its TLS 1.2 update.
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+
+## Connection settings {#specific-settings}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Example value  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Host**                          | IP address or hostname of the SQL Server. To reach a named instance, add its name: `server\instance`.                                                                                                                                                                                                                                                                                                                                                                              | `192.168.1.10` |
+| **Port**                          | Port of the server. Default: `1433`.                                                                                                                                                                                                                                                                                                                                                                                                                                               | `1433`         |
+| **Connection timeout**            | Time given to the server to accept the connection, in milliseconds. Default: `5000` ms.                                                                                                                                                                                                                                                                                                                                                                                            | `5000`         |
+| **Database**                      | Name of the database.                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `production`   |
+| **Use encryption**                | Encrypts the connection with TLS, the credentials included. Default: enabled.                                                                                                                                                                                                                                                                                                                                                                                                      | Enabled        |
+| **Server certificate validation** | With **Use encryption**. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). `No validation (not secure)`: any certificate is accepted. See [Server identity](../security/overview.md#server-identity). | `Standard`     |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                                                                            | `My CA`        |
+| **Username**                      | User of the database, with read-only permissions.                                                                                                                                                                                                                                                                                                                                                                                                                                  | `oibus_reader` |
+| **Password**                      | Password of this user.                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `••••••••`     |
+| **Domain**                        | Active Directory domain of the user, for a Windows authentication. Optional.                                                                                                                                                                                                                                                                                                                                                                                                       | `CORP`         |
+| **Idle connection timeout**       | Time an unused connection stays open, in milliseconds. Default: `30000` ms.                                                                                                                                                                                                                                                                                                                                                                                                        | `30000`        |
+| **Max parallel queries**          | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.                                                                                                                                                                                                                                                                                                                                                                            | `2`            |
+
+With a named instance, the SQL Server Browser service gives the port, and the connection test does not show the certificate of the
+server: import it in the certificate store instead.
+
+:::warning[Certificate generated by SQL Server]
+Without a configured certificate, SQL Server presents a self-signed one (`CN=SSL_Self_Signed_Fallback`), generated again at each start:
+trusting it only lasts until the service restarts. Configure a certificate in SQL Server, issued by your certification authority
+(`Trusted certificate`) or by a public one (`Standard`).
 :::
 
-## Specific Settings {#specific-settings}
+### Security {#security-best-practices}
 
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Example Value  |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Host                          | IP address or hostname of the SQL Server instance.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `192.168.1.10` |
-| Port                          | SQL Server port number. Default: `1433`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `1433`         |
-| Connection timeout            | Maximum time in milliseconds to establish connection. Default: `5000`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `5000`         |
-| Database                      | Name of the database to connect to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `production`   |
-| Use encryption                | Encrypt the connection with TLS, the login included. Without encryption, the username, the password and the data cross the network in clear. Default: enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Enabled        |
-| Server certificate validation | With encryption. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. **No validation (not secure)**: any certificate is accepted: the connection is encrypted, but a machine impersonating the server can read the login and the data. | Standard       |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                                                                                                                                                                                         | `My CA`        |
-| Username                      | Authentication username.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `sa`           |
-| Password                      | Authentication password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `••••••••`     |
-| Domain                        | Active Directory domain for domain authentication (optional).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `CORP`         |
-| Idle connection timeout       | Time in milliseconds an unused connection of the pool stays open before being closed. Default: `30000`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `30000`        |
-| Max parallel queries          | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `2`            |
+- Keep **Use encryption** enabled. Without it, the username, the password and the data cross the network in clear.
+- Keep the `Standard` or `Trusted certificate` validation. With `No validation (not secure)`, the connection is encrypted, but a machine
+  impersonating the server can read the credentials and the data.
+- A certificate [revoked](../security/certificates.md#revoking-a-certificate) in the store is refused before the credentials are sent, whatever the validation.
 
-:::caution Certificate generated by SQL Server
-A SQL Server without a configured certificate presents a self-signed certificate it generates again at each start
-(`CN=SSL_Self_Signed_Fallback`): trusting it only lasts until the service restarts. Configure a certificate in SQL Server,
-issued by your certification authority (trust it with **Trusted certificate**) or by a public one (**Standard**), rather
-than using **No validation**.
-:::
+### Performance {#performance-considerations}
 
-:::note Parallel queries
-OIBus keeps a pool of up to this number of connections to the database, opened when the queries need them and closed after the idle connection timeout: each one adds to the load of the source. Keep the value below the number of connections the SQL Server login can use.
-:::
+- Filter the rows on indexed columns, and list the columns to read rather than using `SELECT *`.
+- Reduce the **Max read interval** when a query takes too long or returns too many rows.
 
-### Security Best Practices {#security-best-practices}
+### Parallel queries {#parallel-queries}
 
-- **User Permissions**: Always use a read-only database user
-- **Encryption**: Keep it enabled, so that the login and the data never cross the network in clear
-- **Certificate Validation**: Keep **Standard** or **Trusted certificate**: **No validation** does not protect the login from a machine impersonating the server
+OIBus opens up to **Max parallel queries** connections to the database, when the queries need them, and closes them after the **Idle
+connection timeout**. Each one adds to the load of the database: stay below the number of connections the user is allowed to open.
 
-### Performance Considerations {#performance-considerations}
+## Exploring the tables {#exploring-tables}
 
-**Query Optimization**:
+**Explore** lists the tables of the database, with their number of columns and an approximate number of rows when the database gives it, and the columns of each table, with their type, nullability, primary key and default value when they are available. Then select tables or columns, and click:
 
-- Use indexed columns in WHERE clauses
-- Limit result sets (avoid `SELECT *`)
-- Prefer parameterized queries
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
 
-**Resource Management**:
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
-- Encryption adds CPU overhead
-- Increase timeouts for long-running queries
-- Implement pagination for large result sets
-- Reuse connections where possible
+Its **Source** step offers a template, a query to adapt if needed:
 
-## Exploring Tables {#exploring-tables}
-
-Click **Explore** to browse the database's tables (with their column count and, where the database gives it, an
-approximate row count) and the columns of each table, with their type and, where available, nullability, primary key
-and default value. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
-
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
-
-Its **Source** step can **Start from a template**, a ready-made query to adapt if needed:
-
-- **Wonderware Historian tags**: the analog, discrete and string tags of a Wonderware (AVEVA) Historian, with their
-  description, unit, engineering range (min/max EU and raw), discrete messages, acquisition and storage settings. Connect
-  the connector to the Historian's `Runtime` database. The Historian's system tags (`Sys...`) are left out, and its codes
-  (acquisition, storage, raw type...) are kept as stored.
+- **Wonderware Historian tags** reads the analog, discrete and string tags of an AVEVA Historian 2020, 2023 or 2026. Connect the
+  connector to its `Runtime` database.
+- It returns their description, unit, engineering range (minimum and maximum, raw values included), discrete messages, and acquisition and
+  storage settings.
+- For the tags of an Application Server, it adds the area and its parent, the equipment, the sub-equipment and the hierarchical name.
+- The system tags (`Sys...`) are left out, and the codes (acquisition, storage, raw type...) are kept as stored.
 
 <ItemSettings />
 
-:::note MSSQL item request timeout
-Each MSSQL item has its own **Request timeout** field (milliseconds), setting the maximum execution time for that
-item's query. **Connection timeout** only bounds how long OIBus waits to establish a connection, and the queries run
-outside an item (connection test, explore, discovery) time out after 15 seconds.
-:::
+### Types of the tracked column {#tracked-column-types}
 
-:::note MSSQL datetime field types
-The following **Type** values are available for the tracking instant's datetime field in Microsoft SQL Server:
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-| Type            | Description                                            |
-| --------------- | ------------------------------------------------------ |
-| String          | String representation parsed with a custom format      |
-| Date            | SQL `DATE` column (date only, no time)                 |
-| DateTime        | SQL `DATETIME` column                                  |
-| DateTime2       | SQL `DATETIME2` column (higher precision)              |
-| DateTime Offset | SQL `DATETIMEOFFSET` column (includes timezone offset) |
-| Small DateTime  | SQL `SMALLDATETIME` column (minute precision)          |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`)      |
-| UNIX epoch (s)  | Unix timestamp in seconds                              |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                         |
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `Date`            | `DATE`, without time                                                |
+| `DateTime`        | `DATETIME`                                                          |
+| `DateTime2`       | `DATETIME2`, more precise                                           |
+| `DateTime Offset` | `DATETIMEOFFSET`, with its timezone offset                          |
+| `Small DateTime`  | `SMALLDATETIME`, precise to the minute                              |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
 
-:::
+The **Timezone** applies to `String`, `Date`, `DateTime`, `DateTime2` and `Small DateTime`.
+
+### Query timeout {#query-timeout}
+
+The **Request timeout** of the item is the maximum duration of its query, in milliseconds. Default: `15000` ms. The **Connection timeout** only
+bounds the opening of the connection. The connection test and the exploration stop after 15 seconds.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                             | What to check                                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Please check host and port`                        | The server cannot be reached: check the address, the port, the firewall, and that TCP/IP is enabled in SQL Server. |
+| `Please check username, password and database name` | The server refused the login.                                                                                      |
+| `The server does not accept encrypted connections`  | Configure the encryption on the server.                                                                            |
+| `Database "..." has no tables`                      | The database is empty, or the user is not allowed to read its tables.                                              |

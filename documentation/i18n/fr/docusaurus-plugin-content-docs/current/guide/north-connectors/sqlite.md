@@ -30,10 +30,10 @@ Le fichier doit déjà exister : OIBus ne le crée pas. Les bases de données qu
 
 ## Tables et colonnes {#tables-and-columns}
 
-La table, ses colonnes et le mode d'écriture sont définis dans le [transformateur](../engine/transformers.mdx) de chaque
+La table, ses colonnes et le mode d'écriture sont définis dans le [transformateur](../data-flow/transformers.mdx) de chaque
 source : le connecteur accepte les transformateurs **Lignes SQL**, pour les
-[listes d'enregistrements](../engine/transformers.mdx#sql-rows) et pour les
-[fichiers](../engine/transformers.mdx#sql-rows-from-file). Un connecteur peut écrire dans plusieurs tables, avec un
+[listes d'enregistrements](../data-flow/transformers.mdx#sql-rows) et pour les
+[fichiers](../data-flow/transformers.mdx#sql-rows-from-file). Un connecteur peut écrire dans plusieurs tables, avec un
 transformateur pour chacune.
 
 La table doit déjà exister : OIBus ne crée ni ne modifie de table. N'ajoutez pas les colonnes générées, ni la colonne

@@ -1,36 +1,38 @@
 ---
+title: Connector class
+sidebar_label: Connector class
+description: Write the class of an OIBus South or North connector, with the methods to implement, its lifecycle, the handling of errors and the tests.
+keywords: [NorthConnector, SouthConnector, connector class, handleContent, addContent, lifecycle, retry, unit tests]
 displayed_sidebar: developerSidebar
-sidebar_position: 3
 ---
 
 # The connector class
 
-A connector class extends `NorthConnector<TSettings>` or `SouthConnector<TSettings, TItemSettings>` and
-overrides a small number of methods. The base classes handle cron jobs, queueing, retry, the local cache, and
-the `stop()` / disconnect flow — your subclass focuses on protocol-specific logic.
+The class of an OIBus connector extends `NorthConnector` or `SouthConnector`. The base class deals with the scan modes, the cache, the retries and the logs. Your class only contains the code of the protocol.
 
-The two base classes have extensive JSDoc covering every lifecycle method and the contracts between them.
-This page is a quick reference; for the deep details read
-`backend/src/south/south-connector.ts` and `backend/src/north/north-connector.ts`.
+This page covers the methods you need. The comments of `backend/src/south/south-connector.ts` and `backend/src/north/north-connector.ts` describe every method in detail.
 
 ## North connectors {#north-connectors}
 
-### Minimal complete example {#minimal-complete-example}
+### Example {#minimal-complete-example}
 
-```typescript title="backend/src/north/north-console/north-console.ts"
-import NorthConnector from '../north-connector';
-import pino from 'pino';
-import { NorthConsoleSettings } from '../../../shared/model/connector/north-settings.model';
-import { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { OIBusRecord } from '../../../shared/model/common/content.model';
-import { NorthConnectorEntity } from '../../model/north-connector.model';
-import CacheService from '../../service/cache/cache.service';
-import { ReadStream } from 'node:fs';
+This connector, simplified from the Console connector, writes what it receives to the console:
+
+```typescript title="backend/src/north/north-console/north-console.ts (simplified)"
+import type { Readable } from 'node:stream';
+
+import type { OIBusRecord } from '../../../shared/model/common/content.model';
+import type { NorthConsoleSettings } from '../../../shared/model/connector/north-settings.model';
+import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+
+import type { NorthConnectorEntity } from '../../model/north-connector.model';
+import type CacheService from '../../service/cache/cache.service';
 import { streamToString } from '../../service/utils';
+import NorthConnector from '../north-connector';
 
 export default class NorthConsole extends NorthConnector<NorthConsoleSettings> {
-  constructor(configuration: NorthConnectorEntity<NorthConsoleSettings>, logger: pino.Logger, cacheService: CacheService) {
-    super(configuration, logger, cacheService);
+  constructor(configuration: NorthConnectorEntity<NorthConsoleSettings>, cacheService: CacheService) {
+    super(configuration, cacheService);
   }
 
   supportedTypes(): Array<string> {
@@ -39,20 +41,18 @@ export default class NorthConsole extends NorthConnector<NorthConsoleSettings> {
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
     if (!process.stdout.writable) {
-      throw new Error('process.stdout is not writable');
+      throw new Error('The console is not writable');
     }
     return { items: [] };
   }
 
-  async handleContent(fileStream: ReadStream, cacheMetadata: CacheMetadata): Promise<void> {
+  async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     switch (cacheMetadata.contentType) {
-      case 'record-list': {
-        const records = JSON.parse(await streamToString(fileStream)) as Array<OIBusRecord>;
-        console.table(records);
+      case 'record-list':
+        console.table(JSON.parse(await streamToString(contentStream)) as Array<OIBusRecord>);
         return;
-      }
       case 'file':
-        console.log(`Sending file ${cacheMetadata.contentFile} (${cacheMetadata.contentSize} bytes)`);
+        console.table([{ filename: cacheMetadata.contentFile, fileSize: cacheMetadata.contentSize }]);
         return;
     }
   }
@@ -61,57 +61,56 @@ export default class NorthConsole extends NorthConnector<NorthConsoleSettings> {
 
 ### Required methods {#required-methods}
 
-| Method                                                 | Purpose                                                                                                                                                  |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supportedTypes(): Array<string>`                      | The `contentType` values this North can deliver. **Must agree with the manifest's `types` array.** Unsupported types are routed to the error folder.     |
-| `testConnection(): Promise<OIBusConnectionTestResult>` | Probe the destination with current settings. Throw on failure — the message is shown to the user. Return a `{ items: [...] }` of diagnostics on success. |
-| `handleContent(fileStream, metadata): Promise<void>`   | Actually deliver one cached payload. May throw — the base class handles retry + the error folder.                                                        |
+| Method                                        | What it does                                                                                                                                                                                              |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supportedTypes()`                            | Returns the types of content that the connector can send: the same list as `types` in the manifest. Other content goes to the error folder.                                                               |
+| `testConnection()`                            | Checks the destination with the current settings. Throw an error to report a failure: the user sees its message. On success, return `{ items: [...] }`, with information on the server, or an empty list. |
+| `handleContent(contentStream, cacheMetadata)` | Sends one content of the cache. For record lists, the base class can group several entries of the cache in one JSON array. Throw an error when the sending fails.                                         |
 
-### Optional overrides {#optional-overrides}
+### Optional methods {#optional-overrides}
 
-| Method         | When to override                                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| `connect()`    | Open a long-lived session / socket / HTTP client. Call `super.connect()` once your transport is ready.        |
-| `disconnect()` | Close your transport. Call `super.disconnect()` at the end. Must be idempotent (called more than once is OK). |
+| Method         | When to write it                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connect()`    | The connector keeps a connection open. Open it, then call `super.connect()`.                                                                |
+| `disconnect()` | The same. Close the connection, then call `super.disconnect()`. OIBus can call it several times: closing a closed connection must not fail. |
 
-### Retry semantics {#retry-semantics}
+### Errors and retries {#retry-semantics}
 
-When `handleContent` throws, the file stays in the cache and `errorCount` increments. The base class retries
-on the next cron tick. After `caching.error.retryCount` failures the file is moved to the error folder so the
-rest of the queue can keep flowing.
+When `handleContent()` throws an error, the content stays in the cache and the base class counts the failed attempt. It tries again after the **Delay to wait before retry after error** of the connector. When the failed attempts exceed the **Number of retry**, the content goes to the error folder, so that it does not block the next ones.
 
-For transient errors (network blip, server warming up) you can keep retrying forever by setting `forceRetry`
-on the thrown error:
+If the failure does not come from the content, such as a lost connection, throw an `OIBusError` with `forceRetry` set to `true`. The content then stays in the cache until it is sent, and the attempt is not counted:
 
 ```typescript
 import { OIBusError } from '../../model/engine.model';
 
-throw { ...new Error('Connection reset'), forceRetry: true } as OIBusError;
+throw new OIBusError('Connection reset', true);
 ```
-
-`forceRetry` keeps the file in the cache indefinitely — never moved to the error folder.
 
 ## South connectors {#south-connectors}
 
-### Minimal skeleton {#minimal-skeleton}
+### Skeleton {#minimal-skeleton}
 
-```typescript title="South skeleton — pick one or more capability interfaces"
-import SouthConnector from '../south-connector';
-import { SouthDirectQuery, SouthHistoryQuery, SouthSubscription } from '../south-interface';
-import pino from 'pino';
+```typescript title="A South connector which reads values at each scan mode"
 import { DateTime } from 'luxon';
-import { SouthMyTypeSettings, SouthMyTypeItemSettings, SouthItemSettings } from '../../../shared/model/connector/south-settings.model';
-import { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
-import { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
-import { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
-import { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import SouthCacheRepository from '../../repository/cache/south-cache.repository';
-import { Instant } from '../../model/types';
 
-export default class SouthMyType extends SouthConnector<SouthMyTypeSettings, SouthMyTypeItemSettings> implements SouthDirectQuery {
-  /* and/or SouthHistoryQuery, SouthSubscription */
+import type { OIBusContent, OIBusPointRecord } from '../../../shared/model/common/content.model';
+import type {
+  SouthItemSettings,
+  SouthMySourceItemSettings,
+  SouthMySourceSettings
+} from '../../../shared/model/connector/south-settings.model';
+import type { OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
+import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
+
+import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { Instant } from '../../model/types';
+import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
+import SouthConnector from '../south-connector';
+import type { SouthDirectQuery } from '../south-interface';
+
+export default class SouthMySource extends SouthConnector<SouthMySourceSettings, SouthMySourceItemSettings> implements SouthDirectQuery {
   constructor(
-    connector: SouthConnectorEntity<SouthMyTypeSettings, SouthMyTypeItemSettings>,
+    connector: SouthConnectorEntity<SouthMySourceSettings, SouthMySourceItemSettings>,
     engineAddContentCallback: (
       southId: string,
       data: OIBusContent,
@@ -119,87 +118,107 @@ export default class SouthMyType extends SouthConnector<SouthMyTypeSettings, Sou
       items: Array<SouthConnectorItemEntity<SouthItemSettings>>
     ) => Promise<void>,
     southCacheRepository: SouthCacheRepository,
-    logger: pino.Logger,
     cacheFolderPath: string
   ) {
-    super(connector, engineAddContentCallback, southCacheRepository, logger, cacheFolderPath);
+    super(connector, engineAddContentCallback, southCacheRepository, cacheFolderPath);
   }
 
   override async connect(): Promise<void> {
-    // open your transport here
+    // Open the connection
     await super.connect();
   }
 
   override async disconnect(): Promise<void> {
-    // close your transport here
+    // Close the connection
     await super.disconnect();
   }
 
   async testConnection(): Promise<OIBusConnectionTestResult> {
-    // throw on failure; otherwise return any diagnostics
+    // Throw an error on failure
     return { items: [{ key: 'Status', value: 'OK' }] };
   }
 
   async testItem(
-    item: SouthConnectorItemEntity<SouthMyTypeItemSettings>,
-    testingSettings: SouthConnectorItemTestingSettings
-  ): Promise<OIBusContent> {
-    // run a single item once and return the produced content
-    return { type: 'record-list', content: [] };
+    item: SouthConnectorItemEntity<SouthMySourceItemSettings>,
+    _testingSettings: SouthConnectorItemTestingSettings
+  ): Promise<SouthConnectorItemQueryResult> {
+    const start = DateTime.now().toMillis();
+    // Connect
+    const connected = DateTime.now().toMillis();
+    const values = await this.readValues([item]);
+    return {
+      result: { type: 'record-list', content: values },
+      connectionDuration: connected - start,
+      queryDuration: DateTime.now().toMillis() - connected
+    };
   }
 
-  // ─── If you implement SouthDirectQuery ────────────────────────────────────
-  async directQuery(items: Array<SouthConnectorItemEntity<SouthMyTypeItemSettings>>): Promise<OIBusPointRecord | null> {
-    const startTime = DateTime.now().toUTC().toISO()!;
-    const values: Array<OIBusPointRecord> = [];
-    // read each item, push { pointId: item.name, timestamp, value } to values…
+  async directQuery(items: Array<SouthConnectorItemEntity<SouthMySourceItemSettings>>): Promise<OIBusPointRecord | null> {
+    const queryTime = DateTime.now().toUTC().toISO()!;
+    const values = await this.readValues(items);
+    await this.addContent({ type: 'record-list', content: values }, queryTime, items);
+    return values.at(-1) ?? null;
+  }
 
-    await this.addContent({ type: 'record-list', content: values }, startTime, items);
-    return values.length ? values[values.length - 1] : null;
+  private async readValues(_items: Array<SouthConnectorItemEntity<SouthMySourceItemSettings>>): Promise<Array<OIBusPointRecord>> {
+    // Return { pointId: item.name, timestamp, value } for each item
+    return [];
   }
 }
 ```
+
+The base class creates the logger: use `this.logger`.
 
 ### Required methods {#required-methods-1}
 
-| Method                                                   | Purpose                                                                    |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `testConnection(): Promise<OIBusConnectionTestResult>`   | Probe the source. Throw on failure.                                        |
-| `testItem(item, testingSettings): Promise<OIBusContent>` | Run one item once for the UI's "test" button. Return the produced content. |
+| Method                            | What it does                                                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `testConnection()`                | Checks the source with the current settings. Throw an error to report a failure.                                                                                |
+| `testItem(item, testingSettings)` | Reads one item, for the test button of the web interface. Return its content (`result`), with the durations of the connection and of the query in milliseconds. |
 
-### Optional overrides {#optional-overrides-1}
+Your class also implements at least one of the [interfaces](#capability-interfaces-south-only) below.
 
-Same as North: `connect()` and `disconnect()`. **Always call `super.*` at the end** of your override so cron
-state, subscription bookkeeping, and the `'connected'` event are kept in sync.
+### Optional methods {#optional-overrides-1}
 
-### Capability interfaces (South only) {#capability-interfaces-south-only}
+`connect()` and `disconnect()` work as in a [North connector](#optional-overrides). Always call the method of the base class at the end of yours: it starts the subscriptions and updates the state of the connector.
 
-A South connector implements one or more of three capability interfaces from `south-interface.ts`. The base
-class detects them with structural `in`-checks at runtime — you don't need to declare a flag.
+These other methods adapt the way the base class queries the items:
+
+| Method                                        | Use                                                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `filterDirectItems()`, `filterHistoryItems()` | Choose the items sent to `directQuery()` and to `historyQuery()`, when the connector has both                               |
+| `getMaxParallelRun()`                         | Number of queries run at the same time. The default is 1.                                                                   |
+| `applyCachingStrategy()`                      | Applies the caching strategy of the items, for example to keep only the values that changed. Call it before `addContent()`. |
+| `isRunCancelled()`                            | Tells whether the connector is stopping. Check it in a long loop, to stop early.                                            |
+
+### Interfaces of a South connector {#capability-interfaces-south-only}
+
+The file `backend/src/south/south-interface.ts` defines five interfaces. The base class detects the ones your class implements: there is nothing to declare, apart from the [manifest](./manifest.md#south). A class can implement several of them.
+
+| Interface                     | Use                                                     | Examples               |
+| ----------------------------- | ------------------------------------------------------- | ---------------------- |
+| `SouthDirectQuery`            | Read the current values, or files                       | Modbus, folder scanner |
+| `SouthHistoryQuery`           | Read the data of a time range                           | OPC UA, SQL databases  |
+| `SouthSubscription`           | Receive data when the source sends it                   | MQTT, OPC UA           |
+| `SouthExplore`                | Let the user browse the source                          | OPC UA, folder scanner |
+| `SouthConfigurationDiscovery` | List the content of the source, to create items from it | OPC UA, SQL databases  |
 
 #### `SouthDirectQuery` {#southdirectquery}
 
-For one-shot reads — e.g. Modbus register read, REST API call, "get current value".
-
 ```typescript
 interface SouthDirectQuery {
-  directQuery(items: Array<SouthConnectorItemEntity<...>>): Promise<unknown | null>;
+  directQuery(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<unknown | null>;
 }
 ```
 
-The base class calls `directQuery()` for each scan-mode tick. Push the actual readings to the engine via
-`this.addContent(...)` before returning, and return the last value so the UI can display it.
-
-Example: `backend/src/south/south-modbus/south-modbus.ts`.
+OIBus calls `directQuery()` each time a scan mode triggers. Pass the data to the engine with `addContent()`, then return the last value: the web interface shows it.
 
 #### `SouthHistoryQuery` {#southhistoryquery}
-
-For time-windowed reads — e.g. OPC UA® HistoryRead, SQL `BETWEEN`, OSIsoft PI archive.
 
 ```typescript
 interface SouthHistoryQuery {
   historyQuery(
-    items: Array<SouthConnectorItemEntity<...>>,
+    items: Array<SouthConnectorItemEntity<SouthItemSettings>>,
     startTime: Instant,
     endTime: Instant,
     startTimeFromCache: Instant
@@ -207,90 +226,85 @@ interface SouthHistoryQuery {
 }
 ```
 
-The base class plans the window:
+The base class calculates the time range and can split it into intervals:
 
-- `startTime` / `endTime` — the natural range for this tick.
-- `startTimeFromCache` — the start that accounts for already-fetched data. Use it to construct the actual
-  query window so a restart doesn't re-query history. The `startTime` is preserved separately so an error
-  during one interval doesn't lose track of where the original range began.
+- `startTime` and `endTime` are the limits of the interval to query.
+- `startTimeFromCache` is the start of the whole range, before it was split.
 
-Return the timestamp of the most recent value retrieved as `trackedInstant`; the base class persists it so
-the next call resumes from there. Return `{ trackedInstant: null, value: null }` if nothing was retrieved.
-
-Example: `backend/src/south/south-opcua/south-opcua.ts`.
+Return the timestamp of the most recent value in `trackedInstant`. OIBus stores it, and the next query starts from there, even after a restart. If there is no data, return `{ trackedInstant: null, value: null }`. When a query fails, throw the error: the interval is not skipped.
 
 #### `SouthSubscription` {#southsubscription}
 
-For push-driven sources — MQTT, OPC UA subscription, anything event-based.
-
 ```typescript
 interface SouthSubscription {
-  subscribe(items: Array<SouthConnectorItemEntity<...>>): Promise<void>;
-  unsubscribe(items: Array<SouthConnectorItemEntity<...>>): Promise<void>;
+  subscribe(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void>;
+  unsubscribe(items: Array<SouthConnectorItemEntity<SouthItemSettings>>): Promise<void>;
 }
 ```
 
-The base class calls `subscribe()` and `unsubscribe()` whenever the configured-item set diverges from the
-currently-subscribed set. When data arrives, push it via `this.addContent(...)` directly from your event
-handler.
+OIBus calls these methods when the connector connects and when its items change, only with the items to add or to remove. When data arrives, call `addContent()` from your event handler.
 
-Subscription items are identified by their reserved scan mode id `'subscription'`. The manifest must allow
-`'SUBSCRIPTION'` or `'SUBSCRIPTION_AND_POLL'` on the item's `scanMode` for the UI to let operators pick it.
+The items concerned are the ones with the scan mode **Subscription**. The manifest must [accept it](./manifest.md#items-south-only).
 
-Examples: `backend/src/south/south-mqtt/south-mqtt.ts` (subscription-only),
-`backend/src/south/south-opcua/south-opcua.ts` (all three).
+#### `SouthExplore` {#southexplore}
 
-A single connector class can implement any combination of the three interfaces; the base class fans out
-appropriately per scan tick.
+```typescript
+interface SouthExplore {
+  explore(parentId: string | null): Promise<Array<SouthConnectorExploreEntry>>;
+}
+```
 
-### Pushing data — `addContent` {#pushing-data--addcontent}
+Return the entries under `parentId`, one level at a time, or the first level when it is `null`.
+
+#### `SouthConfigurationDiscovery` {#southconfigurationdiscovery}
+
+```typescript
+interface SouthConfigurationDiscovery {
+  discover(scope: Record<string, unknown>): Promise<Array<OIBusRecord>>;
+}
+```
+
+Return everything the source contains in this scope, as one flat list of records: the points of a tree, or the rows of a metadata query. The field `discovery` of the manifest sets the type of scope.
+
+### Pass data to the engine {#pushing-data--addcontent}
 
 ```typescript
 await this.addContent(
-  content, // OIBusContent (discriminated union by `type`)
-  queryTime, // Instant — when this batch was fetched
-  items // the items that produced it; used for metadata + transformer routing
+  content, // the data, see below
+  queryTime, // when it was read
+  items // the items it comes from
 );
 ```
 
-`OIBusContent` is a discriminated union:
+| Content                                             | Use                                                                                           |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `{ type: 'record-list', content: [...] }`           | Points, as `{ pointId, timestamp, value }` with optional other fields, or the rows of a query |
+| `{ type: 'file', filePath: '...' }`                 | A file on the disk                                                                            |
+| `{ type: 'file', content: '...', filename: '...' }` | A payload in memory, such as an MQTT message. `filename` is optional.                         |
 
-| `type`          | `content` shape                                                                                                                                 | Use for                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `'record-list'` | `Array<OIBusRecord>` — point records `{ pointId, timestamp, value, quality? }`, or query rows                                                   | Point values (time series), query results                 |
-| `'file'`        | `{ filePath: string }` — a file already written to disk, or `{ content: string }` — a file held in memory (e.g. JSON-stringified MQTT messages) | File-based connectors (folder scanner, FTP), raw payloads |
-
-The engine takes care of writing the content into each enabled North's cache via its transformer pipeline.
-Don't write to the cache directly — always go through `addContent`.
+The engine applies the transformers and writes the result in the cache of the North connectors. Never write in a cache yourself.
 
 ## Lifecycle {#lifecycle}
 
-```
-start()              ← engine constructs and starts the connector
-  ↓
-connect()            ← open transport; install cron jobs
-  ↓
-◇ For each cron tick of an enabled item:
-  ↓ run(scanMode, items)
-  ├── directQueryHandler(items)         ← if SouthDirectQuery
-  └── historyQueryHandler(items, …)     ← if SouthHistoryQuery
-◇ For subscription items (South only):
-  ↓ subscribe() / unsubscribe() reconciled when the item set changes
-◇ For North:
-  ↓ run(taskDescription) drains one file from the cache, calls handleContent()
-  ↓ on success → archive / remove ; on failure → retry / error folder
-  ↓
-stop()               ← engine signals shutdown
-  ↓
-disconnect()         ← close transport
-```
+| Step        | South connector                                                                                                                                                    | North connector                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Start       | `start()`, then `connect()`, then `subscribe()`                                                                                                                    | `start()`, then `connect()`                                                                            |
+| Run         | At each scan mode, `directQuery()` then `historyQuery()`, for the items of this scan mode, divided by [group](../../guide/concepts/data-flow.mdx#items-and-groups) | At each scan mode or when the cache holds enough data, `handleContent()` for each content of the cache |
+| After a run | The base class stores the `trackedInstant`                                                                                                                         | The content is deleted or archived. After an error, it is kept or moved to the error folder.           |
+| Stop        | `stop()` waits for the current query, then calls `disconnect()`                                                                                                    | `stop()` waits for the current sending, then calls `disconnect()`                                      |
 
-The base class also drives the `metricsEvent` and `'connected'` event emitters, and handles the
-deferred-promise dance so `stop()` waits for any in-flight scan to complete cleanly. Override at the right
-level, call `super.*`, and the rest is automatic.
+The engine has one timer for each scan mode, which it shares between the connectors: never create a timer to read or send data.
 
 ## Tests {#tests}
 
-Connector specs live alongside the class file as `<connector-name>.spec.ts`. The team standard is **100%
-coverage** — including error paths, retry handling, and `testConnection` / `testItem`. Existing connectors
-provide ample reference patterns; pick one whose interface mix matches yours and follow its spec structure.
+Write the tests in `<connector>.spec.ts`, next to the class. The target is 100% coverage, errors and test methods included.
+
+The tests use the test runner of Node.js (`node:test`). The helpers `createMock`, `mockModule` and `reloadModule`, in `backend/src/tests/utils/test-utils.ts`, replace the services and the client library of the protocol. To start, copy the structure of the tests of a connector with the same interfaces.
+
+Run a single file from `backend/`:
+
+```bash
+node --experimental-config-file=test.config.json --test src/south/south-modbus/south-modbus.spec.ts
+```
+
+To try the connector against a server, use the [local test stack](../local-test-stack.md).

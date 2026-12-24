@@ -73,9 +73,8 @@ const TREE = buildTree(TOPICS);
 const card = {
   margin: '1.5rem 0',
   padding: '1.25rem 1.5rem',
-  border: '1px solid var(--ifm-color-emphasis-300)',
   borderRadius: 'var(--ifm-global-radius)',
-  backgroundColor: 'var(--ifm-background-surface-color)'
+  backgroundColor: 'var(--oib-surface-sunken)'
 };
 
 const fieldLabel = {
@@ -89,7 +88,7 @@ const fieldLabel = {
 const fieldHint = {
   fontWeight: 400,
   fontSize: '0.8rem',
-  color: 'var(--ifm-color-emphasis-600)'
+  color: 'var(--ifm-color-emphasis-700)'
 };
 
 // ── Tree node ─────────────────────────────────────────────────────────────────
@@ -131,7 +130,7 @@ function TreeNode({ segment, node, depth, filter }) {
           {segment}
           {!isLeaf ? '/' : ''}
         </span>
-        {matched && <span style={{ marginLeft: 'auto', fontSize: '0.8rem' }}>✅</span>}
+        {matched && <span style={{ marginLeft: 'auto', fontSize: '0.8rem' }}>✓</span>}
       </div>
       {children.map(([seg, child]) => (
         <TreeNode key={seg} segment={seg} node={child} depth={depth + 1} filter={filter} />
@@ -171,10 +170,9 @@ const MqttWildcardTester = () => {
             borderRadius: 'var(--ifm-global-radius)',
             fontFamily: 'var(--ifm-font-family-monospace)',
             fontSize: '0.875rem',
-            backgroundColor: 'var(--ifm-background-color)',
+            backgroundColor: 'var(--ifm-background-surface-color)',
             color: 'var(--ifm-font-color-base)',
-            boxSizing: 'border-box',
-            outline: 'none'
+            boxSizing: 'border-box'
           }}
         />
       </div>
@@ -185,7 +183,7 @@ const MqttWildcardTester = () => {
           padding: '1rem 1.1rem',
           border: '1px solid var(--ifm-color-emphasis-200)',
           borderRadius: 'var(--ifm-global-radius)',
-          backgroundColor: 'var(--ifm-background-color)',
+          backgroundColor: 'var(--ifm-background-surface-color)',
           marginBottom: '1rem'
         }}
       >
@@ -195,7 +193,7 @@ const MqttWildcardTester = () => {
             fontWeight: 700,
             letterSpacing: '0.07em',
             textTransform: 'uppercase',
-            color: 'var(--ifm-color-emphasis-600)',
+            color: 'var(--ifm-color-emphasis-700)',
             marginBottom: '0.75rem'
           }}
         >
@@ -213,10 +211,11 @@ const MqttWildcardTester = () => {
           marginBottom: '1.25rem',
           border: `1px solid ${hasFilter && matchCount > 0 ? 'var(--ifm-color-success-dark)' : 'var(--ifm-color-emphasis-300)'}`,
           borderRadius: 'var(--ifm-global-radius)',
-          backgroundColor: hasFilter && matchCount > 0 ? 'var(--ifm-color-success-contrast-background)' : 'var(--ifm-background-color)',
+          backgroundColor:
+            hasFilter && matchCount > 0 ? 'var(--ifm-color-success-contrast-background)' : 'var(--ifm-background-surface-color)',
           fontSize: '0.875rem',
           fontWeight: 600,
-          color: hasFilter && matchCount > 0 ? 'var(--ifm-color-success-darkest)' : 'var(--ifm-color-emphasis-600)',
+          color: hasFilter && matchCount > 0 ? 'var(--ifm-color-success-darkest)' : 'var(--ifm-color-emphasis-700)',
           transition: 'all 0.12s ease'
         }}
       >
@@ -257,7 +256,7 @@ const MqttWildcardTester = () => {
                 padding: '0.2rem 0.75rem',
                 border: '1px solid var(--ifm-color-emphasis-300)',
                 borderRadius: 'var(--ifm-global-radius)',
-                backgroundColor: 'var(--ifm-background-color)',
+                backgroundColor: 'var(--ifm-background-surface-color)',
                 color: 'var(--ifm-font-color-base)',
                 fontFamily: 'var(--ifm-font-family-monospace)',
                 fontSize: '0.8rem',

@@ -125,7 +125,7 @@ export class TransformerListComponent {
   private readonly urlState = inject(UrlState);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly helpUrl = this.docsUrlService.resolve('guide/engine/transformers');
+  readonly helpUrl = this.docsUrlService.resolve('guide/data-flow/transformers#custom-transformers');
   readonly searchControl = this.fb.control('');
 
   /** The custom transformers, null while loaded; the service emits them again after each change */

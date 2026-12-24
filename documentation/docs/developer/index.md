@@ -1,450 +1,313 @@
 ---
+title: OIBus developer guide
+sidebar_label: Get started
+description: Set up a development environment for OIBus, then test, commit and submit your changes to the open-source project on GitHub.
+keywords: [contribute, open source, development environment, Node.js, Angular, pull request, tests]
 displayed_sidebar: developerSidebar
-sidebar_position: 1
 ---
 
-# OIBus Developer Handbook
+# OIBus developer guide
 
-Welcome to the OIBus developer community! This guide will help you get started with contributing to OIBus.
+OIBus is open source, and contributions are welcome. This page shows how to run OIBus from its source code, then how to test and submit a change.
 
-## 🚀 Getting Started {#-getting-started}
+It assumes that you know Git, Node.js and TypeScript.
 
-### Prerequisites {#prerequisites}
+## Prerequisites {#-getting-started}
 
-| Tool                      | Purpose                                       | Required?   | Installation                                                                            |
-| ------------------------- | --------------------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
-| Git                       | Version control                               | ✅          | [git-scm.com](https://git-scm.com/downloads)                                            |
-| Node.js                   | JavaScript runtime (see `.nvmrc` for version) | ✅          | [nodejs.org](https://nodejs.org/) (or install via `nvm`)                                |
-| nvm                       | Node version manager                          | Recommended | [nvm install guide](https://github.com/nvm-sh/nvm)                                      |
-| VS Code or IntelliJ       | Code editor                                   | Recommended | [VS Code](https://code.visualstudio.com/) · [IntelliJ](https://www.jetbrains.com/idea/) |
-| DBeaver or SQLite browser | Database inspection                           | Optional    | [DBeaver](https://dbeaver.io/) · [SQLite browser](https://sqlitebrowser.org/)           |
+### Tools {#prerequisites}
 
-## 📥 Setting Up Your Development Environment {#-setting-up-your-development-environment}
+| Tool                      | Purpose                                       | Required    | Installation                                                                 |
+| ------------------------- | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
+| Git                       | Version control                               | Yes         | [git-scm.com](https://git-scm.com/downloads)                                 |
+| Node.js                   | Runtime. The file `.nvmrc` gives the version. | Yes         | [nodejs.org](https://nodejs.org/), or `nvm`                                  |
+| pnpm                      | Package manager                               | Yes         | [pnpm.io](https://pnpm.io/installation)                                      |
+| nvm                       | Installs the right version of Node.js         | Recommended | [github.com/nvm-sh/nvm](https://github.com/nvm-sh/nvm)                       |
+| Docker                    | Runs the [simulators](./local-test-stack.md)  | Optional    | [docs.docker.com](https://docs.docker.com/get-started/get-docker/)           |
+| DBeaver or SQLite browser | Reads the databases of OIBus                  | Optional    | [DBeaver](https://dbeaver.io/), [SQLite browser](https://sqlitebrowser.org/) |
 
-### 1. Get the Source Code {#1-get-the-source-code}
+The field `packageManager` of each `package.json` gives the version of pnpm.
 
-The OIBus source lives on GitHub at
-[github.com/OptimistikSAS/OIBus](https://github.com/OptimistikSAS/OIBus). You'll use **Git** to clone it
-locally and to share your work back via pull requests.
+## Set up your environment {#-setting-up-your-development-environment}
 
-:::tip New to Git?
-Run [GitHub's "Set up Git"](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)
-once to install and configure it. Add an
-[SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) to use the
-`git@github.com:…` URLs below — or swap them for `https://github.com/…` and Git will prompt for a token
-instead. The [Pro Git book](https://git-scm.com/book/en/v2) (free online) is the reference for everything
-else.
-:::
+### 1. Get the source code {#1-get-the-source-code}
 
-Once Git is installed and authenticated, choose one of these options:
-
-**Option A: For Contributors (Recommended)**
+To contribute, fork [the repository](https://github.com/OptimistikSAS/OIBus) on GitHub, then clone your fork:
 
 ```bash
-# 1. Fork the repository on GitHub (use the "Fork" button on the repo page)
-# 2. Clone YOUR fork locally:
 git clone git@github.com:<your-username>/OIBus.git
 cd OIBus
-# 3. Register the OptimistikSAS repo as a second remote called "upstream"
-#    so you can later pull in changes from the main project:
+# Follow the main repository, to get its changes later
 git remote add upstream git@github.com:OptimistikSAS/OIBus.git
-# 4. Sanity-check both remotes are registered:
-git remote -v
 ```
 
-**Option B: For Evaluation Only**
+To only look at the code, clone the main repository: `git clone git@github.com:OptimistikSAS/OIBus.git`.
+
+If you are new to Git, follow [Set up Git](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git) on GitHub first. These URLs need an [SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh). Without one, use `https://github.com/…` URLs.
+
+### 2. Install the dependencies {#2-install-dependencies}
 
 ```bash
-git clone git@github.com:OptimistikSAS/OIBus.git
-cd OIBus
+nvm install       # the version of Node.js in .nvmrc
+nvm use
+pnpm -r install   # the dependencies of every project
 ```
 
-#### Day-to-day Git workflow {#day-to-day-git-workflow}
+You can also run `pnpm install` in the folder of a single project.
 
-A typical contribution looks like:
+### 3. Start the backend {#3-set-up-the-backend}
+
+```bash
+cd backend
+pnpm start
+```
+
+OIBus stores its configuration in `data-folder/`, at the root of the repository.
+
+### 4. Build the frontend {#4-set-up-the-frontend}
+
+```bash
+cd frontend
+pnpm start
+```
+
+This command builds the frontend, and builds it again at each change. The backend serves the result: **refresh your browser** to see it.
+
+### 5. Open OIBus {#7-verify-your-setup}
+
+Open [https://localhost:2223](https://localhost:2223) and accept the self-signed certificate. Sign in with **admin** and **pass**, then choose a new password.
+
+To check the whole chain, create a [Folder Scanner](../guide/south-connectors/folder-scanner.mdx) South connector and a [Console](../guide/north-connectors/console.md) North connector that receives its data. OIBus then prints the files you drop in the scanned folder.
+
+### Start the documentation (optional) {#5-set-up-documentation}
+
+```bash
+cd documentation
+pnpm start  # http://localhost:3000
+```
+
+### Work on the launcher (optional) {#6-optional-set-up-the-launcher}
+
+The launcher starts the OIBus binary, restarts it when it stops, and installs its updates. You only need it to change this behaviour, or the update process:
+
+```bash
+cd launcher
+pnpm test
+pnpm run lint
+pnpm run build:macos-arm64  # a binary for your platform
+```
+
+The binary is written to `build/bin/<platform>/oibus-launcher`.
+
+## Develop {#-development-workflow}
+
+### Project structure {#project-structure}
+
+```
+OIBus/
+├── backend/          # Engine, connectors and API (Node.js, TypeScript)
+├── frontend/         # Web interface (Angular)
+├── launcher/         # Supervisor and updates
+├── documentation/    # This site (Docusaurus)
+├── build/            # Build scripts, installers, Dockerfile
+├── docker/           # Configuration of the simulators
+└── data-folder/      # Runtime data, created at the first start
+```
+
+In the backend, the main folders are:
+
+| Folder                   | Content                                                                  |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `src/engine`             | The engine, which routes the data from the South to the North connectors |
+| `src/south`, `src/north` | The connectors: one folder each, with a class, a manifest and a test     |
+| `src/transformers`       | The standard transformers                                                |
+| `src/service`            | Cache, logs, encryption, certificates, exchanges with OIAnalytics        |
+| `src/web-server`         | The web server and the controllers of the API                            |
+| `src/migration`          | The migrations of the databases and of the data folder                   |
+| `shared/model`           | The types shared with the frontend                                       |
+
+### Git workflow {#day-to-day-git-workflow}
 
 ```bash
 # Start from an up-to-date main
 git checkout main
 git pull upstream main
-
-# Branch for your change — see "Branch Naming" further down
 git checkout -b feat/my-new-feature#1234
 
-# Edit files, then stage and commit
+# Commit your work and push it to your fork
 git add <files>
 git commit -m "feat(south): describe what you did"
-
-# Push to YOUR fork (origin)
 git push -u origin feat/my-new-feature#1234
-
-# Open a Pull Request from your fork's branch into OptimistikSAS/OIBus:main
 ```
 
-If `main` has moved while you were working, rebase to keep history linear:
+Then open a pull request to `OptimistikSAS/OIBus:main`. If `main` moves in the meantime, rebase your branch:
 
 ```bash
 git fetch upstream
 git rebase upstream/main
-# resolve any conflicts, then:
 git push --force-with-lease
 ```
 
-Use `--force-with-lease` (not plain `--force`) — it refuses to overwrite remote commits you don't know
-about, so you can't accidentally clobber a teammate's review fixup.
+`--force-with-lease` refuses to overwrite commits that someone else pushed to your branch.
 
-### 2. Install Dependencies {#2-install-dependencies}
+### Quick checks {#quick-test-setup}
 
-```bash
-# Install Node.js version specified in .nvmrc
-nvm install
-nvm use
-```
+Run these commands in each project you change:
 
-### 3. Set Up the Backend {#3-set-up-the-backend}
+| Command              | Backend | Frontend | Launcher | What it does                                                        |
+| -------------------- | ------- | -------- | -------- | ------------------------------------------------------------------- |
+| `pnpm test`          | Yes     | Yes      | Yes      | Runs the tests, with their coverage                                 |
+| `pnpm run lint`      | Yes     | Yes      | Yes      | Checks the code style. `pnpm run lint:fix` corrects it.             |
+| `pnpm run typecheck` | Yes     | —        | Yes      | Checks the types, tests included. The tests run without this check. |
 
-```bash
-cd backend
-npm install
-npm start  # Starts on https://localhost:2223 (HTTP for a data folder older than 4.0)
-```
+After a change in a controller of the API, run `pnpm run generate:openapi` in the backend.
 
-### 4. Set Up the Frontend {#4-set-up-the-frontend}
+## Guidelines {#-development-guidelines}
 
-```bash
-cd frontend
-npm install
-npm start  # Builds and watches for changes
-```
-
-:::caution Frontend Note
-The frontend is served by the backend. While `npm start` watches for changes, you'll need to **manually refresh** your browser to see updates.
-:::
-
-### 5. Set Up Documentation {#5-set-up-documentation}
-
-```bash
-cd documentation
-npm install
-npm start  # Starts on http://localhost:3000
-```
-
-### 6. (Optional) Set Up the Launcher {#6-optional-set-up-the-launcher}
-
-Skip this unless you're working on the supervisor / auto-update path. The launcher is a standalone Node
-package with its own dependencies and a separate Node version pin (`node >= 24`, see `launcher/package.json`).
-
-```bash
-cd launcher
-npm install
-npm test           # runs node --test on src/**/*.spec.ts
-npm run lint
-# Bundle a binary for your platform (e.g. macOS arm64):
-npm run build:macos-arm64
-```
-
-The bundled binary lands in `build/bin/<platform>/oibus-launcher` and that's what ships in the platform
-installers — it's responsible for starting the OIBus runtime binary as a child process.
-
-### 7. Verify Your Setup {#7-verify-your-setup}
-
-- Backend: [https://localhost:2223](https://localhost:2223), with a self-signed certificate; the frontend dev server proxies to it, or to `OIBUS_BACKEND_URL` when set
-- Documentation: [http://localhost:3000](http://localhost:3000)
-
-## 🛠 Development Workflow {#-development-workflow}
-
-### Project Structure {#project-structure}
-
-```
-OIBus/
-├── backend/          # Backend server (Node.js + TypeScript)
-├── frontend/         # Frontend application (Angular)
-├── launcher/         # Process supervisor + auto-update (bundled to native binaries)
-├── documentation/    # Project documentation (Docusaurus)
-├── docker/           # docker-compose stack for simulating sources / destinations
-└── data-folder/      # Runtime data (created automatically)
-```
-
-The **launcher** is a small TypeScript program that supervises the OIBus binary in production: it handles
-the update/rollback cycle, manages PID files, and is the entry point shipped in the platform installers.
-It's bundled via [@yao-pkg/pkg](https://github.com/yao-pkg/pkg) into per-platform executables
-(`win-x64`, `macos-x64`, `macos-arm64`, `linux-x64`, `linux-arm64`). You only need to touch it when you're
-changing the supervisor itself, the on-disk layout it manages, or the update flow.
-
-### Quick Test Setup {#quick-test-setup}
-
-To verify everything works:
-
-1. Create a **FolderScanner** South connector (reads files from a directory)
-2. Create a **Console** North connector (outputs to console)
-3. Configure them to work together
-
-## 🔧 Development Guidelines {#-development-guidelines}
-
-### Branch Naming {#branch-naming}
+### Branch names {#branch-naming}
 
 ```
 <type>/<descriptive-name>#<issue-number>
 ```
 
-Examples:
+For example `feat/add-new-connector#1234`, `fix/folder-scanner-bug#5678` or `docs/update-readme#9101`. Create your branch from `main`. Only urgent fixes for production start from `stable`.
 
-- `feature/add-new-connector#1234`
-- `fix/folder-scanner-bug#5678`
-- `docs/update-readme#9101`
+### Commit messages {#commit-messages}
 
-### Commit Messages {#commit-messages}
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
+OIBus follows [Conventional Commits](https://www.conventionalcommits.org/), because the version number and the changelog are [computed from them](./release.mdx#version-bump-rules):
 
 ```
-<type>(<scope>): <description>
+<type>(<scope>): <message in lower case>
 
-[optional body — explain the *why*, not the *what*]
+[optional body: explain why, not what]
 
-[optional footer — e.g. "Closes #1234", "BREAKING CHANGE: ..."]
+[optional footer: "Closes #1234", "BREAKING CHANGE: ..."]
 ```
 
-Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `build`, `ci`.
+- **Types**: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`, `nit`.
+- **Scope**: the most specific part concerned, such as `opcua`, `south`, `north`, `engine`, `cache`, `oianalytics`, `launcher` or `security`. Leave it out for a change that covers several parts.
 
-Common scopes correspond to top-level concerns: `south`, `north`, `engine`, `cache`, `transformer`,
-`oianalytics`, `logger`, `web-server`, `migration`, `frontend`, `launcher`, `docs`. Use the most specific
-one that fits; omit the scope entirely if the change is cross-cutting.
+The title of the pull request follows the same format.
 
 #### Examples {#examples}
 
-```text title="Feature commit"
-feat(south): add subscription support to south-rest
-
-Extends the REST connector to maintain a long-lived SSE connection and push
-events to the engine via addContent. Falls back to polling if the server
-responds with anything other than text/event-stream on the subscribe call.
+```text title="Feature"
+feat(north-influxdb): write points in influxdb 1, 2 and 3
 
 Closes #4231
 ```
 
 ```text title="Bug fix"
-fix(cache): write the correct chunk content when maxNumberOfElements > 0
+fix(cache): write the correct chunk content when a maximum number of elements is set
 
-cacheWithoutTransform was JSON.stringify-ing the full content array for each
-chunk file instead of the chunk itself, duplicating every payload.
-```
-
-```text title="Performance"
-perf(north): fan out cacheContent in parallel across enabled Norths
-
-Replaces the sequential await loop in data-stream-engine.addContent with
-Promise.all + per-North .catch. A slow North no longer blocks healthy ones.
-```
-
-```text title="Refactor"
-refactor(south-opcua): cache item-per-node lookup in HistoryRead loop
-
-Replaces the O(N²) Array.find per response result with an item bundled into
-the nodesToRead array, accessed by index.
-```
-
-```text title="Docs / chore"
-docs(create-connector): rewrite outdated class and manifest pages
-chore(deps): bump better-sqlite3 to 12.9.0
+The full content was written in each chunk file instead of the chunk itself.
 ```
 
 ```text title="Breaking change"
-feat(north)!: replace handleValues/handleFile with handleContent
+feat(north)!: replace handleValues and handleFile with handleContent
 
-BREAKING CHANGE: North subclasses must now implement a single
-handleContent(fileStream, metadata) method and declare supportedTypes()
-instead of canHandleValues / canHandleFiles flags.
+BREAKING CHANGE: a North connector now implements a single handleContent method.
 ```
 
-The squash-merge into `main` uses the PR title as the commit message, so make sure the **title** follows
-this format — the individual commits on your branch can be looser.
+### Tests {#testing-requirements}
 
-### Testing Requirements {#testing-requirements}
+Every change comes with its tests:
 
-All changes must include tests:
+| Project           | Test runner                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Backend, launcher | [`node:test`](https://nodejs.org/api/test.html), the runner of Node.js. [`tsx`](https://tsx.is/) compiles the TypeScript code. |
+| Frontend          | [Vitest](https://vitest.dev/) in a real browser, Chromium, driven by [Playwright](https://playwright.dev/)                     |
 
-- **Backend**: Node's built-in [`node:test`](https://nodejs.org/api/test.html) runner, with TypeScript
-  transpiled on the fly via [`tsx`](https://tsx.is/). Coverage is collected automatically when running
-  `npm test` (see `testRunner` in `backend/package.json` for the exclude list).
-- **Frontend**: [Jasmine](https://jasmine.github.io/) via the Angular test harness.
-- **Launcher**: Same `node:test` runner as the backend.
-
-Run tests with:
+Before you run the frontend tests for the first time, install Chromium:
 
 ```bash
-# Backend — runs all specs with coverage
-cd backend
-npm test
-
-# Frontend tests
 cd frontend
-npm test
-
-# Launcher tests (only if you touched launcher/)
-cd launcher
-npm test
-
-# Linting (run in each package you touched)
-npm run lint
+pnpm exec playwright install chromium
 ```
 
-## 📤 Submitting Contributions {#-submitting-contributions}
+To run a single test file of the backend:
 
-### Before You Start {#before-you-start}
+```bash
+cd backend
+node --experimental-config-file=test.config.json --test src/path/to/file.spec.ts
+```
 
-1. **Check existing issues** for similar work
-2. **Create a feature issue** if adding new functionality
-3. **Discuss your approach** with maintainers before coding
+The file `frontend/vitest.md` describes the conventions of the frontend tests. The [integration tests](./local-test-stack.md#integration-tests) check a whole OIBus against real servers.
 
-### Pull Request Process {#pull-request-process}
+## Submit your change {#-submitting-contributions}
 
-1. Create a branch from `main` with [proper naming](#branch-naming).
-2. Make your changes and commit with [clear messages](#commit-messages).
-3. Run the checks locally — before pushing, confirm each box:
-   - [ ] Code follows the project style (`npm run lint` in every package you touched).
-   - [ ] All tests pass (`npm test`).
-   - [ ] New features include tests; existing coverage is maintained.
-   - [ ] Documentation updated if the change is user-visible or alters the developer workflow.
-   - [ ] Changes are backward compatible (or the breaking change is called out in the PR title with `!`
-         and in the body with a `BREAKING CHANGE:` footer).
-4. Push to your fork and open a Pull Request to `OptimistikSAS/OIBus:main`.
-5. Wait for code review and address feedback. Use `--force-with-lease` for any rebase pushes (see the
-   [Git workflow](#1-get-the-source-code)).
+### Before you start {#before-you-start}
 
-## 🤝 Community Guidelines {#-community-guidelines}
+1. Look for an [existing issue](https://github.com/OptimistikSAS/OIBus/issues) on the subject.
+2. For a new feature, create an issue and discuss your approach with the maintainers before you write the code.
 
-### How to Contribute {#how-to-contribute}
+### Pull request {#pull-request-process}
 
-1. **Start small**: Fix typos, improve docs, or tackle "good first issue" labels
-2. **Ask questions**: Use GitHub discussions or issues
-3. **Be patient**: We'll review your PR as soon as possible
-4. **Stay engaged**: Be responsive to feedback
+Check these points before you open the pull request:
 
-### Code of Conduct {#code-of-conduct}
+- The [checks](#quick-test-setup) pass in every project you changed.
+- The new code has tests, and the coverage does not decrease.
+- The documentation is up to date, when users or developers see the change.
+- The change is compatible with the existing configurations. Otherwise, mark it with `!` in the title and explain it in a `BREAKING CHANGE:` footer.
 
-We follow a [Code of Conduct](https://github.com/OptimistikSAS/OIBus/blob/main/DEVELOPER-GUIDELINES.md) to ensure a welcoming community.
+Open the pull request to `OptimistikSAS/OIBus:main`, then answer the comments of the review.
 
-## 📚 Learning Resources {#-learning-resources}
+Never report a vulnerability in an issue or in a pull request: see [Vulnerability reporting](../guide/security/vulnerability-disclosure.md).
 
-### Technologies Used {#technologies-used}
+## Where to start {#-first-contributions}
 
-| Area          | Technology          | Learning Resources                                                                             |
-| ------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
-| Backend       | Node.js             | [Node.js Docs](https://nodejs.org/en/docs/)                                                    |
-| Frontend      | Angular             | [Angular Docs](https://angular.io/docs)                                                        |
-| Documentation | Docusaurus          | [Docusaurus Docs](https://docusaurus.io/)                                                      |
-| Testing       | node:test / Jasmine | [node:test Docs](https://nodejs.org/api/test.html), [Jasmine Docs](https://jasmine.github.io/) |
+### Documentation {#documentation-fixes}
 
-### Recommended Reading {#recommended-reading}
-
-Deep-links into the official documentation of the libraries OIBus relies on most. Each one targets the
-section that's directly useful when working on the codebase — not generic landing pages.
-
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/handbook/intro.html) — the backend and frontend
-  are both strict TypeScript; the Handbook's chapters on generics and discriminated unions are particularly
-  relevant to the manifest / settings layer.
-- [Angular guide](https://angular.dev/overview) — the frontend is built with Angular, including reactive
-  forms (used to render manifests) and standalone components.
-- [Node.js `node:stream` module](https://nodejs.org/api/stream.html) — the cache pipeline, transformers,
-  and North `handleContent` work with streams; understanding backpressure and `pipeline()` matters.
-- [Pino logger](https://getpino.io/) — every connector uses `this.logger`; the log-levels and
-  child-logger patterns inform the conventions documented in
-  [the connector class guide](./create-connector/class.md).
-- [better-sqlite3](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md) — the local
-  cache (entities, metrics, logs, south-cache) is all better-sqlite3; prepared statements and transactions
-  show up in every repository.
-- [Knex migrations](https://knexjs.org/guide/migrations.html) — schema changes go through Knex; the
-  migration files under `backend/src/migration/` follow this guide's conventions.
-- [Node.js `node:test`](https://nodejs.org/api/test.html) — the test runner used by both the backend and
-  the launcher. Key sections: [mocking](https://nodejs.org/api/test.html#mocking),
-  [mock timers](https://nodejs.org/api/test.html#class-mocktimers), and
-  [coverage](https://nodejs.org/api/test.html#collecting-code-coverage) (both are used heavily in
-  connector specs).
-- [Docusaurus](https://docusaurus.io/docs) — for editing the documentation site itself.
-- [Conventional Commits](https://www.conventionalcommits.org/) and
-  [Semantic Versioning](https://semver.org/) — the commit-message format and release versioning
-  conventions OIBus uses.
-
-## 🎯 First Contributions {#-first-contributions}
-
-A few concrete starting points, ranked from lowest to highest investment. Pick whichever matches your
-available time and familiarity with the stack.
-
-### Documentation fixes {#documentation-fixes}
-
-The fastest way to make your first PR land. Most pages live in `documentation/docs/` as Markdown / MDX —
-typos, missing examples, outdated screenshots, and broken links are all valuable contributions. Run
-`npm start` in `documentation/` to preview your changes locally.
-
-Search [open documentation issues](https://github.com/OptimistikSAS/OIBus/labels/documentation), or just
-fix something you noticed while reading these docs.
+Correct a typo, add an example or repair a link: the pages are in `documentation/docs/`, in Markdown. The file `documentation/README.md` describes their style. See also the [open documentation issues](https://github.com/OptimistikSAS/OIBus/labels/documentation).
 
 ### Bug fixes {#bug-fixes}
 
-Look for issues tagged [`good first issue`](https://github.com/OptimistikSAS/OIBus/labels/good%20first%20issue)
-— those are intentionally scoped so a new contributor can get to a working PR without needing a guided
-tour of the codebase. If nothing matches your interest, scan the broader
-[`bug` label](https://github.com/OptimistikSAS/OIBus/labels/bug) and pick a reproducible one. **Comment on
-the issue before you start** so we can confirm nobody else is already on it and answer any preliminary
-questions.
+The issues labelled [`good first issue`](https://github.com/OptimistikSAS/OIBus/labels/good%20first%20issue) need no deep knowledge of the code. You can also choose a reproducible [bug](https://github.com/OptimistikSAS/OIBus/labels/bug). Comment on the issue before you start, so that nobody else works on it at the same time.
 
-### Improve an existing connector {#improve-an-existing-connector}
+### An existing connector {#improve-an-existing-connector}
 
-OIBus's South / North connectors are a great way to learn the codebase incrementally: each one is a small
-self-contained class with a manifest and a spec, and they all follow the same pattern. Useful entry-level
-work includes adding a settings option, improving error messages, or extending a `testConnection()` to
-surface more diagnostics.
+A connector is a good way to learn the code: a folder with a class, a manifest and a test, such as `backend/src/south/south-<type>/`. Add a setting, make an error message clearer, or add details to the connection test.
 
-Start from `backend/src/south/south-<type>/` (or the equivalent North folder) and skim the corresponding
-`.spec.ts` to see what's covered. Every PR should keep coverage at 100%.
+### A new connector {#add-a-new-connector}
 
-### Add a new connector {#add-a-new-connector}
+See [Create a connector](./create-connector/presentation.md), which explains the files to write, the manifest and the class.
 
-For larger contributions, see the dedicated guide:
-[Create a new OIBus connector](./create-connector/presentation.md). It walks through the file layout, the
-four registration steps (type list, factory, type-generator, translations), the manifest format, and the
-connector class API with full working examples.
+### Performance measurements {#benchmark-the-product}
 
-### Benchmark the product {#benchmark-the-product}
+Measure OIBus under a realistic load, then propose a fix or share your results. The [local test stack](./local-test-stack.md) provides simulated sources and destinations. The most useful measurements are:
 
-We welcome contributions that _measure_ OIBus's behaviour under realistic load and either propose a
-targeted fix or simply document the finding. The repository ships a `docker-compose.yml` with simulated
-sources and destinations specifically to make this kind of work approachable:
+- **Throughput**: items per second that a South connector collects, files per second that a North connector sends, without the queue growing.
+- **Memory**: its growth over several hours, to find a leak.
+- **Start time**: with millions of logs or a large cache.
+- **Databases**: the slowest queries on the caches, the logs and the metrics.
 
-| Container                    | Profile     | Purpose                                                                                          |
-| ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------ |
-| `opcua-server`               | _(default)_ | asyncua OPC UA® server — 8 simulated nodes with units, ranges and persisted history               |
-| `modbus-server`              | _(default)_ | `oitc/modbus-server` — Modbus TCP server                                                         |
-| `simulator`                  | _(default)_ | Python script writing sinusoidal values to both Modbus and MQTT                                  |
-| `mqtt-broker`                | _(default)_ | Eclipse Mosquitto broker (authenticated, WebSocket on port 9001)                                 |
-| `bacnet-server`              | _(default)_ | BACpypes3 BACnet network: an IP controller routing to a constrained MS/TP-like device, UDP 47809 |
-| `postgres`                   | _(default)_ | PostgreSQL for South-PostgreSQL                                                                  |
-| `ftp-server` / `sftp-server` | `testing`   | File-based sources                                                                               |
-| `oibus` / `nginx`            | `oibus`     | Full OIBus runtime + reverse proxy for end-to-end testing                                        |
+Give the figures before and after your change in the pull request, even approximate ones.
 
-Bring the stack up with `docker compose up -d` (some services live behind the `testing` / `oibus` Docker
-Compose profiles — see the file for details). Then configure OIBus to point at the simulators and observe
-behaviour as you ramp item counts, scan-mode frequency, or batch sizes.
+## Community {#-community-guidelines}
 
-Full details on every service, its image, the simulated signals, and configuration options are in the
-[Local Test Stack](./local-test-stack.md) page.
+### Ask for help {#how-to-contribute}
 
-**What's most useful to measure:**
+Ask your questions in the [discussions](https://github.com/OptimistikSAS/OIBus/discussions) or the [issues](https://github.com/OptimistikSAS/OIBus/issues) on GitHub.
 
-- **Throughput under sustained load** — items/sec a South can ingest without queue backpressure; files/sec
-  a North can deliver without piling up in the error folder.
-- **Memory growth** — heap and RSS over a multi-hour run, looking for slow leaks in transformer or cache
-  paths.
-- **Boot time** — startup time after a few million logs / a backlogged cache. Improvements here are
-  visible to every operator on every restart.
-- **DB hot paths** — the SQLite caches (`south-cache.repository`, `log.repository`, the metrics
-  repositories) all sit on writer threads; a profiler trace pointing at one specific query is gold.
+### Code of conduct {#code-of-conduct}
 
-When proposing a fix, include a before/after measurement in the PR description (even a rough one — a
-`process.hrtime.bigint()`-wrapped microbenchmark or a screenshot of a running OIBus is better than no
-number at all). That makes review faster and gives the team a baseline for regression checks later.
+Everyone who takes part in the project follows the [code of conduct](https://github.com/OptimistikSAS/OIBus/blob/main/CODE_OF_CONDUCT.md).
 
----
+## Learn more {#-learning-resources}
 
-**Ready to contribute?** We're excited to have you! 🎉
+### Technologies {#technologies-used}
+
+| Subject             | Documentation                                                                                        | Where OIBus uses it                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| TypeScript          | [Handbook](https://www.typescriptlang.org/docs/handbook/intro.html)                                  | Everywhere, in strict mode                                   |
+| Angular             | [Guide](https://angular.dev/overview)                                                                | Web interface                                                |
+| Node.js streams     | [`node:stream`](https://nodejs.org/api/stream.html)                                                  | Cache, transformers, North connectors                        |
+| Node.js test runner | [`node:test`](https://nodejs.org/api/test.html), [mocking](https://nodejs.org/api/test.html#mocking) | Tests of the backend and of the launcher                     |
+| better-sqlite3      | [API](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md)                            | Every database of OIBus                                      |
+| Knex                | [Migrations](https://knexjs.org/guide/migrations.html)                                               | Changes of the database schemas, in `backend/src/migration/` |
+| Pino                | [Documentation](https://getpino.io/)                                                                 | Logs                                                         |
+| Docusaurus          | [Documentation](https://docusaurus.io/docs)                                                          | This site                                                    |
+
+### Conventions {#recommended-reading}
+
+- [Conventional Commits](https://www.conventionalcommits.org/), for the commit messages.
+- [Semantic Versioning](https://semver.org/), for the version numbers.

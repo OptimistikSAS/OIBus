@@ -28,8 +28,8 @@ UA, ce connecteur North **envoie des données** depuis OIBus vers des serveurs O
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | **Mode de sécurité**            | Mode de sécurité de la connexion, `Signer et chiffrer` pour un nouveau connecteur.                                                                                                                                                                                                                                                                            | `Aucun`, `Signer`, `Signer et chiffrer`               |
 | **Politique de sécurité**       | Politique de sécurité de la connexion, `Basic256-SHA256` pour un nouveau connecteur. Affichée uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer` — non utilisée lorsque Mode de sécurité est `Aucun`. Voir la remarque ci-dessous pour la liste complète.                                                                           | `Aucune`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Affiché, et à sélectionner, uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`. Le serveur doit lui faire confiance : voir [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                        |
-| **Certificat serveur approuvé** | Certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Affiché uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`.                                              | `Serveur OPC UA`                                      |
+| **Certificat**                  | Certificat d'OIBus présenté au serveur, sélectionné dans le [magasin de certificats](../security/certificates.md). Affiché, et à sélectionner, uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`. Le serveur doit lui faire confiance : voir [Certificat de communication](../south-connectors/opcua.mdx#communication-certificate). | `OIBus OPC UA`                                        |
+| **Certificat serveur approuvé** | Certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) avec lequel OIBus valide le certificat du serveur : une autorité de certification, ou le certificat du serveur lui-même. Affiché uniquement lorsque **Mode de sécurité** est `Signer` ou `Signer et chiffrer`.                                              | `Serveur OPC UA`                                      |
 
 Gardez `Signer et chiffrer` et une politique récente, sauf si le serveur ne les propose pas.
 
@@ -39,7 +39,7 @@ Avec le mode de sécurité `Aucun`, les messages ne sont ni signés ni chiffrés
 n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Un mot de passe envoyé
 par l'authentification **Basic** n'est protégé que si la politique de jeton utilisateur du serveur le chiffre. OIBus en
 avertit dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
-[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+[Avertissements de sécurité](../security/overview.md#security-warnings)).
 
 :::
 
@@ -62,7 +62,7 @@ propose pas d'autre.
 En mode `Sign` ou `Sign and encrypt`, OIBus vérifie aussi le certificat du serveur, et ne se connecte qu'à un serveur
 dont le certificat est validé avec le **Certificat serveur approuvé** : voir
 [Certificat du serveur](../south-connectors/opcua.mdx#server-certificate) et
-[Identité des serveurs](../advanced/oibus-security.md#server-identity).
+[Identité des serveurs](../security/overview.md#server-identity).
 
 ### Authentification {#authentication}
 
@@ -71,4 +71,4 @@ dont le certificat est validé avec le **Certificat serveur approuvé** : voir
 | **Authentification**       | Méthode d'authentification.                                                                                                                                   | `Aucune`, `Nom d'utilisateur/Mot de passe`, `Certificat` |
 | **Nom d'utilisateur**      | Nom d'utilisateur pour l'authentification par nom d'utilisateur/mot de passe.                                                                                 | `opc_user`                                               |
 | **Mot de passe**           | Mot de passe pour l'authentification par nom d'utilisateur/mot de passe.                                                                                      | `••••••••`                                               |
-| **Certificat utilisateur** | Certificat identifiant l'utilisateur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Requis pour l'authentification par certificat. | `OIBus user`                                             |
+| **Certificat utilisateur** | Certificat identifiant l'utilisateur, sélectionné dans le [magasin de certificats](../security/certificates.md). Requis pour l'authentification par certificat. | `OIBus user`                                             |

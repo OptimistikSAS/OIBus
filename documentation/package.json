@@ -21,8 +21,11 @@
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
+    "@docusaurus/plugin-client-redirects": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@easyops-cn/docusaurus-search-local": "0.55.3",
+    "@fontsource-variable/roboto": "5.3.1",
+    "@fontsource-variable/roboto-mono": "5.3.1",
     "@mdx-js/react": "3.1.1",
     "clsx": "2.1.1",
     "cronstrue": "3.69.0",

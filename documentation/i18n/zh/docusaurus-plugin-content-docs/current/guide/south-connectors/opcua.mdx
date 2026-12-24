@@ -111,7 +111,7 @@ OIBus 会将其视为已丢失并重新连接。**读取超时**不用于订阅�
 
 使用安全模式 `None` 时，消息既不签名也不加密，OIBus 也不认证服务器：网络上的任何人都能读取和篡改数据，并冒充服务器。
 通过 **Basic** 认证发送的密码，只有在服务器的用户令牌策略对其加密时才受到保护。OIBus 会在表单中、在连接器连接时的日志中以及
-在主页上对此发出警告（参见[安全警告](../advanced/oibus-security.md#security-warnings)）。
+在主页上对此发出警告（参见[安全警告](../security/overview.md#security-warnings)）。
 
 :::
 
@@ -137,7 +137,7 @@ OIBus 会像对安全模式 `None` 一样对已弃用的策略发出警告：仅
 | 认证     | OPC UA 服务器连接的身份验证方式。                                                     | `None`、`Username/Password`、`Certificate` |
 | 用户名   | 用户名/密码身份验证的用户名。                                                         | `opc_user`                                 |
 | 密码     | 用户名/密码身份验证的密码。                                                           | `••••••••`                                 |
-| 用户证书 | 标识用户的证书，从[证书存储](../engine/certificates.md)中选择。证书身份验证方式必填。 | `OIBus user`                               |
+| 用户证书 | 标识用户的证书，从[证书存储](../security/certificates.md)中选择。证书身份验证方式必填。 | `OIBus user`                               |
 
 ## 分组设置 {#group-settings}
 
@@ -192,8 +192,8 @@ OIBus 会像对安全模式 `None` 一样对已弃用的策略发出警告：仅
 
 ## 节点元数据 {#node-metadata}
 
-在浏览服务器时——无论是通过[**浏览**](./common-settings.md#exploring-the-data-source)，还是在
-[项同步](./common-settings.md#items-synchronisation)运行中——只要服务器公开了以下字段，OIBus 就会为每个 Variable 节点读取这些字段：
+在浏览服务器时——无论是通过[**浏览**](./explore-and-sync.md#exploring-the-data-source)，还是在
+[项同步](./explore-and-sync.md#items-synchronisation)运行中——只要服务器公开了以下字段，OIBus 就会为每个 Variable 节点读取这些字段：
 
 | 字段                      | 在 OPC UA 地址空间中的来源                                                          | 浏览 | 项同步 |
 | ------------------------- | ----------------------------------------------------------------------------------- | :--: | :----: |
@@ -213,11 +213,11 @@ OIBus 会像对安全模式 `None` 一样对已弃用的策略发出警告：仅
 | `value`                   | 当前值                                                                              |  ✓   |        |
 
 如果服务器未为某个节点公开某个字段，则直接省略该字段。同步从不读取当前值：当前值每次运行都会变化，会导致每个节点都看起来发生了变化。
-在同步中，这些字段可用于资格筛选以及项目字段映射表达式（例如 `{{unit}}`）。[发现默认值](./common-settings.md#discovery-defaults)
+在同步中，这些字段可用于资格筛选以及项目字段映射表达式（例如 `{{unit}}`）。[发现默认值](./explore-and-sync.md#discovery-defaults)
 以 `path` 为每个项目命名：与仅使用显示名称不同，它在不同文件夹之间保持唯一。无论选择哪个节点，`path` 始终从 `Objects`
 文件夹下开始：单独选择的变量也会以其所有父节点的名称命名。
 
-所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./common-settings.md#selecting-nodes)。
+所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./explore-and-sync.md#selecting-nodes)。
 
 请求按浏览的层级分批，并按服务器公布的操作限制（`MaxNodesPerRead` / `MaxNodesPerBrowse`）进行拆分；如果服务器未公布任何限制，
 则按每批 1000 个节点处理。如果元数据请求失败，浏览仍会显示这些节点（不含这些字段），而同步运行则会失败，而不是记录不完整的元数据。
@@ -227,7 +227,7 @@ OIBus 会像对安全模式 `None` 一样对已弃用的策略发出警告：仅
 ### 通信证书 {#communication-certificate}
 
 当**安全模式**设置为 `Sign` 或 `Sign and Encrypt` 时，OIBus 使用在**证书**设置中选择的证书向 OPC UA 服务器进行身份验证，
-该证书来自 OIBus 的[证书存储](../engine/certificates.md)：可在其中生成自签名证书，或导入由您自己的 CA 签名的证书。
+该证书来自 OIBus 的[证书存储](../security/certificates.md)：可在其中生成自签名证书，或导入由您自己的 CA 签名的证书。
 每个 OPC UA 连接器可以出示各自的证书，也可以与其他连接器共用一个。其私钥在 OIBus 的配置中保持加密，绝不会写入磁盘。
 
 在建立安全连接之前，**OPC UA 服务器必须信任该证书**。如果它不在服务器的信任存储中，OIBus 将记录以下日志：
@@ -236,7 +236,7 @@ OIBus 会像对安全模式 `None` 一样对已弃用的策略发出警告：仅
 The connection may have been rejected by the server
 ```
 
-要授权该证书，请从证书存储中[下载证书](../engine/certificates.md#downloading-a-certificate)，并将其导入服务器的
+要授权该证书，请从证书存储中[下载证书](../security/certificates.md#downloading-a-certificate)，并将其导入服务器的
 可信证书存储中。在存储中重新生成证书会替换它：服务器随后必须信任新证书。
 
 在这些模式下，请在**证书**设置中选择证书：在其中选择**创建新证书……**，即可在不离开连接器的情况下生成证书。证书存储生成的证书适用于
@@ -248,11 +248,11 @@ OPC UA：RSA 密钥、OPC UA 应用程序的密钥用法，以及 OIBus 向服�
 
 在安全模式 `Sign` 和 `Sign and encrypt` 下，服务器根据证书信任 OIBus。未选择证书时 OIBus 生成的证书在每次启动 OIBus 时都会
 改变：每次重启后，服务器都会拒绝 OIBus，直到它信任新证书为止。该设置不是必填项，以便接受导入时不含私钥的配置，但只要未选择证书，
-OIBus 就会发出警告：在表单中该设置下方、连接器连接时的日志中，以及主页上（参见[安全警告](../advanced/oibus-security.md#security-warnings)）。
+OIBus 就会发出警告：在表单中该设置下方、连接器连接时的日志中，以及主页上（参见[安全警告](../security/overview.md#security-warnings)）。
 
 :::
 
-![Prosys 证书示例](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
+![Prosys 证书示例](@site/images/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 
 :::info Prosys 仿真服务器 —— 信任存储路径
 
@@ -263,7 +263,7 @@ OIBus 就会发出警告：在表单中该设置下方、连接器连接时的�
 ### 服务器证书 {#server-certificate}
 
 当**安全模式**设置为 `Sign` 或 `Sign and Encrypt` 时，OIBus 还必须信任服务器的证书：它只会连接到其证书能通过从
-[证书存储](../engine/certificates.md#importing-a-trusted-certificate)中选择的**受信任的服务器证书**验证的服务器，否则会拒绝
+[证书存储](../security/certificates.md#importing-a-trusted-certificate)中选择的**受信任的服务器证书**验证的服务器，否则会拒绝
 连接，且不发送任何凭据。受信任的服务器证书可以是：
 
 - **证书颁发机构**：OIBus 接受其直接颁发的证书，或通过服务器提供的中间证书颁发的证书，只要这些证书仍在有效期内。信任
@@ -272,16 +272,16 @@ OIBus 就会发出警告：在表单中该设置下方、连接器连接时的�
 
 可以从该设置的选择器中导入证书颁发机构或服务器的证书，也可以在测试连接时信任服务器提供的证书：OIBus 会显示该证书（指纹、
 主题、颁发者、有效期、名称），在您将其指纹与服务器证书的指纹比对后，**信任此身份**会将其添加到存储并选中。当服务器之后
-提供无法通过验证的证书时，连接器页面会显示该证书，并提供**查看并信任**。参见[服务器身份](../advanced/oibus-security.md#server-identity)。
+提供无法通过验证的证书时，连接器页面会显示该证书，并提供**查看并信任**。参见[服务器身份](../security/overview.md#server-identity)。
 
-[已吊销](../engine/certificates.md#revoking-a-certificate)的证书永远不会被信任：将其作为自身证书或在证书链中提供的服务器
+[已吊销](../security/certificates.md#revoking-a-certificate)的证书永远不会被信任：将其作为自身证书或在证书链中提供的服务器
 会被拒绝。
 
 ### 身份验证证书 {#authentication-certificate}
 
-当**认证**设置为 `Certificate` 时，请在**用户证书**设置中，从[证书存储](../engine/certificates.md)中选择标识*用户*的证书，
+当**认证**设置为 `Certificate` 时，请在**用户证书**设置中，从[证书存储](../security/certificates.md)中选择标识*用户*的证书，
 该证书连同其私钥导入到证书存储中。它用于标识用户，与上文的通信证书相互独立。该设置并非必填，以便接受导入时不含私钥的配置，
-但没有它连接器将无法连接：只要未选择证书，OIBus 就会在表单中该设置下方和主页上发出警告（参见[安全警告](../advanced/oibus-security.md#security-warnings)）。
+但没有它连接器将无法连接：只要未选择证书，OIBus 就会在表单中该设置下方和主页上发出警告（参见[安全警告](../security/overview.md#security-warnings)）。
 
 服务器同样必须信任该身份证书。对于 Prosys，请将其导入到：
 
@@ -352,5 +352,5 @@ openssl x509 -inform PEM -outform DER -in oibus.pem -out oibus.der
 cp oibus.der ".prosysopc/prosys-opc-ua-simulation-server/USERS_PKI/CA/certs/"
 ```
 
-然后，将 `oibus.pem` 和 `oibus.key` [导入](../engine/certificates.md#importing-a-certificate-signed-by-your-own-ca)到证书存储中，
+然后，将 `oibus.pem` 和 `oibus.key` [导入](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca)到证书存储中，
 并在 OIBus 连接器的**用户证书**设置中选择该证书。

@@ -1,66 +1,86 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 1
+title: 'Tutorial: OPC UA to OIAnalytics'
+sidebar_label: OPC UA to OIAnalytics
+description: Tutorial - connect OIBus to an OPC UA server, choose the nodes to read, live or from its history, and send their values to OIAnalytics.
+keywords: [OPC UA tutorial, OPC UA to cloud, OIAnalytics, OPC UA certificate, node ID, OIBus use case]
 ---
 
 import NorthOIAnalytics from './_north_oianalytics.mdx';
 
-# OPC UA® → OIAnalytics®
+# OPC UA® to OIAnalytics®
 
-## Beforehand {#beforehand}
-
-See the [North OIAnalytics®](../guide/north-connectors/oianalytics.md) and [South OPC UA®](../guide/south-connectors/opcua.mdx) connector pages for full configuration details.
-
-Make sure to select OPC UA as your protocol — it is entirely different from [OPC Classic](../guide/south-connectors/opc.mdx). The example uses the following fictional network.
+In this tutorial, OIBus reads values on an OPC UA server of the industrial network and sends them to OIAnalytics. An OPC UA South
+connector reads the nodes at a regular interval, and an OIAnalytics North connector sends their values over HTTPS.
 
 <div style={{ textAlign: 'center' }}>
 
-![OPC UA -> OIAnalytics use case](@site/static/img/use-cases/opcua-oia.svg)
+![Network diagram: OIBus reads an OPC UA server through the firewall of the industrial network, and sends the data to OIAnalytics through port 443](@site/images/use-cases/opcua-oia.svg)
 
 </div>
 
-## South OPC UA {#south-opc-ua}
+## Before you start {#beforehand}
 
-The OPC UA server URL follows this structure:
+You need:
 
-```
-opc.tcp://<host>:<port>/<name>
-```
+- An OPC UA server, not [OPC Classic](../guide/south-connectors/opc.mdx), which is another protocol.
+- Its address, and the account or the certificate OIBus uses to connect.
+- The list of the nodes to read, unless you explore the server from OIBus.
+- The firewalls open from OIBus to the OPC UA server (port `53530` here) and from OIBus to OIAnalytics (port `443`).
+- An OIAnalytics account allowed to accept a new OIBus.
 
-- `host` — hostname or IP address of the server (e.g. `10.0.0.1`)
-- `port` — port on which the server listens (e.g. `53530`)
-- `name` — name assigned to the OPC UA server (e.g. `OPCUA/SimulationServer`)
+## Connect to the OPC UA server {#south-opc-ua}
 
-Example: `opc.tcp://10.0.0.1:53530/OPCUA/SimulationServer`
+1. Create a South connector of type **OPC UA** and enter these settings:
 
-Set the security mode your server requires. If it differs from **None**, also specify the security policy. Avoid **None** in production — use it only for testing. Obtain credentials or certificates from your IT team or the OPC UA server administrator.
+   | Setting                        | Value                                             | Why                                                                           |
+   | ------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------- |
+   | **URL**                        | `opc.tcp://10.0.0.1:53530/OPCUA/SimulationServer` | `opc.tcp://<host>:<port>/<name>`, as given by the administrator of the server |
+   | **Security mode**              | `Sign and encrypt`                                | The default. Use `None` for a test only                                       |
+   | **Security policy**            | `Basic256-SHA256`                                 | The default. The server must accept it                                        |
+   | **OIBus client certificate**   | A certificate of the certificate store            | Identifies OIBus to the server                                                |
+   | **Trusted server certificate** | The certificate of the server, or its authority   | OIBus only connects to the server it trusts                                   |
+   | **Authentication**             | `Username/Password`                               | Depends on the server: none, username or certificate                          |
 
-<div style={{ textAlign: 'center' }}>
+2. Select **Test settings**. If the certificate of the server is not trusted yet, the test shows it: compare its fingerprint with the
+   one of the server, then trust it.
+3. On the server, trust the certificate of OIBus. Until then, the server refuses the connection.
 
-![OPC UA settings](@site/static/img/use-cases/opcua-settings.png)
+See [OPC UA security settings](../guide/south-connectors/opcua.mdx#security-settings) for the details, and
+[Encryption and certificates](../guide/concepts/industrial-networks.mdx#tls-and-certificates) if these notions are new to you.
 
-</div>
+### Choose the nodes to read {#items}
 
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
+Create an item for each node:
+
+| Setting       | Value              | Why                                                                             |
+| ------------- | ------------------ | ------------------------------------------------------------------------------- |
+| **Name**      | `Random`           | Becomes the reference in OIAnalytics. Unique in the connector                   |
+| **Schedule**  | `Every 10 seconds` | How often OIBus reads the node                                                  |
+| **Node ID**   | `ns=3;i=1002`      | The address of the node on the server                                           |
+| **Mode**      | `HA` or `DA`       | See below                                                                       |
+| **Aggregate** | `Raw`              | With `HA` only: every recorded value. The other aggregates depend on the server |
+
+| Mode                                    | What OIBus reads                                       | Choose it when                                           |
+| --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| **HA** (historical access)              | All the values the server recorded since the last read | The server keeps a history of the node: no value is lost |
+| **DA** (data access)                    | The current value, at each run of the scan mode        | The server has no history                                |
+| **DA** with the scan mode **Subscribe** | Each new value, sent by the server when it changes     | You need the changes as they happen                      |
+
+Test an item to check its value before saving.
+
+:::tip[Many nodes]
+
+[Explore the server](../guide/south-connectors/explore-and-sync.md) to add its nodes as items, or
+[import the items](../guide/south-connectors/common-settings.md#importexport-items) from a CSV file.
+
 :::
 
-### Items {#items}
+<NorthOIAnalytics />
 
-Add the node IDs you want to read. Ask the OPC UA server administrator for the list of available nodes.
+## Check the result {#result}
 
-Choose the access **mode** (DA or HA). In HA mode, OIBus retrieves all values recorded since the last query and can aggregate or resample them — check with the server administrator which aggregates are supported. If unsure, use the **Raw** aggregate. In DA mode, OIBus polls one value per item at each scan — unless the item is assigned the built-in **Subscription** scan mode, in which case OIBus instead receives value changes pushed by the server in real time.
+- The page of the South connector shows the values it reads, and the one of the North connector the data it sends.
+- In OIAnalytics, you find the values of the reference `Random`, and new ones every 10 seconds.
 
-Select a [scan mode](../guide/engine/scan-modes.mdx) to control the collection interval.
-
-<div style={{ textAlign: 'center' }}>
-
-![OPC UA item settings](@site/static/img/use-cases/opcua-item.png)
-
-</div>
-
-:::tip Bulk import
-Click **Export** to download a CSV template with the correct columns, fill in one item per row, then import it back. Item names must be unique.
-:::
-
-<NorthOIAnalytics></NorthOIAnalytics>
+If nothing arrives, see [Troubleshooting](../guide/troubleshooting.mdx).

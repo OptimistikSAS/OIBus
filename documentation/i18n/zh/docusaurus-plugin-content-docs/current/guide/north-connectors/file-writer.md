@@ -2,7 +2,7 @@
 
 **文件写入北向连接器**将文件写入磁盘上指定的输出文件夹。此连接器适用于本地存储、数据处理管道或与基于文件的系统集成。
 
-它只接收文件：记录列表（包括 OIAnalytics 设定值）由转换器（例如[文件](../engine/transformers.mdx#file-from-records)）
+它只接收文件：记录列表（包括 OIAnalytics 设定值）由转换器（例如[文件](../data-flow/transformers.mdx#file-from-records)）
 写入文件。
 
 ## 特定设置 {#specific-settings}
@@ -12,7 +12,7 @@
 | **输出文件夹** | 存储文件的目录。相对路径基于**数据文件夹**解析（参见 _关于_ 部分）。 | `/data/oibus-out` |
 
 :::info OIBus 自身的文件
-此连接器从不覆盖 OIBus 自身使用的文件：`oibus.db`、`crypto.db`、[初始化文件](../installation/init-file.mdx)
+此连接器从不覆盖 OIBus 自身使用的文件：`oibus.db`、`crypto.db`、[初始化文件](../administration/init-file.mdx)
 （`oibus.init.json` 或 `oibus.init.failed.json`）、内存转储（`oibus-memory-dump-*.heapsnapshot`）、`logs` 文件夹中的数据库
 和日志文件，以及数据文件夹的 `cache`、`certs` 和 `helpers` 文件夹和安装文件夹的 `binaries` 和 `update` 文件夹中的所有内容。
 这五个文件夹不能用作输出文件夹。安装文件夹中启动器的文件（`oibus-launcher`、`update.json` 以及更新期间创建的备份）同样受到保护。
@@ -38,14 +38,14 @@
 ### 文件名 {#file-names}
 
 文件以其转换器给出的名称写入，不含其子文件夹：即
-[文件](../engine/transformers.mdx#file-from-file)和
-[文件](../engine/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。
+[文件](../data-flow/transformers.mdx#file-from-file)和
+[文件](../data-flow/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。
 
 ## 最佳实践 {#best-practices}
 
 - 为输出文件夹使用**绝对路径**，以避免歧义。
 - 为每个连接器创建**专用目录**，以保持文件的条理性。
-- 结合[转换器](./common-settings#transformers)以：
+- 结合[转换器](./common-settings.md#transformers)以：
   - 将数据转换为其他格式（例如 JSON、CSV）。
   - 在写入前过滤或丰富数据。
 - 监控磁盘空间使用情况，尤其是在处理大量数据时。

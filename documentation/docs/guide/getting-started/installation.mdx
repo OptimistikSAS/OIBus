@@ -1,0 +1,71 @@
+---
+title: Install OIBus
+sidebar_label: Installation
+description: Install OIBus on Windows, Linux, macOS or Docker, check the system requirements, then update or uninstall it with the installer or the scripts.
+keywords: [install OIBus, Windows service, Linux systemd, Docker image, macOS, system requirements, update OIBus, uninstall OIBus]
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import WindowsSteps from './_windows.mdx';
+import LinuxSteps from './_linux.mdx';
+import MacOSSteps from './_macos.mdx';
+import DockerSteps from './_docker.mdx';
+
+OIBus is installed on a machine which reaches both your industrial equipment and the applications receiving its data. It runs as
+a service on Windows and Linux, as a container with Docker, or from a terminal on macOS. This page covers the installation, the
+update and the removal of OIBus on each platform.
+
+## System requirements {#system-requirements}
+
+| Resource                  | Minimum                  | Notes                                                                                                                                                    |
+| ------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RAM**                   | 2 GB                     | The actual usage depends on the number of connectors and on the volume of data.                                                                          |
+| **Disk space**            | 200 MB                   | Plan several additional GB for the cache, which keeps the data while a target is unreachable. See [Sizing](../administration/sizing.mdx) to estimate it. |
+| **Administrative rights** | Required                 | To install OIBus and to register it as a system service.                                                                                                 |
+| **Web browser**           | Chrome, Firefox, or Edge | On the same machine, or on a remote workstation whose address is [allowed](../security/allowed-addresses.mdx). Internet Explorer is not supported.       |
+
+The machine must also reach your data sources and your targets through the network: see
+[Firewall ports](../concepts/industrial-networks.mdx#firewall-ports).
+
+## Supported platforms {#supported-platforms}
+
+| Platform    | Versions                                 | Architectures                      |
+| ----------- | ---------------------------------------- | ---------------------------------- |
+| **Windows** | 10, 11, Server 2016 / 2019 / 2022 / 2025 | x64                                |
+| **Linux**   | Ubuntu 20.04+, Debian 10/11, RHEL 8/9    | x64, ARM64                         |
+| **macOS**   | 11 (Big Sur) and later                   | Intel (x64), Apple Silicon (ARM64) |
+| **Docker**  | Any host running Docker Engine 20.10+    | x64, ARM64                         |
+
+## Installation {#installation}
+
+:::concept[Which folders does OIBus use?]
+An OIBus instance has two folders:
+
+- The **installation folder** holds the programs: the launcher and the OIBus binary. An update replaces them.
+- The **data folder** holds everything which belongs to this instance: its configuration, its encryption keys, its cache and its
+  logs. An update keeps it. Back it up, and restrict its access.
+
+Two instances on the same machine never share these folders, nor their port.
+:::
+
+To install OIBus on many machines from a disk image, see [Mass deployment](../administration/mass-deployment.mdx). To configure
+OIBus during its installation, connectors included, see [Init file](../administration/init-file.mdx). To move from OIBus 3, read
+[Upgrade](./upgrade.mdx) first.
+
+Select your platform:
+
+<Tabs>
+  <TabItem value="windows" label="Windows" default>
+    <WindowsSteps />
+  </TabItem>
+  <TabItem value="linux" label="Linux">
+    <LinuxSteps />
+  </TabItem>
+  <TabItem value="macos" label="macOS">
+    <MacOSSteps />
+  </TabItem>
+  <TabItem value="docker" label="Docker">
+    <DockerSteps />
+  </TabItem>
+</Tabs>
