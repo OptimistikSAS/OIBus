@@ -367,7 +367,7 @@ describe('NorthModbus', () => {
   it('should keep the connection and count the attempt when the device refuses a value', async () => {
     const modbusClient = prepareContent([{ address: '0x001', value: 123, modbusType: 'register' }]);
     mock.method(north, 'modbusFunction', async () => {
-      throw { err: 'ModbusException', message: 'ModbusException: ILLEGAL DATA ADDRESS (Code 2)' };
+      throw { err: 'ModbusException', message: 'ModbusException: ILLEGAL DATA ADDRESS (Code 2)', response: { body: { code: 2 } } };
     });
 
     await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
@@ -378,6 +378,25 @@ describe('NorthModbus', () => {
 
     assert.strictEqual(north['modbusClient'], modbusClient);
     assert.strictEqual(north['reconnectTimeout'], null);
+  });
+
+  it('should retry without counting the attempts when the device cannot handle the write yet', async () => {
+    // Acknowledge, device busy, gateway path unavailable, gateway target device failed to respond
+    for (const code of [5, 6, 10, 11]) {
+      const modbusClient = prepareContent([{ address: '0x001', value: 123, modbusType: 'register' }]);
+      mock.method(north, 'modbusFunction', async () => {
+        throw { err: 'ModbusException', message: `ModbusException: later (Code ${code})`, response: { body: { code } } };
+      });
+
+      await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+        assert.strictEqual(error.message, `ModbusException - ModbusException: later (Code ${code})`);
+        assert.strictEqual(error.forceRetry, true);
+        return true;
+      });
+
+      assert.strictEqual(north['modbusClient'], modbusClient);
+      assert.strictEqual(north['reconnectTimeout'], null);
+    }
   });
 
   it('modbusFunction should throw error if bad modbus type', async () => {

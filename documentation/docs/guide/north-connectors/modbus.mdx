@@ -42,4 +42,5 @@ of the written register (enabling both leaves it as it is). **Swap Words** chang
 
 When the device refuses a write (an address it does not have, a value it does not accept…), the write is tried again as
 many times as the **Number of retries** of the [error settings](./common-settings.md), then the content goes to the error
-folder. A write is retried until it succeeds when the device cannot be reached.
+folder. A write is retried until it succeeds when the device cannot be reached, by OIBus or by its gateway, or answers that
+it is busy (exceptions 5, 6, 10 and 11).
