@@ -695,9 +695,21 @@ describe('OIAnalytics Session Service', () => {
     });
 
     describe('preview of a configuration import', () => {
+      const engine = structuredClone(testData.engine.settings);
+      engine.webServer.https.enabled = false;
+      engine.proxyServer.enabled = false;
+      const { general, webServer, proxyServer, transformation, logger, auditRetentionDuration, metricsRetentionDuration } = engine;
       const configuration = (port: number) =>
         ({
-          engine: { settings: { general: {}, webServer: { port }, proxyServer: {}, logger: {}, transformation: {} } },
+          engine: {
+            settings: {
+              general,
+              webServer: { ...webServer, port },
+              proxyServer,
+              logger: { ...logger, auditRetentionDuration, metricsRetentionDuration },
+              transformation
+            }
+          },
           southConnectors: [],
           northConnectors: [],
           historyQueries: [],
@@ -716,6 +728,7 @@ describe('OIAnalytics Session Service', () => {
           config: configuration(1234)
         }));
         configTransferService.exportConfiguration.mock.mockImplementationOnce(() => ({ config: configuration(2223) }) as never);
+        oIBusService.getEngineSettings.mock.mockImplementationOnce(() => engine);
         respondWith(request('PREVIEW_CONFIGURATION_IMPORT', null));
 
         await openSession();
@@ -743,9 +756,13 @@ describe('OIAnalytics Session Service', () => {
           consequences: {
             disabledConnectors: 0,
             disabledWorkflows: 0,
+            resetHistoryQueries: 0,
             certificatesWithoutPrivateKey: 0,
             ignoredUsers: 1,
-            webServerHttpsDisabled: false
+            webServerHttpsDisabled: false,
+            proxyServerDisabled: false,
+            proxyServerHttpsDisabled: false,
+            passwordsToEnter: []
           }
         });
       });

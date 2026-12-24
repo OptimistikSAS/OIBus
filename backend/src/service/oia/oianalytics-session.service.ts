@@ -35,6 +35,7 @@ import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
 import { ConfigImportError, describeConfigImportError } from '../config-transfer/config-import.service';
 import { compareConfigurations, compareEngineSettings, getImportConsequences } from '../config-transfer/config-import-changes';
+import { toImportedEngineSettings } from '../config-transfer/config-import-engine-settings';
 import type ConfigTransferService from '../config-transfer/config-transfer.service';
 import type ConfigurationWorkflowRunService from '../configuration-workflow-run.service';
 import { encryptionService } from '../encryption.service';
@@ -439,13 +440,15 @@ export default class OIAnalyticsSessionService {
     try {
       const { fromVersion, toVersion, appliedUpgrades, config } = await this.configImportService.previewConfiguration(configuration);
       const { config: current } = this.configTransferService.exportConfiguration();
+      const currentEngine = this.oIBusService.getEngineSettings();
+      const importedEngine = toImportedEngineSettings(config.engine.settings, currentEngine);
       return {
         fromVersion,
         toVersion,
         appliedUpgrades,
-        engine: compareEngineSettings(current, config),
+        engine: compareEngineSettings(currentEngine, importedEngine.command),
         sections: compareConfigurations(current, config),
-        consequences: getImportConsequences(current, config)
+        consequences: getImportConsequences(currentEngine, config, importedEngine)
       };
     } catch (error: unknown) {
       throw error instanceof ConfigImportError ? new Error(describeConfigImportError(error)) : error;

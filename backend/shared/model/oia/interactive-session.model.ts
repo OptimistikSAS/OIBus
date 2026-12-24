@@ -333,6 +333,11 @@ export interface OIBusConfigurationSectionChanges {
 }
 
 /**
+ * The passwords of the engine settings: of Loki, of the clients of the proxy server, and of the upstream proxy.
+ */
+export type OIBusEnginePassword = 'loki' | 'proxy-server' | 'forward-proxy';
+
+/**
  * What an import requested by OIAnalytics does besides writing the configuration of the file, which has no secret.
  */
 export interface OIBusConfigurationImportConsequences {
@@ -345,6 +350,10 @@ export interface OIBusConfigurationImportConsequences {
    */
   disabledWorkflows: number;
   /**
+   * The history queries of the file: they are all imported as not started, without their credentials. One running now stops.
+   */
+  resetHistoryQueries: number;
+  /**
    * The certificates of the file which can't be presented until their private key is imported again.
    */
   certificatesWithoutPrivateKey: number;
@@ -356,6 +365,20 @@ export interface OIBusConfigurationImportConsequences {
    * Whether the web server serves HTTPS now, and would serve HTTP once the configuration is imported.
    */
   webServerHttpsDisabled: boolean;
+  /**
+   * Whether the proxy server is enabled in the file but would be imported disabled, without authentication or allowed
+   * destination.
+   */
+  proxyServerDisabled: boolean;
+  /**
+   * Whether the proxy server has HTTPS in the file or now, and would run without it once the configuration is imported.
+   */
+  proxyServerHttpsDisabled: boolean;
+  /**
+   * The passwords the engine settings of the file need, to enter again: they are never exported, and the ones of OIBus are
+   * only kept for the same server and username.
+   */
+  passwordsToEnter: Array<OIBusEnginePassword>;
 }
 
 /**
