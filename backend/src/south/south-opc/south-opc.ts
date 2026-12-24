@@ -296,6 +296,11 @@ export default class SouthOPC
     }
   }
 
+  /** An OPC DA server has no history: a read gives the current values, whatever the interval */
+  protected override readsCurrentValues(): boolean {
+    return this.connector.settings.mode === 'da';
+  }
+
   /**
    * Get entries from the OPC server between startTime and endTime and send them to the cache.
    *
