@@ -8,8 +8,8 @@
 
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"OIBus","applicationCategory":"BusinessApplication","operatingSystem":"Windows, Linux, macOS, Docker","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Open source industrial data collection software. Collect data from OPC UA, Modbus, SQL databases, MQTT and REST APIs. Forward it to OIAnalytics, Amazon S3, Azure Blob Storage, or any HTTP endpoint.","url":"https://oibus.optimistik.com","downloadUrl":"https://github.com/OptimistikSAS/OIBus/releases","author":{"@type":"Organization","name":"Optimistik","url":"https://optimistik.com"},"maintainer":{"@type":"Organization","name":"Optimistik","url":"https://optimistik.com"},"license":"https://ec.europa.eu/info/european-union-public-licence_en","codeRepository":"https://github.com/OptimistikSAS/OIBus","isAccessibleForFree":true,"keywords":"OPC UA, Modbus, MQTT, SQL, industrial data collection, IIoT, open source, edge computing, data historian"}</script>
 <link rel="me" href="https://github.com/OptimistikSAS/OIBus"><link rel="stylesheet" href="/assets/css/styles.e9e7628f.css">
-<script src="/assets/js/runtime~main.ea1db768.js" defer="defer"></script>
-<script src="/assets/js/main.d54a59e2.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.536c855b.js" defer="defer"></script>
+<script src="/assets/js/main.e1ed2b73.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -19,6 +19,9 @@
 <p>Connect to and query SQLite™ database files with OIBus.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="specific-settings">Specific Settings<a href="#specific-settings" class="hash-link" aria-label="Direct link to Specific Settings" title="Direct link to Specific Settings" translate="no">​</a></h2>
 <table><thead><tr><th>Setting</th><th>Description</th><th>Example Value</th></tr></thead><tbody><tr><td>Database path</td><td>Full path to SQLite database file</td><td><code>C:\databases\production.sqlite</code></td></tr></tbody></table>
+<div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>OIBus databases</div><div class="admonitionContent_BuS1"><p>The databases OIBus uses for its configuration, encryption and cache (<code>oibus.db</code>, <code>crypto.db</code>, and everything in the <code>cache</code>
+and <code>certs</code> folders of the data folder) cannot be opened by this connector. The <code>logs.db</code> and <code>metrics.db</code> databases can be
+queried, but not changed.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="best-practices">Best Practices<a href="#best-practices" class="hash-link" aria-label="Direct link to Best Practices" title="Direct link to Best Practices" translate="no">​</a></h3>
 <ul>
 <li class="">Place database on fast storage (SSD recommended)</li>
