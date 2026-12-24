@@ -186,7 +186,13 @@ export default class SouthPostgreSQL
     startTime: Instant,
     endTime: Instant
   ): Promise<Array<OIBusRecord>> {
-    const adaptedQuery = item.settings.query.replace(/@StartTime/g, '$1').replace(/@EndTime/g, '$2');
+    // Each occurrence of a variable is a parameter of its own, numbered in the order of the query like the values of
+    // generateReplacementParameters: PostgreSQL gives a single type to a parameter used several times
+    let parameterNumber = 0;
+    const adaptedQuery = item.settings.query.replace(/@StartTime|@EndTime/g, () => {
+      parameterNumber++;
+      return `$${parameterNumber}`;
+    });
     const dateTimeInput = item.settings.trackingInstant?.trackInstant ? item.settings.trackingInstant.dateTimeInput : null;
     const postgresqlStartTime = dateTimeInput == null ? startTime : formatInstant(startTime, dateTimeInput);
     const postgresqlEndTime = dateTimeInput == null ? endTime : formatInstant(endTime, dateTimeInput);
