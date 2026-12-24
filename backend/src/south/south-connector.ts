@@ -940,6 +940,7 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    *  - a query that shifts @StartTime / @EndTime itself makes every sub-interval re-read the end of the previous
    *    one. The split is kept (the data would be too large otherwise) but a warning points to the offset settings,
    *    which are applied once to the whole window.
+   *  - a source which only gives its current values (see `readsCurrentValues`) would give them again for each sub-interval.
    */
   private buildIntervals(
     lead: SouthConnectorItemEntity<I>,
@@ -949,6 +950,9 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
     maxReadInterval: number,
     strategy: SouthHistoryRecoveryStrategy
   ): Array<Interval> {
+    if (this.readsCurrentValues()) {
+      return [{ start: startTime, end: endTime }];
+    }
     const intervals = generateIntervals(startTime, endTime, maxReadInterval, strategy);
     if (intervals.length <= 1) {
       return intervals;
@@ -1002,6 +1006,14 @@ export default abstract class SouthConnector<T extends SouthSettings, I extends 
    */
   protected getHistoryQueryTimeVariablesUsage(_lead: SouthConnectorItemEntity<I>): QueryTimeVariablesUsage {
     return { usesStartTime: true, usesEndTime: true, hasInlineOffset: false };
+  }
+
+  /**
+   * Whether the source gives its current values whatever the interval queried. A connector with history capabilities
+   * overrides this when some of its settings make it read the current values only (OPC Classic in DA mode).
+   */
+  protected readsCurrentValues(): boolean {
+    return false;
   }
 
   private async queryIntervals(

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
+import { DateTime } from 'luxon';
+
 import type { SouthOPCItemSettings, SouthOPCSettings } from '../../../shared/model/connector/south-settings.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
@@ -417,6 +419,36 @@ describe('South OPC', () => {
         ]
       ]
     );
+  });
+
+  it('should read the current values once in DA mode, whatever the window to catch up', async () => {
+    const windowStart = '2020-01-01T00:00:00.000Z';
+    const windowEnd = '2020-01-01T10:00:00.000Z';
+    for (const { mode, reads } of [
+      { mode: 'da', reads: [[windowStart, windowEnd]] },
+      {
+        mode: 'hda',
+        reads: Array.from({ length: 10 }, (_, hour) => [
+          DateTime.fromISO(windowStart).plus({ hours: hour }).toUTC().toISO(),
+          DateTime.fromISO(windowStart)
+            .plus({ hours: hour + 1 })
+            .toUTC()
+            .toISO()
+        ])
+      }
+    ] as const) {
+      mock.timers.reset();
+      south = createSouth({ ...configuration, settings: { ...configuration.settings, mode } });
+      await south.connect();
+
+      await south.historyQueryHandler([configuration.items[0]], windowStart, windowEnd);
+
+      assert.deepStrictEqual(
+        latestConnection().read.mock.calls.map(call => call.arguments.slice(0, 2)),
+        reads
+      );
+      assert.strictEqual(logger.warn.mock.calls.length, 0);
+    }
   });
 
   it('should return a null tracked instant when no value is found', async () => {
