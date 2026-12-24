@@ -1,15 +1,27 @@
-## North OIAnalytics {#north-oianalytics}
+## Send the data to OIAnalytics {#north-oianalytics}
 
-Before setting up the connector, verify that OIAnalytics is reachable from the OIBus host: open a browser on the OIBus machine and navigate to the OIAnalytics URL (e.g. `https://instance.oianalytics.fr`). If the page does not load, ask your IT team to allow the connection — the issue is typically a domain name firewall rule or, less commonly, a port rule on HTTPS/443.
+### Check the access to OIAnalytics {#oianalytics-access}
 
-For the best experience, [register OIBus with OIAnalytics](../guide/installation/oianalytics.mdx) before creating the connector. Once registered, enable the **Use OIAnalytics registration** toggle in the connector settings so credentials are managed automatically.
+On the OIBus machine, open the address of your OIAnalytics in a browser, for example `https://instance.oianalytics.fr`. If the page
+does not load, ask your IT team to allow outbound HTTPS connections (port `443`) to this address, or to give you the address of a
+[proxy](../guide/concepts/industrial-networks.mdx#proxy).
 
-<div style={{ textAlign: 'center' }}>
+### Register OIBus {#oianalytics-register}
 
-![OIAnalytics connector settings](@site/static/img/use-cases/oia-settings.png)
+[Register OIBus](../guide/administration/oianalytics-registration.mdx#registration-process) with OIAnalytics. The connector then
+uses this registration, and you have no credentials to enter in it.
 
-</div>
+### Create the North connector {#oianalytics-connector}
 
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
-:::
+1. Create a North connector of type **OIAnalytics**.
+2. Keep **Use OIAnalytics registration** enabled, which is the default.
+3. Select **Test settings** to check the connection.
+
+### Choose the transformer {#oianalytics-transformer}
+
+A North connector only sends the data a [transformer](../guide/data-flow/transformers.mdx) is configured for.
+
+1. In the **Data sources** of the North connector, select **Send** next to your South connector.
+2. Choose the transformer [OIAnalytics payload](../guide/data-flow/transformers.mdx#oianalytics-payload) for **All the items**. Its default
+   settings suit the values this South connector reads: the name of the item becomes the reference in OIAnalytics.
+3. Save the North connector, and check that both connectors are enabled.

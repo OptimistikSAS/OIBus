@@ -154,7 +154,7 @@ describe('HomeAttentionComponent', () => {
       );
     await expect.element(webServer.getByRole('link', { name: 'Web server' })).toHaveAttribute('href', '/engine');
     const httpHelp = webServer.getByRole('link', { name: 'How to enable it' });
-    await expect.element(httpHelp).toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#https');
+    await expect.element(httpHelp).toHaveAttribute('href', '/documentation/docs/guide/administration/engine-settings#https');
     await expect.element(httpHelp).toHaveAttribute('target', '_blank');
     await expect
       .element(proxyServer)
@@ -164,7 +164,7 @@ describe('HomeAttentionComponent', () => {
       );
     await expect
       .element(proxyServer.getByRole('link', { name: 'How to replace it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#proxy-server-https');
+      .toHaveAttribute('href', '/documentation/docs/guide/administration/engine-settings#proxy-server-https');
   });
 
   test('should list the credentials sent in clear, linking to where they are set and to the doc', async () => {
@@ -189,7 +189,7 @@ describe('HomeAttentionComponent', () => {
       .toHaveAttribute('href', '/engine/oianalytics');
     await expect
       .element(oianalytics.getByRole('link', { name: 'How to fix it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/installation/oianalytics#network-configuration');
+      .toHaveAttribute('href', '/documentation/docs/guide/administration/oianalytics-registration#network-configuration');
     await expect
       .element(loki)
       .toHaveTextContent(
@@ -199,7 +199,7 @@ describe('HomeAttentionComponent', () => {
     await expect.element(loki.getByRole('link', { name: 'Loki log export' })).toHaveAttribute('href', '/engine');
     await expect
       .element(loki.getByRole('link', { name: 'How to fix it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/engine/engine-settings#loki');
+      .toHaveAttribute('href', '/documentation/docs/guide/administration/engine-settings#loki');
   });
 
   test('should ignore a security warning, which leaves the list', async () => {
@@ -388,7 +388,7 @@ describe('HomeAttentionComponent', () => {
     await expect.element(tester.securityWarnings.getByRole('link', { name: 'North Broker' })).toHaveAttribute('href', '/north/northId');
     await expect
       .element(tester.securityWarnings.getByRole('link', { name: 'How to fix it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#credentials-sent-in-clear');
+      .toHaveAttribute('href', '/documentation/docs/guide/security/overview#credentials-sent-in-clear');
   });
 
   test('should list the connectors whose connection string weakens TLS', async () => {
@@ -415,7 +415,7 @@ describe('HomeAttentionComponent', () => {
     await expect.element(tester.securityWarnings.getByRole('link', { name: 'South Historian' })).toHaveAttribute('href', '/south/southId');
     await expect
       .element(tester.securityWarnings.getByRole('link', { name: 'How to fix it' }))
-      .toHaveAttribute('href', '/documentation/docs/guide/advanced/oibus-security#connection-strings-weakening-tls');
+      .toHaveAttribute('href', '/documentation/docs/guide/security/overview#connection-strings-weakening-tls');
   });
 
   test('should still list what needs attention when the security warnings cannot be read', async () => {

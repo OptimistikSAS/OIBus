@@ -1,107 +1,140 @@
 ---
-sidebar_position: 12
+title: Oracle Database™ South connector
+sidebar_label: Oracle Database
+description: Collect the rows of Oracle databases with OIBus, with or without the Oracle Client, in thin or thick mode, over TCP or TCPS connections.
+keywords: [Oracle, Oracle Database, TCPS, Instant Client, thin mode, thick mode, SQL query]
 ---
 
 import ItemSettings from './_south-record-list-item-settings.mdx';
 
-# Oracle Database™
+# Oracle Database™ South connector
 
-Connect to and query Oracle Database™ using OIBus with support for both thin and thick connection modes.
+The Oracle South connector of OIBus runs SQL queries on an **Oracle Database™** and collects their rows. It connects by itself to the recent
+versions, and through the Oracle Client Library to the older ones.
 
-## Version Compatibility {#version-compatibility}
+## At a glance {#at-a-glance}
 
-| Oracle DB Version | Thin Mode | Thick Mode | Notes                              |
-| ----------------- | --------- | ---------- | ---------------------------------- |
-| 19c+              | ✅        | ✅         | Recommended                        |
-| 12.2 (12c R2)     | ✅        | ✅         | Minimum for thin mode              |
-| 12.1 (12c R1)     | ⚠️        | ✅         | Thin mode not officially supported |
-| 11.2 (11g R2)     | ❌        | ✅         | Minimum for thick mode             |
-| 10g or older      | ❌        | ❌         | Not compatible                     |
+| Characteristic     | Value                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Reads              | The rows returned by an SQL query                                                                  |
+| Collection         | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port       | `1521`, usually `2484` with TLS (TCPS)                                                             |
+| Supported versions | Oracle Database 11.2 and later: see [Version compatibility](#version-compatibility)                |
+| Platforms          | Windows, Linux, macOS                                                                              |
+| Data sent          | Record lists, with one record per row                                                              |
+| Explore            | Tables and columns of the user: see [Exploring the tables](#exploring-tables)                      |
 
-## Specific Settings {#specific-settings}
-
-| Setting                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Example Value                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Thick mode                    | Use Oracle Client Library for database access. Requires Instant Client installation.                                                                                                                                                                                                                                                                                                                                                                                         | Enabled/Disabled               |
-| Oracle Client Library         | Path to Oracle Instant Client. Required when thick mode is enabled.                                                                                                                                                                                                                                                                                                                                                                                                          | `C:\oracle\instantclient_23_5` |
-| Host                          | IP address or hostname of the Oracle server.                                                                                                                                                                                                                                                                                                                                                                                                                                 | `192.168.1.10`                 |
-| Port                          | Server port. Default: `1521`.                                                                                                                                                                                                                                                                                                                                                                                                                                                | `1521`                         |
-| Connection timeout            | Maximum time in milliseconds to establish connection. Default: `15000`.                                                                                                                                                                                                                                                                                                                                                                                                      | `15000`                        |
-| SSL (TCPS)                    | Encrypt the connection with TLS (TCPS), the credentials included. Default: disabled. The listener of the database must accept TCPS on the port above, usually `2484`.                                                                                                                                                                                                                                                                                                        | Enabled/Disabled               |
-| Server certificate validation | With SSL, in thin mode. **Standard**: the certificate of the server is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard                       |
-| Trusted certificate           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                                          | `My CA`                        |
-| Database                      | Service name of the target database (Oracle Easy Connect format: `host:port/service_name`; the classic SID form is not supported).                                                                                                                                                                                                                                                                                                                                           | `ORCL`                         |
-| Username                      | Authentication username.                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `db_user`                      |
-| Password                      | Authentication password.                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `••••••••`                     |
-| Idle connection timeout       | Time in milliseconds an unused connection of the pool stays open before being closed. Default: `30000`.                                                                                                                                                                                                                                                                                                                                                                      | `30000`                        |
-| Max parallel queries          | Maximum number of items or groups queried at the same time, from `1` (sequential) to `8`. Default: `1`.                                                                                                                                                                                                                                                                                                                                                                      | `2`                            |
-
-:::info TLS (TCPS)
-An Oracle listener only accepts TLS once configured for it: a wallet holding the certificate of the server, and a TCPS
-endpoint in its `listener.ora`, usually on port `2484`. Set the port of this endpoint when turning **SSL** on. Test the
-connection: OIBus shows the certificate the server presents, and **Review and trust** adds it to the certificate store
-and selects it as the trusted certificate (the **Standard** validation refuses a certificate signed by an authority of
-your own, such as one made with `orapki`). Whatever the validation, a certificate revoked in the store is refused before
-the credentials are sent.
-
-In thick mode, the Oracle Client validates the certificate of the server with its own wallet (`WALLET_LOCATION` in its
-`sqlnet.ora`): the server certificate validation of OIBus only applies to thin mode.
+:::concept[What are the thin and thick modes?]
+In **thin** mode, OIBus speaks the network protocol of Oracle by itself: there is nothing to install. In **thick** mode, it goes through the
+Oracle Client Library, a software of Oracle installed on the OIBus machine, which supports older databases and more features. Start with
+the thin mode, and only change it when your database requires it.
 :::
 
-:::note Parallel queries
-OIBus keeps a pool of up to this number of connections to the database, opened when the queries need them and closed after the idle connection timeout: each one adds to the load of the source. Keep the value below the session limits of the Oracle user. In thick mode, the queries run on the Node.js thread pool (4 threads by default, shared with file access): a value above `4` does not speed them up.
-:::
+## Prerequisites {#prerequisites}
 
-### Connection Modes {#connection-modes}
+- A database user with read-only permissions, limited to the tables OIBus needs: see [Access to the data sources](../security/overview.md#data-source-access).
+- In thick mode, the [Oracle Instant Client](https://www.oracle.com/database/technologies/instant-client.html) 18.5 or later, installed on
+  the OIBus machine.
 
-| Mode  | Description                    | Requirements         | Benefits                       |
-| ----- | ------------------------------ | -------------------- | ------------------------------ |
-| Thin  | Pure JavaScript implementation | None                 | Easy setup, no native binaries |
-| Thick | Uses Oracle Client Library     | Instant Client 18.5+ | Full feature support           |
+### Version compatibility {#version-compatibility}
 
-:::info Oracle Instant Client
+| Oracle Database       | Thin mode                | Thick mode |
+| --------------------- | ------------------------ | ---------- |
+| 19c and later         | Yes (recommended)        | Yes        |
+| 12.2 (12c R2) and 18c | Yes                      | Yes        |
+| 12.1 (12c R1)         | Not officially supported | Yes        |
+| 11.2 (11g R2)         | No                       | Yes        |
+| 10g and earlier       | No                       | No         |
 
-- **Required only for thick mode**
-- Minimum version: 18.5.0.0.0
-- Supports Oracle Database 11.2+
-- Download: [Oracle Instant Client](https://www.oracle.com/database/technologies/instant-client.html)
-  :::
+## Connection settings {#specific-settings}
 
-:::tip Security Best Practices
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                         | Example value                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **Thick mode**                    | Connects through the Oracle Client Library: see [Connection modes](#connection-modes). Default: disabled.                                                                                                                                                                                                                                                                                                                           | Disabled                       |
+| **Oracle Client Library**         | With **Thick mode**, folder of the Oracle Instant Client.                                                                                                                                                                                                                                                                                                                                                                           | `C:\oracle\instantclient_23_5` |
+| **Host**                          | IP address or hostname of the Oracle server.                                                                                                                                                                                                                                                                                                                                                                                        | `192.168.1.10`                 |
+| **Port**                          | Port of the server. Default: `1521`.                                                                                                                                                                                                                                                                                                                                                                                                | `1521`                         |
+| **Connection timeout**            | Time given to the server to accept the connection, in milliseconds. Default: `15000` ms.                                                                                                                                                                                                                                                                                                                                            | `15000`                        |
+| **Database**                      | Service name of the database. The SID form is not supported.                                                                                                                                                                                                                                                                                                                                                                        | `ORCL`                         |
+| **Username**                      | User of the database, with read-only permissions.                                                                                                                                                                                                                                                                                                                                                                                   | `oibus_reader`                 |
+| **Password**                      | Password of this user.                                                                                                                                                                                                                                                                                                                                                                                                              | `••••••••`                     |
+| **Idle connection timeout**       | Time an unused connection stays open, in milliseconds. Default: `30000` ms.                                                                                                                                                                                                                                                                                                                                                         | `30000`                        |
+| **SSL (TCPS)**                    | Encrypts the connection with TLS, the credentials included. Default: disabled.                                                                                                                                                                                                                                                                                                                                                      | Enabled                        |
+| **Server certificate validation** | With **SSL (TCPS)**. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). Thin mode only. See [Server identity](../security/overview.md#server-identity). | `Standard`                     |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                                             | `My CA`                        |
+| **Max parallel queries**          | Number of items or groups queried at the same time, from `1` to `8`. Default: `1`, one after the other.                                                                                                                                                                                                                                                                                                                             | `2`                            |
 
-- Use a read-only database user
-- Prefer thin mode when possible for simpler deployment
+### Encrypted connection (TCPS) {#tcps}
 
-:::
+An Oracle listener only accepts TLS once configured for it, with a wallet holding the certificate of the server and a TCPS endpoint in
+`listener.ora`. To use it:
 
-## Exploring Tables {#exploring-tables}
+1. Enable **SSL (TCPS)** and set the **Port** of this endpoint, usually `2484`.
+2. Click **Test settings**: OIBus shows the certificate the server presents.
+3. When its certification authority is your own, such as one made with `orapki`, the `Standard` validation refuses it. Compare its
+   fingerprint with the one of the server, then click **Trust this identity** to add it to the certificate store and select it.
 
-Click **Explore** to browse the database's tables (with their column count and, where the database gives it, an
-approximate row count) and the columns of each table, with their type and, where available, nullability, primary key
-and default value. Check tables or columns and click
-**Add in an item** to start an item whose query reads the checked columns (several tables are joined), tracked on a
-date/time column picked automatically — see [SQL Tables in an Item](./common-settings.md#sql-tables-as-items) — or
-**Metadata sync** to push the records of a table to OIAnalytics.
+A certificate [revoked](../security/certificates.md#revoking-a-certificate) in the store is refused before the credentials are sent, whatever the validation.
 
-An [items synchronisation](./common-settings.md#items-synchronisation) on this connector runs a metadata query and
-pushes its rows to OIAnalytics; it never creates items.
+In thick mode, the Oracle Client validates the certificate with its own wallet (`WALLET_LOCATION` in its `sqlnet.ora`), not with the settings
+of OIBus.
+
+### Connection modes {#connection-modes}
+
+| Mode  | Requires                            | When to use it                                                                 |
+| ----- | ----------------------------------- | ------------------------------------------------------------------------------ |
+| Thin  | Nothing                             | By default, for Oracle Database 12.2 and later                                 |
+| Thick | Oracle Instant Client 18.5 or later | For Oracle Database 11.2 and 12.1, or a feature the thin mode does not support |
+
+When the Oracle Client Library cannot be loaded, OIBus logs an error and connects in thin mode.
+
+### Parallel queries {#parallel-queries}
+
+OIBus opens up to **Max parallel queries** connections to the database, when the queries need them, and closes them after the **Idle
+connection timeout**. Each one adds to the load of the database: stay below the number of sessions allowed for this user. In thick mode, a value above
+`4` does not make the queries faster.
+
+## Exploring the tables {#exploring-tables}
+
+**Explore** lists the tables of the schema of the connected user, with their number of columns and an approximate number of rows when the database gives it, and the columns of each table, with their type, nullability and primary key. Then select tables or columns, and click:
+
+- **Add in an item** to start an item whose query reads these columns, joining the tables when there are several, and tracks a date column:
+  see [SQL tables as items](./explore-and-sync.md#sql-tables-as-items);
+- **Metadata sync** to send the records of a table to OIAnalytics.
+
+An [items synchronisation](./explore-and-sync.md#items-synchronisation) of this connector sends the rows of a metadata query to
+OIAnalytics. It never creates items.
 
 <ItemSettings />
 
-:::note Oracle datetime field types
-The following **Type** values are available for the tracking instant's datetime field:
+### Types of the tracked column {#tracked-column-types}
 
-| Type            | Description                                       |
-| --------------- | ------------------------------------------------- |
-| String          | String representation parsed with a custom format |
-| DateTime        | Oracle `DATE` or `TIMESTAMP` column               |
-| ISO String      | ISO 8601 string (e.g. `2024-01-15T10:30:00.000Z`) |
-| UNIX epoch (s)  | Unix timestamp in seconds                         |
-| UNIX epoch (ms) | Unix timestamp in milliseconds                    |
+The **Type** of the [tracked column](#tracking-instant-configuration) must match what the query returns:
 
-:::
+| Type              | Column                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `String`          | Text, read with the **Format**, the **Timezone** and the **Locale** |
+| `DateTime`        | `DATE` or `TIMESTAMP`                                               |
+| `ISO String`      | ISO 8601 text, such as `2024-01-15T10:30:00.000Z`                   |
+| `UNIX epoch (s)`  | Number of seconds since 1 January 1970                              |
+| `UNIX epoch (ms)` | Number of milliseconds since 1 January 1970                         |
 
-:::note Oracle item request timeout
-Each Oracle item has an additional **Request timeout** field (milliseconds) that sets the maximum execution
-time for that specific query.
-:::
+The **Timezone** applies to `String` and `DateTime`.
+
+Oracle returns the names of the columns in upper case, unless the query quotes them. The **Field name** of `SELECT reading_time` is therefore
+`READING_TIME`.
+
+### Query timeout {#query-timeout}
+
+The **Request timeout** of the item is the maximum duration of its query, in milliseconds. Default: `15000` ms. The **Connection timeout** only
+bounds the opening of the connection.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                                                                       | What to check                                                                                                   |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Please check host and port`                                                                  | The server cannot be reached: check the address, the port and the firewall.                                     |
+| `Please check username and password` (`ORA-01017`)                                            | The server refused the login.                                                                                   |
+| `NJS-518`                                                                                     | The listener does not know this service: check the **Database**, which is a service name and not a SID.         |
+| `Please check that the port is the TCPS port of the listener (2484 usually), or turn SSL off` | The port does not accept TLS: set the port of the TCPS endpoint.                                                |
+| `No tables in the "..." schema`                                                               | The connected user owns no table. An item can still query the tables of another schema, written `schema.table`. |

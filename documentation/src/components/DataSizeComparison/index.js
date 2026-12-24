@@ -13,15 +13,21 @@ const DataSizeComparison = () => {
     const K = Math.max(1, Math.round(signalsPerRow));
     const sizes = {
       json: 77,
+      compact: 44,
       csvRow: 38,
       csvColumn: (25 + 5 * K) / K,
       csvColumnRow: (30 + 5 * K) / K
     };
-    const multiplier = (1 + safetyBuffer / 100) * (1 + networkBuffer / 100);
+    const safety = 1 + safetyBuffer / 100;
+    const multiplier = safety * (1 + networkBuffer / 100);
     const failureSecs = networkFailureHours * 3600;
 
     const formats = [
       { key: 'json', label: 'JSON' },
+      {
+        key: 'compact',
+        label: translate({ id: 'components.dataSizeComparison.format.compact', message: 'OIAnalytics compact format' })
+      },
       { key: 'csvRow', label: translate({ id: 'components.dataSizeComparison.format.csvRow', message: 'CSV Row' }) },
       {
         key: 'csvColumn',
@@ -35,7 +41,8 @@ const DataSizeComparison = () => {
       const bytesPerPoint = sizes[f.key];
       const baseThroughput = pointsPerSecond * bytesPerPoint;
       const bufferedThroughput = baseThroughput * multiplier;
-      const failureCache = bufferedThroughput * failureSecs;
+      // The cache holds the content only, not what the transport adds
+      const failureCache = baseThroughput * safety * failureSecs;
       return { ...f, bytesPerPoint, baseThroughput, bufferedThroughput, failureCache };
     });
 
@@ -54,9 +61,8 @@ const DataSizeComparison = () => {
   const card = {
     margin: '1.5rem 0',
     padding: '1.25rem 1.5rem',
-    borderRadius: '8px',
-    border: '1px solid var(--ifm-color-emphasis-300)',
-    backgroundColor: 'var(--ifm-background-surface-color)'
+    borderRadius: 'var(--ifm-global-radius)',
+    backgroundColor: 'var(--oib-surface-sunken)'
   };
 
   const grid = {
@@ -80,7 +86,7 @@ const DataSizeComparison = () => {
     width: '90px',
     borderRadius: '6px',
     border: '1px solid var(--ifm-color-emphasis-300)',
-    backgroundColor: 'var(--ifm-background-color)',
+    backgroundColor: 'var(--ifm-background-surface-color)',
     color: 'var(--ifm-font-color-base)',
     fontFamily: 'var(--ifm-font-family-monospace)',
     fontSize: '0.88rem',
@@ -177,7 +183,7 @@ const DataSizeComparison = () => {
       </div>
 
       {/* multiplier note */}
-      <div style={{ marginBottom: '0.75rem', fontSize: '0.82rem', color: 'var(--ifm-color-emphasis-600)' }}>
+      <div style={{ marginBottom: '0.75rem', fontSize: '0.82rem', color: 'var(--ifm-color-emphasis-700)' }}>
         <Translate
           id="components.dataSizeComparison.multiplier"
           values={{
@@ -229,7 +235,7 @@ const DataSizeComparison = () => {
       </div>
 
       {/* footer hint */}
-      <p style={{ margin: '0.75rem 0 0', fontSize: '0.82rem', color: 'var(--ifm-color-emphasis-600)' }}>
+      <p style={{ margin: '0.75rem 0 0', fontSize: '0.82rem', color: 'var(--ifm-color-emphasis-700)' }}>
         <Translate
           id="components.dataSizeComparison.footer"
           values={{
@@ -238,15 +244,15 @@ const DataSizeComparison = () => {
                 <Translate id="components.dataSizeComparison.footer.cacheColumn">Cache for outage</Translate>
               </strong>
             ),
-            maxStorageSize: (
+            maxCacheSize: (
               <strong>
-                <Translate id="components.dataSizeComparison.footer.maxStorageSize">Maximum storage size</Translate>
+                <Translate id="components.dataSizeComparison.footer.maxCacheSize">Maximum cache size</Translate>
               </strong>
             )
           }}
         >
           {
-            'The {cacheColumn} column is the minimum value to set for {maxStorageSize} in North connector cache settings. K applies to Column formats only — increase it to see the efficiency gain from shared timestamps.'
+            'The {cacheColumn} column is the minimum value to set for {maxCacheSize} in North connector cache settings. K applies to Column formats only — increase it to see the efficiency gain from shared timestamps.'
           }
         </Translate>
       </p>

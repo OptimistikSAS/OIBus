@@ -1,0 +1,550 @@
+---
+sidebar_position: 1
+---
+
+# Paramètres du moteur
+
+## Nom d'OIBus {#oibus-name}
+
+Nommer votre instance OIBus est important, en particulier lors de la gestion de plusieurs instances. Un nom clair
+permet d'identifier chaque OIBus dans les journaux, les tableaux de bord et les outils de supervision.
+
+## Description {#description}
+
+Une description libre et facultative de l'instance OIBus, par exemple son emplacement ou les données qu'elle collecte.
+Elle est affichée dans les paramètres généraux de la page du moteur, et envoyée à OIAnalytics avec la configuration lorsque OIBus est
+enregistré.
+
+## Validation standard des certificats {#standard-certificate-validation}
+
+La validation **Standard** du certificat d'un serveur (les connecteurs TLS, l'enregistrement auprès d'OIAnalytics,
+l'envoi des journaux à Loki ou syslog, un proxy `https://`) fait confiance aux autorités de certification publiques
+fournies avec OIBus (la liste de Mozilla, les mêmes sur toutes les machines), et à celles auxquelles le système
+d'exploitation de la machine fait confiance, comme une autorité de certification interne déployée par le service
+informatique. Les serveurs dont le certificat a été émis par une autorité de certification interne sont validés sans
+l'importer dans le [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate).
+
+Les autorités de certification du système d'exploitation sont lues une fois, au démarrage d'OIBus : redémarrez OIBus
+après en avoir ajouté une au système d'exploitation. **Autorités de confiance de la validation standard**, dans les
+paramètres généraux de la page du moteur, indique combien ont été chargées, où elles ont été lues et combien sont
+[révoquées](../security/certificates.md#certification-authorities) dans le magasin de certificats, ce qu'OIBus journalise aussi au
+démarrage. Pour ne plus faire confiance à l'une d'elles, révoquez-la dans le magasin de certificats.
+
+[Identité des serveurs](../security/overview.md#standard-validation) indique où chaque système d'exploitation les
+conserve, et ce qu'OIBus ne change pas.
+
+## Serveur web {#web-server}
+
+### Port {#port}
+
+Le port par défaut pour accéder aux paramètres d'OIBus via l'interface web est **2223** (`https://localhost:2223`).
+Vous pouvez modifier ce port si nécessaire — par exemple pour résoudre des conflits ou améliorer la sécurité.
+
+### Durée d'authentification {#authentication-duration}
+
+Le paramètre **Durée d'authentification** contrôle la durée de validité d'une session de connexion avant que
+l'utilisateur ne doive se reconnecter. Les valeurs disponibles sont **1 heure**, **6 heures**, **1 jour**,
+**3 jours**, **7 jours** (par défaut), **14 jours** et **30 jours**. Une session se termine plus tôt lorsque son
+utilisateur se déconnecte, change son mot de passe, ou lorsqu'elle est terminée depuis les
+[sessions](../security/overview.md#sessions) de la page **Mon compte**.
+
+### HTTPS {#https}
+
+Un nouvel OIBus sert l'interface web et l'API en HTTPS, avec un certificat auto-signé qu'il génère dans le
+[magasin de certificats](../security/certificates.md) à son premier démarrage (nommé **OIBus web server**). Un OIBus mis à jour
+depuis une version antérieure à 4.0 continue de servir en HTTP. **Servir en HTTPS** choisit le protocole, et
+**Certificat** le certificat du [magasin de certificats](../security/certificates.md) présenté aux navigateurs : généré par OIBus
+(auto-signé) ou importé avec sa clé privée et sa chaîne de certification. Seul un certificat actif destiné à
+l'authentification serveur peut être choisi, et un nouveau peut être généré ou importé depuis la liste.
+
+À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
+les paramètres sinon. Le serveur web redémarre ensuite et la page redirige vers la nouvelle adresse `https://`. Un
+navigateur avertit d'un certificat auto-signé tant qu'il n'est pas approuvé :
+[remplacez-le](#replacing-the-self-signed-certificate) par un certificat émis par une autorité de certification que
+reconnaissent les navigateurs.
+
+Tant que le serveur web sert en HTTP, OIBus journalise un avertissement à chaque démarrage et la page d'accueil le
+signale (voir [Avertissements de sécurité](../security/overview.md#security-warnings)). Lorsqu'un reverse proxy
+sert OIBus en HTTPS à sa place, ignorez l'avertissement depuis la page d'accueil.
+
+:::note
+Si le certificat ne peut plus être chargé au démarrage du serveur web (il a été supprimé, ou sa clé privée
+manque), OIBus sert en HTTP et journalise une erreur, afin que l'interface web reste accessible pour corriger les
+paramètres. Lorsque le certificat qu'il sert est régénéré dans le magasin, le serveur web redémarre pour servir le
+nouveau.
+:::
+
+### Strict-Transport-Security {#strict-transport-security}
+
+**Envoyer Strict-Transport-Security (HSTS)**, désactivé par défaut, fait envoyer au serveur web l'en-tête
+`Strict-Transport-Security` (`max-age=31536000`, sans `includeSubDomains`) tant qu'il sert en HTTPS. Les navigateurs qui
+l'ont reçu n'atteignent plus le nom d'hôte d'OIBus qu'en HTTPS pendant un an, même lorsqu'un utilisateur saisit une
+adresse `http://`, et ne laissent plus passer outre un certificat qu'ils ne peuvent pas valider. Il n'est envoyé qu'avec
+un certificat qui n'est pas auto-signé : les navigateurs refuseraient sinon d'ouvrir la page. OIBus journalise un
+avertissement à chaque démarrage du serveur web lorsqu'il est activé mais que le serveur web sert un certificat auto-signé. Les navigateurs l'ignorent sur
+une adresse IP.
+
+:::warning
+Les navigateurs le conservent par nom d'hôte, sur tous les ports : les autres services servis en HTTP sur le même nom
+d'hôte deviennent inaccessibles depuis ces navigateurs pendant un an. Activez-le une fois qu'OIBus sert un certificat
+émis par une autorité de certification reconnue par les navigateurs, sur un nom d'hôte qui lui est propre. Le désactiver
+ensuite n'efface pas les navigateurs qui l'ont déjà reçu.
+:::
+
+Le paramètre s'applique sans redémarrer le serveur web, et la page du moteur indique si l'en-tête est envoyé. Un import
+de configuration conserve le paramètre de cet OIBus.
+
+### Remplacer le certificat auto-signé {#replacing-the-self-signed-certificate}
+
+Le certificat auto-signé qu'OIBus génère ne sert qu'à chiffrer la connexion dès son premier démarrage. Aucune autorité
+de certification ne s'en porte garante : les navigateurs avertissent à son sujet, et un utilisateur qui accepte
+l'avertissement ne peut pas distinguer cet OIBus d'un autre serveur présentant son propre certificat. Tant que le
+serveur web ou le [serveur proxy](#proxy-server-https) sert un certificat auto-signé (celui généré ou un autre), OIBus
+journalise un avertissement à chaque démarrage de ce serveur, et la liste **À traiter** de la page d'accueil le signale,
+avec un lien vers cette section (voir [Avertissements de sécurité](../security/overview.md#security-warnings)).
+
+Remplacez-le par un certificat émis par une autorité de certification que reconnaissent les navigateurs de vos
+utilisateurs (la PKI de votre entreprise, ou une autorité publique) :
+
+1. **Obtenez le certificat et sa clé privée** auprès de votre autorité de certification. Le certificat doit lister les
+   adresses par lesquelles les utilisateurs joignent OIBus dans ses noms alternatifs (`DNS:oibus.example.com`,
+   `IP Address:10.0.0.12`) : les navigateurs ignorent son nom commun. Lorsque votre autorité de certification demande
+   une demande de signature de certificat, créez la clé privée et la demande avec OpenSSL, par exemple :
+
+   ```bash
+   openssl req -new -newkey rsa:3072 -nodes -keyout oibus.key -out oibus.csr \
+     -subj "/CN=oibus.example.com" -addext "subjectAltName=DNS:oibus.example.com,IP:10.0.0.12"
+   ```
+
+2. **Importez-le avec sa clé privée**, depuis la liste du champ **Certificat** des paramètres du serveur web ou depuis
+   le [magasin de certificats](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca), avec l'usage
+   **Authentification serveur**. OIBus accepte :
+   - le certificat en PEM (`.pem`, `.crt`, `.cer`) ou DER (`.der`, `.cer`) ;
+   - la clé privée en PKCS#1 ou PKCS#8, PEM ou DER, RSA ou EC, chiffrée en AES (donnez sa phrase secrète) ou non ;
+   - les certificats des autorités de certification intermédiaires comme **Chaîne de certificats**, dans un fichier
+     PEM, afin que les navigateurs puissent relier le certificat à l'autorité de certification racine qu'ils
+     reconnaissent.
+
+   Un fichier PKCS#12 (`.pfx`, `.p12`) doit d'abord être séparé en un certificat et une clé privée, comme indiqué dans
+   [Importer un certificat avec sa clé privée](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca).
+
+3. **Sélectionnez-le** dans le champ **Certificat** des paramètres du serveur web, et enregistrez. OIBus vérifie que le
+   certificat et sa clé privée peuvent être chargés et correspondent, puis redémarre le serveur web, qui présente le
+   nouveau certificat dès la connexion suivante des navigateurs. L'avertissement quitte la page d'accueil. Pour le
+   serveur proxy, sélectionnez-le dans le champ **Certificat** de ses paramètres HTTPS : ses clients le valident alors
+   avec l'autorité de certification qu'ils reconnaissent.
+
+Le certificat sélectionné est enregistré dans les paramètres : le serveur web le présente à chaque démarrage, et OIBus
+ne journalise plus l'avertissement. Une fois qu'il n'est plus utilisé, le certificat généré **OIBus web server** peut
+être supprimé du magasin. Renouvelez le certificat avant son expiration (la page d'accueil liste les certificats
+utilisés qui vont expirer) : importez le certificat renouvelé et sélectionnez-le.
+
+### Adresses autorisées {#allowed-addresses}
+
+Les **Adresses autorisées** du serveur web sont les machines distantes autorisées à accéder à l'interface web et à
+l'API d'OIBus (hors points d'accès de contenu) : des adresses IP (`192.168.1.10`) ou des plages en notation CIDR
+(`192.168.1.0/24`), chacune avec une description. Les connexions locales sont toujours autorisées : un nouvel OIBus
+n'est donc accessible que depuis sa propre machine. Voir [Adresses autorisées](../security/allowed-addresses.mdx) pour le format
+des adresses.
+
+### Points d'accès de contenu {#content-endpoints}
+
+Cochez **Activer les points d'accès de contenu** pour permettre à des systèmes externes d'envoyer des fichiers et du
+contenu JSON aux connecteurs North via l'API OIBus (`/api/content`). Ils sont désactivés par défaut : leurs appels sont
+alors rejetés (HTTP 403), et l'API OIBus n'est pas proposée comme source des [transformateurs](../data-flow/transformers.mdx) des
+connecteurs North.
+
+Les points d'accès de contenu ont leurs propres **adresses autorisées**, les systèmes autorisés à envoyer du contenu :
+elles sont vérifiées à la place de celles du serveur web, afin que ces systèmes n'atteignent pas l'interface web, et que
+les utilisateurs de l'interface web n'envoient pas de contenu.
+
+Leurs limites de taille, en Mio, se règlent avec eux :
+
+- **Taille maximale d'un fichier** : le plus grand fichier envoyé à `POST /api/content/file`, 1024 Mio (1 Gio) par
+  défaut, au plus 1048576 Mio (1 Tio). Envoyez les fichiers plus grands autrement, par exemple par un dossier scruté par le
+  [Folder Scanner](../south-connectors/folder-scanner.mdx).
+- **Taille maximale d'un contenu JSON** : le plus grand JSON envoyé à `POST /api/content/content`, 20 Mio par défaut,
+  au plus 256 Mio : le contenu JSON est gardé en mémoire. Un corps d'un autre type que JSON est rejeté.
+
+Un fichier ou un contenu JSON plus grand est rejeté (HTTP 413). Comme les autres réglages des points d'accès de contenu,
+une modification des limites s'applique aux appels suivants, sans redémarrer le serveur web.
+
+Un fichier envoyé est mis en cache sous le nom envoyé par le client. OIBus le stocke dans le dossier `cache/tmp/uploads`
+de son dossier de données jusqu'à sa mise en cache, et supprime ce qui y reste à son démarrage.
+
+## Serveur proxy {#proxy-server}
+
+OIBus peut agir comme un **serveur proxy**, lui permettant de transférer des requêtes HTTP(S) vers un hôte cible.
+Cette fonctionnalité est particulièrement utile lorsque deux instances OIBus sont déployées sur des réseaux séparés :
+
+- **OIBus1** : installé sur un réseau ayant accès à Internet.
+- **OIBus2** : installé sur un réseau sans accès à Internet.
+
+En configurant **OIBus1** comme serveur proxy, **OIBus2** peut envoyer des données vers Internet en passant par
+**OIBus1**, à condition que le connecteur North l'autorise.
+
+### Prérequis {#prerequisites}
+
+1. **Configuration du pare-feu** : assurez-vous que votre pare-feu autorise les connexions entrantes d'**OIBus2** vers
+   **OIBus1** sur le port proxy spécifié.
+2. **Adresses autorisées** : autorisez l'adresse IP d'**OIBus2** dans les [adresses autorisées](../security/allowed-addresses.mdx)
+   du serveur proxy d'**OIBus1**.
+3. **Destinations** : listez les hôtes qu'**OIBus2** doit atteindre (par exemple les serveurs d'OIAnalytics ou d'Azure)
+   dans les [destinations autorisées](#allowed-destinations) du serveur proxy d'**OIBus1**.
+
+### Étapes de configuration {#configuration-steps}
+
+#### Sur OIBus1 (serveur proxy) {#on-oibus1-proxy-server}
+
+1. Activez l'option **serveur proxy**.
+2. Définissez le **port d'écoute** (`9000` par défaut, par exemple `2224`), et servez éventuellement en
+   [HTTPS](#proxy-server-https).
+3. Définissez le **Nom d'utilisateur** et le **Mot de passe** avec lesquels les clients s'authentifient (voir
+   [Authentification](#authentication) ci-dessous).
+4. Assurez-vous que le pare-feu autorise les connexions entrantes sur ce port.
+5. Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
+6. Ajoutez les hôtes qu'**OIBus2** atteint via le proxy à ses **Destinations autorisées** (voir
+   [Destinations autorisées](#allowed-destinations) ci-dessous).
+
+#### Sur OIBus2 (client proxy) {#on-oibus2-proxy-client}
+
+1. Configurez le **connecteur North** ou les **paramètres d'enregistrement OIAnalytics** pour utiliser le serveur
+   proxy.
+2. Indiquez l'adresse et le port du serveur proxy d'**OIBus1** (par exemple, `http://oibus1.fr:2224`, ou
+   `https://oibus1.fr:2224` s'il sert en HTTPS, en validant son certificat comme décrit dans
+   [Proxy HTTPS](../security/overview.md#https-proxy)).
+3. Indiquez le **Nom d'utilisateur** et le **Mot de passe** du serveur proxy d'**OIBus1** dans les paramètres proxy du
+   connecteur North ou de l'enregistrement.
+
+### Authentification {#authentication}
+
+Le serveur proxy exige que les clients s'authentifient avec un **Nom d'utilisateur** et un **Mot de passe**
+(authentification HTTP Basic) avant de transférer une quelconque requête : il ne peut pas être activé sans eux. Le mot
+de passe est stocké haché ; laissez-le vide pour conserver celui enregistré.
+
+:::tip
+Les adresses autorisées sont vérifiées avant l'authentification : une requête provenant d'un hôte non autorisé est
+rejetée avant même que ses identifiants ne soient vérifiés. Les deux peuvent être utilisés ensemble pour une défense en
+profondeur : les adresses autorisées limitent quels hôtes peuvent atteindre le proxy, et l'authentification contrôle qui
+peut l'utiliser parmi ces hôtes.
+:::
+
+### Destinations autorisées {#allowed-destinations}
+
+Le serveur proxy ne transmet les requêtes qu'à ses **Destinations autorisées**, et refuse toute autre destination avec
+une réponse HTTP 403 : sans destination, il refuse toutes les requêtes, et il ne peut pas être activé. Chaque
+destination a :
+
+- **Hôte** : l'hôte demandé par le client :
+  - un nom d'hôte (`historian.plant.local`), comparé sans tenir compte de la casse ;
+  - tous les sous-domaines d'un domaine (`*.example.com`, qui ne correspond pas à `example.com` lui-même : ajoutez-le
+    aussi si besoin) ;
+  - une adresse IP (`10.0.0.12`, `2001:db8::1`) ou une plage d'adresses en notation CIDR (`10.0.0.0/8`) ;
+  - `*` pour tous les hôtes.
+- **Port** : le port autorisé sur cet hôte (`443`), ou vide pour tous les ports.
+- **Description** : ce qu'est la destination, ou pourquoi elle est autorisée.
+
+Les noms d'hôte sont comparés tels que le client les envoie, sans être résolus : une plage d'adresses ne correspond
+qu'aux clients demandant une adresse IP.
+
+L'hôte d'OIBus lui-même (`localhost`, `127.0.0.0/8`, `::1`) n'est atteint que lorsqu'une destination le nomme
+(`localhost`, `127.0.0.1`...) : ni `*`, ni un joker, ni une plage contenant ces adresses n'y correspondent, et un nom
+d'hôte résolu en l'une d'elles est refusé aussi. Sinon, via le serveur proxy, un client atteindrait le serveur web
+d'OIBus comme une connexion locale, que ses [adresses autorisées](../security/allowed-addresses.mdx) laissent toujours passer.
+
+Lorsque le serveur proxy transmet les requêtes à un [proxy en amont](#forward-to-an-upstream-proxy), les destinations
+sont vérifiées avant de les transmettre.
+
+### Journaux des connexions {#connection-logs}
+
+Chaque requête reçue par le serveur proxy est journalisée au niveau `trace`, avec l'adresse du client, l'utilisateur avec
+lequel il s'authentifie (`anonymous` sans authentification), la méthode (`CONNECT` pour les tunnels HTTPS), la
+destination (`hôte:port`) et le résultat : autorisée, ou refusée avec la raison (adresse non autorisée, authentification
+requise, identifiants incorrects, cible invalide, destination non autorisée). Par exemple :
+
+```
+Proxy server: CONNECT api.example.com:443 from 192.168.2.15 (user "oibus2") allowed
+Proxy server: GET 10.0.0.5:80 from 192.168.2.15 (user "oibus2") refused: destination not allowed
+```
+
+Ni les mots de passe, ni les chemins et les paramètres des URL, qui peuvent contenir des secrets, ne sont journalisés.
+Ces journaux n'apparaissent que dans les sorties réglées au [niveau](#log-levels) `trace`.
+
+### HTTPS {#proxy-server-https}
+
+Le serveur proxy sert en HTTP par défaut. Activez **Servir en HTTPS** pour chiffrer la connexion entre les clients et le
+serveur proxy, y compris les identifiants de l'[Authentification](#authentication), et sélectionnez le **Certificat** du
+[magasin de certificats](../security/certificates.md) qu'il présente : généré par OIBus (auto-signé) ou importé avec sa clé privée
+et sa chaîne d'autorités de certification. Seul un certificat actif destiné à l'authentification serveur peut être
+sélectionné, et un nouveau certificat peut être généré ou importé depuis la liste.
+
+Les clients utilisent alors une URL de proxy `https://`, et valident le certificat du serveur proxy avec leur
+**Validation du certificat du proxy** (voir [Proxy HTTPS](../security/overview.md#https-proxy)) : faites
+confiance au certificat auto-signé, ou à l'autorité de certification qui l'a émis.
+
+À l'enregistrement, OIBus vérifie que le certificat et sa clé privée peuvent être chargés et correspondent, et rejette
+les paramètres sinon. Un certificat utilisé par le serveur proxy ne peut pas être révoqué. Si le certificat ne peut plus
+être chargé au démarrage du serveur proxy, celui-ci ne démarre pas, plutôt que de servir en HTTP, et journalise une
+erreur.
+
+Tant que le serveur proxy activé sert en HTTP, ou en HTTPS avec un certificat auto-signé, OIBus journalise un
+avertissement à chaque démarrage et la page d'accueil le signale (voir
+[Avertissements de sécurité](../security/overview.md#security-warnings)).
+
+### Transférer vers un proxy en amont {#forward-to-an-upstream-proxy}
+
+Si **OIBus1** lui-même n'a pas d'accès direct à Internet (par exemple, il doit passer par un proxy d'entreprise), il
+peut être configuré pour transférer chaque requête reçue vers un **proxy en amont** au lieu de contacter directement
+l'hôte cible :
+
+```
+OIBus2 → OIBus1 (serveur proxy) → Proxy en amont → Internet
+```
+
+Pour le configurer, activez **Transférer vers un proxy en amont** dans les paramètres du serveur proxy d'**OIBus1** et
+fournissez :
+
+- **URL** : l'adresse du proxy en amont, commençant par `http://` ou `https://` (par exemple,
+  `http://corporate-proxy.company.com:8080`).
+- **Nom d'utilisateur** / **Mot de passe** : les identifiants pour le proxy en amont, s'il nécessite une authentification.
+
+Lorsque l'URL du proxy en amont commence par `https://`, OIBus valide son certificat selon la
+**Validation du certificat du proxy amont** :
+
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
+- **Certificat de confiance** : le certificat doit être émis par le **Certificat de confiance** du
+  [magasin de certificats](../security/certificates.md) sélectionné (une autorité de certification), ou être ce certificat
+  lui-même.
+
+**Tester le proxy amont** se connecte au proxy en amont, sans envoyer de requête ni les identifiants. Lorsque son
+certificat n'est pas reconnu, le test l'affiche : après l'avoir comparé au certificat du proxy en amont, **faites-lui
+confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner comme certificat de
+confiance. Une requête qui échoue à cause du certificat du proxy en amont est journalisée avec une indication de lancer
+ce test.
+
+Ceci est indépendant des paramètres d'[Authentification](#authentication) ci-dessus : les identifiants en amont sont
+utilisés par **OIBus1** pour atteindre le proxy en amont, tandis que le nom d'utilisateur/mot de passe propre au
+serveur proxy continue de contrôler quels clients (par exemple, **OIBus2**) peuvent utiliser **OIBus1** comme proxy, et
+ses [destinations autorisées](#allowed-destinations) les hôtes qu'ils atteignent.
+
+### Exemple {#example}
+
+#### Scénario {#scenario}
+
+- **OIBus1** :
+- Agit comme serveur proxy.
+- Écoute sur le port `2224`.
+- Accessible à l'adresse `http://oibus1.fr`.
+- **OIBus2** :
+- Configuré avec un [connecteur North Azure Blob](../north-connectors/azure-blob.md) et un
+  [connecteur North OIAnalytics](../north-connectors/oianalytics.md).
+- Envoie des données vers Azure et OIAnalytics via le serveur proxy d'**OIBus1**.
+
+<div style={{ textAlign: 'center' }}>![Exemple de proxy réseau](@site/images/guide/engine/proxy-network.svg)</div>
+
+#### Configuration {#configuration}
+
+1. **Sur OIBus1** :
+
+- Activez le serveur proxy et configurez-le pour écouter sur le port `2224`, avec le nom d'utilisateur et le mot de passe
+  d'**OIBus2**.
+- Ajoutez l'adresse IP d'**OIBus2** aux **Adresses autorisées** du serveur proxy.
+- Ajoutez le compte de stockage Azure (`*.blob.core.windows.net`, port `443`) et l'instance OIAnalytics (par exemple
+  `mycompany.oianalytics.fr`, port `443`) à ses **Destinations autorisées**.
+
+<div style={{ textAlign: 'center' }}>![Exemple de serveur proxy](@site/images/guide/engine/proxy-server-example.png)</div>
+
+2. **Sur OIBus2** :
+
+- Dans les paramètres du **connecteur North Azure Blob**, indiquez le serveur proxy :
+- **URL du proxy** : `http://oibus1.fr:2224`, avec le **Nom d'utilisateur** et le **Mot de passe** du serveur proxy
+  d'**OIBus1**
+
+<div style={{ textAlign: 'center' }}>![Exemple de proxy North](@site/images/guide/engine/north-proxy-example.png)</div>
+
+:::tip
+Si vous utilisez un [North OIAnalytics](../north-connectors/oianalytics.md) avec un
+[enregistrement OIAnalytics](./oianalytics-registration.mdx), configurez les paramètres du client proxy dans les
+**paramètres d'enregistrement**.
+:::
+
+---
+
+## Paramètres de journalisation {#logging-parameters}
+
+Les paramètres de journalisation définissent ce qu'OIBus conserve dans son dossier de données (ses logs, le journal
+d'audit et l'historique des métriques, affichés sur la page [Supervision](./monitoring.mdx)) et où ses logs sont aussi
+envoyés.
+
+### Logs d'OIBus {#oibus-logs}
+
+OIBus conserve ses logs dans une base de données SQLite locale, affichés dans l'onglet **Journaux** de la page
+[Supervision](./monitoring.mdx) et sur la page de chaque connecteur et requête historique. **Niveau des logs OIBus**
+définit le [niveau](#log-levels) le moins critique conservé : **Silencieux** n'en conserve aucun.
+
+**Rétention des logs** définit le nombre de jours pendant lesquels les logs sont conservés, par niveau, les plus
+verbeux étant en général conservés le moins longtemps :
+
+| Logs                      | Rétention par défaut |
+| ------------------------- | -------------------- |
+| Erreurs et avertissements | 90 jours             |
+| Info                      | 30 jours             |
+| Debug                     | 7 jours              |
+| Trace                     | 1 jour               |
+
+Seule la rétention des niveaux conservés est affichée. Les logs plus anciens sont supprimés toutes les heures. Quelle
+que soit leur rétention, OIBus conserve au plus 2 000 000 logs : au-delà, les plus anciens sont supprimés.
+
+### Rétention de la piste d'audit {#audit-trail-retention}
+
+**Durée de conservation de la piste d'audit** définit le nombre de jours pendant lesquels les entrées de la
+[piste d'audit](./audit-trail.mdx) sont conservées avant d'être automatiquement purgées. Réglez-le sur `0` pour
+conserver les entrées de la piste d'audit indéfiniment.
+
+:::warning
+Conserver les entrées de la piste d'audit indéfiniment (`0`) permet à la base de données de configuration de
+croître sans limite sur une instance très sollicitée, ce qui peut affecter sa taille et ses performances au fil du
+temps. Préférez une durée de rétention bornée, sauf si vous avez une raison spécifique de conformité ou d'audit de
+tout conserver.
+:::
+
+### Rétention de l'historique des métriques {#metrics-history-retention}
+
+OIBus conserve un historique de ses métriques dans sa base de données de métriques :
+
+- chaque minute, pour chaque connecteur South activé : le nombre de valeurs et de fichiers récupérés, le nombre
+  d'exécutions, celles en échec complet (pas les erreurs sur une partie des éléments seulement) et la plus longue, quand il a récupéré des données pour la dernière fois et
+  l'horodatage le plus récent des valeurs récupérées, les connexions perdues et le temps pendant lequel il était
+  connecté
+- chaque minute, pour chaque connecteur North activé : le nombre de contenus et de valeurs envoyés, leur taille, les
+  tentatives d'envoi échouées, les contenus archivés, le temps entre la mise en cache d'un contenu et son envoi
+  (moyenne et maximum), les connexions perdues et le temps pendant lequel il était connecté, le nombre de contenus en
+  attente dans son cache et l'âge du plus ancien, et la taille de ses dossiers de cache, d'erreur et d'archive
+- chaque minute, pour chaque requête d'historique démarrée (même sans progression, quand son South ne se connecte pas
+  par exemple) ou en envoi : son statut, si elle interrogeait sa source, sa progression dans sa plage de temps, le nombre de valeurs et de fichiers récupérés et l'horodatage le plus récent des valeurs, ce que
+  son North a envoyé (comme pour un connecteur North), les connexions perdues par son South et son North, et l'état de
+  son cache
+- toutes les 10 minutes, pour OIBus et sa machine : le CPU utilisé par OIBus et par toute la machine (moyenne et
+  maximum), la charge moyenne (sauf sous Windows), la mémoire utilisée par OIBus (moyenne et maximum), la mémoire et
+  l'espace disque libres, la taille des bases de données, l'activité et le délai de la boucle d'événements, les
+  passages du ramasse-miettes, le temps écoulé depuis le démarrage d'OIBus (qui montre ses redémarrages) et le nombre
+  de ressources qu'il garde ouvertes
+- toutes les 10 minutes, quand OIBus est enregistré : les requêtes de l'enregistrement envoyées à OIAnalytics
+  (commandes, messages, jetons : ni les journaux ni les données des connecteurs North OIAnalytics) et celles en échec,
+  la dernière réponse d'OIAnalytics, et les messages et commandes en attente
+- toutes les 10 minutes, le nombre d'avertissements et d'erreurs journalisés par chaque connecteur et par le moteur,
+  quel que soit le niveau des journaux
+
+Les connecteurs et requêtes d'historique supprimés gardent leur historique jusqu'à sa purge.
+
+**Durée de conservation de l'historique des métriques** définit le nombre de jours pendant lesquels cet historique est
+conservé avant d'être automatiquement purgé. Réglez-la sur `0` pour le conserver indéfiniment. Elle vaut 30 jours par
+défaut.
+
+### Niveaux de journal {#log-levels}
+
+OIBus prend en charge six niveaux de journalisation, du plus critique au moins critique :
+
+| Niveau de journal | Description                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| Silent            | Désactive tous les journaux.                                                                |
+| Error             | Journalise uniquement les erreurs.                                                          |
+| Warning           | Journalise les avertissements et les erreurs.                                               |
+| Info              | Journalise les messages informatifs, les avertissements et les erreurs.                     |
+| Debug             | Journalise des informations détaillées pour le débogage, plus tous les niveaux ci-dessus.   |
+| Trace             | Journalise des informations très détaillées et verbeuses, principalement pour le dépannage. |
+
+:::caution
+N'utilisez les niveaux de journal **Trace** et **Debug** que pour le dépannage, car ils génèrent de gros volumes de
+données.
+:::
+
+### Options de sortie des journaux {#log-output-options}
+
+#### OIAnalytics {#oianalytics}
+
+Si OIBus est [enregistré auprès d'OIAnalytics](./oianalytics-registration.mdx), les journaux peuvent être transmis à
+OIAnalytics. Ces paramètres sont ignorés si OIBus n'est pas enregistré.
+
+Les journaux sont envoyés par lots de 500, ou à l'intervalle défini quand il en vient moins. Tant qu'OIAnalytics est
+injoignable ou lent, OIBus garde jusqu'à 10 000 journaux à envoyer : au-delà, les plus anciens sont abandonnés, et leur
+nombre est écrit dans la console.
+
+#### Fichier {#file}
+
+Stocke les journaux dans un ou plusieurs fichiers. Configurez :
+
+- **Taille maximale du fichier** (en Mo)
+- **Nombre de fichiers** pour la rotation des journaux
+
+#### Loki {#loki}
+
+Envoie les journaux par lots vers une instance **Loki** distante. Configurez :
+
+- **URL**
+- **Intervalle de lot** (par défaut : 60 secondes)
+- **Identifiants Basic Auth** (nom d'utilisateur et mot de passe)
+
+Avec une URL `http://`, le nom d'utilisateur, le mot de passe et les journaux circulent en clair sur le réseau :
+utilisez une URL `https://`, sauf si OIBus joint Loki par un réseau de confiance. OIBus en avertit dans les paramètres
+des journaux, dans ses journaux et sur la page d'accueil (voir
+[Avertissements de sécurité](../security/overview.md#security-warnings)).
+
+Avec une URL `https://`, OIBus valide le certificat du serveur Loki selon la **Validation du certificat serveur** :
+
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
+- **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
+  [magasin de certificats](../security/certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
+
+Un certificat révoqué dans le magasin est refusé quelle que soit la validation. **Tester Loki** n'envoie aucun journal :
+il indique si le serveur Loki est joignable et accepte les identifiants. Lorsque le certificat du serveur Loki n'est pas
+reconnu, le test l'affiche avant d'envoyer quoi que ce soit : après l'avoir comparé au certificat du serveur Loki,
+**faites-lui confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner comme
+certificat approuvé. Tant que son certificat n'est pas valide, aucun journal n'est envoyé au serveur Loki, et l'erreur
+est écrite dans la console d'OIBus avec une indication de lancer ce test.
+
+:::caution
+Les journaux envoyés à Loki sont identifiés par l'**ID OIBus** et le nom. Assurez-vous que le nom est correctement
+défini pour retrouver vos journaux, en particulier si vous avez plusieurs instances OIBus.
+:::
+
+#### Syslog {#syslog}
+
+Envoie les journaux vers un serveur **Syslog** distant (RFC 5424). Configurez :
+
+- **Hôte**
+- **Port** (par défaut : 514, ou 6514 en TLS)
+- **Protocole** : UDP, TCP ou TLS (RFC 5425)
+
+En UDP ou en TCP, les journaux circulent en clair sur le réseau : utilisez TLS, sauf si OIBus joint le serveur syslog par
+un réseau de confiance. Syslog ne transporte aucun identifiant : OIBus n'émet donc pas d'avertissement de sécurité, les
+paramètres des journaux le rappellent.
+
+En TLS, OIBus valide le certificat du serveur syslog selon la **Validation du certificat serveur** :
+
+- **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification de la
+  [validation standard](#standard-certificate-validation).
+- **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
+  [magasin de certificats](../security/certificates.md) sélectionné (une autorité de certification), ou être ce certificat lui-même.
+
+Un certificat révoqué dans le magasin est refusé quelle que soit la validation, y compris sur une connexion déjà
+ouverte : OIBus le vérifie de nouveau chaque minute. Pour s'authentifier auprès d'un serveur syslog qui exige un
+certificat client (TLS mutuel), sélectionnez un **Certificat client** du magasin de certificats, avec sa clé privée et
+l'usage _authentification client_. Lorsqu'il est régénéré ou révoqué dans le magasin, l'export des journaux redémarre
+pour présenter le nouveau, ou cesser de le présenter.
+
+**Tester syslog** envoie un message de test en TCP ou en TLS : il indique si le serveur syslog est joignable et accepte
+la connexion, y compris un certificat client qu'il exige (un serveur syslog ne répond rien en UDP, qui ne peut donc pas
+être testé). Lorsque le certificat du serveur
+syslog n'est pas reconnu, le test l'affiche avant d'envoyer quoi que ce soit : après l'avoir comparé au certificat du
+serveur syslog, **faites-lui confiance** pour l'ajouter au magasin de certificats à l'enregistrement, et le sélectionner
+comme certificat approuvé. Tant que son certificat n'est pas valide, aucun journal n'est envoyé au serveur syslog, et
+l'erreur est écrite dans la console d'OIBus avec une indication de lancer ce test. Les journaux qui ne peuvent pas être
+envoyés (connexion coupée, ou serveur syslog plus lent que les journaux) sont conservés jusqu'à 1 Mo, puis les plus
+anciens sont abandonnés.
+
+#### Console {#console}
+
+Affiche les journaux dans la **Console**. Accessible en exécutant OIBus depuis un terminal.

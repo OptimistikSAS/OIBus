@@ -31,7 +31,7 @@ export class SessionListComponent {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly notificationService = inject(NotificationService);
 
-  readonly helpUrl = inject(DocsUrlService).resolve('guide/advanced/oibus-security#sessions');
+  readonly helpUrl = inject(DocsUrlService).resolve('guide/security/overview#sessions');
   readonly allUsers = signal(false);
   readonly sessions = signal<Array<UserSessionDTO> | null>(null);
   readonly describeUserAgent = describeUserAgent;

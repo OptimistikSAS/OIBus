@@ -53,7 +53,7 @@ dure plus longtemps. Il borne aussi les requêtes d'**Explorer**.
 Le fournisseur valide le certificat du serveur avec son propre magasin de confiance (le magasin de certificats Windows
 pour les fournisseurs SQL Server), pas avec le magasin de certificats d'OIBus. Des options comme `Trust Server Certificate=True` ou `Use Encryption for Data=Optional`
 désactivent cette validation, ou le chiffrement : OIBus avertit tant que la chaîne de connexion contient l'une d'elles,
-sans la refuser (voir [chaînes de connexion affaiblissant TLS](../advanced/oibus-security.md#connection-strings-weakening-tls)).
+sans la refuser (voir [chaînes de connexion affaiblissant TLS](../security/overview.md#connection-strings-weakening-tls)).
 :::
 
 ## Explorer les tables {#exploring-tables}
@@ -63,7 +63,7 @@ avec leur type OLE DB, leur nullabilité et, lorsque le fournisseur la donne, le
 les rowsets de schéma OLE DB, de la même façon quel que soit le fournisseur : un fournisseur qui ne les prend pas en
 charge ne peut pas être exploré. Cochez des tables ou des colonnes et cliquez sur **Ajouter dans un point** pour
 commencer un élément dont la requête lit les colonnes cochées (plusieurs tables sont jointes), suivi sur une colonne
-date/heure choisie automatiquement — voir [Tables SQL dans un élément](./common-settings.md#sql-tables-as-items) — ou
+date/heure choisie automatiquement — voir [Tables SQL dans un élément](./explore-and-sync.md#sql-tables-as-items) — ou
 sur **Synchroniser les métadonnées** pour envoyer les enregistrements d'une table à OIAnalytics.
 
 La requête écrit les noms des tables et des colonnes avec les guillemets d'identifiant et le séparateur de schéma du
@@ -73,7 +73,7 @@ de suivi utilise le type **Chaîne ISO** (`2024-01-15T10:30:00.000Z`), que SQL S
 soient ses paramètres de langue. Une autre source peut demander un autre format de date : quand le test de l'élément
 échoue, adaptez sa requête et son instant de suivi (par exemple avec une conversion `TO_TIMESTAMP` pour Oracle).
 
-Une [synchronisation des points](./common-settings.md#items-synchronisation) sur ce connecteur exécute une requête de
+Une [synchronisation des points](./explore-and-sync.md#items-synchronisation) sur ce connecteur exécute une requête de
 métadonnées et envoie ses lignes à OIAnalytics ; elle ne crée jamais d'éléments.
 
 <ItemSettings />
@@ -97,5 +97,5 @@ et le format ne s'appliquent qu'aux colonnes de texte et de nombres.
 Les lignes sont envoyées telles que le fournisseur les renvoie, champ suivi compris : nombres et booléens tels quels,
 texte en chaînes, dates/heures en chaînes ISO 8601 sans fuseau horaire (par ex. `2024-01-15T10:30:00.000`), données
 binaires en base64, et valeurs nulles comme `null`. Utilisez un transformateur de liste d'enregistrements pour les
-formater en aval (par ex. le transformateur [Fichier](../engine/transformers.mdx#file-from-records)).
+formater en aval (par ex. le transformateur [Fichier](../data-flow/transformers.mdx#file-from-records)).
 :::

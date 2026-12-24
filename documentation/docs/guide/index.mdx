@@ -1,84 +1,93 @@
 ---
+title: What is OIBus?
+sidebar_label: What is OIBus
 displayed_sidebar: guideSidebar
-sidebar_position: 1
+description: OIBus is a free, open source software collecting industrial data from PLCs, OPC servers, databases and files, and sending it to the cloud or to your systems.
+keywords: [OIBus, industrial data collection, open source, IIoT, edge data collector, store and forward, OPC UA, OIAnalytics]
 ---
 
-# Main Concepts
+import Flow from '@site/src/components/Flow';
 
-## Open-source, Scalable, and Flexible {#open-source-scalable-and-flexible}
+OIBus is a free, open source industrial data collection software. Installed close to your machines, it **collects** data from PLCs,
+OPC servers, historians, databases, files and APIs, and **sends** it to the cloud, to databases, to message brokers or to industrial
+systems. It is configured from a web interface, without code.
 
-OIBus is a lightweight, open-source solution designed to simplify data collection in industrial environments. It seamlessly gathers data
-from diverse sources and transmits it to target applications—whether on-premises or in the cloud.
+<Flow
+  label="The data goes from the South connectors to the North connectors through the OIBus engine"
+  steps={[
+    { meta: 'Collect', title: 'South connectors', text: 'Read PLCs, OPC servers, databases, files, APIs' },
+    { meta: 'OIBus', title: 'Engine', text: 'Schedules, transforms, stores, monitors', main: true },
+    { meta: 'Send', title: 'North connectors', text: 'Write to the cloud, databases, brokers, files' }
+  ]}
+/>
 
-Originally developed to power **OIAnalytics®**, OIBus has been maintained by Optimistik since 2020 under the
-[European Union Public Licence (EU-PL)](https://ec.europa.eu/info/european-union-public-licence_en). As an open-source project, it offers
-unparalleled flexibility to address a wide range of use cases. Many solution providers have adopted OIBus to overcome data collection
-challenges and accelerate industrial digitization.
+## When to use OIBus {#open-source-scalable-and-flexible}
 
-## A Modular, Streaming Solution {#a-modular-streaming-solution}
+OIBus fits when you want to:
 
-OIBus is built with a modular architecture, consisting of three core components:
+- **Bring the data of the shop floor to an application**: analytics, reporting, data lake, energy monitoring, maintenance.
+- **Connect systems which do not speak the same language**, such as a Siemens PLC and a SQL database, or an OPC server and an MQTT broker.
+- **Retrieve the history** of a historian or a database, once or continuously.
+- **Collect from many sites** with the same tool, managed remotely.
 
-- **South**: Collects data from source systems.
-- **North**: Caches and transmits data to target systems.
-- **Engine**: Manages configuration, orchestration, and logging.
+OIBus is not a SCADA nor a historian: it does not display process screens, and it keeps the data only until its destination receives it.
 
-<div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
-  <div style={{ width: '650px', height: '650px' }}>
+## How OIBus is organised {#a-modular-streaming-solution}
 
-    ![Example banner](@site/static/img/guide/oibus.svg)
+- A [**South connector**](./south-connectors/common-settings.md) collects data from one source. Its **items** say what to read (a tag, a
+  register, a query, a file pattern), and a [scan mode](./data-flow/scan-modes.mdx) says when.
+- A [**North connector**](./north-connectors/common-settings.md) sends data to one destination. It keeps the data in a **cache** on disk
+  until the destination receives it.
+- A [**transformer**](./data-flow/transformers.mdx) between the two converts the data to the format the destination expects.
+- The **engine** runs the connectors, the web interface, the logs and the metrics.
 
-  </div>
-</div>
+A single OIBus runs as many connectors as you need: several sources can feed one destination, and one source several destinations. Read
+[How OIBus works](./concepts/data-flow.mdx) to follow a value through these steps.
 
-:::info
-This modular design simplifies scalability by centralizing complexity in the Engine, making it easier to
-[develop and integrate](../developer/create-connector/presentation.md) new North or South modules.
-:::
+## What OIBus can do {#advanced-capabilities}
 
-## Advanced Capabilities {#advanced-capabilities}
+### Data sources {#supported-data-sources}
 
-### Supported Data Sources {#supported-data-sources}
+The South connectors read:
 
-OIBus supports a wide range of industrial and business data sources, and its open-source nature allows for continuous expansion:
+- **PLCs and industrial protocols**: OPC UA®, OPC Classic, Modbus, Siemens® S7, Rockwell® EtherNet/IP™, Beckhoff TwinCAT® ADS,
+  BACnet®/IP, MQTT.
+- **Databases and historians**: OSIsoft PI System™, Microsoft SQL Server™, MySQL®, MariaDB™, PostgreSQL, Oracle Database™, SQLite™,
+  InfluxDB, MongoDB, and any database with an ODBC driver or an OLE DB provider.
+- **Files**: local and shared folders, FTP, FTPS and SFTP servers.
+- **Web APIs**: any REST API, and OIAnalytics®.
 
-- **Industrial Systems**: PLCs, supervisory systems, and historians using protocols like OPC UA®, OPC Classic, TwinCAT® ADS, Siemens® S7,
-  Rockwell® EtherNet/IP™ and Modbus.
-- **Building Automation**: HVAC controllers, metering, and other building devices using BACnet®/IP.
-- **Business Systems**: Access to databases (Oracle Database™, Microsoft SQL Server™, PostgreSQL, MySQL®, MariaDB™, SQLite™, MongoDB®) and
-  file retrieval (e.g., Excel, CSV).
-- **IoT Sensors**: Integration with IoT messaging services (MQTT, APIs, etc.).
+### Destinations {#target-applications}
 
-| Protocol/Type          | Historian Capabilities | Direct Access      | Typical Use Cases                             |
-| ---------------------- | ---------------------- | ------------------ | --------------------------------------------- |
-| OPC UA®                | Yes                    | Yes                | PLCs, supervisory systems, historians         |
-| OPC Classic            | Yes                    | Yes                | Legacy industrial systems                     |
-| TwinCAT® ADS           | No                     | Yes                | Beckhoff PLCs                                 |
-| Siemens® S7            | No                     | Yes                | Siemens PLCs                                  |
-| Rockwell® EtherNet/IP™ | No                     | Yes                | Rockwell ControlLogix and CompactLogix PLCs   |
-| Modbus                 | No                     | Yes                | PLCs, sensors, devices                        |
-| BACnet®/IP             | No                     | Yes                | Building automation, HVAC, metering           |
-| MQTT                   | Limited                | Yes                | IoT sensors, messaging services               |
-| REST API               | Depends on the API     | Depends on the API | Web services, cloud applications              |
-| SQL & NoSQL Databases  | Yes                    | No                 | Oracle, SQL Server, PostgreSQL, MongoDB, etc. |
-| File Retrieval, SFTP   | No                     | Yes                | Excel, CSV, logs                              |
+The North connectors write to:
 
-### Target Applications {#target-applications}
+- **Applications and cloud**: OIAnalytics®, any REST API, Amazon S3™, Azure Blob Storage™, Azure Data Explorer™.
+- **Databases**: Microsoft SQL Server™, MySQL®, MariaDB™, PostgreSQL, Oracle Database™, SQLite™, InfluxDB.
+- **Industrial systems and brokers**: OPC UA®, Modbus, MQTT.
+- **Files**: local and shared folders, FTP, FTPS and SFTP servers.
 
-OIBus transmits data to various destinations, including:
+See the [catalogue of connectors](./connectors.mdx) for what each of them can do.
 
-- **SaaS Applications**: OIAnalytics®, Amazon S3™, Azure Blob Storage™, Azure Data Explorer™, REST APIs, and more.
-- **IoT Platforms**: MQTT, APIs, and other IoT messaging services.
-- **Industrial Systems**: OPC UA® and Modbus.
-- **Databases**: PostgreSQL, Microsoft SQL Server™, MySQL® / MariaDB™, Oracle Database™, SQLite™.
-- **Time-Series Databases**: InfluxDB 1, 2 and 3.
-- **File Servers**: SFTP and FTP / FTPS servers, local or shared folders.
+### Reliability and performance {#performance-and-reliability}
 
-### Performance and Reliability {#performance-and-reliability}
+- **Store and forward**: when a destination cannot be reached, the data waits on disk and is sent later.
+- **Catch-up**: the connectors reading a history resume where they stopped after a failure or a restart.
+- **Throughput**: installations range from 10 to 10,000 values per second. See [Sizing](./administration/sizing.mdx).
+- **Security**: TLS, certificates, encrypted secrets, proxies, allowed addresses, audit trail. See
+  [Security](./security/overview.md).
 
-OIBus is engineered to handle high-volume data streams, with deployments ranging from **10 to 10,000 data points per second**. Key features
-include:
+## Who develops OIBus {#who-develops-oibus}
 
-- **Reliable and secure communications** (HTTPS, tunneling, proxy management).
-- **Store-and-forward functionality** to ensure no data is lost.
-- **Data compression** for optimized transmission.
+OIBus is developed by [Optimistik](https://optimistik.com), originally to feed its industrial analytics application **OIAnalytics®**, and
+does not depend on it. It is published since 2020 on [GitHub](https://github.com/OptimistikSAS/OIBus), under the
+[European Union Public Licence (EUPL)](https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12). You can use it for
+free, read its code, and [develop your own connectors](../developer/create-connector/presentation.md).
+
+## Where to start {#where-to-start}
+
+1. [Install OIBus](./getting-started/installation.mdx) on Windows, Linux, macOS or Docker.
+2. [Open the web interface](./getting-started/first-access.mdx) and change the default password.
+3. [Build your first data flow](./getting-started/first-data-flow.mdx) in ten minutes, without any equipment.
+4. Follow a [use case](../use-cases/index.md) close to yours.
+
+New to industrial networks? Read [Industrial networks and protocols](./concepts/industrial-networks.mdx) first.

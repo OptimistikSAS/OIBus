@@ -1,0 +1,391 @@
+---
+title: Engine settings of OIBus
+sidebar_label: Engine settings
+description: Configure the OIBus engine, with its name, web server, HTTPS certificate, allowed addresses, proxy server, logs and data retention.
+keywords: [OIBus engine, HTTPS, web server port, proxy server, log level, Loki, syslog, log retention]
+---
+
+The engine settings apply to the whole OIBus: its name, its web server, its proxy server, and what it does with its logs. You find them
+on the **Engine** page of the web interface. The [run limits](../data-flow/custom-transformers.mdx#run-limits) of the custom transformers are
+set with these transformers.
+
+## OIBus name {#oibus-name}
+
+The name identifies this OIBus in OIAnalytics and in the logs it exports. Give a distinct name to each instance, for
+instance the name of its site or of its production line. `OIBus` by default.
+
+## Description {#description}
+
+An optional text, for example the location of OIBus or what it collects. OIAnalytics receives it when OIBus is registered.
+
+## Standard certificate validation {#standard-certificate-validation}
+
+When OIBus connects to a server with TLS, it checks the certificate of this server. With the **Standard** validation, OIBus trusts:
+
+- the public certification authorities delivered with OIBus, which are the same on every machine;
+- the certification authorities the operating system trusts, such as the one of your company deployed by the IT department.
+
+This validation applies to the connectors, the OIAnalytics registration, the export of the logs and the `https://` proxies.
+
+**Standard validation trusts**, on the **Engine** page, shows how many authorities are loaded. OIBus reads those of the operating system
+when it starts: restart it after adding one. To stop trusting an authority,
+[revoke it](../security/certificates.md#certification-authorities) in the certificate store. See
+[Standard validation](../security/overview.md#standard-validation) for the details of each operating system.
+
+## Web server {#web-server}
+
+The web server of OIBus serves its web interface and its [API](../../api/index.mdx).
+
+| Setting                                   | Description                                                                                                             | Example value      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| **Port**                                  | [Port](#port) of the web interface and of the API. `2223` by default.                                                   | `2223`             |
+| **Authentication duration**               | Time before a user must [sign in again](#authentication-duration). **7 days** by default.                               | **1 day**          |
+| **Serve HTTPS**                           | Encrypts the connection of the browsers with [HTTPS](#https). Enabled by default.                                       | Enabled            |
+| **Certificate**                           | Certificate of the certificate store presented to the browsers. By default, the one OIBus generates at its first start. | `OIBus web server` |
+| **Send Strict-Transport-Security (HSTS)** | Makes the browsers [refuse HTTP](#strict-transport-security) for this host name. Disabled by default.                   | Disabled           |
+| **Allowed addresses**                     | [Machines](#allowed-addresses) allowed to reach OIBus. None by default: only the machine of OIBus reaches it.           | `192.168.1.0/24`   |
+| **Enable the content endpoints**          | Lets other systems [push data](#content-endpoints) to OIBus. Disabled by default.                                       | Disabled           |
+
+### Port {#port}
+
+The web interface is at `https://localhost:2223` by default. Change the port when another program uses it, or to install several OIBus on
+the same machine. It must differ from the port of the [proxy server](#proxy-server). After a change, the browser moves to the new address.
+
+### Authentication duration {#authentication-duration}
+
+A session lasts from **1 hour** to **30 days**. It ends earlier when the user logs out, changes their password, or ends it from their
+[sessions](../security/overview.md#sessions).
+
+### HTTPS {#https}
+
+HTTPS encrypts what the browsers and OIBus exchange, passwords included. At its first start, OIBus generates a self-signed certificate,
+**OIBus web server**, in its [certificate store](../security/certificates.md). The connection is encrypted from the start, but the browsers
+warn about this certificate until you [replace it](#replacing-the-self-signed-certificate).
+
+- **Certificate** lists the active certificates meant for server authentication. You can also generate or import one from this list.
+- OIBus checks the certificate and its private key before saving, then restarts its web server.
+- When the certificate is renewed in the store, the web server restarts to serve the new one.
+- When the certificate cannot be loaded at the start, OIBus serves HTTP and logs an error, so that you can still fix the settings.
+
+Without HTTPS, OIBus shows a [security warning](../security/overview.md#security-warnings) on the home page and in its logs. If a reverse
+proxy serves OIBus over HTTPS, ignore this warning from the home page.
+
+### Strict-Transport-Security {#strict-transport-security}
+
+:::concept[What is HSTS?]
+HTTP Strict Transport Security (HSTS) is a header a web server sends to the browsers. For a year, a browser which received it only
+reaches this host name with HTTPS, even when the user types an `http://` address. It also refuses the certificates it cannot validate,
+without letting the user continue.
+:::
+
+**Send Strict-Transport-Security (HSTS)** sends this header with HTTPS, except with a self-signed certificate, as the browsers could then no
+longer open the page. The **Engine** page tells when it is not sent. The change applies without restarting the web server. The browsers ignore the
+header when you reach OIBus by its IP address.
+
+:::warning[The browsers remember it for a year]
+The header applies to a host name on every port: the other services of the same host name which only serve HTTP become unreachable from
+these browsers. Disabling the setting does not clear the browsers which received it. Enable it once OIBus has a certificate the browsers
+trust, and a host name of its own.
+:::
+
+### Replace the self-signed certificate {#replacing-the-self-signed-certificate}
+
+A self-signed certificate encrypts the connection, but does not prove to the browsers that they talk to your OIBus. Replace it with a
+certificate issued by an authority the browsers of your users trust: the one of your company, or a public one.
+
+1. Ask your certification authority for a certificate. Its subject alternative names must contain the addresses the users type, such as
+   `DNS:oibus.example.com` or `IP Address:10.0.0.12`. If the authority needs a signing request, create it with OpenSSL:
+
+   ```bash
+   openssl req -new -newkey rsa:3072 -nodes -keyout oibus.key -out oibus.csr \
+     -subj "/CN=oibus.example.com" -addext "subjectAltName=DNS:oibus.example.com,IP:10.0.0.12"
+   ```
+
+2. Import the certificate with its private key, from the **Certificate** list or from the
+   [certificate store](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca), with the **Server authentication**
+   purpose. Add the intermediate certification authorities as **Certificate chain**.
+3. Select it in the **Certificate** field of the web server, or of the [proxy server](#proxy-server-https), and save.
+
+The security warning leaves the home page. You can then delete the generated certificate. Before your certificate expires, import the
+renewed one and select it: the home page lists the certificates about to expire.
+
+### Allowed addresses {#allowed-addresses}
+
+The **Allowed addresses** are the machines which can reach the web interface and the API, except the content endpoints: IP addresses
+(`192.168.1.10`) or ranges (`192.168.1.0/24`). The machine of OIBus is always allowed, and a new OIBus is only reachable from it. See
+[Allowed addresses](../security/allowed-addresses.mdx) for the format.
+
+### Content endpoints {#content-endpoints}
+
+The content endpoints let other systems push files and JSON content to the North connectors, through the API of OIBus. The North
+connectors then list the OIBus API among their [sources](../data-flow/transformers.mdx#the-sources-of-a-north-connector). While they are
+disabled, OIBus refuses these requests (HTTP 403).
+
+| Setting                              | Description                                                                                                                                                                             | Example value  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Allowed on the content endpoints** | Machines allowed to push content. They replace the allowed addresses of the web server: these machines do not reach the web interface, nor the users of the web interface push content. | `192.168.1.10` |
+| **Maximum file size**                | Largest file accepted by `POST /api/content/file`. 1024 MiB by default, 1048576 MiB (1 TiB) at most.                                                                                    | `1024`         |
+| **Maximum JSON content size**        | Largest JSON accepted by `POST /api/content/content`, which OIBus holds in memory. 20 MiB by default, 256 MiB at most.                                                                  | `20`           |
+
+OIBus refuses a larger content (HTTP 413). For larger files, use a [Folder Scanner](../south-connectors/folder-scanner.mdx). The changes
+apply to the next requests. A file keeps the name sent by the client, and is stored in `cache/tmp/uploads`, in the data folder, until
+OIBus caches it.
+
+## Proxy server {#proxy-server}
+
+OIBus can act as a proxy server: it forwards the HTTP and HTTPS requests of other machines. A typical use is an OIBus in an industrial
+network without access to the internet (**OIBus2**), which sends its data through an OIBus installed at the border of this network
+(**OIBus1**). See [What is a proxy?](../concepts/industrial-networks.mdx#proxy).
+
+| Setting                          | Description                                                                                                                            | Example value               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| **Enabled**                      | Starts the proxy server. Disabled by default.                                                                                          | Enabled                     |
+| **Port**                         | Port of the proxy server, different from the one of the web server. `9000` by default.                                                 | `9000`                      |
+| **Username**, **Password**       | [Credentials](#authentication) of the clients. Required.                                                                               | `oibus2`                    |
+| **Serve HTTPS**, **Certificate** | [Encrypts](#proxy-server-https) the connection of the clients. Disabled by default.                                                    | Enabled                     |
+| **Allowed addresses**            | Machines allowed to use the proxy server. The machine of OIBus is always allowed. See the [format](../security/allowed-addresses.mdx). | `192.168.2.15`              |
+| **Allowed destinations**         | [Hosts](#allowed-destinations) the clients can reach through the proxy server. At least one is required.                               | `mycompany.oianalytics.com` |
+| **Forward to upstream proxy**    | Sends the requests to [another proxy](#forward-to-an-upstream-proxy). Disabled by default.                                             | Disabled                    |
+
+### Prerequisites {#prerequisites}
+
+- The firewall between both networks lets **OIBus2** reach the port of the proxy server of **OIBus1**.
+- **OIBus1** reaches the destinations, directly or through another proxy.
+
+### Configuration steps {#configuration-steps}
+
+#### On OIBus1, the proxy server {#on-oibus1-proxy-server}
+
+1. Enable the proxy server and choose its port.
+2. Set a username and a password for **OIBus2**.
+3. Enable **Serve HTTPS** and select a certificate, so that these credentials are encrypted.
+4. Add the IP address of **OIBus2** to the allowed addresses.
+5. Add the hosts **OIBus2** must reach to the allowed destinations.
+
+#### On OIBus2, the client {#on-oibus2-proxy-client}
+
+1. Open the settings of the North connector, or those of the [OIAnalytics registration](./oianalytics-registration.mdx).
+2. Enable **Use a proxy** and enter the **Proxy URL**: the address and the port of **OIBus1**, such as `https://oibus1.example.com:9000`.
+3. Enter the username and the password of the proxy server.
+4. With an `https://` address, choose how to [validate the certificate](../security/overview.md#https-proxy) of the proxy server.
+
+### Authentication {#authentication}
+
+The clients authenticate with the **Username** and the **Password** (HTTP Basic), and the proxy server cannot be enabled without them. OIBus
+only stores a hash of the password: leave the field empty to keep the current one. The allowed addresses are checked before the
+credentials.
+
+### Allowed destinations {#allowed-destinations}
+
+The proxy server only forwards the requests to its allowed destinations, and refuses the others (HTTP 403).
+
+| Setting         | Description                                            | Example value             |
+| --------------- | ------------------------------------------------------ | ------------------------- |
+| **Host**        | Host the clients ask for, in one of the formats below. | `*.blob.core.windows.net` |
+| **Port**        | Port allowed on this host. Empty for every port.       | `443`                     |
+| **Description** | What the destination is, or why it is allowed.         | `Azure storage`           |
+
+| Format of the host      | Matches                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `historian.plant.local` | This host name, in upper or lower case.                                                             |
+| `*.example.com`         | Every subdomain of `example.com`, but not `example.com` itself.                                     |
+| `10.0.0.12`             | This IP address.                                                                                    |
+| `10.0.0.0/8`            | The IP addresses of this range. It does not match a host name, even if its address is in the range. |
+| `*`                     | Every host. Prefer the list of the hosts your clients need.                                         |
+
+The machine of OIBus itself (`localhost`, `127.0.0.1`, `::1`) is only reached when a destination names it: neither `*` nor a range
+includes it, and a host name which leads to it is refused.
+
+### Connection logs {#connection-logs}
+
+At the **Trace** [level](#log-levels), OIBus logs each request with the address of the client, its username, the destination and the
+result. The passwords, and the paths of the addresses, are never logged:
+
+```
+Proxy server: CONNECT api.example.com:443 from 192.168.2.15 (user "oibus2") allowed
+Proxy server: GET 10.0.0.5:80 from 192.168.2.15 (user "oibus2") refused: destination not allowed
+```
+
+### HTTPS on the proxy server {#proxy-server-https}
+
+The proxy server serves HTTP by default. With **Serve HTTPS**, the connection between the clients and the proxy server is encrypted, their
+credentials included. Select a certificate of the [certificate store](../security/certificates.md) meant for server authentication, and
+use an `https://` proxy address on the clients. The clients must trust this certificate, or the authority which issued it.
+
+OIBus checks the certificate before saving. If the certificate cannot be loaded at the start, the proxy server does not start, and OIBus
+logs an error. Without HTTPS, or with a self-signed certificate, OIBus shows a
+[security warning](../security/overview.md#security-warnings).
+
+### Forward to an upstream proxy {#forward-to-an-upstream-proxy}
+
+When **OIBus1** has no direct access to the internet either, it can send the requests to another proxy, such as the one of your company:
+
+```
+OIBus2 → OIBus1 (proxy server) → Upstream proxy → Internet
+```
+
+| Setting                                   | Description                                                                                                                                                        | Example value                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| **URL**                                   | Address of the upstream proxy, starting with `http://` or `https://`.                                                                                              | `http://proxy.example.com:8080` |
+| **Username**, **Password**                | Credentials of OIBus on the upstream proxy, if it requires them.                                                                                                   | `oibus1`                        |
+| **Upstream proxy certificate validation** | With an `https://` address: **Standard**, or **Trusted certificate** to select a certificate of the store. See [HTTPS proxy](../security/overview.md#https-proxy). | **Standard**                    |
+
+**Test the upstream proxy** checks the connection without sending any request. If its certificate is not trusted, the test shows it: compare
+it with the certificate of your proxy, then trust it.
+
+### Example {#example}
+
+#### Scenario {#scenario}
+
+**OIBus2** collects data in the industrial network. It sends files to Azure Blob Storage and data to OIAnalytics, through the proxy server
+of **OIBus1**, which listens on the port `2224`.
+
+<div style={{ textAlign: 'center' }}>
+  ![OIBus2, in the industrial network, sends its data through the proxy server of OIBus1 to Azure Blob Storage and
+  OIAnalytics](@site/images/guide/engine/proxy-network.svg)
+</div>
+
+#### Configuration {#configuration}
+
+| Where                                                                       | Setting                    | Value                                                                                   |
+| --------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------- |
+| **OIBus1**, proxy server                                                    | **Port**                   | `2224`                                                                                  |
+| **OIBus1**, proxy server                                                    | **Username**, **Password** | The credentials chosen for **OIBus2**                                                   |
+| **OIBus1**, proxy server                                                    | **Allowed addresses**      | The IP address of **OIBus2**                                                            |
+| **OIBus1**, proxy server                                                    | **Allowed destinations**   | `*.blob.core.windows.net` and `instance.oianalytics.fr`, both on the port `443`         |
+| **OIBus2**, [Azure Blob](../north-connectors/azure-blob.md) North connector | **Proxy URL**              | `http://oibus1.fr:2224`, or `https://oibus1.fr:2224` when the proxy server serves HTTPS |
+| **OIBus2**, [OIAnalytics registration](./oianalytics-registration.mdx)      | **Proxy URL**              | The same address                                                                        |
+
+## Logging parameters {#logging-parameters}
+
+The **Logging and audit** section sets what OIBus keeps in its data folder, shown on the [Monitoring](./monitoring.mdx) page, and where
+else it sends its logs.
+
+| Data kept       | Setting                       | Default value                              |
+| --------------- | ----------------------------- | ------------------------------------------ |
+| Logs            | **Log retention**             | From 1 to 90 days, [by level](#oibus-logs) |
+| Audit trail     | **Audit trail retention**     | 90 days                                    |
+| Metrics history | **Metrics history retention** | 30 days                                    |
+
+### Log levels {#log-levels}
+
+Each output has its own level, the least severe logs it receives:
+
+| Level       | Logs written                                    |
+| ----------- | ----------------------------------------------- |
+| **Silent**  | None                                            |
+| **Error**   | Errors                                          |
+| **Warning** | Errors and warnings                             |
+| **Info**    | The above, and the normal activity of OIBus     |
+| **Debug**   | The above, and details to investigate a problem |
+| **Trace**   | Everything, down to each request                |
+
+:::tip
+Use **Debug** and **Trace** only while you investigate a problem: they write a large volume of logs. You can also limit them to one
+output.
+:::
+
+### OIBus logs {#oibus-logs}
+
+OIBus keeps its logs in its own database, and shows them in the **Logs** tab of the [Monitoring](./monitoring.mdx) page. **OIBus log level**
+is **Info** by default. **Log retention** sets how long they are kept, from 1 to 3650 days:
+
+| Logs                | Default retention |
+| ------------------- | ----------------- |
+| Errors and warnings | 90 days           |
+| Info                | 30 days           |
+| Debug               | 7 days            |
+| Trace               | 1 day             |
+
+OIBus removes the older logs every hour. It keeps 2,000,000 logs at most, whatever their age.
+
+### Audit trail retention {#audit-trail-retention}
+
+Number of days OIBus keeps the [audit trail](./audit-trail.mdx), 90 by default. `0` keeps it forever.
+
+:::warning
+Without a limit, the configuration database grows continuously, which may slow OIBus down. Only use `0` when a regulation requires you to
+keep everything.
+:::
+
+### Metrics history retention {#metrics-history-retention}
+
+Number of days OIBus keeps the history of its metrics, 30 by default. `0` keeps it forever. The history of a deleted connector is kept
+until then. OIBus records:
+
+| Subject               | Frequency        | Metrics                                                                                                                                                                                                                           |
+| --------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| South connectors      | Every minute     | Values and files retrieved, runs, failed runs, longest run, last retrieval, newest timestamp retrieved, connections lost, time connected                                                                                          |
+| North connectors      | Every minute     | Contents and values sent, size sent, failed attempts, contents archived, average and maximum time in the cache, connections lost, time connected, contents waiting, age of the oldest one, size of the cache, errors and archives |
+| History queries       | Every minute     | Status, progress, values and files retrieved, newest timestamp, what their North connector sent, connections lost, state of their cache                                                                                           |
+| OIBus and its machine | Every 10 minutes | CPU of OIBus and of the machine, load average (except on Windows), memory, free disk space, size of the databases, event loop, garbage collection, open resources, time since the start                                           |
+| OIAnalytics           | Every 10 minutes | Once registered: requests of the registration, failed requests, last answer of OIAnalytics, messages and commands waiting                                                                                                         |
+| Warnings and errors   | Every 10 minutes | Number logged by each connector and by the engine, whatever the level of the outputs                                                                                                                                              |
+
+A run counts as failed when it fails as a whole, not when only some of its items do. The requests of the registration do not include the
+logs, nor the data of the North connectors.
+
+### Log outputs {#log-output-options}
+
+Besides its own database, OIBus can send its logs to these outputs. All are **Silent** by default, except the file.
+
+#### OIAnalytics {#oianalytics}
+
+Sends the logs to OIAnalytics once OIBus is [registered](./oianalytics-registration.mdx).
+
+| Setting               | Description                                                                                                         | Example value |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **OIAnalytics level** | [Level](#log-levels) of the logs sent. **Silent** by default.                                                       | **Info**      |
+| **Sending interval**  | Time between two sendings, in seconds, or less when 500 logs are waiting. 10 by default, which is also the minimum. | `10`          |
+
+While OIAnalytics is unreachable, OIBus keeps up to 10,000 logs, then drops the oldest ones.
+
+#### File {#file}
+
+Writes the logs in `journal.log`, in the `logs` folder of the data folder.
+
+| Setting             | Description                                                                 | Example value |
+| ------------------- | --------------------------------------------------------------------------- | ------------- |
+| **File level**      | [Level](#log-levels) of the logs written. **Info** by default.              | **Info**      |
+| **Max file size**   | Size, in MB, from which OIBus starts a new file. 50 by default and at most. | `50`          |
+| **Number of files** | Number of files kept. 5 by default.                                         | `5`           |
+
+#### Loki {#loki}
+
+Sends the logs to a [Loki](https://grafana.com/oss/loki/) server. The label `name` holds the [name of OIBus](#oibus-name).
+
+| Setting                           | Description                                                                                                                                                                                                               | Example value              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Loki level**                    | [Level](#log-levels) of the logs sent. **Silent** by default.                                                                                                                                                             | **Info**                   |
+| **Sending interval**              | Time between two sendings, in seconds. 60 by default, 10 at least.                                                                                                                                                        | `60`                       |
+| **URL**                           | Address of the server. Prefer `https://`: with `http://`, the password and the logs are not encrypted, and OIBus shows a [security warning](../security/overview.md#security-warnings).                                   | `https://loki.example.com` |
+| **Username**, **Password**        | Credentials of OIBus on the server.                                                                                                                                                                                       | `oibus`                    |
+| **Server certificate validation** | With an `https://` address: [**Standard**](#standard-certificate-validation), or **Trusted certificate** to select a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). | **Standard**               |
+
+**Test Loki** checks the connection and the credentials without sending any log. If the certificate of the server is not trusted, the test
+shows it: compare it with the one of your server, then trust it. Until then, OIBus sends no log, and writes the error to its console.
+
+#### Syslog {#syslog}
+
+Sends the logs to a syslog server (RFC 5424).
+
+| Setting                           | Description                                                                                                                                                                                             | Example value        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| **Syslog level**                  | [Level](#log-levels) of the logs sent. **Silent** by default.                                                                                                                                           | **Warning**          |
+| **Host**                          | Address of the server.                                                                                                                                                                                  | `syslog.example.com` |
+| **Port**                          | Port of the server. `514` by default, `6514` with TLS.                                                                                                                                                  | `6514`               |
+| **Protocol**                      | UDP, TCP or TLS (RFC 5425). UDP by default. Prefer TLS: with the others, the logs are not encrypted.                                                                                                    | TLS                  |
+| **Server certificate validation** | With TLS: [**Standard**](#standard-certificate-validation), or **Trusted certificate** to select a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). | **Standard**         |
+| **Client certificate**            | With TLS, certificate OIBus presents to a server which requires one (mutual TLS). It needs its private key and the client authentication [purpose](../security/certificates.md#purposes).               | `OIBus syslog`       |
+
+**Test syslog** sends a test message, over TCP or TLS only: a server does not answer over UDP. If the certificate of the server is not
+trusted, the test shows it: compare it with the one of your server, then trust it. Until then, OIBus sends no log, and writes the error to
+its console.
+
+- OIBus keeps up to 1 MB of logs it cannot send, then drops the oldest ones.
+- When you revoke the certificate of the server in the store, OIBus closes the connection within a minute.
+- When you renew or revoke the client certificate, OIBus applies the change by itself.
+
+#### Console {#console}
+
+Writes the logs to the standard output of OIBus, to read them in a terminal or with `docker logs`. **Console level** is **Silent** by default.

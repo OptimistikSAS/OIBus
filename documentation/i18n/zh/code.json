@@ -1,52 +1,4 @@
 {
-  "OIBus — Open source data collection": {
-    "message": "OIBus — 开源数据采集",
-    "description": "The homepage document title"
-  },
-  "Collect industrial data from OPC UA, Modbus, SQL, MQTT and more — forward it anywhere": {
-    "message": "从 OPC UA、Modbus、SQL、MQTT 等来源采集工业数据 — 并转发至任意目的地",
-    "description": "The tagline"
-  },
-  "Get familiar with OIBus": {
-    "message": "了解 OIBus",
-    "description": "The guide button"
-  },
-  "Install OIBus": {
-    "message": "安装 OIBus",
-    "description": "The install button"
-  },
-  "Develop OIBus": {
-    "message": "开发 OIBus",
-    "description": "The develop button"
-  },
-  "OIBus is an open source industrial data collection software. Connect to OPC UA, Modbus, SQL databases, MQTT, REST APIs and more. Forward data to OIAnalytics, Amazon S3, Azure Blob Storage, or any HTTP endpoint. Free, lightweight, runs on Windows, Linux, macOS and Docker.": {
-    "message": "OIBus 是一款开源工业数据采集软件。可连接 OPC UA、Modbus、SQL 数据库、MQTT、REST API 等数据源，并将数据转发至 OIAnalytics、Amazon S3、Azure Blob Storage 或任意 HTTP 端点。免费、轻量，可运行于 Windows、Linux、macOS 和 Docker。",
-    "description": "The homepage meta description"
-  },
-  "Multi source": {
-    "message": "多数据源",
-    "description": "Multi source title"
-  },
-  "Access a variety of data sources securely and remotely, including databases and IoT devices.": {
-    "message": "安全、远程地访问各种数据源，包括数据库和物联网设备。",
-    "description": "Multi source feature"
-  },
-  "No code": {
-    "message": "无需编码",
-    "description": "No code title"
-  },
-  "Using OIBus is simple: connect a data source and send your data at desired intervals directly from the web interface.": {
-    "message": "使用 OIBus 非常简单：连接一个数据源，直接在网页界面中按所需的时间间隔发送数据。",
-    "description": "No code feature"
-  },
-  "Real time": {
-    "message": "实时",
-    "description": "Real time title"
-  },
-  "Manage your subscriptions and schedule tasks with high precision to adapt your data stream to your real-time needs.": {
-    "message": "精确管理您的订阅并调度任务，使数据流适应您的实时需求。",
-    "description": "Real time feature"
-  },
   "theme.ErrorPageContent.title": {
     "message": "页面已崩溃。",
     "description": "The title of the fallback page when the page crashed"
@@ -139,7 +91,7 @@
     "description": "The label used to tell the user that he's browsing an unreleased doc version"
   },
   "theme.docs.versions.unmaintainedVersionLabel": {
-    "message": "此为 {siteTitle} {versionLabel} 版的文档，现已不再积极维护。",
+    "message": "这是 {siteTitle} {versionLabel}（上一个主要版本）的文档。",
     "description": "The label used to tell the user that he's browsing an unmaintained doc version"
   },
   "theme.docs.versions.latestVersionSuggestionLabel": {
@@ -606,415 +558,610 @@
     "description": "The title of the tag list page"
   },
   "components.cronTester.preset.everySecond": {
-    "message": "每秒",
-    "description": "Cron tester preset: every second"
+    "message": "每秒"
   },
   "components.cronTester.preset.every10Seconds": {
-    "message": "每 10 秒",
-    "description": "Cron tester preset: every 10 seconds"
+    "message": "每 10 秒"
   },
   "components.cronTester.preset.everyMinute": {
-    "message": "每分钟",
-    "description": "Cron tester preset: every minute"
+    "message": "每分钟"
   },
   "components.cronTester.preset.every10Minutes": {
-    "message": "每 10 分钟",
-    "description": "Cron tester preset: every 10 minutes"
+    "message": "每 10 分钟"
   },
   "components.cronTester.preset.everyHour": {
-    "message": "每小时",
-    "description": "Cron tester preset: every hour"
+    "message": "每小时"
   },
   "components.cronTester.preset.every24Hours": {
-    "message": "每 24 小时",
-    "description": "Cron tester preset: every 24 hours"
+    "message": "每 24 小时"
   },
   "components.cronTester.field.seconds": {
-    "message": "秒",
-    "description": "Cron tester field label: seconds"
+    "message": "秒"
   },
   "components.cronTester.field.minutes": {
-    "message": "分钟",
-    "description": "Cron tester field label: minutes"
+    "message": "分钟"
   },
   "components.cronTester.field.hours": {
-    "message": "小时",
-    "description": "Cron tester field label: hours"
+    "message": "小时"
   },
   "components.cronTester.field.day": {
-    "message": "日",
-    "description": "Cron tester field label: day of month"
+    "message": "日"
   },
   "components.cronTester.field.month": {
-    "message": "月",
-    "description": "Cron tester field label: month"
+    "message": "月"
   },
   "components.cronTester.field.weekday": {
-    "message": "星期",
-    "description": "Cron tester field label: day of week"
+    "message": "星期"
   },
   "components.cronTester.invalidExpression": {
-    "message": "无效的 cron 表达式",
-    "description": "Cron tester: shown when the expression cannot be parsed"
+    "message": "无效的 cron 表达式"
   },
   "components.cronTester.inputPlaceholder": {
-    "message": "例如 {example}",
-    "description": "Cron tester input placeholder; {example} is a cron expression"
+    "message": "例如 {example}"
   },
   "components.cronTester.copyTitle": {
-    "message": "复制表达式",
-    "description": "Cron tester copy button tooltip"
+    "message": "复制表达式"
   },
   "components.cronTester.copied": {
-    "message": "✓ 已复制",
-    "description": "Cron tester copy button label after copying"
+    "message": "已复制"
   },
   "components.cronTester.copy": {
-    "message": "⎘ 复制",
-    "description": "Cron tester copy button label"
+    "message": "复制"
   },
   "components.cronTester.schedule": {
-    "message": "计划：",
-    "description": "Cron tester: label before the human-readable schedule"
+    "message": "计划："
   },
   "components.cronTester.nextExecutions": {
-    "message": "接下来的 {count} 次执行",
-    "description": "Cron tester: title of the list of next execution times"
+    "message": "接下来的 {count} 次执行"
   },
   "components.cronTester.noExecutions": {
-    "message": "在搜索窗口内未找到任何执行。请检查您的表达式。",
-    "description": "Cron tester: warning when no execution is found"
+    "message": "在搜索窗口内未找到任何执行。请检查您的表达式。"
   },
   "components.dataSizeComparison.format.csvRow": {
-    "message": "CSV 行",
-    "description": "Data size comparison: CSV row format name"
+    "message": "CSV 行"
   },
   "components.dataSizeComparison.format.csvColumn": {
-    "message": "CSV 列（K={k}）",
-    "description": "Data size comparison: CSV column format name; {k} is the number of points per row"
+    "message": "CSV 列（K={k}）"
   },
   "components.dataSizeComparison.format.csvColumnRow": {
-    "message": "CSV 列-行（K={k}）",
-    "description": "Data size comparison: CSV column-row format name; {k} is the number of points per row"
+    "message": "CSV 列-行（K={k}）"
   },
   "components.dataSizeComparison.input.pointsPerSecond": {
-    "message": "每秒数据点数",
-    "description": "Data size comparison input label"
+    "message": "每秒数据点数"
   },
   "components.dataSizeComparison.input.pointsPerRow": {
-    "message": "每行点数（K）",
-    "description": "Data size comparison input label"
+    "message": "每行点数（K）"
   },
   "components.dataSizeComparison.input.safetyBuffer": {
-    "message": "安全余量（%）",
-    "description": "Data size comparison input label"
+    "message": "安全余量（%）"
   },
   "components.dataSizeComparison.input.networkOverhead": {
-    "message": "网络开销（%）",
-    "description": "Data size comparison input label"
+    "message": "网络开销（%）"
   },
   "components.dataSizeComparison.input.outageDuration": {
-    "message": "中断时长（小时）",
-    "description": "Data size comparison input label"
+    "message": "中断时长（小时）"
   },
   "components.dataSizeComparison.multiplier": {
-    "message": "综合开销乘数：{multiplier} — 安全余量 {safety}% × 网络开销 {network}%",
-    "description": "Data size comparison: combined overhead multiplier note"
+    "message": "综合开销乘数：{multiplier} — 安全余量 {safety}% × 网络开销 {network}%"
   },
   "components.dataSizeComparison.column.format": {
-    "message": "格式",
-    "description": "Data size comparison table header"
+    "message": "格式"
   },
   "components.dataSizeComparison.column.bytesPerPoint": {
-    "message": "字节 / 点",
-    "description": "Data size comparison table header"
+    "message": "字节 / 点"
   },
   "components.dataSizeComparison.column.baseThroughput": {
-    "message": "基础吞吐量",
-    "description": "Data size comparison table header"
+    "message": "基础吞吐量"
   },
   "components.dataSizeComparison.column.bufferedThroughput": {
-    "message": "含余量吞吐量",
-    "description": "Data size comparison table header"
+    "message": "含余量吞吐量"
   },
   "components.dataSizeComparison.column.outageCache": {
-    "message": "{hours} 小时中断所需缓存",
-    "description": "Data size comparison table header; {hours} is the outage duration"
+    "message": "{hours} 小时中断所需缓存"
   },
   "components.dataSizeComparison.footer": {
-    "message": "{cacheColumn} 列是北向连接器缓存设置中 {maxStorageSize} 应设置的最小值。K 仅适用于列格式 — 增大该值可查看共享时间戳带来的效率提升。",
-    "description": "Data size comparison footer hint; {cacheColumn} and {maxStorageSize} are bold labels"
+    "message": "{cacheColumn} 列是北向连接器缓存设置中 {maxStorageSize} 应设置的最小值。K 仅适用于列格式 — 增大该值可查看共享时间戳带来的效率提升。"
   },
   "components.dataSizeComparison.footer.cacheColumn": {
-    "message": "中断所需缓存",
-    "description": "Data size comparison footer: name of the outage cache column"
-  },
-  "components.dataSizeComparison.footer.maxStorageSize": {
-    "message": "最大存储大小",
-    "description": "Data size comparison footer: North cache setting label"
+    "message": "中断所需缓存"
   },
   "components.allowedAddressTester.localhostRule": {
-    "message": "本地连接（始终允许）",
-    "description": "Allowed address tester: rule shown for local connections"
+    "message": "本地连接（始终允许）"
   },
   "components.allowedAddressTester.allowedAddresses": {
-    "message": "允许的地址",
-    "description": "Allowed address tester: allowed addresses field label"
+    "message": "允许的地址"
   },
   "components.allowedAddressTester.onePerLine": {
-    "message": "（每行一个）",
-    "description": "Allowed address tester: allowed addresses field hint"
+    "message": "（每行一个）"
   },
   "components.allowedAddressTester.ipToTest": {
-    "message": "要测试的 IP 地址",
-    "description": "Allowed address tester: IP address field label"
+    "message": "要测试的 IP 地址"
   },
   "components.allowedAddressTester.ipPlaceholder": {
-    "message": "例如 {ipv4} 或 {ipv6}",
-    "description": "Allowed address tester: IP address placeholder; {ipv4} and {ipv6} are example addresses"
+    "message": "例如 {ipv4} 或 {ipv6}"
   },
   "components.allowedAddressTester.test": {
-    "message": "测试",
-    "description": "Allowed address tester: test button"
+    "message": "测试"
   },
   "components.allowedAddressTester.allowed": {
-    "message": "允许",
-    "description": "Allowed address tester result: allowed"
+    "message": "允许"
   },
   "components.allowedAddressTester.blocked": {
-    "message": "已阻止",
-    "description": "Allowed address tester result: blocked"
+    "message": "已阻止"
   },
   "components.allowedAddressTester.matchedRule": {
-    "message": "匹配",
-    "description": "Allowed address tester: text before the matched allowed address"
+    "message": "匹配"
   },
   "components.allowedAddressTester.noRuleMatched": {
-    "message": "没有允许的地址与其匹配",
-    "description": "Allowed address tester: no allowed address matched"
+    "message": "没有允许的地址与其匹配"
   },
   "components.allowedAddressTester.invalid": {
-    "message": "不是 IP 地址或 CIDR 范围，会被 OIBus 拒绝：",
-    "description": "Allowed address tester: text before the entries that are not IP addresses or CIDR ranges"
+    "message": "不是 IP 地址或 CIDR 范围，会被 OIBus 拒绝："
   },
   "components.ipFilterTester.localhostRule": {
-    "message": "localhost（始终允许）",
-    "description": "IP filter tester: rule shown for localhost addresses"
+    "message": "localhost（始终允许）"
   },
   "components.ipFilterTester.filterRules": {
-    "message": "过滤规则",
-    "description": "IP filter tester: filter rules field label"
+    "message": "过滤规则"
   },
   "components.ipFilterTester.onePerLine": {
-    "message": "（每行一条）",
-    "description": "IP filter tester: filter rules field hint"
+    "message": "（每行一条）"
   },
   "components.ipFilterTester.ipToTest": {
-    "message": "要测试的 IP 地址",
-    "description": "IP filter tester: IP address field label"
+    "message": "要测试的 IP 地址"
   },
   "components.ipFilterTester.ipPlaceholder": {
-    "message": "例如 {ipv4} 或 {ipv6}",
-    "description": "IP filter tester: IP address placeholder; {ipv4} and {ipv6} are example addresses"
+    "message": "例如 {ipv4} 或 {ipv6}"
   },
   "components.ipFilterTester.test": {
-    "message": "测试",
-    "description": "IP filter tester: test button"
+    "message": "测试"
   },
   "components.ipFilterTester.allowed": {
-    "message": "允许",
-    "description": "IP filter tester result: allowed"
+    "message": "允许"
   },
   "components.ipFilterTester.blocked": {
-    "message": "已阻止",
-    "description": "IP filter tester result: blocked"
+    "message": "已阻止"
   },
   "components.ipFilterTester.matchedRule": {
-    "message": "匹配的规则",
-    "description": "IP filter tester: text before the matched rule"
+    "message": "匹配的规则"
   },
   "components.ipFilterTester.noRuleMatched": {
-    "message": "没有规则匹配此地址",
-    "description": "IP filter tester: no rule matched"
-  },
-  "components.modbusDataFormatTester.transform.swapBytes": {
-    "message": "交换字节",
-    "description": "Modbus tester: byte pipeline transform step"
-  },
-  "components.modbusDataFormatTester.transform.swapWords": {
-    "message": "交换字",
-    "description": "Modbus tester: byte pipeline transform step"
+    "message": "没有规则匹配此地址"
   },
   "components.modbusDataFormatTester.dataType": {
-    "message": "数据类型",
-    "description": "Modbus tester: data type field label"
+    "message": "数据类型"
   },
   "components.modbusDataFormatTester.endianness": {
-    "message": "字节序",
-    "description": "Modbus tester: endianness field label"
+    "message": "字节序"
   },
   "components.modbusDataFormatTester.bigEndian": {
-    "message": "大端",
-    "description": "Modbus tester: endianness option"
+    "message": "大端"
   },
   "components.modbusDataFormatTester.littleEndian": {
-    "message": "小端",
-    "description": "Modbus tester: endianness option"
+    "message": "小端"
   },
   "components.modbusDataFormatTester.swapBytes": {
-    "message": "交换字节",
-    "description": "Modbus tester: swap bytes checkbox"
+    "message": "交换字节"
   },
   "components.modbusDataFormatTester.swapWords": {
-    "message": "交换字",
-    "description": "Modbus tester: swap words checkbox"
+    "message": "交换字"
   },
   "components.modbusDataFormatTester.registers": {
-    "message": "寄存器",
-    "description": "Modbus tester: registers field label"
+    "message": "寄存器"
   },
   "components.modbusDataFormatTester.register": {
-    "message": "寄存器 {index}",
-    "description": "Modbus tester: register input label; {index} is the register number"
+    "message": "寄存器 {index}"
   },
   "components.modbusDataFormatTester.bytePipeline": {
-    "message": "字节处理流程",
-    "description": "Modbus tester: byte pipeline section title"
-  },
-  "components.modbusDataFormatTester.fromRegistersBigEndian": {
-    "message": "来自寄存器（大端）",
-    "description": "Modbus tester: raw bytes caption"
-  },
-  "components.modbusDataFormatTester.fromRegistersLittleEndian": {
-    "message": "来自寄存器（小端）",
-    "description": "Modbus tester: raw bytes caption"
+    "message": "字节处理流程"
   },
   "components.modbusDataFormatTester.presets": {
-    "message": "预设",
-    "description": "Modbus tester: presets section title"
+    "message": "预设"
   },
   "components.mqttWildcardTester.preset.allFactoryTopics": {
-    "message": "所有 factory 主题",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "所有 factory 主题"
   },
   "components.mqttWildcardTester.preset.temperatureAnyLine": {
-    "message": "任意产线的温度",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "任意产线的温度"
   },
   "components.mqttWildcardTester.preset.allLine1Sensors": {
-    "message": "line1 的所有传感器",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "line1 的所有传感器"
   },
   "components.mqttWildcardTester.preset.anyRootLine2AnyLeaf": {
-    "message": "任意根 → line2 → 任意叶",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "任意根 → line2 → 任意叶"
   },
   "components.mqttWildcardTester.preset.allAlerts": {
-    "message": "所有告警",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "所有告警"
   },
   "components.mqttWildcardTester.preset.everything": {
-    "message": "全部",
-    "description": "MQTT wildcard tester preset hint"
+    "message": "全部"
   },
   "components.mqttWildcardTester.subscriptionFilter": {
-    "message": "订阅过滤器",
-    "description": "MQTT wildcard tester: filter field label"
+    "message": "订阅过滤器"
   },
   "components.mqttWildcardTester.singleLevel": {
-    "message": "单级",
-    "description": "MQTT wildcard tester: + wildcard hint"
+    "message": "单级"
   },
   "components.mqttWildcardTester.multiLevel": {
-    "message": "多级",
-    "description": "MQTT wildcard tester: # wildcard hint"
+    "message": "多级"
   },
   "components.mqttWildcardTester.placeholder": {
-    "message": "例如 {example}",
-    "description": "MQTT wildcard tester: filter placeholder; {example} is a topic filter"
+    "message": "例如 {example}"
   },
   "components.mqttWildcardTester.topicTree": {
-    "message": "主题树",
-    "description": "MQTT wildcard tester: topic tree section title"
+    "message": "主题树"
   },
   "components.mqttWildcardTester.matchCount": {
-    "message": "{total} 个主题中有 {count} 个匹配",
-    "description": "MQTT wildcard tester: number of matched topics"
+    "message": "{total} 个主题中有 {count} 个匹配"
   },
   "components.mqttWildcardTester.enterFilter": {
-    "message": "请在上方输入订阅过滤器",
-    "description": "MQTT wildcard tester: shown when the filter is empty"
+    "message": "请在上方输入订阅过滤器"
   },
   "components.mqttWildcardTester.examples": {
-    "message": "示例",
-    "description": "MQTT wildcard tester: examples section title"
+    "message": "示例"
   },
   "components.regexTester.example.allFiles": {
-    "message": "所有文件",
-    "description": "Regex tester example label"
+    "message": "所有文件"
   },
   "components.regexTester.example.textFiles": {
-    "message": "文本文件",
-    "description": "Regex tester example label"
+    "message": "文本文件"
   },
   "components.regexTester.example.csvFiles": {
-    "message": "CSV 文件",
-    "description": "Regex tester example label"
+    "message": "CSV 文件"
   },
   "components.regexTester.example.csvOrExcelFiles": {
-    "message": "CSV 或 Excel 文件",
-    "description": "Regex tester example label"
+    "message": "CSV 或 Excel 文件"
   },
   "components.regexTester.example.jsonFilesStartingWith": {
-    "message": "以 \"{prefix}\" 开头的 JSON 文件",
-    "description": "Regex tester example label; {prefix} is a file name prefix"
+    "message": "以 \"{prefix}\" 开头的 JSON 文件"
   },
   "components.regexTester.emptyPattern": {
-    "message": "模式为空。",
-    "description": "Regex tester: error when the pattern is empty"
+    "message": "模式为空。"
   },
   "components.regexTester.regexPattern": {
-    "message": "正则表达式",
-    "description": "Regex tester: pattern field label"
+    "message": "正则表达式"
   },
   "components.regexTester.patternPlaceholder": {
-    "message": "例如 {example}",
-    "description": "Regex tester: pattern placeholder; {example} is a regex"
+    "message": "例如 {example}"
   },
   "components.regexTester.filenameToTest": {
-    "message": "要测试的文件名",
-    "description": "Regex tester: file name field label"
+    "message": "要测试的文件名"
   },
   "components.regexTester.filenamePlaceholder": {
-    "message": "例如 {example}",
-    "description": "Regex tester: file name placeholder; {example} is a file name"
+    "message": "例如 {example}"
   },
   "components.regexTester.test": {
-    "message": "测试",
-    "description": "Regex tester: test button"
+    "message": "测试"
   },
   "components.regexTester.matches": {
-    "message": "匹配",
-    "description": "Regex tester result: match"
+    "message": "匹配"
   },
   "components.regexTester.invalidPattern": {
-    "message": "无效的模式",
-    "description": "Regex tester result: invalid pattern"
+    "message": "无效的模式"
   },
   "components.regexTester.noMatch": {
-    "message": "不匹配",
-    "description": "Regex tester result: no match"
+    "message": "不匹配"
   },
   "components.regexTester.matchesDetail": {
-    "message": "文件名与模式匹配",
-    "description": "Regex tester result detail: match"
+    "message": "文件名与模式匹配"
   },
   "components.regexTester.noMatchDetail": {
-    "message": "文件名与模式不匹配",
-    "description": "Regex tester result detail: no match"
+    "message": "文件名与模式不匹配"
   },
   "components.regexTester.commonExamples": {
-    "message": "常用示例",
-    "description": "Regex tester: examples section title"
+    "message": "常用示例"
+  },
+  "home.engine.schedule": {
+    "message": "按计划采集，或订阅变化"
+  },
+  "home.engine.transform": {
+    "message": "将数据转换为目标所需的格式"
+  },
+  "home.engine.store": {
+    "message": "将数据保存在磁盘上，直到对方收到"
+  },
+  "home.engine.monitor": {
+    "message": "监控、记录并审计所有操作"
+  },
+  "home.capability.noCode.title": {
+    "message": "无需编写代码"
+  },
+  "home.capability.noCode.text": {
+    "message": "浏览数据源，选择要采集的标签、表或文件，并在保存前通过 Web 界面测试每项设置。"
+  },
+  "home.capability.store.title": {
+    "message": "网络中断时保留数据"
+  },
+  "home.capability.store.text": {
+    "message": "每个 North 连接器都会将数据缓存在磁盘上并重试，待目标恢复响应后补发：这就是存储转发。"
+  },
+  "home.capability.history.title": {
+    "message": "获取历史数据"
+  },
+  "home.capability.history.text": {
+    "message": "历史查询可按时间间隔回放历史数据库或数据库中数月的数据，且不影响实时采集。"
+  },
+  "home.capability.transform.title": {
+    "message": "转换数据"
+  },
+  "home.capability.transform.text": {
+    "message": "转换器可将记录转换为 CSV、JSON、SQL 行、MQTT 消息或寄存器。如有需要，可用 JavaScript 或 TypeScript 编写自己的转换器。"
+  },
+  "home.capability.fleet.title": {
+    "message": "管理一个或上百个站点"
+  },
+  "home.capability.fleet.text": {
+    "message": "使用初始化文件静默安装，导出和导入配置，通过 REST API 编写脚本，或从 OIAnalytics 管理所有 OIBus。"
+  },
+  "home.capability.security.title": {
+    "message": "符合 IT 和 OT 团队的规范"
+  },
+  "home.capability.security.text": {
+    "message": "出站连接、代理、使用自有证书的 TLS、加密的机密信息、允许的地址、限定范围的 API 令牌以及审计记录。"
+  },
+  "home.useCase.opcua": {
+    "message": "将 OPC UA 服务器的值发送到 OIAnalytics"
+  },
+  "home.useCase.modbus": {
+    "message": "将 Modbus 寄存器记录到 CSV 文件"
+  },
+  "home.useCase.mssql": {
+    "message": "将 SQL Server 表导出到 Azure Blob Storage"
+  },
+  "home.useCase.ip21": {
+    "message": "将 Aspen IP.21 历史数据库的数据发送到 Amazon S3"
+  },
+  "home.faq.what.question": {
+    "message": "什么是 OIBus？"
+  },
+  "home.faq.what.answer": {
+    "message": "OIBus 是一款开源的工业数据采集软件。它安装在设备附近，从 PLC、OPC 服务器、历史数据库、数据库、文件和 API 采集数据，并将其发送到云端、数据库、消息代理或工业系统。"
+  },
+  "home.faq.free.question": {
+    "message": "OIBus 是免费的吗？"
+  },
+  "home.faq.free.answer": {
+    "message": "是的。OIBus 完全免费，连接器、数据项和安装数量均无限制。其源代码以欧盟公共许可证（EUPL）发布在 GitHub 上，由 Optimistik 维护。"
+  },
+  "home.faq.oianalytics.question": {
+    "message": "使用 OIBus 需要 OIAnalytics 吗？"
+  },
+  "home.faq.oianalytics.answer": {
+    "message": "不需要。OIAnalytics 是 Optimistik 的工业数据分析应用，是 OIBus 的目标之一，并可对其进行远程管理。OIBus 可独立使用所有其他连接器。"
+  },
+  "home.faq.network.question": {
+    "message": "网络或目标不可用时会怎样？"
+  },
+  "home.faq.network.answer": {
+    "message": "OIBus 会继续采集。数据在您设定的缓存大小范围内保存在 OIBus 所在机器的磁盘上，待目标恢复响应后立即发送。"
+  },
+  "home.faq.plc.question": {
+    "message": "OIBus 可以读取哪些 PLC？"
+  },
+  "home.faq.plc.answer": {
+    "message": "OIBus 可直接读取西门子 S7、罗克韦尔 ControlLogix 和 CompactLogix 以及倍福 TwinCAT PLC，任何支持 Modbus TCP 或 BACnet/IP 的设备，以及通过 OPC UA 或 OPC Classic 服务器提供数据的其他 PLC。"
+  },
+  "home.faq.where.question": {
+    "message": "OIBus 在哪里运行？"
+  },
+  "home.faq.where.answer": {
+    "message": "可运行在服务器、虚拟机或工业 PC 上，支持 Windows、Linux 或 macOS，也可运行在 Docker 容器中。除非需要访问互联网上的目标，否则无需互联网连接。"
+  },
+  "home.title": {
+    "message": "开源工业数据采集"
+  },
+  "home.lead": {
+    "message": "OIBus 从您的 PLC、OPC 服务器、历史数据库、数据库和文件采集数据，并可靠地发送到云端、您的数据库或应用程序。它在设备附近运行，无需编写代码即可配置。"
+  },
+  "home.action.install": {
+    "message": "安装 OIBus"
+  },
+  "home.action.discover": {
+    "message": "了解 OIBus"
+  },
+  "home.facts": {
+    "message": "Windows、Linux、macOS、Docker · EUPL 许可证"
+  },
+  "home.flow.title": {
+    "message": "从任意来源到任意目标"
+  },
+  "home.flow.south": {
+    "message": "采集：{count} 个 South 连接器"
+  },
+  "home.flow.more": {
+    "message": "OIBus 的工作原理"
+  },
+  "home.flow.north": {
+    "message": "发送：{count} 个 North 连接器"
+  },
+  "home.capabilities.title": {
+    "message": "OIBus 能为您做什么"
+  },
+  "home.useCases.title": {
+    "message": "从用例开始"
+  },
+  "home.useCases.all": {
+    "message": "所有用例"
+  },
+  "home.faq.title": {
+    "message": "常见问题"
+  },
+  "home.meta.title": {
+    "message": "开源工业数据采集软件"
+  },
+  "home.meta.description": {
+    "message": "OIBus 是一款免费开源软件，可从 OPC UA、Modbus、西门子 S7、SQL 数据库、MQTT 和文件采集工业数据，并发送到云端、数据库和应用程序。"
+  },
+  "connectors.category.iot": {
+    "message": "工业协议"
+  },
+  "connectors.category.database": {
+    "message": "数据库和历史数据库"
+  },
+  "connectors.category.file": {
+    "message": "文件和存储"
+  },
+  "connectors.category.api": {
+    "message": "Web API"
+  },
+  "connectors.category.debug": {
+    "message": "诊断"
+  },
+  "connectors.mode.polling": {
+    "message": "轮询"
+  },
+  "connectors.mode.subscription": {
+    "message": "订阅"
+  },
+  "connectors.mode.history": {
+    "message": "历史"
+  },
+  "connectors.mode.explore": {
+    "message": "浏览"
+  },
+  "connectors.mode.windows": {
+    "message": "仅限 Windows"
+  },
+  "connectors.south.opcua": {
+    "message": "读取、订阅 OPC UA 服务器的节点并获取其历史数据"
+  },
+  "connectors.south.opc": {
+    "message": "在 Windows 上读取 OPC DA 和 OPC HDA 服务器"
+  },
+  "connectors.south.modbus": {
+    "message": "读取 PLC、仪表和传感器的线圈和寄存器"
+  },
+  "connectors.south.s7": {
+    "message": "读取西门子 S7 PLC 的数据块、输入、输出和标志位"
+  },
+  "connectors.south.ethernet-ip": {
+    "message": "读取 ControlLogix 和 CompactLogix 控制器的标签"
+  },
+  "connectors.south.ads": {
+    "message": "读取倍福 TwinCAT PLC 的变量"
+  },
+  "connectors.south.bacnet": {
+    "message": "读取楼宇自动化设备的对象"
+  },
+  "connectors.south.mqtt": {
+    "message": "订阅 MQTT 代理的主题"
+  },
+  "connectors.south.osisoft-pi": {
+    "message": "读取 PI Data Archive 记录的值"
+  },
+  "connectors.south.mssql": {
+    "message": "查询 SQL Server 数据库"
+  },
+  "connectors.south.mysql": {
+    "message": "查询 MySQL 或 MariaDB 数据库"
+  },
+  "connectors.south.postgresql": {
+    "message": "查询 PostgreSQL 数据库"
+  },
+  "connectors.south.oracle": {
+    "message": "查询 Oracle 数据库"
+  },
+  "connectors.south.sqlite": {
+    "message": "查询 SQLite 数据库文件"
+  },
+  "connectors.south.odbc": {
+    "message": "查询任何具有 ODBC 驱动程序的数据库"
+  },
+  "connectors.south.oledb": {
+    "message": "查询任何具有 OLE DB 提供程序的数据库"
+  },
+  "connectors.south.influxdb": {
+    "message": "查询 InfluxDB 1、2 或 3"
+  },
+  "connectors.south.mongodb": {
+    "message": "查询 MongoDB 集合的文档"
+  },
+  "connectors.south.folder-scanner": {
+    "message": "采集本地或共享文件夹中的文件"
+  },
+  "connectors.south.ftp": {
+    "message": "下载 FTP 或 FTPS 服务器上的文件"
+  },
+  "connectors.south.sftp": {
+    "message": "下载 SFTP 服务器上的文件"
+  },
+  "connectors.south.rest": {
+    "message": "调用 HTTP API 并采集其响应"
+  },
+  "connectors.south.oianalytics": {
+    "message": "获取 OIAnalytics 的时间序列值"
+  },
+  "connectors.north.oianalytics": {
+    "message": "将时间序列值和文件发送到 OIAnalytics"
+  },
+  "connectors.north.rest": {
+    "message": "将文件发送到任意 HTTP 端点"
+  },
+  "connectors.north.opcua": {
+    "message": "写入 OPC UA 服务器的节点"
+  },
+  "connectors.north.modbus": {
+    "message": "写入设备的线圈和寄存器"
+  },
+  "connectors.north.mqtt": {
+    "message": "发布到 MQTT 代理的主题"
+  },
+  "connectors.north.mssql": {
+    "message": "向 SQL Server 数据库写入行"
+  },
+  "connectors.north.mysql": {
+    "message": "向 MySQL 或 MariaDB 数据库写入行"
+  },
+  "connectors.north.postgresql": {
+    "message": "向 PostgreSQL 数据库写入行"
+  },
+  "connectors.north.oracle": {
+    "message": "向 Oracle 数据库写入行"
+  },
+  "connectors.north.sqlite": {
+    "message": "向 SQLite 数据库文件写入行"
+  },
+  "connectors.north.influxdb": {
+    "message": "向 InfluxDB 1、2 或 3 写入数据点"
+  },
+  "connectors.north.azure-data-explorer": {
+    "message": "将数据引入 Azure Data Explorer 表"
+  },
+  "connectors.north.aws-s3": {
+    "message": "将文件上传到 Amazon S3 存储桶"
+  },
+  "connectors.north.azure-blob": {
+    "message": "将文件上传到 Azure Blob Storage 或 Data Lake"
+  },
+  "connectors.north.file-writer": {
+    "message": "将文件写入本地或共享文件夹"
+  },
+  "connectors.north.ftp": {
+    "message": "将文件上传到 FTP 或 FTPS 服务器"
+  },
+  "connectors.north.sftp": {
+    "message": "将文件上传到 SFTP 服务器"
+  },
+  "connectors.north.console": {
+    "message": "在控制台显示数据，用于检查配置"
+  },
+  "components.cronTester.timezone": {
+    "message": "按浏览器的时区显示。OIBus 使用其所在机器的时区。"
+  },
+  "components.dataSizeComparison.format.compact": {
+    "message": "OIAnalytics 紧凑格式"
+  },
+  "components.dataSizeComparison.footer.maxCacheSize": {
+    "message": "缓存最大大小"
+  },
+  "components.modbusDataFormatTester.fromRegisters": {
+    "message": "设备发送的顺序"
+  },
+  "components.modbusDataFormatTester.readOrder": {
+    "message": "OIBus 读取的顺序，最高有效字节在前"
+  },
+  "theme.admonition.concept": {
+    "message": "概念",
+    "description": "The default label used for the Concept admonition (:::concept)"
   }
 }

@@ -23,7 +23,7 @@ import ItemSettings from './_south-record-list-item-settings.mdx';
 | 端口           | 服务器端口号。默认值：`3306`。                                                                                                                                                                                                                                                  | `3306`         |
 | 连接超时       | 建立连接的最长时间（毫秒）。默认值：`5000`。                                                                                                                                                                                                                                    | `5000`         |
 | SSL            | 使用 TLS 加密连接，包括凭据。默认值：启用。仅当服务器不接受 TLS 时（未配置 TLS 的 MariaDB 11.4 之前版本）才关闭。                                                                                                                                                               | 启用/禁用      |
-| 服务器证书验证 | 启用 SSL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准           |
+| 服务器证书验证 | 启用 SSL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准           |
 | 受信任的证书   | 使用**受信任的证书**验证时，OIBus 信任的证书。可以从选择器导入内部证书颁发机构或服务器证书，也可以通过连接测试信任服务器提供的证书。                                                                                                                                            | `我的 CA`      |
 | 数据库         | 要连接的数据库名称。                                                                                                                                                                                                                                                            | `production`   |
 | 用户名         | 认证用户名。                                                                                                                                                                                                                                                                    | `db_user`      |
@@ -50,10 +50,10 @@ OIBus 维护一个最多包含该数量数据库连接的连接池，连接在�
 
 点击 **浏览** 可浏览数据库的表（附带列数，以及在数据库提供时的近似行数）和每个表的列，包括列的类型，以及在可获取时的
 是否可为空、主键和默认值。勾选表或列后，点击 **添加到项** 可开始创建一个项目，其查询读取所勾选的列（多个表会被连接），
-并基于自动选取的日期/时间列进行跟踪——参见 [项目中的 SQL 表](./common-settings.md#sql-tables-as-items)；或点击
+并基于自动选取的日期/时间列进行跟踪——参见 [项目中的 SQL 表](./explore-and-sync.md#sql-tables-as-items)；或点击
 **元数据同步** 将某个表的记录推送到 OIAnalytics。
 
-此连接器上的[项同步](./common-settings.md#items-synchronisation)会运行一个元数据查询并将其结果行推送到 OIAnalytics；
+此连接器上的[项同步](./explore-and-sync.md#items-synchronisation)会运行一个元数据查询并将其结果行推送到 OIAnalytics；
 它从不创建项目。
 
 <ItemSettings />

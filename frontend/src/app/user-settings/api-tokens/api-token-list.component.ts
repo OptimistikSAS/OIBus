@@ -32,7 +32,7 @@ export class ApiTokenListComponent {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly notificationService = inject(NotificationService);
 
-  readonly helpUrl = inject(DocsUrlService).resolve('guide/advanced/oibus-security#api-tokens');
+  readonly helpUrl = inject(DocsUrlService).resolve('guide/security/overview#api-tokens');
   readonly tokens = signal<Array<ApiTokenDTO> | null>(null);
 
   constructor() {

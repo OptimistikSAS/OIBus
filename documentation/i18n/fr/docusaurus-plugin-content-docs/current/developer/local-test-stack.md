@@ -3,7 +3,7 @@ displayed_sidebar: developerSidebar
 sidebar_position: 6
 ---
 
-import DownloadButton from '../../../../../src/components/DownloadButton';
+import DownloadButton from '@site/src/components/DownloadButton';
 
 # Pile de test locale
 
@@ -376,8 +376,8 @@ voulez tester.
 | **Config** | `docker/squid/conf.d/auth.conf`, `docker/squid/entrypoint.sh` |
 
 Un véritable proxy direct Squid nécessitant une authentification HTTP Basic, utilisé pour tester le
-[serveur proxy](../guide/engine/engine-settings.mdx#proxy-server) d'OIBus — spécifiquement la
-fonctionnalité [« Transférer vers un proxy en amont »](../guide/engine/engine-settings.mdx#forward-to-an-upstream-proxy).
+[serveur proxy](../guide/administration/engine-settings.mdx#proxy-server) d'OIBus — spécifiquement la
+fonctionnalité [« Transférer vers un proxy en amont »](../guide/administration/engine-settings.mdx#forward-to-an-upstream-proxy).
 `docker/squid/entrypoint.sh` génère `/etc/squid/passwords` au démarrage du conteneur à partir des
 variables d'environnement `SQUID_USER` (par défaut `oibus`) / `SQUID_PASSWORD` (par défaut `pass`) en
 utilisant `openssl passwd -6` ; `docker/squid/conf.d/auth.conf` est repris par le `include

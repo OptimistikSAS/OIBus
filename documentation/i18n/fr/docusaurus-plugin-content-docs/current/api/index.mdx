@@ -3,7 +3,7 @@ hide_table_of_contents: true
 sidebar: false
 ---
 
-import RedocWrapper from '../../../../../src/components/Redoc/index';
+import RedocWrapper from '@site/src/components/Redoc/index';
 import openApi from '../../../../../docs/api/openapi.json';
 
 # Référence de l'API OIBus
@@ -17,7 +17,7 @@ https://<oibus-host>:2223
 ```
 
 Le port par défaut est `2223`. Remplacez `<oibus-host>` par le nom d'hôte ou l'adresse IP de la machine sur laquelle OIBus s'exécute. Un OIBus
-mis à jour depuis une version antérieure à 4.0 sert en HTTP tant que [HTTPS](../guide/engine/engine-settings.mdx#https)
+mis à jour depuis une version antérieure à 4.0 sert en HTTP tant que [HTTPS](../guide/administration/engine-settings.mdx#https)
 n'est pas activé, et le certificat auto-signé d'un nouvel OIBus doit être approuvé par le client (`curl --insecure`
 ignore cette vérification).
 
@@ -57,7 +57,7 @@ qui en demande plusieurs les demande tous.
 `GET /api/engine/info` accepte un jeton avec n'importe quel périmètre. Une requête pour laquelle le jeton n'a pas de
 périmètre est refusée avec `403`, qui nomme les périmètres manquants, et un jeton inconnu, révoqué ou expiré avec
 `401`. Les jetons d'API ne sont pas acceptés par l'API interne de l'interface web (`/internal/api`). Voir
-[Jetons d'API](../guide/advanced/oibus-security.md#api-tokens) pour savoir comment ils sont stockés et audités.
+[Jetons d'API](../guide/security/overview.md#api-tokens) pour savoir comment ils sont stockés et audités.
 
 ```bash
 curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"

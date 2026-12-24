@@ -9,7 +9,7 @@ Protocol)**.
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | **Hôte**                 | Adresse IP ou nom d'hôte du serveur SFTP.                                                                                    | `192.168.1.100`   |
 | **Port**                 | Port de connexion (par défaut : `22`).                                                                                       | `22`              |
-| **Clé d'hôte approuvée** | Clé d'hôte du serveur SFTP, sélectionnée dans le [magasin de certificats](../engine/certificates.md#adding-an-ssh-host-key). | `Serveur SFTP`    |
+| **Clé d'hôte approuvée** | Clé d'hôte du serveur SFTP, sélectionnée dans le [magasin de certificats](../security/certificates.md#adding-an-ssh-host-key). | `Serveur SFTP`    |
 
 ### Authentification {#authentication}
 
@@ -23,7 +23,7 @@ Protocol)**.
 
 OIBus vérifie la clé d'hôte du serveur SFTP, et ne se connecte qu'à un serveur présentant la **Clé d'hôte approuvée** :
 voir [Clé d'hôte du serveur](../south-connectors/sftp.mdx#server-host-key) et
-[Identité des serveurs](../advanced/oibus-security.md#server-identity). Il ne négocie que les algorithmes SSH listés dans
+[Identité des serveurs](../security/overview.md#server-identity). Il ne négocie que les algorithmes SSH listés dans
 [Algorithmes SSH](../south-connectors/sftp.mdx#ssh-algorithms), sans ceux basés sur SHA-1.
 
 ### Configuration des fichiers {#file-configuration}
@@ -33,5 +33,5 @@ voir [Clé d'hôte du serveur](../south-connectors/sftp.mdx#server-host-key) et
 | **Dossier distant** | Répertoire sur le serveur SFTP où les fichiers seront stockés. | `/data/oibus`     |
 
 Les fichiers sont écrits avec le nom donné par leur transformateur, sans leur sous-dossier : le **Nom du fichier** des
-transformateurs [Fichier](../engine/transformers.mdx#file-from-file)
-et [Fichier](../engine/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).
+transformateurs [Fichier](../data-flow/transformers.mdx#file-from-file)
+et [Fichier](../data-flow/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).

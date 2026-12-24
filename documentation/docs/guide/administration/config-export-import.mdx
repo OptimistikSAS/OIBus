@@ -1,0 +1,112 @@
+---
+title: Export and import the configuration
+sidebar_label: Export and import
+description: Export the whole configuration of OIBus to one JSON file without its secrets, then import it to restore an instance or to copy it to another one.
+keywords: [export configuration, import configuration, backup, restore, disaster recovery, clone OIBus, migration]
+---
+
+OIBus exports its whole configuration to one JSON file, and imports such a file to replace its configuration. Use it to keep a backup,
+to rebuild an instance after a failure, or to copy a configuration to another machine.
+
+**Export configuration** and **Import configuration** are in the actions of the **General settings** section of the **Engine** page. You
+can also export the configuration with the [API](../../api/index.mdx), for a regular backup: `GET /api/config-transfer/export`, with an
+[API token](../security/overview.md#api-tokens) which has the scope `read:config`.
+
+## What gets exported {#what-gets-exported}
+
+The file, `oibus-config-export.json`, contains:
+
+| Field          | Content                                                      |
+| -------------- | ------------------------------------------------------------ |
+| `oibusVersion` | Version of the OIBus the configuration comes from.           |
+| `exportedAt`   | Date of the export, for information.                         |
+| `config`       | The configuration, in the format OIBus sends to OIAnalytics. |
+
+The configuration includes:
+
+- the South connectors, with their items, groups and items synchronisations;
+- the North connectors, the history queries and the custom transformers;
+- the scan modes, the certificates and the users;
+- the engine settings: name, web server, proxy server, logging and run limits of the transformers;
+- the OIAnalytics registration, for information: [it is never imported](#registration-is-not-imported).
+
+As the format is the same, OIBus also imports a file made by OIAnalytics from the configuration it holds.
+
+### Secrets are never exported {#secrets-are-always-stripped}
+
+The file contains no secret, not even encrypted: neither the passwords, keys and tokens of the connectors and of the engine, nor the
+private keys of the certificates, nor the passwords of the users. Enter them again
+[after the import](#manual-steps-after-import).
+
+The file still describes your installation: addresses, usernames, queries. Share it with care.
+
+## Import replaces everything {#import-is-a-full-replace-not-a-merge}
+
+:::danger
+An import deletes the connectors, history queries, scan modes, custom transformers, certificates and items synchronisations of OIBus,
+and overwrites its engine settings, before creating those of the file. It cannot be undone: export the current configuration first.
+:::
+
+- The import is all or nothing: when the file is refused, nothing changes.
+- The elements keep the internal identifier they have in the file.
+- OIBus restarts after the import. When the port of the web server changes, it must be free on the machine.
+- The import is refused when the imported settings would no longer allow the address you import the file from.
+
+### Previewing an import {#previewing-an-import}
+
+When you select a file, of 100 MB at most, OIBus checks it and shows its content without changing anything. Review it, then confirm the
+import. If the file has errors, they are listed and the import is not possible.
+
+## Supported versions {#supported-versions}
+
+| Version of the file                         | Result                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Newer than this OIBus                       | Refused. A pre-release is older than its release: `4.0.0-beta-2` is older than `4.0.0`. |
+| From 3.9.0 to the version of this OIBus     | Accepted. OIBus upgrades the configuration first, and lists the upgrades applied.       |
+| Older than 3.9.0, its pre-releases included | Refused.                                                                                |
+
+OIBus then checks the whole configuration, down to the settings of each connector and item. A single error refuses the import, and the
+errors are listed by element.
+
+## Manual steps after import {#manual-steps-after-import}
+
+The result of the import lists what needs your attention. As the file contains no secret:
+
+| Element                 | State after the import                                                                                                         | What to do                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Connectors              | Disabled, without their passwords.                                                                                             | Enter the passwords, then enable each connector.                                                                                   |
+| History queries         | Not started, without their passwords.                                                                                          | Enter the passwords, then start the queries you need.                                                                              |
+| Items synchronisations  | Disabled, with the items they created but without their run history.                                                           | Enable them once their South connector works.                                                                                      |
+| Certificates            | Without their private key.                                                                                                     | [Import](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca) the certificates with their private key again. |
+| Web server              | Serves HTTP: HTTPS is disabled, as its certificate has no private key.                                                         | Select a certificate and enable [HTTPS](./engine-settings.mdx#https).                                                              |
+| Proxy server            | Serves HTTP. Disabled when it has no username or no allowed destination.                                                       | Complete the [proxy server](./engine-settings.mdx#proxy-server) settings.                                                          |
+| Passwords of the engine | Kept when they are for the same server and the same username as before: Loki, proxy server, upstream proxy. Cleared otherwise. | Enter the missing ones.                                                                                                            |
+| Users                   | See below.                                                                                                                     | Set the password of the users created.                                                                                             |
+
+Also note:
+
+- **Users**: a user of the file who exists in OIBus, with the same identifier or the same login, keeps their password, their API tokens
+  and their sessions. A user who does not exist is created with a random password. A user of OIBus missing from the file is deleted.
+  Your own account does not change.
+- **Standard transformers** are not in the file: OIBus uses its own, with the same function. When it has none, the link is ignored and
+  reported.
+- **OPC UA** connectors exported by OIBus 3 come without their certificates: select them in the settings of the connector.
+- **Proxy server** settings exported by OIBus 3 have no allowed destinations. When the proxy server stays enabled, it accepts every
+  destination (`*`): [restrict them](./engine-settings.mdx#allowed-destinations).
+- **Strict-Transport-Security** keeps the value it has on this OIBus.
+
+### The registration is not imported {#registration-is-not-imported}
+
+An import never changes the OIAnalytics registration of OIBus. On a new instance, [register OIBus](./oianalytics-registration.mdx)
+yourself.
+
+## Import from OIAnalytics {#import-from-oianalytics}
+
+OIAnalytics can send a configuration file to a registered OIBus, with the **Import configuration** command. OIBus imports it as above,
+then restarts, with two differences:
+
+- The users of OIBus are kept as they are, and those of the file are ignored.
+- There is no preview. When the file is refused, the command fails with the errors and nothing changes.
+
+This command requires every **Configuration** [permission](./oianalytics-registration.mdx#command-permissions), **Manage access** and
+**Manage certificates**.

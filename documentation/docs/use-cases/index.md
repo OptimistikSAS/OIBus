@@ -1,24 +1,31 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 1
+title: Use cases
+sidebar_label: Use cases
+description: Step-by-step OIBus tutorials - from OPC UA, Modbus, TwinCAT, SQL Server, PI or IP21 to OIAnalytics, Azure Blob Storage, Amazon S3 or files.
+keywords: [OIBus tutorial, OIBus use case, industrial data collection, OPC UA, Modbus, SQL Server, OIAnalytics]
 ---
 
-# Use Cases
+# Use cases
 
-The use cases in this section show end-to-end OIBus deployments with concrete network diagrams, configuration examples, and tips on access rights, firewall rules, and connector tuning.
+The use cases are tutorials: each one builds a complete data flow with OIBus, from an industrial data source to its destination.
+You will find the network it needs, the settings to enter, and the result to expect.
 
-Each use case covers a specific South → North pairing. Before following a use case, make sure you have read the relevant connector reference pages linked at the top of each guide.
+| Use case                                                 | What you build                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [OPC UA to OIAnalytics](./use-case-opcua.mdx)            | Send the values of an OPC UA server to OIAnalytics. The most common case, and a good first tutorial                |
+| [Modbus to files](./use-case-modbus.mdx)                 | Read the registers of a PLC and write them in CSV files. You can follow it with a simulator, without cloud account |
+| [TwinCAT ADS to OIAnalytics](./use-case-ads.mdx)         | Send the variables of a Beckhoff PLC to OIAnalytics, with OIBus on the PLC or on another machine                   |
+| [SQL Server to Azure Blob Storage](./use-case-mssql.mdx) | Export the new rows of a table regularly, without duplicates, as CSV files in Azure                                |
+| [PI System to OIAnalytics](./use-case-pi.mdx)            | Send the values recorded by an OSIsoft PI System to OIAnalytics                                                    |
+| [Aspen IP21 to Amazon S3](./use-case-ip21.mdx)           | Query an Aspen InfoPlus.21 historian through ODBC, and store the results in Amazon S3                              |
+| [Two networks, two OIBus](./use-case-advanced.mdx)       | Collect data from an isolated industrial network and from the enterprise network, with a single way out            |
 
-| Use case                                                      | South connector              | North connector    |
-| ------------------------------------------------------------- | ---------------------------- | ------------------ |
-| [OPC UA® → OIAnalytics](./use-case-opcua)                      | OPC UA                       | OIAnalytics        |
-| [Microsoft SQL Server → Azure Blob Storage](./use-case-mssql) | MSSQL                        | Azure Blob Storage |
-| [ADS / TwinCAT → OIAnalytics](./use-case-ads)                 | ADS                          | OIAnalytics        |
-| [Modbus → File Writer](./use-case-modbus)                     | Modbus                       | File Writer        |
-| [Aspen IP21 → Amazon S3](./use-case-ip21)                     | ODBC                         | Amazon S3          |
-| [OSIsoft PI → OIAnalytics](./use-case-pi)                     | OSIsoft PI                   | OIAnalytics        |
-| [Advanced multi-network setup](./use-case-advanced)           | Multiple                     | Multiple           |
+:::tip[New to OIBus?]
 
-:::tip New to OIBus?
-Start with the [OPC UA → OIAnalytics](./use-case-opcua) use case — it covers the most common deployment pattern and introduces the key concepts used across all other use cases.
+Read [How data flows through OIBus](../guide/concepts/data-flow.mdx) first: it explains the South and North connectors, the items and
+the transformers these tutorials use.
+
 :::
+
+The addresses, names and accounts of the tutorials are examples: replace them with yours.

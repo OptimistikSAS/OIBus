@@ -1,0 +1,80 @@
+---
+title: Monitoring OIBus
+sidebar_label: Monitoring
+description: Follow the activity of OIBus on its Monitoring page, with charts of the metrics history, searchable logs and the audit trail of the configuration changes.
+keywords: [monitoring, metrics history, charts, logs, audit trail, cache size, CPU, memory]
+---
+
+# Monitoring
+
+The **Monitoring** page shows how OIBus, its machine and its connectors behaved over time. Use it to find when a problem started, and
+what changed at that moment.
+
+| Tab         | Content                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Metrics** | The [metrics history](./engine-settings.mdx#metrics-history-retention) as charts                                                                                           |
+| **Logs**    | The [logs kept by OIBus](./engine-settings.mdx#oibus-logs), with a search by date, level, connector, item or message. See [Logs](../getting-started/first-access.mdx#logs) |
+| **Audit**   | The [audit trail](./audit-trail.mdx#the-audit-page) of the configuration changes                                                                                           |
+
+The address of each tab (`/monitoring/metrics`, `/monitoring/logs`, `/monitoring/audit`) keeps its search: you can bookmark it or
+share it.
+
+:::concept[Metrics, logs and audit trail]
+**Metrics** are numbers recorded at regular times, such as the size of a cache: they show a trend. **Logs** are messages about
+what happened, such as a connection refused: they give the cause. The **audit trail** says who changed the configuration, and
+when. A typical search goes from one to the next: a chart shows when the cache started to grow, the logs of that moment show the
+error, and the audit trail shows the change behind it.
+:::
+
+## Metrics {#metrics}
+
+### Time range {#time-range}
+
+Choose the last hour, 6 hours, 24 hours (default), 7 days or 30 days, or a **Custom** range. **Refresh** reads the range again, up to
+now. On an instance with many connectors, a long range takes longer to load.
+
+A chart shows at most about 500 points. On a longer range, the recorded periods are grouped, for example by 5 minutes over a day and by 2
+hours over 30 days:
+
+- the counts are added up;
+- the averages and maxima are computed over the grouped period;
+- the sizes are those at its end.
+
+The grouped periods are aligned on UTC, while the times are shown in the timezone of your account. A gap in a chart means that nothing was
+recorded: OIBus was stopped, or the connector was disabled.
+
+### Charts {#charts}
+
+| Section                 | Charts                                                                                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Engine**              | CPU of OIBus and of the machine, memory of the process, event loop utilisation and delay, free disk space, size of the databases                                                                                |
+| **Warnings and errors** | Number of errors and warnings logged by each connector, history query and internal service                                                                                                                      |
+| **South**               | Values retrieved per minute, and files retrieved per minute when a connector retrieves files                                                                                                                    |
+| **North**               | Contents sent per minute, cache size, contents waiting to be sent, contents [waiting for their transformation](../north-connectors/common-settings.md#content-waiting-to-be-cached), and average delivery delay |
+| **History queries**     | Progress through the time range, and values retrieved per minute                                                                                                                                                |
+
+- The CPU of OIBus is a share of one core: it goes above 100% when OIBus uses several cores.
+- The **event loop** is what runs the tasks of OIBus one after the other. A long delay means that a task holds the others back.
+- The **delivery delay** is the time between the caching of a content and its sending.
+
+Each connector or history query has its own line. A deleted one is shown by its id. When there are more than eight, the smallest are added up
+into **Others**. For the progress and the delivery delay, which cannot be added up, only the eight largest are shown.
+
+### Configuration changes {#configuration-changes}
+
+A dashed line marks each change of the [audit trail](./audit-trail.mdx) on the charts: hover over it to see what changed, who changed
+it and when. An increase of errors right after a change points to its cause. Only the 50 latest changes of the time range are marked:
+narrow the range to see the others.
+
+## On the page of a connector or history query {#on-a-connector-or-history-query-page}
+
+In the **Activity** section of a South connector, a North connector or a history query, the **History** tab shows its own charts, over a
+time range of its own. The changes of its configuration are marked too.
+
+| Page                | Charts                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **South connector** | Values and files retrieved per minute, runs and failed runs, warnings and errors                                                                                                           |
+| **North connector** | Contents sent per minute, size of the cache, error and archive folders, contents waiting to be sent or for their transformation, delivery delay (average and maximum), warnings and errors |
+| **History query**   | Progress, values retrieved per minute, contents sent per minute, size of the cache, error and archive folders, warnings and errors                                                         |
+
+The **Metrics** tab of the same section shows the live values, and the **Logs** tab the logs of the connector or history query.

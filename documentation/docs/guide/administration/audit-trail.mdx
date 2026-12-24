@@ -1,0 +1,68 @@
+---
+title: Audit trail of the configuration
+sidebar_label: Audit trail
+description: Find who changed the configuration of OIBus, when, and what changed, with the audit trail of its connectors, users, certificates and settings.
+keywords: [audit trail, configuration history, change tracking, traceability, compliance, OIBus audit]
+---
+
+OIBus records every change of its configuration in an audit trail: what was created, updated or deleted, by whom and when. Use it to
+understand a change of behaviour, or to meet the traceability requirements of your site.
+
+## What gets audited {#what-gets-audited}
+
+| Part of OIBus    | Audited elements                                                                                                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| South connectors | South connector, South item, South item group, items synchronisation                                                                                                                                             |
+| North connectors | North connector, North transformer                                                                                                                                                                               |
+| History queries  | History query, history query item, history query transformer                                                                                                                                                     |
+| Shared elements  | Scan mode, custom transformer, certificate                                                                                                                                                                       |
+| Users            | User, API token, session (when it is ended, or when its user logs out)                                                                                                                                           |
+| Engine           | General settings, web server, transformations (the [run limits](../data-flow/custom-transformers.mdx#run-limits) of the custom transformers), proxy server, logging and audit. Each section has its own history. |
+| OIAnalytics      | OIAnalytics registration                                                                                                                                                                                         |
+
+Each entry gives:
+
+| Field                 | Description                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Entity**            | The element changed, with its type.                                                                                       |
+| **Action**            | **Create**, **Update** or **Delete**.                                                                                     |
+| **User**              | Who made the change: a user, a user with the name of the API token used, **OIAnalytics**, or **System** for OIBus itself. |
+| **Date**              | When the change was recorded.                                                                                             |
+| **Before**, **After** | The element before and after the change, in JSON.                                                                         |
+
+- Passwords, tokens and private keys are never recorded. When one is set or changed, its value is `<changed>` in **After**.
+- For an update, only the items added, changed or removed are listed. `itemsUnchanged` gives the number of the others.
+- Saving the settings of the engine without any change records nothing.
+
+## Viewing the audit trail {#viewing-the-audit-trail}
+
+### In the Audit tab {#the-audit-page}
+
+The **Audit** tab of the [Monitoring](./monitoring.mdx) page lists the changes of the whole OIBus. Filter them by **Entity type**,
+**Action**, **Start** and **End**: the last week is shown by default. From an entry, open the element changed if it still exists, or
+its full history.
+
+**View the audit trail**, in the **Logging and audit** section of the **Engine** page, opens the same tab.
+
+### From an element {#from-an-entitys-own-list}
+
+You can also open the history of one element from where you configure it:
+
+- **Audit trail** in the menu of each row of the lists: connectors, history queries, items, scan modes, certificates and custom
+  transformers.
+- The history button of the page of a connector or of a history query, and of each section of the **Engine** page.
+
+## Reading a history entry {#reading-a-history-entry}
+
+The history of an element lists its changes, the most recent first. Expand one to see what changed, in one of these modes:
+
+| Mode                    | Description                                                    |
+| ----------------------- | -------------------------------------------------------------- |
+| **JSON diff** (default) | The lines which differ between both versions.                  |
+| **Table**               | One row per field, with its value before and after the change. |
+| **JSON side by side**   | Both complete versions, side by side.                          |
+
+## Retention {#retention}
+
+OIBus keeps the audit trail for 90 days by default, then removes the older entries. Change this duration with
+[Audit trail retention](./engine-settings.mdx#audit-trail-retention).

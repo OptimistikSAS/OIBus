@@ -1,27 +1,184 @@
-/**
- * CSS files with the .module.css suffix will be treated as CSS modules
- * and scoped locally.
- */
+.hero {
+  padding: 4rem 0 3.5rem;
+  background-color: var(--oib-navy-800);
+  color: var(--oib-navy-ink);
+}
 
-.heroBanner {
-  padding: 4rem 0;
-  text-align: center;
+.title {
+  max-width: 46rem;
+  margin-bottom: 1rem;
+  color: #ffffff;
+  font-size: clamp(1.9rem, 4.2vw, 2.9rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 44rem;
+  margin-bottom: 1.75rem;
+  font-size: 1.1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.secondaryAction,
+.secondaryAction:hover {
+  border: 1px solid var(--oib-navy-ink-dim);
+  color: #ffffff;
+}
+
+.secondaryAction:hover {
+  background-color: var(--oib-navy-700);
+}
+
+.facts {
+  margin: 1.75rem 0 0;
+  color: var(--oib-navy-ink-dim);
+}
+
+.section {
+  padding-top: 2.75rem;
+}
+
+.section:last-child {
+  padding-bottom: 3.5rem;
+}
+
+.block {
+  padding: 1.25rem 1.4rem;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-surface);
+}
+
+.block h3 {
+  margin-bottom: 0.75rem;
+  font-size: 1.05rem;
+}
+
+.block p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.block h3 a {
+  text-decoration: none;
+}
+
+.block h3 a:hover {
+  text-decoration: underline;
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1.25fr);
+  gap: 1.75rem;
+  align-items: center;
+}
+
+.flow > :first-child,
+.flow > :last-child {
+  align-self: stretch;
+}
+
+/* The arrows between South, OIBus and North */
+.flow > :not(:first-child) {
   position: relative;
-  overflow: hidden;
 }
 
-@media screen and (max-width: 996px) {
-  .heroBanner {
-    padding: 2rem;
+.flow > :not(:first-child)::before {
+  position: absolute;
+  top: 50%;
+  left: -1.35rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-top: 2px solid var(--oib-ink-500);
+  border-right: 2px solid var(--oib-ink-500);
+  content: '';
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.block.engine {
+  background-color: var(--oib-navy-900);
+  color: var(--oib-navy-ink);
+}
+
+.engine h3 {
+  color: var(--oib-brand-yellow);
+}
+
+.engine ol {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  font-size: 0.92rem;
+}
+
+.engine li {
+  margin-bottom: 0.5rem;
+}
+
+.engine a {
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 0.75rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 2.5rem;
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  margin-bottom: 0.7rem;
+}
+
+.faq details {
+  margin-bottom: 0.5rem;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-surface);
+}
+
+.faq summary {
+  color: var(--oib-ink-900);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.faq p {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 996px) {
+  .hero {
+    padding: 2.5rem 0;
   }
-}
 
-.welcomeTitle {
-  color: #2c3c45;
-}
+  .flow,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.welcomeButtons {
-  background-color: #009ee0;
-  border: none;
-  color: whitesmoke;
+  .flow > :not(:first-child)::before {
+    top: -1.35rem;
+    left: 50%;
+    transform: translateX(-50%) rotate(135deg);
+  }
 }

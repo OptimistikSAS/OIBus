@@ -1,81 +1,135 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 7
+title: 'Tutorial: two networks, two OIBus'
+sidebar_label: Two networks, two OIBus
+description: Tutorial - collect data from an isolated industrial network and from the enterprise network with two OIBus, one being the proxy of the other.
+keywords: [OT IT architecture, industrial DMZ, proxy server, network segmentation, PLC to cloud, OIBus use case]
 ---
 
-# Advanced Multi-Network Setup
+# Two networks, two OIBus
 
-## Overview {#overview}
+In this tutorial, two OIBus collect the data of a whole site and send it to OIAnalytics, while the industrial network stays without
+access to the internet. **OIBus OT** reads the equipment of the industrial network and sends its data through **OIBus IT**, which acts as
+its proxy and collects the data of the enterprise network.
 
-This use case shows a heterogeneous network with two isolated zones:
+:::concept[OT and IT networks]
 
-- **OT network** — the industrial network hosting PLCs
-- **IT network** — the enterprise network with databases and cloud connectivity
+The **OT** network connects the equipment: PLCs, supervision, sensors. The **IT** network connects the offices, the servers and the
+internet. They are separated by a firewall, so that a problem on one does not reach the other. See
+[IT and OT networks](../guide/concepts/industrial-networks.mdx#it-and-ot).
 
-<div style={{ textAlign: 'center' }}>
+:::
 
-![Complex integration](@site/static/img/use-cases/advanced-integration.svg)
+## Architecture {#overview}
 
-</div>
+| From     | To                                                       | Purpose                                                | Port to open in the firewall                    |
+| -------- | -------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------- |
+| OIBus OT | The equipment of the industrial network                  | Read the data                                          | None: they are on the same network              |
+| OIBus OT | OIBus IT                                                 | Reach OIAnalytics through the proxy server of OIBus IT | The port of the proxy server, `9000` by default |
+| OIBus IT | The databases and applications of the enterprise network | Read the data                                          | None, or the port of each application           |
+| OIBus IT | OIAnalytics                                              | Send the data of both OIBus                            | `443`, to the internet                          |
 
-Two OIBus instances are deployed: **OIBus OT** and **OIBus IT**. This limits the firewall opening between the two zones to a single connection: OIBus OT sends data to OIAnalytics through the proxy server running on OIBus IT.
+A single connection crosses the firewall between the two networks: from OIBus OT to the proxy server of OIBus IT. No connection
+enters the industrial network.
 
-Set up **OIBus IT** first — configure its proxy server and the required firewall rules before configuring OIBus OT.
+## Before you start {#beforehand}
 
-## OIBus IT {#oibus-it}
+You need:
 
-### South Connectors {#south-connectors}
+- A machine for OIBus in each network, with [OIBus installed](../guide/getting-started/installation.mdx).
+- The firewall rules of the table above.
+- An OIAnalytics account allowed to accept the two OIBus.
 
-#### MSSQL {#mssql}
+Configure OIBus IT first: OIBus OT needs its proxy server.
 
-See the [MSSQL use case](./use-case-mssql) and the [connector documentation](../guide/south-connectors/mssql) for setup instructions.
+## Step 1: OIBus IT {#oibus-it}
+
+### Enable the proxy server {#proxy-server}
+
+In the [proxy server](../guide/administration/engine-settings.mdx#proxy-server) settings of OIBus IT:
+
+1. Enable the proxy server, and choose its port.
+2. Set the **Username** and the **Password** OIBus OT will use.
+3. Enable **Serve HTTPS**, so that the password does not cross the network in clear.
+4. Add the IP address of OIBus OT to the **Allowed addresses**.
+5. Add the host of your OIAnalytics, for example `instance.oianalytics.fr` with the port `443`, to the **Allowed destinations**. The proxy
+   server refuses any other one.
+
+### Send to OIAnalytics {#north-connectors}
+
+#### OIAnalytics North connector {#oianalytics}
+
+1. [Register OIBus IT](../guide/administration/oianalytics-registration.mdx#registration-process) with OIAnalytics.
+2. Create an [OIAnalytics](../guide/north-connectors/oianalytics.md) North connector, with **Use OIAnalytics registration** enabled.
+
+### Collect the data of the enterprise network {#south-connectors}
+
+Create the South connectors you need, then choose a [transformer](../guide/data-flow/transformers.mdx#choosing-a-transformer) for each one
+on the North connector.
+
+#### SQL Server {#mssql}
+
+Read the new rows of a database: follow the [SQL Server tutorial](./use-case-mssql.mdx).
 
 #### MQTT {#mqtt}
 
-Subscribe to MQTT topics as described in the [MQTT connector page](../guide/south-connectors/mqtt).
+Receive the messages of a broker: see the [MQTT](../guide/south-connectors/mqtt.mdx) South connector.
 
 #### Folder Scanner {#folder-scanner}
 
-OIBus can watch a folder and pick up files matching a regex pattern — useful when a script or another tool drops CSV files that OIBus cannot query directly. See the [Folder Scanner connector page](../guide/south-connectors/folder-scanner).
+Send the files a script or another application writes in a folder. This is the solution for a database OIBus cannot query: a script
+exports its data in CSV files. See the [Folder Scanner](../guide/south-connectors/folder-scanner.mdx) South connector.
 
-#### ODBC {#odbc}
+#### IP21, with ODBC {#odbc}
 
-The [ODBC connector](../guide/south-connectors/odbc) uses an ODBC driver installed on the OIBus machine, for example the AspenTech SQLplus driver for IP21. See the [IP21 use case](./use-case-ip21) for setup details.
+Query an Aspen InfoPlus.21 historian: follow the [IP21 tutorial](./use-case-ip21.mdx). The ODBC driver must be installed on the machine of
+OIBus IT.
 
-#### OSIsoft PI {#osisoft-pi}
+#### PI System {#osisoft-pi}
 
-The [OSIsoft PI connector](../guide/south-connectors/osisoft-pi) uses the PI AF Client installed on the OIBus machine (Windows x64). See the [OSIsoft PI use case](./use-case-pi) for setup details.
+Read the values of an OSIsoft PI System: follow the [PI System tutorial](./use-case-pi.mdx). OIBus IT must run on Windows x64, with PI AF
+Client.
 
-### North Connectors {#north-connectors}
+## Step 2: OIBus OT {#oibus-ot}
 
-#### OIAnalytics {#oianalytics}
+### Send to OIAnalytics through the proxy {#north-connectors-1}
 
-[Register OIBus with OIAnalytics](../guide/installation/oianalytics) first, then enable the registration in the [North OIAnalytics connector](../guide/north-connectors/oianalytics).
+#### OIAnalytics North connector, with the proxy {#oianalytics-1}
 
-### Proxy Server {#proxy-server}
+1. [Register OIBus OT](../guide/administration/oianalytics-registration.mdx#registration-process) with OIAnalytics, with the proxy server
+   of OIBus IT:
 
-Enable the [proxy server](../guide/engine/engine-settings#proxy-server) on OIBus IT and make sure the chosen port is available and open for inbound connections in the firewall.
+   | Setting                          | Value                                                                                            |
+   | -------------------------------- | ------------------------------------------------------------------------------------------------ |
+   | **Host**                         | `https://instance.oianalytics.fr`                                                                |
+   | **Use a proxy**                  | Enabled                                                                                          |
+   | **Proxy URL**                    | `https://10.0.1.5:9000`: the address of OIBus IT and the port of its proxy server                |
+   | **Username**, **Password**       | Those of the proxy server                                                                        |
+   | **Proxy certificate validation** | `Trusted certificate`, with the certificate of the proxy server or the authority which issued it |
 
-## OIBus OT {#oibus-ot}
+2. Create an [OIAnalytics](../guide/north-connectors/oianalytics.md) North connector, with **Use OIAnalytics registration** enabled. It
+   uses the proxy of the registration.
 
-OIBus OT collects data from PLCs in the industrial network and forwards it to OIAnalytics via the OIBus IT proxy.
-
-### South Connectors {#south-connectors-1}
+### Collect the data of the industrial network {#south-connectors-1}
 
 #### TwinCAT ADS {#twincat-ads}
 
-See the [TwinCAT ADS use case](./use-case-ads) — the ADS server is remote in this scenario.
+Follow the [TwinCAT ADS tutorial](./use-case-ads.mdx#remote-ads), with OIBus on another machine than the PLC.
 
-#### OPC UA® {#opc-ua}
+#### OPC UA {#opc-ua}
 
-See the [OPC UA use case](./use-case-opcua).
+Follow the [OPC UA tutorial](./use-case-opcua.mdx).
 
 #### Modbus {#modbus}
 
-See the [Modbus use case](./use-case-modbus).
+Follow the [Modbus tutorial](./use-case-modbus.mdx) for the South connector, and send its data with the transformer
+[OIAnalytics payload](../guide/data-flow/transformers.mdx#oianalytics-payload).
 
-### North Connectors {#north-connectors-1}
+## Check the result {#result}
 
-#### OIAnalytics {#oianalytics-1}
+- In OIAnalytics, the two OIBus are registered, and you find the data of both networks.
+- On OIBus IT, the connections of OIBus OT are in the [logs of the proxy server](../guide/administration/engine-settings.mdx#connection-logs),
+  at the `trace` level.
 
-[Register OIBus OT with OIAnalytics](../guide/installation/oianalytics) and configure the proxy (the OIBus IT proxy server) in the registration settings. Enable the registration in the [North OIAnalytics connector](../guide/north-connectors/oianalytics) and confirm that the firewall allows the connection from OIBus OT to OIBus IT.
+If OIBus OT cannot register, check in this order the firewall rule between the networks, the **Allowed addresses** and the **Allowed
+destinations** of the proxy server, then its username and password.

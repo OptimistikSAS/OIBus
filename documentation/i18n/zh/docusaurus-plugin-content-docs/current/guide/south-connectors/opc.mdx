@@ -174,14 +174,14 @@ OIBus 运行在 Windows 上，最好与 OPC 服务器位于同一主机。
 
 ## 浏览服务器 {#exploring-the-server}
 
-[**浏览**](./common-settings.md#exploring-the-data-source)以 DA 或 HDA 模式逐个分支地浏览服务器的地址空间。节点可以是分支、项，或两者兼有，并显示以下字段：
+[**浏览**](./explore-and-sync.md#exploring-the-data-source)以 DA 或 HDA 模式逐个分支地浏览服务器的地址空间。节点可以是分支、项，或两者兼有，并显示以下字段：
 
 | 字段     | 内容                                   |
 | -------- | -------------------------------------- |
 | `nodeId` | 节点的项 ID，即项的**节点 ID**         |
 | `type`   | 可读取的节点为 `Item`，否则为 `Branch` |
 
-[项同步](./common-settings.md#items-synchronisation)运行会记录所选节点下的每个项，包含以下字段：
+[项同步](./explore-and-sync.md#items-synchronisation)运行会记录所选节点下的每个项，包含以下字段：
 
 | 字段     | 内容                                    |
 | -------- | --------------------------------------- |
@@ -190,10 +190,10 @@ OIBus 运行在 Windows 上，最好与 OPC 服务器位于同一主机。
 | `name`   | 项的名称                                |
 | `path`   | 从根节点到该项的各节点名称，以 `/` 连接 |
 
-[发现默认值](./common-settings.md#discovery-defaults)以 `path` 为每个项目命名：与仅使用名称不同，它在不同分支之间保持唯一；并将其项 ID
+[发现默认值](./explore-and-sync.md#discovery-defaults)以 `path` 为每个项目命名：与仅使用名称不同，它在不同分支之间保持唯一；并将其项 ID
 用作**节点 ID**。OPC Classic 服务器不会以标准方式公开节点的父节点或其元数据：同步运行会浏览一次整个地址空间，以找到所选节点及其路径。
 
-所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./common-settings.md#selecting-nodes)。
+所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./explore-and-sync.md#selecting-nodes)。
 
 ## 第三方组件 {#third-party-components}
 

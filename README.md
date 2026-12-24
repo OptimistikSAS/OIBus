@@ -43,7 +43,7 @@ OIBus follows a modular 3-layer architecture:
 ## 🚀 Getting Started
 
 Download and install OIBus for your platform by following the
-[installation guide](https://oibus.optimistik.com/docs/guide/installation). The full user
+[installation guide](https://oibus.optimistik.com/docs/guide/getting-started/installation). The full user
 documentation is available at [oibus.optimistik.com](https://oibus.optimistik.com).
 
 ## 🛠 Development Setup

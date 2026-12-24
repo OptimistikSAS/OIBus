@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-import RegexTester from '../../../../../../src/components/RegexTester/index';
+import RegexTester from '@site/src/components/RegexTester/index';
 
 # Scanner de dossier
 
@@ -17,7 +17,7 @@ correspondants sont transmis aux caches North.
 | Dossier d'entrée | Chemin du dossier à scanner. Peut être **absolu** ou **relatif** (relatif au **dossier de données** - voir la section _À propos_). Prend en charge les chemins distants (par exemple, `/remote.server/data` ou `Z:\Remote disk\DATA`). **Sensible à la casse**. | `/data/input` ou `Z:\Files` |
 
 Pour compresser les fichiers (gzip), utilisez le transformateur
-[Fichier](../engine/transformers.mdx#file-from-file) avec le type de
+[Fichier](../data-flow/transformers.mdx#file-from-file) avec le type de
 fichier **Tout fichier** et **Compresser le fichier** activé.
 
 :::caution Exigences d'accès utilisateur
@@ -31,7 +31,7 @@ supprimer les fichiers.
 :::info Fichiers d'OIBus
 
 Les fichiers qu'OIBus utilise pour sa configuration, son chiffrement et son cache ne sont jamais envoyés ni supprimés :
-`oibus.db`, `crypto.db`, le [fichier d'initialisation](../installation/init-file.mdx) (`oibus.init.json` ou
+`oibus.db`, `crypto.db`, le [fichier d'initialisation](../administration/init-file.mdx) (`oibus.init.json` ou
 `oibus.init.failed.json`), ses vidages mémoire (`oibus-memory-dump-*.heapsnapshot`), et tout le contenu des dossiers
 `cache`, `certs` et `helpers` du dossier de données et des dossiers `binaries` et `update` du dossier d'installation. Ces
 cinq dossiers ne peuvent être ni utilisés comme dossier d'entrée, ni explorés. Les fichiers du launcher dans le dossier
@@ -67,7 +67,7 @@ qui a par ailleurs accès au partage.
 Cliquez sur **Explorer** pour parcourir le dossier d'entrée (sous-dossiers avec leur nombre de fichiers, fichiers avec
 leur taille, leurs dates de création et de modification), par exemple pour vérifier une expression régulière sur les
 noms de fichiers réels. Le Folder Scanner permet uniquement la navigation : ni **Ajouter comme points** ni la
-[synchronisation des points](./common-settings.md#items-synchronisation) ne sont disponibles pour lui.
+[synchronisation des points](./explore-and-sync.md#items-synchronisation) ne sont disponibles pour lui.
 
 ## Paramètres des éléments {#item-settings}
 

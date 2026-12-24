@@ -212,7 +212,7 @@ le tampon du journal (`ReadRange`) et envoie chaque enregistrement avec l'heure 
 - Avec un mode de scan classique, chaque exécution collecte les enregistrements faits depuis la
   précédente, comme pour tout élément historique : l'**Intervalle de lecture maximal**, le **Délai de lecture** et
   les décalages temporels de l'élément s'appliquent.
-- Dans une [requête d'historique](../history-queries.md), les journaux de tendance d'un connecteur South BACnet
+- Dans une [requête d'historique](../data-flow/history-queries.md), les journaux de tendance d'un connecteur South BACnet
   complètent la plage demandée, tant que l'appareil conserve ces enregistrements — un tampon de journal a une
   taille fixe, et les enregistrements les plus anciens sont supprimés en premier.
 - Un élément journal de tendance ne peut pas utiliser le mode **Subscription** : il n'y enregistre qu'un
@@ -274,10 +274,10 @@ manuellement les identifiants d'appareils et d'objets :
 
 Cochez des appareils ou des objets et cliquez sur **Ajouter comme points** pour créer leurs éléments en une fois —
 chaque objet donne un élément nommé `<device name> - <object name>`, qui lit sa `present-value` — ou sur
-**Synchroniser…** pour créer une [synchronisation des points](./common-settings.md#items-synchronisation) qui, à
+**Synchroniser…** pour créer une [synchronisation des points](./explore-and-sync.md#items-synchronisation) qui, à
 chaque exécution, ajoute les éléments des nouveaux objets et désactive ceux des objets disparus. Un appareil coché vaut
-pour tous ses objets. Voir [Sélectionner des nœuds](./common-settings.md#selecting-nodes) et
-[Valeurs par défaut de découverte](./common-settings.md#discovery-defaults).
+pour tous ses objets. Voir [Sélectionner des nœuds](./explore-and-sync.md#selecting-nodes) et
+[Valeurs par défaut de découverte](./explore-and-sync.md#discovery-defaults).
 
 Utilisez **Tester les paramètres** sur les paramètres du connecteur pour lancer la même découverte
 d'appareils en guise de vérification rapide de la connectivité, sans ouvrir l'explorateur complet. Avec la

@@ -1,0 +1,165 @@
+---
+title: Data rate and cache sizing
+sidebar_label: Data rate and cache sizing
+description: Estimate how much data OIBus sends with each CSV or JSON format, and size the cache of a North connector to go through a network outage without losing data.
+keywords: [cache size, data rate, bandwidth, network outage, store and forward, CSV size, JSON size, disk space]
+---
+
+import DataSizeComparison from '@site/src/components/DataSizeComparison/index';
+
+# Data rate and cache sizing
+
+When a North connector cannot reach its target, OIBus keeps the data in a cache on disk, and sends it once the connection is back.
+This page helps you estimate how much data you produce, then choose a cache large enough for the longest outage you expect.
+
+:::concept[What is store and forward?]
+**Store and forward** means that each piece of data is written on disk before it is sent, and removed only once the target has
+received it. A network cut does not lose data: it makes the cache grow. The cache needs as much disk space as the data collected
+during the cut. See [Cache](../concepts/data-flow.mdx#cache).
+:::
+
+## What the cache contains {#transmission-formats}
+
+The [transformer](../data-flow/transformers.mdx) runs before the data is cached: the cache holds the data in the format it is sent in. The size
+of the cache therefore depends on this format.
+
+| Format                      | Typical North connectors                                    | Estimation on this page                                          |
+| --------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| CSV or JSON files           | SFTP, FTP, Amazon S3, Azure Blob Storage, File Writer, REST | [CSV](#csv-format-estimations), [JSON](#json-payload-estimation) |
+| OIAnalytics compact format  | OIAnalytics                                                 | [OIAnalytics](#oianalytics-payload-estimation)                   |
+| Files sent as they are      | Any connector that accepts files                            | The size of the files                                            |
+| Values for another protocol | MQTT, Modbus, OPC UA, SQL databases, InfluxDB               | Not covered: each has its own format                             |
+
+:::tip[Measure rather than estimate]
+On a running OIBus, the page of a North connector shows the size of its cache and what it has sent. Compare it over an hour of normal
+activity, and extend the result to the duration of your outage.
+:::
+
+## CSV files {#csv-format-estimations}
+
+The sizes below use these field widths:
+
+| Field                        | Example                    |  Bytes |
+| ---------------------------- | -------------------------- | -----: |
+| Timestamp                    | `2020-02-01T20:04:00.000Z` |     24 |
+| Point name                   | `Data001`                  |      7 |
+| Numeric value                | `12.0`                     |      4 |
+| Separator (comma or newline) | `,` or `\n`                | 1 each |
+
+### 1. One point per row {#1-row-format}
+
+```
+Timestamp,Reference,Value
+2020-02-01T20:04:00.000Z,Data001,12.0
+```
+
+**Size**: 24 + 7 + 4 + 3 separators = **38 bytes per point**.
+
+It suits points with different timestamps, or from different sources. Each row can be read alone, but the timestamp is repeated for each
+point.
+
+### 2. One column per point {#2-column-format}
+
+K points share one timestamp. Their names are in the header.
+
+```
+Timestamp,Data001,Data002,Data003
+2020-02-01T20:04:00.000Z,12.0,10.0,10.0
+```
+
+**Size**: 25 + 5K bytes per row, so **(25 + 5K) / K bytes per point**. For K = 3: 40 bytes per row, about 13.3 bytes per point.
+
+It suits points read at the same time. It is the most compact format when K is large, but all the points of a row must have the same
+timestamp.
+
+### 3. One row per reference, one column per value {#3-column-row-format}
+
+Each row holds a timestamp, a shared reference (4 bytes here) and K values. The identifiers of the values are in the header.
+
+```
+Timestamp,Reference,001,002,003
+2020-02-01T20:04:00.000Z,Data,12.0,10.0,10.0
+```
+
+**Size**: 30 + 5K bytes per row, so **(30 + 5K) / K bytes per point**. For K = 3: 45 bytes per row, 15 bytes per point.
+
+It suits the same measurements repeated on several pieces of equipment. The values of a row must have the same timestamp.
+
+## JSON files {#json-payload-estimation}
+
+```json
+[{ "timestamp": "2020-02-01T20:04:00.000Z", "pointId": "Data001", "value": "12.0" }]
+```
+
+| Component             | Content                                  |  Bytes |
+| --------------------- | ---------------------------------------- | -----: |
+| `timestamp`           | `"timestamp":"2020-02-01T20:04:00.000Z"` |     38 |
+| `pointId`             | `"pointId":"Data001"`                    |     19 |
+| `value`               | `"value":"12.0"`                         |     14 |
+| Structural characters | Braces and commas                        |      6 |
+| **Total**             |                                          | **77** |
+
+JSON describes itself and is easy to read by most platforms, but it is the largest format: the names of the fields are repeated for each
+point. Records with more fields, such as a quality or a unit, are larger.
+
+## OIAnalytics {#oianalytics-payload-estimation}
+
+The North OIAnalytics connector sends the points in a [compact format](../data-flow/transformers.mdx#oianalytics-payload): the
+timestamps, the values and the references are in three lists, and the names of the fields are written once.
+
+```json
+{ "timestamps": ["2020-02-01T20:04:00.000Z"], "values": ["12.0"], "references": ["Data001"] }
+```
+
+**Size**: 27 + 7 + 10 = **about 44 bytes per point**, with the quotes and separators.
+
+## Comparison {#format-efficiency-summary}
+
+Bytes per point, for K points that share a timestamp:
+
+| Format                | Formula       | K = 1 | K = 3 | K = 10 |
+| --------------------- | ------------- | ----: | ----: | -----: |
+| CSV Row               | 38            |    38 |    38 |     38 |
+| CSV Column            | (25 + 5K) / K |    30 |  13.3 |    7.5 |
+| CSV Column-Row        | (30 + 5K) / K |    35 |    15 |      8 |
+| OIAnalytics (compact) | 44            |    44 |    44 |     44 |
+| JSON                  | 77            |    77 |    77 |     77 |
+
+With 10 points per row, the CSV Column format takes 5 times less space than CSV Row, and 10 times less than JSON.
+
+## Cache sizing calculator {#cache-sizing-calculator}
+
+| Input                       | What to enter                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Data points per second**  | The total rate of the South connectors that feed this North connector                                                     |
+| **Points per row (K)**      | Number of points that share a timestamp. Only used by the CSV Column and Column-Row formats                               |
+| **Safety buffer (%)**       | Margin for the headers, the longer names and values, and the bursts. 20 to 30% is usual                                   |
+| **Network overhead (%)**    | What the transport adds (TLS, HTTP, SFTP), to estimate the bandwidth. 20 to 50% is usual. It does not count for the cache |
+| **Outage duration (hours)** | The longest outage to go through without losing data                                                                      |
+
+<DataSizeComparison />
+
+## Applying the result {#applying-the-result}
+
+In the [throttling settings](../north-connectors/common-settings.md#throttling) of the North connector, set **Maximum cache size** to at
+least the size shown for your format, in MB. `0` means no limit.
+
+:::warning[When the cache is full]
+Once the cache reaches its maximum size, the new data is discarded until there is space again.
+:::
+
+Before you choose, check that the disk has enough space for everything on it:
+
+- Each North connector has its own cache: add up those of all the connectors.
+- The error and archive folders of each connector have their own limits, and come on top of the cache.
+- Leave space for the logs and databases of OIBus, and for the other programs of the machine.
+
+## Effect of compression {#effect-of-compression}
+
+- **On the network only**: the **Compress** setting of the [North OIAnalytics connector](../north-connectors/oianalytics.md) compresses the data when it is sent.
+  The size of the cache does not change.
+- **On the network and in the cache**: the **Compress file** option of the [File transformers](../data-flow/transformers.mdx#file-from-records)
+  compresses each file with gzip before it is cached.
+
+CSV and JSON repeat a lot of content. As an order of magnitude, compression reduces a CSV file by 60 to 80%, and a JSON file by 70 to 85%. Small
+files compress less.

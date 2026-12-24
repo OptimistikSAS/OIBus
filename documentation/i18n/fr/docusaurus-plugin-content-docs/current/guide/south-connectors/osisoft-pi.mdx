@@ -79,9 +79,9 @@ impossible.
    - **PI Identity** : une identité qui a accès en lecture aux points et à leurs données, par exemple `PIWorld` ou une
      identité dédiée
 
-![PI add mapping](@site/static/img/guide/south/osisoft-pi/3-add-mapping.png)
+![PI add mapping](@site/images/guide/south/osisoft-pi/3-add-mapping.png)
 
-![PI list mapping](@site/static/img/guide/south/osisoft-pi/4-mapping-list.png)
+![PI list mapping](@site/images/guide/south/osisoft-pi/4-mapping-list.png)
 
 #### Confiance (historique) {#trust-configuration}
 
@@ -90,9 +90,9 @@ impossible.
    compte le cas échéant.
 3. Choisissez la **PI Identity** avec laquelle se connecter.
 
-![PI add trust](@site/static/img/guide/south/osisoft-pi/1-add-trust.png)
+![PI add trust](@site/images/guide/south/osisoft-pi/1-add-trust.png)
 
-![PI list trust](@site/static/img/guide/south/osisoft-pi/2-trust-list.png)
+![PI list trust](@site/images/guide/south/osisoft-pi/2-trust-list.png)
 
 ### 5. Tester la connexion {#test-connection}
 
@@ -175,7 +175,7 @@ Chaque enregistrement contient :
 
 ## Explorer le PI System {#exploring-the-pi-system}
 
-[**Explorer**](./common-settings.md#exploring-the-data-source) parcourt deux arbres, un niveau à la fois :
+[**Explorer**](./explore-and-sync.md#exploring-the-data-source) parcourt deux arbres, un niveau à la fois :
 
 - **Le PI Data Archive.** Ses points sont listés par **source de points** (l'interface qui les alimente). Une source de
   points de plus de 500 points liste plutôt des groupes de points, selon les premiers caractères de leur nom (`FIC*`,
@@ -198,7 +198,7 @@ Chaque nœud affiche ces champs :
 | `dataReference` | La référence de données d'un attribut : `PI Point`, `Formula`, `Table Lookup`... Vide pour un attribut statique  |
 | `piPoint`       | Le point PI que lit un attribut avec une référence de données `PI Point`                                         |
 
-Une [synchronisation des points](./common-settings.md#items-synchronisation) enregistre chaque point PI sous les nœuds
+Une [synchronisation des points](./explore-and-sync.md#items-synchronisation) enregistre chaque point PI sous les nœuds
 sélectionnés, avec ces champs :
 
 | Champ         | Contenu                                                                                                                                                     |
@@ -212,7 +212,7 @@ sélectionnés, avec ces champs :
 | `type`        | Le type du point, ou le type de valeur de l'attribut                                                                                                        |
 | `pointSource` | La source de points du point                                                                                                                                |
 
-Les [valeurs par défaut de découverte](./common-settings.md#discovery-defaults) font de chaque enregistrement un élément
+Les [valeurs par défaut de découverte](./explore-and-sync.md#discovery-defaults) font de chaque enregistrement un élément
 `PI point` nommé d'après `name`, qui lit `piPoint`. Un attribut AF est donc lu via son point PI : seuls les attributs
 avec une référence de données `PI Point` sont enregistrés. Les autres (formules, tables de correspondance, valeurs
 statiques...) et les attributs dont le point est sur un autre PI Data Archive que celui du connecteur sont écartés, et
@@ -233,7 +233,7 @@ System Explorer, **File** → **Connections** → **Add Asset Server**), le comp
 données, et le port TCP **5457** doit être ouvert de la machine OIBus vers le PI AF Server.
 
 Les nœuds sélectionnés peuvent être ajoutés comme éléments, ou synchronisés, directement depuis la fenêtre
-**Explorer la source de données** — voir [Sélectionner des nœuds](./common-settings.md#selecting-nodes).
+**Explorer la source de données** — voir [Sélectionner des nœuds](./explore-and-sync.md#selecting-nodes).
 
 ## Dépannage {#troubleshooting}
 

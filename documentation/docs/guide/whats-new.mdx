@@ -1,471 +1,175 @@
 ---
-sidebar_position: 1.5
+title: What's new in OIBus 4
+sidebar_label: What's new
+description: 'The new features of OIBus 4: S7, EtherNet/IP, BACnet and MongoDB connectors, SQL and InfluxDB destinations, item synchronisation, HTTPS, API tokens and monitoring.'
+keywords: [OIBus 4, release notes, new features, Siemens S7, EtherNet/IP, BACnet, MongoDB, SQL destination, API tokens]
 ---
 
-# What's New in OIBus 4
+OIBus 4 is a major release. In short:
 
-OIBus 4 is a major release. It adds new connectors, lets OIBus discover the data of a source and keep its items in
-sync, reworks how the data flows to the North connectors, and secures and audits the administration of OIBus.
+- **Read more equipment**: Siemens® S7, Rockwell® EtherNet/IP™, BACnet® and MongoDB.
+- **Write to databases**: SQL Server™, MySQL®, MariaDB™, PostgreSQL, Oracle™, SQLite™, InfluxDB and Azure Data Explorer™.
+- **Let OIBus find the data**: explore a source, and keep its items synchronised.
+- **Install and administer more safely**: HTTPS, trusted servers, API tokens, a certificate store, an audit trail.
+- **See what happens**: a monitoring page with the history of the metrics.
 
-Upgrading from OIBus 3.9 is automatic: on its first start, OIBus 4 converts the configuration and the data waiting in
-the caches, and a configuration exported from OIBus 3.9 can be imported. A few changes still need your attention: see
-[Before upgrading](#before-upgrading).
+## Upgrade from OIBus 3.9 {#before-upgrading}
 
-## New Connectors {#new-connectors}
+The upgrade is automatic, and a configuration exported from OIBus 3.9 can be imported. Some changes need your attention, in particular the
+servers whose identity you must review: read [Upgrade to OIBus 4](./getting-started/upgrade.mdx) before you start.
 
-- [**Siemens® S7**](./south-connectors/s7.mdx) South: read the data blocks, inputs, outputs, markers, timers and
-  counters of S7-200, S7-300, S7-400, S7-1200 and S7-1500 PLCs, with no driver to install.
-- [**Rockwell® EtherNet/IP™**](./south-connectors/ethernet-ip.mdx) South: read the tags of ControlLogix® and
-  CompactLogix® controllers.
-- [**BACnet®**](./south-connectors/bacnet.mdx) South: read the objects of BACnet/IP devices, subscribe to their changes
-  (COV) and retrieve their trend logs, with device discovery (broadcast or unicast, through a BBMD, MS/TP devices
-  behind a router).
-- [**MongoDB**](./south-connectors/mongodb.mdx) South: query the documents of a MongoDB collection.
-- [**Azure Data Explorer™**](./north-connectors/azure-data-explorer.md) North: ingest the data into an Azure Data
-  Explorer table.
-- [**PostgreSQL**](./north-connectors/postgresql.md), [**Microsoft SQL Server™**](./north-connectors/mssql.md),
-  [**MySQL® / MariaDB™**](./north-connectors/mysql.md), [**Oracle Database™**](./north-connectors/oracle.md) and [**SQLite™**](./north-connectors/sqlite.md) North:
-  insert or update rows in the tables of a database. The table and its columns are set in the new
-  [**SQL rows**](./engine/transformers.mdx#sql-rows) transformers.
-- [**FTP**](./north-connectors/ftp.md) North: upload files to an FTP server, over explicit or implicit FTPS, or plain FTP.
-- [**InfluxDB**](./north-connectors/influxdb.md) North: write points in InfluxDB 1, 2 or 3. The measurement, the tags and the fields are
-  set in the new [**InfluxDB points**](./engine/transformers.mdx#influxdb-points) transformers.
+## New connectors {#new-connectors}
 
-## Discover and Synchronise Items {#discover-and-synchronise-items}
+| Connector                                                                                                                                                                                                                            | What it does                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| [Siemens® S7](./south-connectors/s7.mdx) South                                                                                                                                                                                       | Reads the S7-200, 300, 400, 1200 and 1500 PLCs, with no driver to install                                                  |
+| [Rockwell® EtherNet/IP™](./south-connectors/ethernet-ip.mdx) South                                                                                                                                                                   | Reads the tags of ControlLogix® and CompactLogix® controllers                                                              |
+| [BACnet®](./south-connectors/bacnet.mdx) South                                                                                                                                                                                       | Reads BACnet/IP devices, subscribes to their changes, retrieves their trend logs and discovers them                        |
+| [MongoDB](./south-connectors/mongodb.mdx) South                                                                                                                                                                                      | Queries the documents of a collection                                                                                      |
+| [PostgreSQL](./north-connectors/postgresql.md), [SQL Server™](./north-connectors/mssql.md), [MySQL® / MariaDB™](./north-connectors/mysql.md), [Oracle™](./north-connectors/oracle.md), [SQLite™](./north-connectors/sqlite.md) North | Insert or update rows, with the [SQL rows](./data-flow/transformers.mdx#sql-rows) transformers                             |
+| [InfluxDB](./north-connectors/influxdb.md) North                                                                                                                                                                                     | Writes points in InfluxDB 1, 2 or 3, with the [InfluxDB points](./data-flow/transformers.mdx#influxdb-points) transformers |
+| [Azure Data Explorer™](./north-connectors/azure-data-explorer.md) North                                                                                                                                                              | Ingests data into a table                                                                                                  |
+| [FTP](./north-connectors/ftp.md) North                                                                                                                                                                                               | Uploads files over FTPS or plain FTP                                                                                       |
 
-- [**Explore the data source**](./south-connectors/common-settings.md#exploring-the-data-source) of a South connector
-  (OPC UA®, BACnet, EtherNet/IP, SQL databases, Folder Scanner) and add the checked nodes, tags or tables as items. An
-  SQL item can read several tables with one joined query.
-- [**Items synchronisations**](./south-connectors/common-settings.md#items-synchronisation) discover the nodes or the
-  rows of a data source, process and filter their fields, and create or update the items of the South connector from
-  them, on demand or on a schedule. They can instead push the discovered records to OIAnalytics.
-- The South items, the history query items and the synchronisations have a **description**.
+### Windows drivers without the OIBus Agent {#windows-drivers-without-the-oibus-agent}
 
-## Data Flow and Transformers {#data-flow-and-transformers}
+The [OPC Classic](./south-connectors/opc.mdx), [ODBC](./south-connectors/odbc.mdx), [OLE DB](./south-connectors/oledb.mdx) and
+[OSIsoft PI System™](./south-connectors/osisoft-pi.mdx) connectors use the drivers installed on the OIBus machine. The OIBus Agent is no longer
+needed. The PI connector reads the PI Data Archive through PI AF Client, and can filter the values on the server.
 
-- **Simpler data types**: the South connectors send files or record lists. Record lists replace time values, the
-  setpoints sent by OIAnalytics are record lists, and the SQL-like South connectors (ODBC, OLE DB, InfluxDB...) send
-  record lists that a transformer turns into CSV, JSON or OIAnalytics values.
-- A North connector only receives the data a [**transformer**](./engine/transformers.mdx) is configured for: the
-  _Cache as is_ and _Ignore_ transformers are gone. The North connector shows which sources it receives and through
-  which transformer, and items can be left out of a transformer.
-- New standard transformers read and write **CSV and JSON files** (to OIAnalytics, MQTT, Modbus, OPC UA or record
-  lists, and back to files), and the fields of the transformers are processed with **operations** instead of
-  JavaScript expressions.
-- The **OIAnalytics payload** options are grouped by reference, timestamp and value.
-- The transformer of an item is configured and **tested against a real item** in steps, from the North connector or
-  from the item itself.
-- The memory used to transform data is bounded: the runs of custom transformers and the large files they transform at
-  once, and the memory of each run, are set in the [**run limits**](./engine/transformers.mdx#run-limits) of the custom
-  transformers, the largest content given to a custom transformer in its settings, and the contents waiting to be cached
-  by a North connector in its [throttling settings](./north-connectors/common-settings.md#throttling).
-- A per-item [**caching strategy**](./south-connectors/common-settings.md#caching-strategy) (all values, on change or
-  threshold, with a maximum caching interval, set on the item or on its group, whose threshold and range an item can
-  override) for the IoT South connectors (OPC UA, OPC Classic, Modbus, ADS, S7, EtherNet/IP, MQTT, BACnet), and the
-  last value of each item.
-- History items can advance their tracked instant over the intervals without new data (**empty interval
-  strategy**).
-- The database South connectors run their queries **in parallel** over a connection pool.
-- The cache, error and archive folders of a North connector each have their own maximum size, and the cached data
-  keeps the data source it comes from.
-- The cache of a North connector keeps the metadata of its content in a database, `metadata.db`: it starts in seconds
-  with a million contents waiting, and the contents are grouped when they are sent instead of being rewritten into one
-  file, so a crash while preparing a send no longer loses nor duplicates cached data.
-- When the [queue](./north-connectors/common-settings.md#content-waiting-to-be-cached) of a North connector is full,
-  the content arriving is written to its cache as it came instead of being dropped, and transformed in order once the
-  queue is empty; when OIBus stops, the content waiting in the queue is written to disk too, and transformed at the next
-  start. The Monitoring charts show the contents waiting for their transformation.
-- The input of a failed transformation is kept in the error folder of the North connector instead of being lost: moved
-  back to the cache from the cache explorer, it is transformed again with the current transformers.
-- The failed send attempts of a cached content are counted across restarts, and the cache explorer shows them with the
-  error of the last one, why a content is in the error folder, and the transformer that produced each content.
-- The cache explorer returns at most 10,000 contents per folder, and says how many more match the search.
-- The name of a cached content is normalized: the Amazon S3 and Azure Blob North connectors never store a file outside
-  their folder.
+## Discover and synchronise items {#discover-and-synchronise-items}
 
-## Windows Drivers Without the OIBus Agent {#windows-drivers-without-the-oibus-agent}
+- [**Explore a source**](./south-connectors/explore-and-sync.md#exploring-the-data-source) and add the nodes, tags or tables you select as
+  items. A SQL item can read several tables with one joined query.
+- [**Items synchronisations**](./south-connectors/explore-and-sync.md#items-synchronisation) create and update the items from what the source
+  contains, on demand or on a schedule. They can also send what they discover to OIAnalytics.
+- The items and the synchronisations have a **description**.
 
-The [OPC Classic](./south-connectors/opc.mdx), [ODBC](./south-connectors/odbc.mdx),
-[OLE DB](./south-connectors/oledb.mdx) and [OSIsoft PI System™](./south-connectors/osisoft-pi.mdx) South connectors no longer
-go through the OIBus Agent: they use the drivers installed on the OIBus machine. The PI connector reads the PI Data
-Archive through the PI AF Client, and can filter the values on the PI Data Archive.
+## Data flow and transformers {#data-flow-and-transformers}
 
-## Engine and Administration {#engine-and-administration}
+### Transformers {#transformers}
 
-- The web server can serve [**HTTPS**](./engine/engine-settings.mdx#https), with a certificate of the certificate
-  store, and send [**Strict-Transport-Security**](./engine/engine-settings.mdx#strict-transport-security) once its
-  certificate is trusted by the browsers.
-- OIBus warns while the web server or the proxy server serves HTTP, or HTTPS with a self-signed certificate: in its logs
-  when the server starts, and on the home page, where each user can ignore a warning which does not apply to them (see
-  [**Security Warnings**](./advanced/oibus-security.md#security-warnings)).
-- OIBus also warns while it sends its credentials in clear: registered with OIAnalytics on an `http://` host, or exporting
-  its logs to Loki with credentials on an `http://` address. Both settings are still accepted, for a trusted network.
-- OIBus warns too while an MQTT, REST, InfluxDB, FTP or MongoDB connector sends its credentials without TLS (see
-  [**Credentials sent in clear**](./advanced/oibus-security.md#credentials-sent-in-clear)): when it connects, on the home
-  page, on the page of the connector and in its form. These settings are still accepted.
-- OIBus warns too while the connection string of a MongoDB, ODBC or OLE DB connector turns off the validation of the
-  certificate of the server, or the encryption (`TrustServerCertificate=yes`, `Encrypt=no`, `SSLMode=disable`,
-  `tlsAllowInvalidCertificates=true`..., see
-  [**Connection strings weakening TLS**](./advanced/oibus-security.md#connection-strings-weakening-tls)): when it
-  connects, on the home page, on the page of the connector and in its form. These connection strings are still accepted.
-- The proxy server can serve [**HTTPS**](./engine/engine-settings.mdx#proxy-server-https) too, and validates the
-  certificate of an [**upstream proxy**](./engine/engine-settings.mdx#forward-to-an-upstream-proxy) reached over HTTPS
-  with the standard validation or against a trusted certificate of the certificate store, which a test of the upstream
-  proxy can add.
-- The proxy server requires its clients to [**authenticate**](./engine/engine-settings.mdx#authentication), forwards
-  requests only to its [**allowed destinations**](./engine/engine-settings.mdx#allowed-destinations) (host names,
-  `*.domain` wildcards, IP addresses or ranges, with an optional port), never to the host of OIBus unless listed, and
-  [**logs each request**](./engine/engine-settings.mdx#connection-logs) at the `trace` level with its client, user,
-  destination and result.
-- The [**certificate store**](./engine/certificates.md) has a page of its own, with filters, the details and the usages of
-  each certificate. Its certificates have [**purposes**](./engine/certificates.md#purposes) (trust a server or a
-  certification authority, OIBus as a server, OIBus as a client) deciding where they can be selected, it holds the
-  [**host keys of the SFTP servers**](./engine/certificates.md#adding-an-ssh-host-key), and a certificate can be
-  [**revoked**](./engine/certificates.md#revoking-a-certificate): it is no longer presented nor trusted, and a server
-  presenting it is refused. The certificates in use which expire within 30 days, or have expired, are shown on the home
-  page.
-- The certificate store generates and imports EC (ECDSA P-256 and P-384) certificates besides RSA ones, for HTTPS and the
-  TLS connections, and shows the key of each certificate.
-- The [**OPC UA connectors**](./south-connectors/opcua.mdx#security-configuration) present a certificate of the
-  certificate store, selected in each of them, instead of a certificate generated in the data folder (the one used
-  until now is imported into the store on upgrade, so the servers keep trusting OIBus), and authenticate their user with
-  a certificate of the store too.
-- The [**MQTT connectors**](./south-connectors/mqtt.mdx#certificate-authentication) authenticating with a certificate
-  present a certificate of the certificate store, its private key encrypted, instead of reading the certificate and its
-  key from files on disk: it is revoked like any certificate of the store, and its usages list the connectors.
-- A new [**OPC UA connector**](./south-connectors/opcua.mdx#security-settings) uses the security mode Sign and encrypt
-  with the policy Basic256-SHA256, instead of None. With the security modes Sign and Sign and encrypt, select the
-  certificate OIBus presents to the server: the one OIBus generates in memory without it changes at each start, and the
-  server no longer trusts it. Its select creates a certificate of the store in place. OIBus warns about an OPC UA connector using the security mode None,
-  a deprecated policy (Basic256, Basic128-RSA15), or Sign modes without certificate, in its form, in its logs, and on the home page (see
-  [**Security Warnings**](./advanced/oibus-security.md#security-warnings)): the existing connectors keep their settings.
-- The OPC UA and SFTP connectors only connect to a server presenting the
-  [**identity they trust**](./advanced/oibus-security.md#server-identity): a certificate (a certification authority or
-  the certificate of the server) or a host key of the certificate store, selected in their settings, or trusted by a
-  user when testing the connection or saving the connector, and from OIAnalytics. The home page lists the connectors,
-  history queries and registration refusing the identity of their server.
-- The [**SFTP connectors**](./south-connectors/sftp.mdx#ssh-algorithms) no longer offer the SSH algorithms based on
-  SHA-1 (the `ssh-rsa` signature, `hmac-sha1`, the `diffie-hellman-*-sha1` key exchanges), the DSA keys and the CBC
-  ciphers. An RSA host key or private key keeps working, signed with `rsa-sha2-512` or `rsa-sha2-256`. A failed
-  negotiation names the algorithms the server offers and those OIBus accepts.
-- The REST, OIAnalytics, MQTT and PostgreSQL connectors, and the registration of OIBus with OIAnalytics, validate the
-  certificate of their server with the standard validation, or against a
-  [**trusted certificate**](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store (a certification authority, or the
-  certificate of the server itself), instead of accepting any certificate.
-- The [**FTP connector**](./south-connectors/ftp.mdx#encryption) offers FTPS, explicit (`AUTH TLS`) or implicit, its
-  file listings and transfers being encrypted too, and validates the certificate of its server like the other TLS
-  connectors. New FTP connectors use explicit FTPS.
-- The [**MySQL® / MariaDB™ connector**](./south-connectors/mysql.mdx#specific-settings) encrypts its connection with TLS
-  (**SSL**, on for new connectors), validating the certificate of its server with the standard validation or against a
-  trusted certificate of the certificate store, before sending its credentials.
-- The [**Oracle Database™ connector**](./south-connectors/oracle.mdx#specific-settings) encrypts its connection with TLS
-  (**SSL (TCPS)**, off by default), validating the certificate of its server in thin mode with the standard validation or
-  against a trusted certificate of the certificate store, before sending its credentials.
-- The [**MSSQL connector**](./south-connectors/mssql.mdx#specific-settings) encrypts its connections by default, and
-  validates the certificate of its server with the standard validation, or against a trusted certificate of the
-  certificate store, instead of the **Trust server certificate** switch. **No validation (not secure)** accepts any
+- A North connector only receives the data one of its [transformers](./data-flow/transformers.mdx) applies to. It shows its sources, and items
+  can be left out.
+- New transformers read and write **CSV and JSON files**, to and from OIAnalytics, MQTT, Modbus, OPC UA and record lists.
+- The fields are processed with **operations** instead of JavaScript expressions.
+- A transformer is configured in steps, and **tested with a real item**.
+- The memory and the simultaneous runs of the custom transformers have [limits](./data-flow/custom-transformers.mdx#run-limits).
+- The South connectors produce two kinds of data only: files and record lists.
+
+### Collection {#collection}
+
+- A [**caching strategy**](./south-connectors/common-settings.md#caching-strategy) keeps all the values of an item, only its changes, or those
+  exceeding a threshold. It applies to OPC UA, OPC Classic, Modbus, ADS, S7, EtherNet/IP, MQTT and BACnet.
+- The database connectors run their queries **in parallel**.
+- The history items can move forward over the periods without data (**empty interval strategy**).
+- [**Scan modes**](./data-flow/scan-modes.mdx) can use a fixed interval, and run only within an activation window.
+
+### Cache of the North connectors {#cache-of-the-north-connectors}
+
+- The cache starts in seconds, even with a million contents waiting. A crash while sending neither loses nor duplicates data.
+- When the [queue](./north-connectors/common-settings.md#content-waiting-to-be-cached) is full, the contents are written on disk instead of
+  being dropped.
+- The input of a failed transformation is kept, and can be transformed again.
+- The cache, the errors and the archive each have a maximum size.
+- The cache explorer shows the source, the transformer, the failed attempts and the last error of each content.
+
+## Security {#security}
+
+### Connections to the servers {#connections-to-the-servers}
+
+- OIBus only connects to a server whose [**identity**](./security/overview.md#server-identity) it can verify: a certificate or a host key you
+  trust. You review it when you test the connection.
+- The REST, OIAnalytics, MQTT, PostgreSQL, SQL Server, MySQL, Oracle, InfluxDB, FTP and Azure Blob connectors, Loki, syslog and the `https://`
+  [proxies](./security/overview.md#https-proxy) validate the certificate of their server, with the standard validation or against a trusted
   certificate.
-- The [**InfluxDB connector**](./south-connectors/influxdb.mdx#common) validates the certificate of an `https://` server
-  against a trusted certificate of the certificate store too, such as the one of an internal certification authority.
-- The [**Azure Blob connector**](./north-connectors/azure-blob.md#certificate-validation) validates the certificate of
-  its storage endpoint (an `https://` custom URL, or the one of Azure) with the standard validation, or against a
-  trusted certificate of the certificate store, through a proxy too. The connection test shows a certificate it does not
-  trust, to trust it.
-- The REST, OIAnalytics, Amazon S3, Azure Blob and Azure Data Explorer connectors, and the registration of OIBus with
-  OIAnalytics, validate the certificate of an [**`https://` proxy**](./advanced/oibus-security.md#https-proxy) with the
-  standard validation, or against a trusted certificate of the certificate store (a certification authority, or the
-  certificate of the proxy itself).
-- The [**export of the logs to Loki**](./engine/engine-settings.mdx#loki) validates the certificate of an `https://`
-  Loki server with the standard validation, or against a trusted certificate of the certificate store. **Test Loki**
-  checks the Loki server and its credentials, and shows its certificate to trust it.
-- The [**export of the logs to syslog**](./engine/engine-settings.mdx#syslog) can use TLS (RFC 5425, port 6514), with
-  the standard validation of the certificate of the syslog server or a trusted certificate of the certificate store, and
-  an optional client certificate for mutual TLS. **Test syslog** checks the syslog server over TCP or TLS, and shows its
-  certificate to trust it. The settings saved before keep their protocol.
-- The [**standard certificate validation**](./engine/engine-settings.mdx#standard-certificate-validation) trusts the
-  certification authorities of the operating system too (Windows certificate store, macOS keychains, `/etc/ssl/certs` on
-  Linux), in addition to the ones of Node.js: the servers whose certificate an internal certification authority deployed
-  on the machine issued are validated without importing it in the certificate store. An upgraded OIBus trusts them too:
-  revoke one in the certificate store to stop trusting it.
-- The [certificate store](./engine/certificates.md#certification-authorities) lists the certification authorities of
-  Node.js and of the operating system, with the servers reached through each one: one of them can be revoked in OIBus,
-  without changing Node.js or the operating system, so that every server it issued is refused, and reinstated.
-- The [**OIBus API**](../api/index.mdx) (`/api`) is the public API: it manages the connectors, history queries, items,
-  scan modes, transformers, certificates, engine settings and registration, exports the configuration, reads the
-  metrics and their history, searches the logs and receives content. Its documented endpoints are kept compatible between versions. The web UI uses
-  its own internal API (`/internal/api`), which is not documented and changes without notice: the users and their
-  passwords are managed from the web UI only.
-- Scripts and integrations call the OIBus API with [**API tokens**](./advanced/oibus-security.md#api-tokens) instead of
-  the password of a user. Created from the **My account** page, a token acts as its user, limited to its scopes
-  (reading the configuration, the metrics, the data or the logs, operating OIBus, changing each part of the
-  configuration, pushing content), which each endpoint lists in the OpenAPI specification. It expires after the time
-  chosen or never, and can be revoked at any time. Its secret is shown
-  once and stored hashed, its last use is recorded, and the audit trail shows the changes made with it. The API no
-  longer accepts the login and the password of a user (HTTP Basic authentication): only the sign-in of the web UI does.
-- [**Sessions**](./advanced/oibus-security.md#sessions) of the web UI are stored by OIBus: logging out ends the session,
-  whose token is refused from then on, even if it was copied. The **My account** page, which also gathers the user settings and
-  the API tokens, lists the active sessions of the user,
-  or of every user, with their browser, address and last use, and any of them can be ended. Ending a session is
-  recorded in the audit trail.
-- The [**content endpoints**](./engine/engine-settings.mdx#content-endpoints) of the OIBus API (`/api/content`) can be
-  disabled, and their size limits (1 GiB for a file, 20 MiB for a JSON content by default) are set in the web server
-  settings.
-- The IP filters are replaced by [**allowed addresses**](./engine/allowed-addresses.mdx), one list for each service: the
-  web server, the content endpoints and the proxy server. An address is an IP address or a CIDR range
-  (`192.168.1.0/24`), and the web server settings are refused when they would lock out the user saving them.
-- The engine has a [**description**](./engine/engine-settings.mdx#description).
-- An [**audit trail**](./engine/audit-trail.mdx) records who changed what in the configuration, with a retention
-  duration.
-- OIBus keeps a [**history of its metrics**](./engine/engine-settings.mdx#metrics-history-retention), shown as charts on
-  the [**Monitoring**](./engine/monitoring.mdx) page and on each connector and history query page, with the
-  configuration changes marked on them. The Monitoring page also has the logs and the audit trail, in tabs: the Logs
-  page and the Audit item of the account menu are gone.
-- The [**logs kept by OIBus**](./engine/engine-settings.mdx#oibus-logs) are removed after a number of days set by
-  level (errors and warnings, info, debug, trace) instead of beyond a number of logs. On upgrade, they are kept 90 days
-  for errors and warnings, 30 days for info, 7 days for debug and 1 day for trace.
-- The whole configuration can be [**exported and imported**](./engine/config-export-import.mdx), from a file or from
-  OIAnalytics, with a preview before importing. An import keeps the users it describes, with their passwords, API
-  tokens and sessions.
-- [**Scan modes**](./engine/scan-modes.mdx) can run on a fixed interval, and only within an activation window.
-- A new OIBus is configured at its first start by an [**init file**](./installation/init-file.mdx): its engine settings,
-  its admin account, the scan modes and connectors to create, and its registration to OIAnalytics, sent again until
-  OIAnalytics answers. The installers take it with `-i`, and the [**mass installation**](./installation/disk-image.mdx)
-  no longer calls the API.
-- From OIAnalytics, OIBus can also import a configuration or a certificate, start or stop a South or North connector, and
-  upload its logs database or a memory dump.
-- The [**memory dumps**](./advanced/oibus-security.md#memory-dumps) no longer hold the texts OIBus has in memory, such as
-  secrets and data. The dumps written in the data folder by the previous versions are deleted on upgrade.
-- On Linux, the service writes no [**core dump**](./advanced/oibus-security.md#memory-dumps) when OIBus crashes. An update
-  from OIAnalytics does not change the service: run `oibus-setup.sh` again on an existing instance.
-- The [**permissions granted to OIAnalytics**](./installation/oianalytics.mdx#command-permissions) are fewer and grouped
-  by what they put at risk (data flow, certificates, connection to the data sources, cache, diagnostics, setpoints…) instead of one
-  per command. On upgrade, a permission is granted only if every former permission it gathers was.
-- The updates sent from OIAnalytics are [**verified**](./advanced/oibus-security.md#software-integrity): OIAnalytics
-  checks the build provenance attestation of the release archive and sends its SHA-256 digest, and OIBus installs the
-  archive only if its digest matches, received from OIAnalytics on an `https://` host whose certificate it validates.
-- A new installation runs OIBus under an [**account of its own**](./advanced/oibus-security.md#service-account): a
-  system user per instance on Linux, a virtual account on Windows and a non-root user (65532) in Docker. On Linux and
-  Windows, an existing instance keeps its account (root, LocalSystem) when installed again or updated, and moves only
-  when asked: with `-user oibus` on Linux, by answering **Yes** in the Windows installer or with `-account virtual`. The
-  Docker image runs OIBus as its own user. The **About** page shows the account OIBus runs under.
-- The interface and the documentation are available in **French and Chinese**, and the documentation is embedded in
-  OIBus, with its own search, to be read offline.
-- Reworked interface: the connectors, history queries and items are created and edited in steps, the detail pages
-  show the settings summary, and the columns of the tables can be resized.
-- The [**Docker image**](./installation/installation.mdx) is half the size, built on a distroless base, and `docker stop`
-  lets OIBus stop gracefully instead of killing it.
+- The [standard validation](./administration/engine-settings.mdx#standard-certificate-validation) also trusts the authorities of the operating
+  system.
+- New connections are encrypted when possible: [FTPS](./south-connectors/ftp.mdx#encryption),
+  [MySQL](./south-connectors/mysql.mdx#specific-settings) and [SQL Server](./south-connectors/mssql.mdx#specific-settings) over TLS,
+  [OPC UA](./south-connectors/opcua.mdx#security-settings) with Sign and encrypt.
+- The SFTP connectors no longer offer the [SSH algorithms](./south-connectors/sftp.mdx#ssh-algorithms) based on SHA-1.
+
+### Certificates {#certificates}
+
+- The [**certificate store**](./security/certificates.md) gathers the certificates OIBus trusts and those it presents, with their
+  [purposes](./security/certificates.md#purposes), their usages and their expiry. It holds RSA and EC certificates, and
+  [SSH host keys](./security/certificates.md#adding-an-ssh-host-key).
+- A certificate can be [revoked](./security/certificates.md#revoking-a-certificate), including the
+  [certification authorities](./security/certificates.md#certification-authorities) of the system.
+- The [OPC UA](./south-connectors/opcua.mdx#security-configuration) and [MQTT](./south-connectors/mqtt.mdx#certificate-authentication)
+  connectors use the certificates of the store instead of files.
+
+### Access to OIBus {#access-to-oibus}
+
+- The web interface is served over [**HTTPS**](./administration/engine-settings.mdx#https), and the
+  [proxy server](./administration/engine-settings.mdx#proxy-server-https) can be too.
+- Programs call the API with [**API tokens**](./security/overview.md#api-tokens), limited to chosen scopes, instead of a password.
+- The [**sessions**](./security/overview.md#sessions) can be listed and ended.
+- The [**allowed addresses**](./security/allowed-addresses.mdx) replace the IP filters, with one list for each service.
+- The proxy server requires [authentication](./administration/engine-settings.mdx#authentication), only reaches its
+  [allowed destinations](./administration/engine-settings.mdx#allowed-destinations), and [logs](./administration/engine-settings.mdx#connection-logs)
+  its requests.
+- An [**audit trail**](./administration/audit-trail.mdx) records who changed what.
+- The home page shows [**security warnings**](./security/overview.md#security-warnings), for example when credentials are
+  [sent in clear](./security/overview.md#credentials-sent-in-clear).
+
+### Installation {#installation}
+
+- A new installation runs OIBus under an [**account of its own**](./security/overview.md#service-account), without administrator rights.
+- The updates sent from OIAnalytics are [**verified**](./security/overview.md#software-integrity) before they are installed.
+- The [memory dumps](./security/overview.md#memory-dumps) no longer hold the texts OIBus has in memory.
+
+## Administration {#engine-and-administration}
+
+- The [**Monitoring**](./administration/monitoring.mdx) page shows the history of the metrics, the logs and the audit trail. Each connector shows
+  its own history, with the configuration changes marked on it.
+- The configuration can be [**exported and imported**](./administration/config-export-import.mdx), with a preview.
+- An [**init file**](./administration/init-file.mdx) configures a new OIBus at its first start, for
+  [mass deployments](./administration/mass-deployment.mdx).
+- The [**public API**](../api/index.mdx) is documented, and kept compatible between versions.
+- The [content endpoints](./administration/engine-settings.mdx#content-endpoints) can be turned off, and have size limits.
+- The [logs](./administration/engine-settings.mdx#oibus-logs) are kept for a duration set by level. The export to
+  [syslog](./administration/engine-settings.mdx#syslog) can use TLS.
+- From OIAnalytics, you can import a configuration, start and stop connectors, and retrieve diagnostics, with
+  [permissions](./administration/oianalytics-registration.mdx#command-permissions) grouped by risk.
+
+## Interface and documentation {#interface}
+
+- The connectors, history queries and items are created and edited in steps.
+- The interface and the documentation are available in **English, French and Chinese**.
+- The documentation is embedded in OIBus, and can be read offline.
+- The [Docker image](./getting-started/installation.mdx) is half the size, without shell nor root user, and stops gracefully.
 
 ## Fixes {#fixes}
 
-- **BACnet**: connections through a BBMD, to MS/TP devices and in unicast; COV subscriptions are reused and renewed in
-  time, and the connector reconnects after a network loss.
-- **OPC UA**: the session and the client are closed together, and the discovery retrieves more nodes and their
-  description, unit and range.
-- **S7**: the connect and request timeouts are applied, with a new S7comm client.
-- **Files**: a file bigger than the maximum size no longer stalls the Folder Scanner, FTP and SFTP South connectors,
-  and the preserved files of a recursive SFTP scan are tracked by their relative path.
-- **FTP**: the files of a server listing them without their modification time (no MLSD, such as vsftpd) are retrieved,
-  OIBus asking it to the server (MDTM) instead of waiting for them forever, and the connector without authentication
-  logs in anonymously.
-- **North cache**: content that cannot be read is kept in the error folder instead of being deleted.
-- **CSV**: a non-breaking space is no longer used as a delimiter, and a file using another delimiter is detected when
-  importing items.
-- **OIAnalytics**: the OIAnalytics North only accepts files and OIAnalytics values, the scope of the Azure AD client
-  secret authentication can be set, and the OIAnalytics South writes the value and unit columns.
-- **OLE DB**: only the max instant is tracked, and the records are sent as the provider returns them.
+- **BACnet**: connections through a BBMD, to MS/TP devices and in unicast; the subscriptions are renewed in time, and the connector
+  reconnects after a network loss.
+- **OPC UA**: the session and the client are closed together, and the discovery retrieves more nodes, with their description, unit and range.
+- **S7**: the connection and request timeouts are applied.
+- **Modbus**: the 64-bit integers keep all their digits. The North connector applies its byte order settings, and a write the device refuses
+  no longer holds back the next ones.
+- **ADS**: an unknown variable no longer prevents the other values from being sent, and the 64-bit integers keep all their digits.
+- **MQTT South**: each message carries the topic it was received on, for the items with a wildcard.
+- **MQTT, OPC UA and BACnet subscriptions**: a change of the topic, node or object of an item applies at once, instead of at the next
+  connection. An OPC UA item which cannot be subscribed to no longer prevents the others from being read, and OIBus tries it again every minute.
+- **OPC Classic**: in DA mode, the current values are read once per scan.
 - **PostgreSQL**: a query can use `@StartTime` and `@EndTime` in any order, several times, or only one of them.
-- **ADS**: an unknown variable no longer prevents the values of the other items from being sent.
-- **Modbus**: the 64-bit integers keep all their digits. In the North, **Endianness** and **Swap Bytes** apply to the
-  written registers, and a write the device refuses is retried as many times as the **Number of retries**, instead of
-  forever (a device which is busy, or not reached by its gateway, is still retried until it succeeds).
-- **MQTT South**: each message is sent with the topic it was received on, for the items subscribed with a wildcard, and
-  their **On change** caching strategy compares the messages of each topic instead of mixing the topics.
-- **MQTT, OPC UA and BACnet subscriptions**: changing the topic, node or object of a subscribed item while the connector
-  runs applies at once, instead of at the next connection. An OPC UA item which cannot be subscribed to no longer prevents
-  the others from being subscribed to, and is tried again every minute, and a BACnet device which does not answer no longer
-  delays the subscriptions of the other devices.
-- **OPC Classic**: the current values are read once per scan in DA mode, instead of once per interval to catch up.
-- **InfluxDB South**: the request timeout applies to InfluxDB 2, and the connection test checks its bucket.
-- **Azure Blob North**: an access key can be used with a custom URL.
-- **REST South**: untyped JSON responses are written, and the host path is kept. The response is cached as the server
-  sent it, in its own charset, and a downloaded file is named after the encoded `filename*` of its `Content-Disposition`
-  header (RFC 5987) when the server gives one.
-- **Item test**: a file larger than 1 MB (downloaded by the REST South, or given to a transformer by the Folder scanner,
-  FTP and SFTP Souths) is tested from its first megabyte only, instead of being read or downloaded whole.
-- **Windows installer**: the OIBus services and processes are stopped before the files are replaced on upgrade, and
-  the installer waits for the service to run before reporting a failure.
-- **Logs**: an error of a log transport no longer stops OIBus.
-- **Uploads**: two files of the same name uploaded at once (to the [content endpoint](./engine/engine-settings.mdx#content-endpoints)
-  or to import items, a configuration or a certificate) no longer overwrite each other. An uploaded file is limited to
-  1 GiB (the limit of the content endpoint is set in the web server settings), and is stored in the data folder instead
-  of the temporary folder of the system.
-- **Launcher**: `oibus-launcher --reset-password --config <data folder>` resets the password of the admin user, as
-  documented, instead of starting OIBus.
-
-## Before Upgrading {#before-upgrading}
-
-- **Back up the data folder** of OIBus: the migrations are not reversible.
-- **Register on an `https://` host to keep receiving updates from OIAnalytics**: OIBus refuses an update from
-  OIAnalytics on an `http://` host, or from an OIAnalytics that does not send the digest of the release archive.
-- **Check the command line of OIBus**, in its service or Docker command. The options turning something on or off
-  (`--ignoreIpFilters`, `--ignoreRemoteUpdate`, `--version`, `--reset-password`) are on when
-  given alone or with `true`, `1`, `yes` or `y`, and off with `false`, `0`, `no` or `n`: `--ignoreIpFilters false`
-  turned the IP filters off, and another value, or an option given twice, now stops the launcher with an error. A
-  command line keeping `--reset-password`, which did nothing, now resets the password of the admin user and does not
-  start OIBus.
-- **Check where the data folder of OIBus is**, when the launcher is started without `--config` or with
-  `--config=<relative path>`: OIBus kept its data in the `binaries` folder of the launcher, while the launcher backed up
-  the folder it runs in when updating OIBus. OIBus now uses the data folder of the launcher (the folder it runs in, or
-  the relative path from it): move the content of the data folder there before upgrading, or start the launcher with the
-  `--config` of the folder holding it.
-- **Plan the first start of a large cache**: on its first start, OIBus imports the data waiting in the cache of each
-  North connector into its new database, in about 4 minutes per million cached contents. A North connector starts
-  sending once its cache is imported.
-- **Docker**: the image no longer contains a shell nor a package manager. Commands run in the container
-  (`docker exec ... sh`) no longer work, and an image adding system packages (`FROM ghcr.io/optimistiksas/oibus` then
-  `RUN apt-get install ...`) must instead start from its own base and copy OIBus into it
-  (`COPY --from=ghcr.io/optimistiksas/oibus:<tag> /app/OIBus /app/OIBus`).
-- **Docker**: the image runs OIBus as the user `65532` instead of root, and the data folder of an older image belongs
-  to root. Start the container once with `--user 0`: the launcher gives the data folder to this user, then runs OIBus as
-  it (without it, the launcher stops and says so). The folders and files mounted for the connectors (folders scanned or
-  written, certificates) must be readable, or writable, by this user. On Kubernetes, `fsGroup: 65532` in the
-  `securityContext` of the pod makes its volume writable by this user instead.
-- **Check the transformers of your North connectors**: the data a North connector received without transformer is
-  routed through an equivalent transformer on upgrade, but from now on, data without a transformer is dropped.
-- **Adapt your custom transformers**: those reading or writing time values now read or write flat records
-  (`{ pointId, timestamp, value }`, e.g. `record.value`, instead of `{ pointId, timestamp, data: { value } }`). Those
-  reading or writing setpoints read or write records keeping the `{ reference, value }` shape. Those with the
-  `oianalytics` output type must return the OIAnalytics compact format (`{ timestamps, values, references }`) instead
-  of an array of values. The values waiting in the caches of the OIAnalytics North connectors are converted on
-  upgrade.
-- **Check the byte order of your Modbus North connectors**: **Endianness** and **Swap Bytes** had no effect on the written
-  registers, and now apply. If the values are written correctly today, set **Big endian** and turn **Swap Bytes** off.
-- **Check the references of your ADS South connectors without a PLC name**: they started with `null` (`nullMyVariable`), and
-  are now the name of the item (`MyVariable`). Adapt what uses these references: the mapping of your transformers, and the
-  data at the destination. To keep them as they were, set the **PLC name** to `null`.
-- **Check the field processing of your transformers**: the JavaScript expressions are converted to the operations doing
-  the same, and an expression no operation can reproduce (e.g. `value.split('/').pop()`) is removed with a warning in
-  the logs.
-- **Check the items of your South groups**: the **Sync with group** toggle is gone, and the items of a group always use
-  its schedule, history settings and caching settings. On upgrade, the items that were in a group without being synced
-  with it stay in the group and take its settings (and, for the connectors reading the items of a group in one query,
-  share its tracked instant). To read an item with other settings, put it in another group or in none. The
-  `syncWithGroup` field and column are removed from the REST API, the item CSV files and the configuration exports.
-- **Install the drivers on the OIBus machine** for the OPC Classic, ODBC, OLE DB and PI South connectors, which no
-  longer use the OIBus Agent (the agent settings are removed on upgrade).
-- **Select the user certificate of your OPC UA connectors**: the OPC UA connectors and history queries authenticating
-  their user with a certificate no longer read it from files. The paths of its files are removed on upgrade: import the
-  certificate and its private key into the [certificate store](./engine/certificates.md), and select it in their
-  **User certificate** setting. Until then, they can't connect, and the home page lists them.
-- **Check the client certificate of your MQTT connectors**: the MQTT connectors and history queries authenticating with
-  a certificate no longer read it from files. On upgrade, the certificate and private key files are imported into the
-  [certificate store](./engine/certificates.md) (named after the connector, with the client authentication purpose) and
-  selected in their **Client certificate** setting, and their paths are removed. When a file can't be read (or the key
-  doesn't match the certificate), the connector selects no certificate and can't connect: the upgrade logs a warning and
-  the home page lists it, until a certificate is selected. The files can be deleted once the connectors connect. A
-  configuration exported before 4.0 has no private key: after importing it, select the certificate of these connectors.
-- **Check the security policy of your OPC UA connectors**: the security policies OIBus could not open a secure
-  connection with (Basic128, Basic192, Basic192-RSA15, Basic256-RSA15, PubSub AES-128-CTR and PubSub AES-256-CTR) are
-  removed. The OPC UA connectors and history queries using one of them switch to Basic256-SHA256 on upgrade: check that
-  their server offers it, or select another policy.
-- **Review and trust the identity of your servers after the upgrade**: OIBus never trusts the identity of a server by
-  itself. The identity a connector trusts is an entry of the certificate store, selected in its **Trusted server
-  certificate** (OPC UA) or **Trusted host key** (SFTP) setting, none being selected on upgrade: the OPC UA (with a
-  security mode other than None) and SFTP connectors and history queries trust no identity after the upgrade. To trust
-  an internal certification authority for all your OPC UA servers at once, import it into the
-  [certificate store](./engine/certificates.md#importing-a-trusted-certificate) and select it in their settings. The
-  REST, OIAnalytics and MQTT connectors and history queries, and the registration of OIBus with OIAnalytics, which
-  accepted any certificate (**Accept unauthorized** on, or **Reject unauthorized** off for MQTT),
-  validate the certificate of their server against a
-  [trusted certificate](./engine/certificates.md#importing-a-trusted-certificate) of the certificate store, none being
-  selected yet. They all refuse their server until a user reviews its identity and trusts it: their South connectors
-  collect nothing, and their North connectors keep their data in their cache. The home page lists what refuses its
-  server, with a link to its page: compare the identity presented there with the one of the server, then **Review and
-  trust** (see [Server Identity](./advanced/oibus-security.md#server-identity)). Plan this review right after the
-  upgrade.
-- **Check the certificates your TLS connectors trust**: the MQTT connectors validating the certificate of their broker
-  against a CA file trust this certification authority, added to the
-  [certificate store](./engine/certificates.md#importing-a-trusted-certificate) (when the file cannot be read, they
-  refuse their broker until a user reviews its certificate). The others keep the standard validation. A certificate out
-  of its validity period is never trusted: renew the expired certificates of your servers before upgrading.
-- **Check the purposes of your certificates**: the certificates of the store get
-  [purposes](./engine/certificates.md#purposes) on upgrade, from their extended key usages (both the server and the
-  client authentication when they have none) and from what uses them (the web server: server authentication, a
-  connector: client authentication). A certificate is only offered where its purpose fits: change its purposes from its
-  edit dialog if needed.
-- **Check the proxies of your connectors and of the registration**: the proxy settings of the REST, OIAnalytics,
-  Amazon S3, Azure Blob and Azure Data Explorer connectors and history queries, and of the registration of OIBus with
-  OIAnalytics, are grouped in their [**Proxy**](./advanced/oibus-security.md#proxy) settings, with the same values. The
-  certificate of an `https://` proxy keeps the standard validation (the public certification authorities): to validate
-  it against an internal certification authority or a self-signed certificate, select a **Trusted certificate** after
-  the upgrade. A proxy URL without scheme, which the Azure Blob connector accepted, becomes the `http://` URL it was
-  used as. A proxy URL with any other scheme must be fixed: it is refused with an error saying that the proxy URL must
-  start with `http://` or `https://`.
-- **Check your allowed addresses**: the IP filters become the allowed addresses of the web server, the content
-  endpoints and the proxy server, each list starting with all of them, as they applied to the three services. Narrow
-  each list to the machines that need the service. The filters are converted to IP addresses and CIDR ranges: a filter
-  ending with `*` becomes the range of its leading numbers (`192.168.1.*` becomes `192.168.1.0/24`), `*` becomes
-  `0.0.0.0/0` and `::/0`, and a filter allowing more than its pattern did (`192.168.1*` becomes `192.168.0.0/16`) tells
-  it in its description. A filter that can't be converted (an IPv6 pattern with `*`), or which never matched an address
-  (`192.168.01.*`), is removed: allow these addresses again after upgrading. The OIAnalytics commands creating, updating and deleting IP filters are removed: OIAnalytics
-  edits the allowed addresses with the web server and proxy server settings.
-- **Check your proxy server**: a proxy server enabled before the upgrade forwards requests to every destination (`*`):
-  narrow its [allowed destinations](./engine/engine-settings.mdx#allowed-destinations) to the hosts its clients need.
-  `localhost` and the loopback addresses are no longer reached through it unless listed. Enabled without
-  authentication, it keeps accepting every client, with a warning, until you set a username and a password, which
-  saving its settings now requires. An imported configuration whose proxy server has no authentication imports it
-  disabled.
-- **Check the encryption of your MSSQL connectors**: the MSSQL connectors and history queries keep their **Use
-  encryption** setting: without it, their login and data cross the network in clear, so turn it on. Those trusting the
-  certificate of their server (**Trust server certificate** on, with encryption) keep accepting any certificate, with
-  the **No validation (not secure)** certificate validation: configure a certificate in SQL Server, then select
-  **Standard** or **Trusted certificate** (test the connection to review and trust the certificate the server presents).
-  The others keep validating it with the standard validation.
-- **Check the TLS clients of OIBus**: the web server and the proxy server only accept TLS 1.2 and TLS 1.3, with
-  cipher suites offering forward secrecy and authenticated encryption (ECDHE with AES-GCM or ChaCha20-Poly1305), and no
-  longer follow the Node.js options lowering them (`NODE_OPTIONS`). A client offering only CBC suites or the RSA key
-  exchange, such as an old script or tool on an outdated system, fails the TLS handshake: update it. See the
-  [TLS Inventory](./advanced/tls-inventory.md#servers).
-- **Check the SSH algorithms of your SFTP servers**: the SFTP connectors and history queries refuse the
-  [SSH algorithms](./south-connectors/sftp.mdx#ssh-algorithms) based on SHA-1. A server offering only the `ssh-rsa` host
-  key signature, `hmac-sha1` or a `diffie-hellman-*-sha1` key exchange (OpenSSH older than 7.2, some embedded or legacy
-  servers), or accepting an RSA private key only with the `ssh-rsa` signature, fails the connection: test the
-  connection to see the algorithms it offers. Enable SHA-2 algorithms on the server (`rsa-sha2-512` or `rsa-sha2-256`,
-  or an Ed25519 or ECDSA host key, `hmac-sha2-256`, `curve25519-sha256`), or use an Ed25519 or ECDSA private key.
-- **Switch your FTP connectors to FTPS**: the FTP connectors keep plain FTP on upgrade, their username, password and
-  files crossing the network in clear. Select [explicit or implicit FTPS](./south-connectors/ftp.mdx#encryption) in
-  those whose server offers it.
-- **Turn TLS on for your MySQL® / MariaDB™ connectors**: the MySQL connectors and history queries configured before the
-  upgrade keep connecting without TLS. Turn **SSL** on in their settings once their server accepts TLS: a MySQL 8 server
-  authenticating its users with `caching_sha2_password` (its default) needs it.
-- **Replace the passwords of your scripts with API tokens**: the OIBus API refuses HTTP Basic authentication (a login
-  and a password, such as `curl --user`) with a `401` response. Create an
-  [API token](./advanced/oibus-security.md#api-tokens) with the scopes each script needs from the **My account** page,
-  and send it as `Authorization: Bearer oibus_…`. This includes the REST North connectors of other OIBus pushing data to
-  the content endpoints of this one: set their authentication to a Bearer token with the **Push content** scope.
-- **REST API**: the engine general settings are updated with `PUT /api/engine/general` (instead of
-  `PUT /api/engine/name`), and the content endpoints are disabled when no North transformer applied to the OIBus API.
-  The `/api/ip-filters` endpoints are removed: the allowed addresses are part of the web server
-  (`PUT /api/engine/web-server`) and proxy server (`PUT /api/engine/proxy`) settings, and the content endpoint setting
-  moves from `webServer.enableContentEndpoint` to `webServer.contentEndpoint.enabled`. The proxy of the registration
-  (`/api/oianalytics/register` and `/api/oianalytics/registration`) and of the REST, OIAnalytics, Amazon S3, Azure Blob
-  and Azure Data Explorer connectors is a `proxy` object (`enabled`, `url`, `username`, `password`,
-  `certificateValidation`, `trustedCertificateId`), instead of the `useProxy`, `proxyUrl`, `proxyUsername` and
-  `proxyPassword` fields. The engine settings (`PUT /api/engine`) require the `transformation` settings, also updated
-  alone with `PUT /api/engine/transformation`, a custom transformer (`POST /api/transformers` and
-  `PUT /api/transformers/{transformerId}`) requires its `maxInputSize`, and a North connector (`POST /api/north` and
-  `PUT /api/north/{northId}`) the `maxQueuedContents` and `maxQueuedContentSize` of its `caching.throttling` settings.
-  A South FTP connector (`POST /api/south` and `PUT /api/south/{southId}`) requires its `encryption` (`none` for plain
-  FTP).
-  A secret left empty keeps the saved one only while its server stays the same: a change of the host, port, URL, connection
-  string or network share of a connector, of its proxy, of Loki or of the upstream proxy is refused with a `400` response
-  until the secret is given again, and so is a connection no longer encrypted, or a new proxy to an `http://` server. The
-  saved password is removed instead when the new server uses none: the username left empty, or, for ODBC and OLE DB, a
-  connection string with `Trusted_Connection=yes`, `Integrated Security=SSPI` or its own password, even empty (`Pwd=;`).
-  The forms of the web interface and the OIAnalytics commands follow the same rule.
-  The endpoints serving only the web UI move to the internal API (`/internal/api`): the connector types and manifests,
-  the connection, item and transformer tests, the exploration of the data sources, the server identities, the caches,
-  the reset of the metrics of the connectors, the audit, the log suggestions, the OIAnalytics commands and the items
-  synchronisations, as well as the users (`/api/users`: their management, the password changes, the sign-in and the
-  current user). A script calling one of them must use the [public API](../api/index.mdx) instead, authenticated with an
-  [API token](./advanced/oibus-security.md#api-tokens).
+- **InfluxDB South**: with InfluxDB 2, the request timeout is applied, and the connection test checks the bucket.
+- **Azure Blob**: an access key can be used with a custom URL.
+- **Files**: a file bigger than the maximum size no longer blocks the Folder scanner, FTP and SFTP connectors. The files of a recursive SFTP
+  scan are tracked by their path.
+- **FTP**: the files of the servers which do not give their modification time are retrieved, and the connector without authentication signs in
+  anonymously.
+- **CSV**: a non-breaking space is no longer used as a delimiter, and the delimiter of an imported file is detected.
+- **OIAnalytics**: the scope of the Azure AD authentication can be set, and the South connector writes the value and unit columns.
+- **OLE DB**: only the most recent instant is tracked, and the records are sent as the provider returns them.
+- **REST South**: untyped JSON responses are kept, in their own charset, and the downloaded files keep their name.
+- **Item test**: a file larger than 1 MB is tested on its first megabyte only.
+- **North cache**: a content which cannot be read is kept in the error folder instead of being deleted. The file names are normalised, so that
+  a file is never stored outside its folder.
+- **Windows installer**: OIBus is stopped before its files are replaced, and the installer waits for the service to run.
+- **Logs**: an error of a log output no longer stops OIBus.
+- **Uploads**: two files of the same name uploaded at the same time no longer overwrite each other.
+- **Launcher**: `--reset-password` resets the password of the administrator, as documented. When an update fails, the databases converted by the
+  new version are restored with the previous one.

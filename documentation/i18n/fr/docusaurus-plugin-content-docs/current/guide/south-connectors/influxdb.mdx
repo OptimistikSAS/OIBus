@@ -37,7 +37,7 @@ version correspondant à votre serveur avant de configurer les autres paramètre
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Version**                          | Version de l'API InfluxDB à utiliser : `1`, `2`, `3`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **Requêtes parallèles max**          | Nombre maximal d'éléments ou de groupes interrogés en même temps, de `1` (séquentiel) à `8`. Par défaut : `1`.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **Validation du certificat serveur** | Avec `https`, ou une URL `https://`. **Standard** : le certificat du serveur est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du serveur lui-même, qui doit correspondre exactement. Par défaut : **Standard**. |
+| **Validation du certificat serveur** | Avec `https`, ou une URL `https://`. **Standard** : le certificat du serveur est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) d'OIBus : une autorité de certification, avec laquelle le certificat et le nom d'hôte sont validés, ou le certificat du serveur lui-même, qui doit correspondre exactement. Par défaut : **Standard**. |
 | **Certificat approuvé**              | Avec la validation **Certificat approuvé**, le certificat approuvé par OIBus. Importez une autorité de certification interne ou un certificat serveur depuis le sélecteur, ou approuvez le certificat présenté par le serveur depuis le test de connexion.                                                                                                                                                                                                                                                                   |
 
 :::tip Autorité de certification interne
@@ -88,7 +88,7 @@ privilège `READ` sur la base de données cible ; sur v2/v3, limitez la portée 
 Le protocole `http` de la version 1, celui par défaut, et une URL `http://` en versions 2 et 3 laissent circuler en clair
 sur le réseau le nom d'utilisateur, le mot de passe ou le jeton : sélectionnez `https`, ou utilisez une URL `https://`,
 sauf si le réseau entre OIBus et InfluxDB est de confiance. OIBus en avertit, sans refuser les paramètres (voir
-[identifiants envoyés en clair](../advanced/oibus-security.md#credentials-sent-in-clear)).
+[identifiants envoyés en clair](../security/overview.md#credentials-sent-in-clear)).
 :::
 
 ## Paramètres des éléments {#item-settings}
@@ -210,6 +210,6 @@ Si aucun résultat n'est retourné, `@StartTime` n'est pas avancé et le prochai
 
 :::note Format de sortie
 Les lignes sont envoyées telles qu'elles sont retournées. Ajoutez un transformateur sur le connecteur North pour les
-mettre en forme, par exemple le transformateur [Fichier](../engine/transformers.mdx#file-from-records) pour écrire des
+mettre en forme, par exemple le transformateur [Fichier](../data-flow/transformers.mdx#file-from-records) pour écrire des
 fichiers CSV.
 :::

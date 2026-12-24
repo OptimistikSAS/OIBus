@@ -1,148 +1,102 @@
 ---
+title: Build the OIBus binaries
+sidebar_label: Build OIBus
+description: Build the OIBus binaries for Windows, Linux and macOS from the source code, start them, and create the Windows installer.
+keywords: [build, binary, pkg, Windows installer, Inno Setup, Linux, macOS, Node.js]
 displayed_sidebar: developerSidebar
-sidebar_position: 2
 ---
 
-# Building OIBus
+# Build the OIBus binaries
 
-OIBus uses a [fork of pkg](https://github.com/yao-pkg/pkg) as its building tool to create platform-specific binaries.
+A build produces two standalone binaries, `oibus` and `oibus-launcher`, which run without Node.js installed. OIBus uses [`@yao-pkg/pkg`](https://github.com/yao-pkg/pkg) for this: it packs the compiled code, its dependencies and Node.js in one file.
 
-:::caution pkg Version Note
-The original `pkg` is deprecated. OIBus uses a maintained fork that's compatible with modern Node.js versions.
-:::
+You do not need these binaries to develop: see [Set up your environment](./index.md#-setting-up-your-development-environment). The binaries of each version are on the [Releases page](https://github.com/OptimistikSAS/OIBus/releases).
 
-## 📦 Building Binaries {#-building-binaries}
+## Build the binaries {#-building-binaries}
 
-### Available Build Commands {#available-build-commands}
+### Steps {#build-process-details}
 
-| Command                     | Platform | Architecture  | Description                                      |
-| --------------------------- | -------- | ------------- | ------------------------------------------------ |
-| `npm run build:win-x64`     | Windows  | x64           | Builds Windows executable                        |
-| `npm run build:linux-x64`   | Linux    | x64           | Builds for x64 Linux systems                     |
-| `npm run build:linux-arm64` | Linux    | ARM64         | Builds for ARM64 Linux (Raspberry Pi 3 B+, etc.) |
-| `npm run build:macos-x64`   | macOS    | Intel         | Builds for Intel-based Macs                      |
-| `npm run build:macos-arm64` | macOS    | Apple Silicon | Builds for M1/M2 Macs                            |
+Build on the platform you target: the native modules are the ones of the machine that builds. On Linux and macOS, first install the development library of unixODBC (`sudo apt-get install unixodbc-dev`, or `brew install unixodbc`).
 
-### Build Process Details {#build-process-details}
+Install the dependencies with `pnpm -r install`, then run, for example for Linux x64:
 
-1. **Prerequisites**:
-   - Node.js installed (version specified in `.nvmrc`)
-   - All dependencies installed (`npm install`)
+```bash
+# 1. The web interface, in backend/dist/frontend
+cd frontend
+pnpm run build
 
-2. **Building**:
+# 2. The launcher
+cd ../launcher
+pnpm run build:linux-x64
 
-   ```bash
-   # Example: Build for Windows
-   npm run build:win
-
-   # Output will be in:
-   # ./dist/oibus-win-x64/
-   ```
-
-3. **Build Output**:
-   - Binaries are output to the `dist/` directory
-   - Each platform has its own subdirectory
-   - Includes all required assets and dependencies
-
-## 🚀 Starting the Binary {#-starting-the-binary}
-
-### Available Start Commands {#available-start-commands}
-
-| Command                     | Platform            | Description                 |
-| --------------------------- | ------------------- | --------------------------- |
-| `npm run start:win-x64`     | Windows             | Starts Windows binary       |
-| `npm run start:linux-x64`   | Linux               | Starts Linux binary         |
-| `npm run start:linux-arm64` | Linux ARM64         | Starts ARM64 Linux binary   |
-| `npm run start:macos-x64`   | macOS Intel         | Starts Intel Mac binary     |
-| `npm run start:macos-arm64` | macOS Apple Silicon | Starts Apple Silicon binary |
-
-### Data Folder {#data-folder}
-
-All commands use `data-folder` as the default directory for:
-
-- Configuration files
-- Cache storage
-- Log files
-- Temporary data
-
-## Windows Installer {#windows-installer}
-
-The Windows installer is built using [Inno Setup](https://jrsoftware.org/isinfo.php).
-
-### Prerequisites {#prerequisites}
-
-- Windows operating system
-- [Inno Setup](https://jrsoftware.org/isinfo.php) installed
-- OpenSSL for certificate operations
-
-### Certificate Setup {#certificate-setup}
-
-#### 1. Create Configuration File {#1-create-configuration-file}
-
-Create `cert.conf` with the following content:
-
-```ini
-[ req ]
-default_bits = 2048
-default_md = sha256
-distinguished_name = subject
-req_extensions = req_ext
-x509_extensions = req_ext
-string_mask = utf8only
-prompt = no
-
-[ req_ext ]
-basicConstraints = CA:FALSE
-nsCertType = client, server
-keyUsage = nonRepudiation, digitalSignature, keyEncipherment, dataEncipherment, keyCertSign
-extendedKeyUsage = serverAuth, clientAuth
-nsComment = "OIBus Cert"
-subjectKeyIdentifier = hash
-authorityKeyIdentifier = keyid,issuer
-subjectAltName = URI:urn:oibus,IP:127.0.0.1
-
-[ subject ]
-countryName = FR
-stateOrProvinceName = FR
-localityName = Chambéry
-organizationName = OI
-commonName = oibus
+# 3. The backend, which contains the web interface
+cd ../backend
+pnpm run build:linux-x64
 ```
 
-#### 2. Generate Certificate Files {#2-generate-certificate-files}
+To embed the documentation too, run `pnpm run build:embedded` in `documentation/` before the third step.
 
-Run these commands in **PowerShell**:
+The result is in `build/bin/<platform>/`, at the root of the repository:
+
+```
+build/bin/linux-x64/
+├── oibus-launcher
+├── binaries/
+│   └── oibus
+└── ...               # the installation scripts of the platform
+```
+
+### Build commands {#available-build-commands}
+
+The same commands exist in `backend/` and in `launcher/`:
+
+| Command                      | Platform                         |
+| ---------------------------- | -------------------------------- |
+| `pnpm run build:win-x64`     | Windows x64                      |
+| `pnpm run build:linux-x64`   | Linux x64                        |
+| `pnpm run build:linux-arm64` | Linux ARM64 (Raspberry Pi 3 B+…) |
+| `pnpm run build:macos-x64`   | macOS on Intel                   |
+| `pnpm run build:macos-arm64` | macOS on Apple silicon           |
+
+## Start a binary {#-starting-the-binary}
+
+### Start commands {#available-start-commands}
+
+| Command                      | Platform               |
+| ---------------------------- | ---------------------- |
+| `pnpm run start:win-x64`     | Windows x64            |
+| `pnpm run start:linux-x64`   | Linux x64              |
+| `pnpm run start:linux-arm64` | Linux ARM64            |
+| `pnpm run start:macos-x64`   | macOS on Intel         |
+| `pnpm run start:macos-arm64` | macOS on Apple silicon |
+
+In `backend/`, these commands start OIBus alone. In `launcher/`, they start the launcher, which starts OIBus, as in production.
+
+### Data folder {#data-folder}
+
+These commands use `data-folder/`, at the root of the repository, for the configuration, the cache and the logs. It is the folder of the development version too: stop one before you start the other.
+
+## Build the Windows installer {#windows-installer}
+
+[Inno Setup](https://jrsoftware.org/isinfo.php) packs the binaries into an installer, described by `build/deps/win-x64/setup.iss`.
+
+### What you need {#prerequisites}
+
+- Windows, with Inno Setup 6.
+- The Windows binaries of the [launcher and of the backend](#-building-binaries), already built: the installer does not build them.
+
+### Without signature {#3-build-the-installer}
+
+From the root of the repository, in PowerShell:
 
 ```powershell
-# Generate private key and CSR
-openssl req -new -newkey rsa:4096 -keyout private.key -sha256 -nodes -out oibus.csr -config cert.conf
-
-# Create self-signed certificate
-openssl x509 -req -in oibus.csr -signkey private.key -out oibus.crt
-
-# Convert to PFX format
-openssl pkcs12 -export -in oibus.crt -inkey private.key -out oibus.pfx -passout pass:password -name "OIBus"
-
-# Convert to base64
-$pfxContent = [System.Convert]::ToBase64String((Get-Content -Path "oibus.pfx" -Encoding Byte))
-$pfxContent | Out-File -FilePath "oibus64.pfx" -Encoding ASCII
+& "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "build\deps\win-x64\setup.iss" "/DMyAppVersion=4.0.0"
 ```
 
-#### 3. Build the Installer {#3-build-the-installer}
+The installer is written to `build\bin\win-setup-release\oibus-setup.exe`. Windows warns that its publisher is unknown when it starts: use it for tests only.
 
-```powershell
-# Run the build
-npm run build:win-setup
-```
+### With signature {#certificate-setup}
 
-### Installer Build Process {#installer-build-process}
+`pnpm run build:win-setup-x64`, in `backend/`, builds the installer and signs it with the command of the environment variable `SIGN_TOOL_PATH`. This command receives the path of the file to sign. The signed installer also contains the SBOM: copy `oibus-sbom.json` to `build/bin/win-x64/` first (see [Software Bill of Materials](../guide/security/sbom.md)).
 
-1. The script:
-   - Compiles the binary (if not already built)
-   - Creates installer configuration
-   - Signs the executable
-   - Packages everything into an `.exe` installer
-
-2. **Output**:
-   - Installer will be in `dist/setup/`
-   - Named `OIBus-Setup-{version}.exe`
+The official releases use `build/deps/win-x64/sign-kms.bat`, with the key of Optimistik in Google Cloud KMS. Only the [release workflow](./release.mdx) has access to it. To sign your own builds, give a script that calls `signtool` with your certificate.

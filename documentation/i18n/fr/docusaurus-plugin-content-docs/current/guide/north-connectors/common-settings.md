@@ -42,7 +42,7 @@ Configurez le moment où les données sont envoyées à l'application cible :
 
 | Paramètre              | Description                                                                                                                                                       | Exemple de valeur |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Planification**      | Définit la fréquence de transmission des données. Configurez à l'aide des [modes de scan](../engine/scan-modes.mdx).                                              | `Every 10 s`      |
+| **Planification**      | Définit la fréquence de transmission des données. Configurez à l'aide des [modes de scan](../data-flow/scan-modes.mdx).                                              | `Every 10 s`      |
 | **Nombre d'éléments**  | (Listes d'enregistrements) Envoie les données lorsque le nombre d'éléments spécifié est atteint, en contournant la planification. `0` désactive ce déclenchement. | `1000`            |
 | **Nombre de fichiers** | (Fichiers) Envoie les données lorsque le nombre de fichiers spécifié est atteint, en contournant la planification. `0` désactive ce déclenchement.                | `10`              |
 
@@ -166,7 +166,7 @@ ou plusieurs transformateurs à un connecteur North pour :
 Chaque transformateur est associé à une **source** (un connecteur South, l'API OIBus ou les consignes OIAnalytics) et,
 pour un connecteur South, aux items auxquels il s'applique. Lors de l'ajout d'un transformateur, vous sélectionnez
 d'abord la source, puis vous choisissez un transformateur compatible pour ce type de connecteur North. Voir
-[Configurer un transformateur](../engine/transformers.mdx#configuring-a-transformer).
+[Configurer un transformateur](../data-flow/transformers.mdx#configuring-a-transformer).
 
 :::info Transformateurs standard
 Les transformateurs standard sont préconstruits et disponibles en fonction de la source et du type de connecteur
@@ -177,7 +177,7 @@ utilisateur.
 :::tip Transformateurs personnalisés
 Pour les cas d'usage avancés, vous pouvez créer des transformateurs personnalisés :
 
-- Accédez à la [section transformateurs du moteur](../engine/transformers.mdx).
+- Accédez à la [section transformateurs du moteur](../data-flow/transformers.mdx).
 - Créez un nouveau transformateur avec votre propre code.
 - Définissez des options configurables pour le transformateur.
 
@@ -192,6 +192,6 @@ connecteur North ne met en cache que les données des sources (et des items) pou
 configuré. **Les données sans transformateur sont ignorées.**
 
 Pour envoyer les données telles quelles, utilisez un transformateur de passage direct :
-[Fichier](../engine/transformers.mdx#file-from-file) pour les fichiers
-et les charges utiles JSON, ou [Fichier](../engine/transformers.mdx#file-from-records) pour les listes d'enregistrements
+[Fichier](../data-flow/transformers.mdx#file-from-file) pour les fichiers
+et les charges utiles JSON, ou [Fichier](../data-flow/transformers.mdx#file-from-records) pour les listes d'enregistrements
 (consignes OIAnalytics comprises).

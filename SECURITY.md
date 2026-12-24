@@ -107,7 +107,7 @@ We do not run a bug bounty program and do not pay for reports.
 - **OIAnalytics**: customers whose OIBus instances are registered with OIAnalytics are informed of the security fixes
   that affect them, and can upgrade these instances remotely from OIAnalytics.
 
-See [Vulnerability Reporting and Security Updates](https://oibus.optimistik.com/docs/guide/advanced/vulnerability-disclosure)
+See [Vulnerability Reporting and Security Updates](https://oibus.optimistik.com/docs/guide/security/vulnerability-disclosure)
 in the documentation.
 
 ## Regulatory reporting

@@ -137,7 +137,7 @@ export class ScanModeListComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly currentUserService = inject(CurrentUserService);
 
-  readonly helpUrl = this.docsUrlService.resolve('guide/engine/scan-modes');
+  readonly helpUrl = this.docsUrlService.resolve('guide/data-flow/scan-modes');
   readonly searchControl = this.fb.control('');
 
   /** The scan modes (but the subscription one), null while loaded; the service emits them again after each change */

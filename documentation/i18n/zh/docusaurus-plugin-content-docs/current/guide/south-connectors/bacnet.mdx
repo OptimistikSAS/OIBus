@@ -177,7 +177,7 @@ BBMD 也可以保持启用 —— 这两个设置解决的是不同的问题：�
 
 - 使用普通扫描模式时，每次运行都会采集自上次运行以来记录的数据，与其他历史项目相同：项目的 **最大读取间隔**、
   **读取延迟** 和时间偏移量均适用。
-- 在[历史查询](../history-queries.md)中，BACnet 南向连接器的趋势日志可以补全所请求的时间范围，前提是设备仍保存
+- 在[历史查询](../data-flow/history-queries.md)中，BACnet 南向连接器的趋势日志可以补全所请求的时间范围，前提是设备仍保存
   着这些记录——趋势日志缓冲区大小固定，最旧的记录会被最先删除。
 - 趋势日志项目不能使用 **Subscription** 扫描模式：在该模式下只会记录一条警告。
 
@@ -224,9 +224,9 @@ OIBus 使用的 BACnet 库（`@bacnet-js/client` 3.3.2）发送 COV 订阅请求
    响应中发送完整的对象列表（不支持分段，在 MS/TP 中很常见），则会逐条读取该列表。
 
 勾选设备或对象后点击 **添加为项**，即可一次性创建它们的项目——每个对象生成一个名为 `<device name> - <object name>`
-的项目，读取其 `present-value`；或者点击 **保持同步…** 创建一个[项同步](./common-settings.md#items-synchronisation)，
+的项目，读取其 `present-value`；或者点击 **保持同步…** 创建一个[项同步](./explore-and-sync.md#items-synchronisation)，
 它会在每次运行时为新对象添加项目，并禁用已移除对象的项目。勾选一个设备即代表其所有对象。参见
-[选择节点](./common-settings.md#selecting-nodes)和[发现默认值](./common-settings.md#discovery-defaults)。
+[选择节点](./explore-and-sync.md#selecting-nodes)和[发现默认值](./explore-and-sync.md#discovery-defaults)。
 
 在连接器自身的设置页面使用 **测试设置**，可运行与设备发现相同的操作，作为一次快速的连通性检查，而无需打开完整
 的浏览窗口。发现方式为**目标设备（单播）**时，它会读取设备名称，若设备未以配置的设备实例应答则测试失败。

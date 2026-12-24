@@ -1,0 +1,65 @@
+.flow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  margin: 1.5rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.flow > li,
+.flow > li + li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: var(--oib-radius-md);
+  background-color: var(--oib-action);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.flow strong {
+  color: var(--oib-ink-900);
+  font-size: 0.95rem;
+}
+
+.flow > li.main {
+  background-color: var(--oib-navy-900);
+  color: var(--oib-navy-ink);
+}
+
+.main strong {
+  color: #ffffff;
+}
+
+.main :global(.meta-label) {
+  color: var(--oib-navy-ink-dim);
+}
+
+.flow > li:not(:first-child)::before {
+  position: absolute;
+  top: 50%;
+  left: -1.25rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-top: 2px solid var(--oib-ink-500);
+  border-right: 2px solid var(--oib-ink-500);
+  content: '';
+  transform: translateY(-50%) rotate(45deg);
+}
+
+@media (max-width: 996px) {
+  .flow {
+    grid-auto-flow: row;
+  }
+
+  .flow > li:not(:first-child)::before {
+    top: -1.25rem;
+    left: 50%;
+    transform: translateX(-50%) rotate(135deg);
+  }
+}

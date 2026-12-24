@@ -1,0 +1,175 @@
+---
+title: Industrial networks and protocols
+description: Where to install OIBus between the OT and IT networks, which firewall ports to open for OPC UA, Modbus, S7 or SQL, and how polling, subscriptions and proxies work.
+keywords:
+  [OT network, IT/OT, industrial DMZ, firewall ports, OPC UA port 4840, Modbus port 502, polling, subscription, industrial protocols]
+---
+
+import Flow from '@site/src/components/Flow';
+
+Connecting OIBus to a machine is as much a matter of network as of settings. This page gives an automation engineer the network notions, and
+an IT administrator the industrial ones, needed to install OIBus and to prepare the firewall rules.
+
+## IT and OT networks {#it-and-ot}
+
+Industrial companies separate two networks:
+
+- The **OT network** (operational technology) connects the PLCs, the supervision and the historians. Its priority is to keep running:
+  equipment stays in place for decades, and is rarely updated.
+- The **IT network** (information technology) connects the offices, the business applications and the internet.
+
+A firewall stands between them. Many sites add a **demilitarised zone** (DMZ), a small network in the middle: the machines of the OT network
+talk to the DMZ, the applications of the IT network too, but never directly to each other.
+
+<Flow
+  label="OIBus stands between the machines and the applications"
+  steps={[
+    { meta: 'OT network', title: 'Machines', text: 'PLCs, OPC servers, historians' },
+    { meta: 'OT network or DMZ', title: 'OIBus', text: 'Reads the machines, sends to the applications', main: true },
+    { meta: 'IT network or cloud', title: 'Applications', text: 'OIAnalytics, databases, object storage' }
+  ]}
+/>
+
+### Where to install OIBus {#where-to-install}
+
+Install OIBus **as close as possible to the sources**. Industrial protocols are sensitive to latency, and few of them are encrypted, whereas
+the North connectors tolerate a slow or interrupted link.
+
+| Situation                                                        | Where to install OIBus                                                                                          |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The machine can reach both the sources and the destination       | One OIBus on that machine, in the OT network or the DMZ                                                         |
+| The OT network has no access to the outside                      | One OIBus in the OT network and one in the DMZ: see [Two OIBus in a row](#two-oibus)                            |
+| Several workshops or sites                                       | One OIBus for each, [deployed the same way](../administration/mass-deployment.mdx) and managed from OIAnalytics |
+| A source needs a Windows driver (OPC Classic, PI System, OLE DB) | An OIBus on Windows, on the machine of the source or on one able to reach it                                    |
+
+## Outbound connections {#outbound-connections}
+
+:::concept[Inbound and outbound connections]
+
+A firewall looks at who **opens** a connection. An _outbound_ connection leaves the network, an _inbound_ one enters it. Once a connection is
+open, the data travels in both directions. Opening an inbound port exposes a service to the outside, so security teams avoid it.
+
+:::
+
+**OIBus always opens the connections**: to the sources with its South connectors, and to the destinations with its North connectors. Sending
+data to a cloud application needs no inbound rule, only an outbound one. This includes the
+[remote management from OIAnalytics](../administration/oianalytics-registration.mdx): OIBus asks OIAnalytics for its commands.
+
+The only services listening on the OIBus machine are the web interface with its API, and the proxy server if you enable it. Both are limited to
+the [allowed addresses](../security/allowed-addresses.mdx).
+
+## Firewall ports {#firewall-ports}
+
+These are the usual ports. The administrator of a system may have chosen another one.
+
+**From OIBus to the sources and destinations**
+
+| System                              | Port                                                               | Encrypted                                |
+| ----------------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| OPC UA                              | TCP 4840, or as set in the server                                  | With the security modes Sign and encrypt |
+| OPC Classic (DCOM)                  | TCP 135, then dynamic ports                                        | Depends on the DCOM settings             |
+| Modbus TCP                          | TCP 502                                                            | No                                       |
+| Siemens S7                          | TCP 102                                                            | No                                       |
+| Rockwell EtherNet/IP                | TCP 44818                                                          | No                                       |
+| Beckhoff ADS                        | TCP 48898                                                          | No                                       |
+| BACnet/IP                           | UDP 47808                                                          | No                                       |
+| MQTT                                | TCP 1883, 8883 with TLS                                            | On port 8883                             |
+| Microsoft SQL Server                | TCP 1433                                                           | With TLS                                 |
+| MySQL, MariaDB                      | TCP 3306                                                           | With TLS                                 |
+| PostgreSQL                          | TCP 5432                                                           | With TLS                                 |
+| Oracle Database                     | TCP 1521, 2484 with TLS                                            | On port 2484                             |
+| InfluxDB                            | TCP 8086                                                           | With HTTPS                               |
+| MongoDB                             | TCP 27017                                                          | With TLS                                 |
+| FTP, FTPS                           | TCP 21, 990 for implicit FTPS, and the passive ports of the server | With FTPS                                |
+| SFTP                                | TCP 22                                                             | Yes                                      |
+| OIAnalytics, Amazon S3, Azure, REST | TCP 443                                                            | Yes                                      |
+
+**To OIBus**
+
+| Service                      | Port                | Who needs it                                              |
+| ---------------------------- | ------------------- | --------------------------------------------------------- |
+| Web interface and API        | TCP 2223 by default | The administrators, and the programs calling the API      |
+| Proxy server, off by default | TCP 9000 by default | The machines of the OT network which go out through OIBus |
+
+:::tip[Check a port before anything else]
+
+When a connection test fails, check the network first, from the OIBus machine. On Windows, in PowerShell:
+`Test-NetConnection 10.0.0.1 -Port 502`. On Linux: `nc -vz 10.0.0.1 502`.
+
+:::
+
+## Polling or subscription {#polling-or-subscription}
+
+There are three ways to read a source:
+
+| Way              | Principle                                                      | Choose it when                                                         |
+| ---------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Polling**      | OIBus asks for the current value, at a regular interval        | The protocol has no other way (Modbus, S7), or you want regular values |
+| **Subscription** | The source sends a message each time the value changes         | You need fast changes, or the values rarely change                     |
+| **History**      | OIBus asks for all the values recorded during a period of time | The source records its data, and you must not miss any value           |
+
+:::concept[Polling reads what is there, not what happened]
+
+With a polling interval of one minute, OIBus sees one value a minute. A pressure peak of two seconds between two readings leaves no trace.
+Polling faster catches more, but loads the equipment: a PLC runs its process first. Start from the time over which the value really
+changes: a second for a speed, a minute for a tank level, a quarter of an hour for an energy index.
+
+:::
+
+After a failure, only the **history** gives back the missing values. With polling and subscriptions, what happened while the source or OIBus was
+stopped is not recorded anywhere.
+
+## The protocols in a few words {#protocols}
+
+| Protocol                                           | What it is                                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [OPC UA](../south-connectors/opcua.mdx)            | The current standard of industrial communication: secured, with named variables organised in a tree, and their history |
+| [OPC Classic](../south-connectors/opc.mdx)         | Its Windows predecessor: DA for the current values, HDA for the history                                                |
+| [Modbus](../south-connectors/modbus.mdx)           | A simple protocol from 1979, spoken by most equipment: numbered registers, without name nor unit                       |
+| [Siemens S7](../south-connectors/s7.mdx)           | The protocol of the Siemens PLCs: areas of memory called data blocks                                                   |
+| [EtherNet/IP](../south-connectors/ethernet-ip.mdx) | The protocol of the Rockwell controllers: named tags. IP stands for _Industrial Protocol_                              |
+| [ADS](../south-connectors/ads.mdx)                 | The protocol of the Beckhoff TwinCAT PLCs: named variables                                                             |
+| [BACnet](../south-connectors/bacnet.mdx)           | The standard of building automation: ventilation, heating, lighting, metering                                          |
+| [MQTT](../south-connectors/mqtt.mdx)               | A light messaging protocol: devices publish messages on topics, a broker distributes them to the subscribers           |
+
+## Going through a proxy {#proxy}
+
+:::concept[What is a proxy?]
+
+A proxy is a machine which relays the connections of the others. Rather than letting every machine reach the internet, a company lets only its
+proxy go out, and controls there which addresses are reached. A program must know the address of the proxy to use it.
+
+:::
+
+The connectors reaching the web (OIAnalytics, REST, Amazon S3, Azure Blob Storage, Azure Data Explorer) have a **Proxy** setting. See
+[Proxy](../security/overview.md#proxy).
+
+OIBus can also **be** the proxy: its [proxy server](../administration/engine-settings.mdx#proxy-server) lets chosen machines reach chosen
+destinations through the OIBus machine.
+
+### Two OIBus in a row {#two-oibus}
+
+When the OT network has no access to the outside, install one OIBus in the OT network and another in the DMZ. Two set-ups are possible:
+
+- **The second OIBus is a proxy**: the North connector of the first OIBus sends its data to the destination through the proxy server of the
+  second one. Nothing is stored in the DMZ.
+- **The second OIBus relays the data**: the first OIBus pushes its data to the API of the second one, with a
+  [REST North connector](../north-connectors/rest.md), and the second one sends it. The DMZ stores the data during a failure of the
+  internet link.
+
+## Encryption and certificates {#tls-and-certificates}
+
+:::concept[What is a certificate?]
+
+**TLS** encrypts a connection: this is the _S_ of HTTPS. Encryption alone does not say who is on the other side, so the server presents a
+**certificate**, an identity document signed by a **certification authority**. OIBus checks that the certificate is valid, belongs to the server,
+and is signed by an authority it trusts. The certificate of a company server is often signed by an internal authority, or by the server
+itself: you then tell OIBus to trust it.
+
+:::
+
+The certificates OIBus trusts, and those it presents, are in its [certificate store](../security/certificates.md). When a connection test
+meets an unknown certificate, OIBus shows it, and you decide whether to trust it.
+
+Most field protocols (Modbus, S7, EtherNet/IP, ADS, BACnet) have neither encryption nor authentication. Keep them inside the OT network, and let OIBus
+be the only one crossing the firewall, with encrypted protocols.

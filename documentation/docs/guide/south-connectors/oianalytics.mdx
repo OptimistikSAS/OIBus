@@ -1,128 +1,143 @@
 ---
-sidebar_position: 8
+title: OIAnalytics® South connector
+sidebar_label: OIAnalytics
+description: Collect the time values of OIAnalytics with OIBus, with the registration of OIBus or a dedicated access key, to send them to other systems.
+keywords: [OIAnalytics, Optimistik, time values, API, data reference, registration]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
-# OIAnalytics®
+# OIAnalytics® South connector
 
-Query time series data from [OIAnalytics®](https://optimistik.com/oianalytics/) SaaS application.
+The OIAnalytics South connector of OIBus queries the time values of [OIAnalytics®](https://optimistik.com/oianalytics/), the SaaS application of
+Optimistik. Use it to bring data processed in OIAnalytics back to your site, for example to a database or to a control system.
 
-## Connection Settings {#connection-settings}
+## At a glance {#at-a-glance}
 
-### Main Configuration {#main-configuration}
+| Characteristic | Value                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| Reads          | Time values, through the API of OIAnalytics                                                        |
+| Collection     | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port   | `443` (HTTPS)                                                                                      |
+| Platforms      | Windows, Linux, macOS                                                                              |
+| Data sent      | Point records, with their unit                                                                     |
+| Explore        | Not available                                                                                      |
 
-| Setting                      | Description                                                                                                                | Example Value    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Use OIAnalytics registration | Use pre-configured connection settings from [OIAnalytics registration](../installation/oianalytics.mdx). Default: enabled. | Enabled/Disabled |
-| Timeout                      | Duration in seconds before connection failure is reported. Default: `30`.                                                  | `30`             |
+## Prerequisites {#prerequisites}
 
-### Manual Configuration (when registration not used) {#manual-configuration-when-registration-not-used}
+- An OIBus [registered on OIAnalytics](../administration/oianalytics-registration.mdx), the simplest way. Otherwise, an access key of
+  OIAnalytics, or an application of your Azure Active Directory.
+- The references of the data to read, as named in OIAnalytics.
 
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                            | Example Value                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| **Host**                          | Hostname of the OIAnalytics® SaaS application.                                                                                                                                                                                                                                                                                                                                                                                                         | `https://optimistik.oianalytics.com` |
-| **Server certificate validation** | **Standard**: the certificate of OIAnalytics is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of OIAnalytics itself, which must match exactly. | Standard                             |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                                                                                                                                                                      | `My CA`                              |
+## Connection settings {#connection-settings}
 
-#### Authentication Settings {#authentication-settings}
+### Main settings {#main-configuration}
 
-| Setting               | Description                                                                                                 | Example Value                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Authentication method | Authentication type for the connection.                                                                     | `Access key/Secret`, `Azure AD (Client Secret)`, `Azure AD (Certificate)` |
-| Access key            | Access key for Access key/Secret authentication.                                                            | `my_access_key`                                                           |
-| Secret                | Secret for Access key/Secret authentication.                                                                | `••••••••`                                                                |
-| Tenant ID             | Azure AD tenant identifier (for Azure AD methods).                                                          | `tenant-id-uuid`                                                          |
-| Client ID             | Azure AD client identifier (for Azure AD methods).                                                          | `client-id-uuid`                                                          |
-| Client Secret         | Azure AD client secret (for Azure AD Client Secret method).                                                 | `••••••••`                                                                |
-| Certificate           | Certificate selected from OIBus's Certificates page (for Azure AD Certificate method), not a raw file path. | (selected from list)                                                      |
-| Scope                 | OAuth scope (for Azure AD methods).                                                                         | `https://resource/.default`                                               |
+| Setting                          | Description                                                                                                                                                                      | Example value |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Use OIAnalytics registration** | Uses the address, the authentication and the proxy of the [registration](../administration/oianalytics-registration.mdx#using-the-registration-in-connectors). Default: enabled. | Enabled       |
+| **Timeout**                      | Time given to OIAnalytics to answer a request, in seconds. Default: `30` s.                                                                                                      | `30`          |
 
-#### Proxy Configuration {#proxy-configuration}
+### Without the registration {#manual-configuration-when-registration-not-used}
 
-If your network infrastructure requires requests to pass through a proxy server to reach OIAnalytics®, enable
-**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
-and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                    | Example value                          |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **Host**                          | Address of OIAnalytics.                                                                                                                                                                                                                                                                                                                                                                        | `https://instance_name.oianalytics.fr` |
+| **Server certificate validation** | `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                             |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                        | `My CA`                                |
 
-| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
-| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
-| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
-| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
-| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
-| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
+#### Authentication {#authentication-settings}
 
-## Group Settings {#group-settings}
+| Setting            | Description                                                                                                                                         | Example value               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| **Authentication** | `Access key/Secret` (default), `Azure Active Directory with client secret` or `Azure Active Directory with certificate`.                            | `Access key/Secret`         |
+| **Access key**     | With `Access key/Secret`, access key created in OIAnalytics.                                                                                        | `my_access_key`             |
+| **Secret**         | With `Access key/Secret`, secret of the access key.                                                                                                 | `••••••••`                  |
+| **Tenant ID**      | With Azure Active Directory, identifier of the tenant.                                                                                              | `tenant-id-uuid`            |
+| **Client ID**      | With Azure Active Directory, identifier of the application.                                                                                         | `client-id-uuid`            |
+| **Client secret**  | With `Azure Active Directory with client secret`, secret of the application.                                                                        | `••••••••`                  |
+| **Certificate**    | With `Azure Active Directory with certificate`, certificate of the application, from the [certificate store](../security/certificates.md#purposes). | `OIAnalytics client`        |
+| **Scope**          | With Azure Active Directory, OAuth scope of the token.                                                                                              | `https://resource/.default` |
 
-Items can be organised into groups. Each group defines a shared collection schedule and throttling
-settings. Items in the same group are still fetched **one at a time** in sequence — the group simply
-provides common settings to its items.
+#### Proxy {#proxy-configuration}
 
-| Setting        | Description                                                                                                                                                     | Example Value                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Name**       | Unique label for the group within this connector.                                                                                                               | `Group A`                       |
-| **Scan mode**  | Schedule used to collect all items in the group.                                                                                                                | `Every 1 min`                   |
-| **Throttling** | Throttling values (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found) used by all items in the group. | `3600, 200, 0, 0, oldest, keep` |
+| Setting                          | Description                                                                                         | Example value                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Sends the requests through a proxy. Default: disabled.                                              | Disabled                        |
+| **Proxy URL**                    | URL of the proxy, starting with `http://` or `https://`.                                            | `http://proxy.example.com:8080` |
+| **Username**                     | User of the proxy, when it requires an authentication.                                              | `proxy_user`                    |
+| **Password**                     | Password of this user.                                                                              | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy. `Standard` (default) or `Trusted certificate`, as for the server.         | `Standard`                      |
+| **Trusted certificate**          | With the `Trusted certificate` validation of the proxy, the certificate OIBus trusts for the proxy. | `Proxy CA`                      |
 
-## Item Settings {#item-settings}
+See [Connections through a proxy](../security/overview.md#proxy) and [HTTPS proxy](../security/overview.md#https-proxy).
 
-Each item can be individually configured. Items in a group use its scan mode and throttling settings: to read
-an item with other settings, put it in another group or in none.
+## Group settings {#group-settings}
+
+A [group](./common-settings.md#groups) gives the same schedule and the same throttling settings to several items. Each item keeps its own
+request and its own tracked instant, and the items are read one after the other.
+
+| Setting                 | Description                                                                        | Example value       |
+| ----------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| **Group name**          | Unique name of the group in the connector.                                         | `Production line 1` |
+| **Schedule**            | [Scan mode](../data-flow/scan-modes.mdx) on which the items of the group are read. | `Every minute`      |
+| **Throttling settings** | How the periods are read: see [Throttling settings](#throttling-settings).         |                     |
+
+## Item settings {#item-settings}
+
+An item is one request to the API of OIAnalytics, sent on its schedule or on the one of its group.
+
+### Endpoint {#endpoint-settings}
+
+| Setting      | Description                                        | Example value                  |
+| ------------ | -------------------------------------------------- | ------------------------------ |
+| **Endpoint** | Path of the API. Default: `/endpoint`, to replace. | `/api/oianalytics/data/values` |
+
+### Query parameters {#query-parameters}
+
+| Setting   | Description                                                                             | Example value    |
+| --------- | --------------------------------------------------------------------------------------- | ---------------- |
+| **Key**   | Name of the parameter. The same key can be added several times, to send several values. | `data-reference` |
+| **Value** | Value of the parameter: a text, or exactly `@StartTime` or `@EndTime`.                  | `@StartTime`     |
+
+OIBus replaces the variables by a date in ISO 8601 format, in UTC:
+
+| Variable     | Value                                                                                                                                 | Example value              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `@StartTime` | The tracked instant, plus the **Start time offset**. At the first run, now minus the **Max read interval** (one hour when it is `0`). | `2024-01-15T10:00:00.000Z` |
+| `@EndTime`   | Now, plus the **End time offset**, or the end of the sub-interval when the period is cut.                                             | `2024-01-15T11:00:00.000Z` |
+
+There is nothing to set for the tracking: the most recent timestamp of the values received is the next `@StartTime`. [Tuning the history settings](../data-flow/history-tuning.md#the-history-query-strategy) explains how the periods are chosen and read.
+
+#### Example: reading the values of two data references {#example-querying-data-values}
+
+With the endpoint `/api/oianalytics/data/values`, these parameters read the raw values of two tank levels in a single request:
+
+| Key              | Value                           |
+| ---------------- | ------------------------------- |
+| `from`           | `@StartTime`                    |
+| `to`             | `@EndTime`                      |
+| `aggregation`    | `RAW_VALUES`                    |
+| `data-reference` | `CIP_Line_1_Acid_Tank_Level`    |
+| `data-reference` | `CIP_Line_1_Caustic_Tank_Level` |
 
 <ThrottlingSettings />
 
-### Endpoint Settings {#endpoint-settings}
+## Data sent {#sent-data}
 
-| Setting  | Description                    | Example Value                  |
-| -------- | ------------------------------ | ------------------------------ |
-| Endpoint | API endpoint for HTTP requests | `/api/oianalytics/data/values` |
-
-### Query Parameters {#query-parameters}
-
-**Query Variables**:
-
-- `@StartTime`: Initial execution time, updates to most recent timestamp from results
-- `@EndTime`: Current time (`now()`) or sub-interval end when queries are split
-
-:::info Query Splitting
-Large time intervals are automatically divided into smaller chunks using:
-
-- **Max read interval** (from [throttling settings](#throttling-settings))
-- Reduces server and network load
-- Improves data stream resilience
-  :::
-
-:::tip Repeated keys
-Adding the same key several times sends it as an array of values in the request, instead of overwriting the
-previous one. This is useful for endpoints that accept multiple values for a single parameter, such as
-`data-reference` below.
-:::
-
-#### Example: querying data values {#example-querying-data-values}
-
-To retrieve raw values for several data references over a time window, configure the item with the
-`/api/oianalytics/data/values` endpoint and the following query parameters:
-
-| Key            | Value                           |
-| -------------- | ------------------------------- |
-| from           | `@StartTime`                    |
-| to             | `@EndTime`                      |
-| aggregation    | `RAW_VALUES`                    |
-| data-reference | `CIP_Line_1_Acid_Tank_Level`    |
-| data-reference | `CIP_Line_1_Caustic_Tank_Level` |
-
-Since `data-reference` is repeated, it is sent as `data-reference=CIP_Line_1_Acid_Tank_Level&data-reference=CIP_Line_1_Caustic_Tank_Level`,
-letting the endpoint return values for both tank levels in a single query.
-
-## Sent data {#sent-data}
-
-Each item sends the values it retrieves as **point records**, with their unit:
+The values are sent as **point records**, with their unit:
 
 ```json
 { "pointId": "CIP_Line_1_Acid_Tank_Level", "timestamp": "2024-01-15T10:00:00.000Z", "value": 52.3, "unit": "%" }
 ```
 
-To write them in a CSV (or JSON) file, attach the [File](../engine/transformers.mdx#file-from-records) transformer to the
-North connector or history query: its settings choose the columns, the timestamp format and timezone, the delimiter, the
-file name and the compression.
+A [transformer](../concepts/data-flow.mdx#transformers) shapes them for each North connector, for example the
+[File](../data-flow/transformers.mdx#file-from-records) transformer to write a CSV or JSON file.
+
+## Troubleshooting {#troubleshooting}
+
+| Message                                             | What to check                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------- |
+| `HTTP request failed with status code 401` or `403` | OIAnalytics refused the credentials, or they give no access to these data. |
+| `HTTP request failed with status code 404`          | Check the **Host** and the **Endpoint**.                                   |
+| `HTTP request failed with status code 400`          | Check the parameters. The message of OIAnalytics follows.                  |

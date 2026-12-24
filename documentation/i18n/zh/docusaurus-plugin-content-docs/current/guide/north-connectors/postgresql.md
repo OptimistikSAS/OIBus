@@ -21,7 +21,7 @@
 | **主机**           | PostgreSQL 服务器的 IP 地址或主机名。                                                                                                                                                                                                                                           | `192.168.1.10` |
 | **端口**           | 服务器端口号。默认：`5432`。                                                                                                                                                                                                                                                    | `5432`         |
 | **SSL**            | 启用加密连接。建议在生产环境中使用。                                                                                                                                                                                                                                            | 启用/禁用      |
-| **服务器证书验证** | 启用 SSL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准           |
+| **服务器证书验证** | 启用 SSL 时。**标准**：像浏览器一样，根据公共证书颁发机构验证服务器证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是服务器本身的证书（必须完全一致）。 | 标准           |
 | **受信任的证书**   | 使用**受信任的证书**验证时，OIBus 信任的证书。可以从选择器导入内部证书颁发机构或自签名服务器证书，也可以通过连接测试信任服务器提供的证书。                                                                                                                                      | `我的 CA`      |
 | **数据库**         | 要连接的数据库名称。                                                                                                                                                                                                                                                            | `production`   |
 | **连接超时**       | 建立连接的最长时间（毫秒）。默认：`10000`。                                                                                                                                                                                                                                     | `10000`        |
@@ -38,7 +38,7 @@
 
 ## 表和列 {#tables-and-columns}
 
-表、列和写入模式在每个数据源的[转换器](../engine/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../engine/transformers.mdx#sql-rows)和[文件](../engine/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
+表、列和写入模式在每个数据源的[转换器](../data-flow/transformers.mdx)中设置：该连接器接受 **SQL 行**转换器，适用于[记录列表](../data-flow/transformers.mdx#sql-rows)和[文件](../data-flow/transformers.mdx#sql-rows-from-file)。一个连接器可以写入多个表，每个表使用一个转换器。
 
 表必须已经存在：OIBus 既不创建也不修改表。表名和列名区分大小写：`Measures` 和 `measures` 是不同的表。PostgreSQL 会将未加引号的名称转换为小写，因此使用 `CREATE TABLE Measures` 创建的表名为 `measures`。
 

@@ -1,35 +1,53 @@
-# Console
+---
+title: Console North connector
+sidebar_label: Console
+description: Display the data collected by OIBus in the console, to check a South connector or a transformer while setting up a data flow.
+keywords: [OIBus console, debug, troubleshooting, standard output, test a data flow]
+---
 
-The **Console North Connector** displays filenames or values directly in the console output, making it ideal for
-**debugging and development purposes**.
+# Console North connector
 
-## Specific Settings {#specific-settings}
+The Console North connector of OIBus displays what it receives in the console of the OIBus process. Use it to check a South connector
+or a [transformer](../data-flow/transformers.mdx) while you set up a data flow. It sends the data nowhere.
 
-| Setting     | Description                                                                                                              | Example Value    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| **Verbose** | When enabled, displays received data in **detailed tables**. When disabled, only shows the **count of values** received. | Enabled/Disabled |
+## At a glance {#at-a-glance}
 
-## Using the Console in Production {#using-the-console-in-production}
+| Characteristic | Value                                    |
+| -------------- | ---------------------------------------- |
+| Writes         | The standard output of the OIBus process |
+| Data accepted  | Files and record lists                   |
+| Network        | None                                     |
+| Platforms      | Windows, Linux, macOS                    |
 
-In production environments where OIBus runs as a service (Windows/Linux), follow these steps to view console output:
+## Settings {#specific-settings}
 
-1. **Stop the OIBus service** using your OS service manager.
-2. **Launch OIBus manually** from a terminal with administrative privileges:
-   - **Windows**: Navigate to the installation folder and execute `go.bat`.
-   - **Linux**: Navigate to the installation folder and run `go.sh`.
-3. View the console output directly in the terminal.
+| Setting     | Description                                                                                                         | Example value |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Verbose** | Enabled (default): show the data in a table. Disabled: only show the number of values, or that a file was received. | Enabled       |
 
-:::caution Important
-After debugging, remember to:
+## Data to display {#data-to-send}
 
-1. Exit the terminal session.
-2. **Restart the OIBus service** using your OS service manager to resume normal operation.
+What the console shows depends on the transformer of the source:
 
-:::
+| Data of the source                                                     | Transformer                                                | With **Verbose**                                      |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
+| Rows of a CSV or JSON file                                             | [Records](../data-flow/transformers.mdx#records-from-file) | A table of the rows, with all their fields            |
+| Any file                                                               | [File](../data-flow/transformers.mdx#file-from-file)       | The name and the size of the file                     |
+| Record lists (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...) | [File](../data-flow/transformers.mdx#file-from-records)    | The name and the size of the file holding the records |
 
-## Best Practices {#best-practices}
+The data of a source without a transformer is not displayed. To see the values of a record list, use the
+[test of the transformer](../data-flow/transformers.mdx#testing-a-transformer-against-a-real-south-item) or a [File writer](./file-writer.md) North connector.
 
-- Use **verbose mode** during development or troubleshooting to inspect data structure and content.
-- Do not use in production to reduce console clutter.
-- For persistent data, consider using the [File Writer North Connector](../north-connectors/file-writer.md) instead of
-  relying solely on console output.
+## See the console of a service {#using-the-console-in-production}
+
+OIBus installed as a service has no visible console. To see it:
+
+1. Stop the OIBus service.
+2. Open a terminal with administrator rights, in the installation folder of OIBus.
+3. Run `go.bat` on Windows, or `./go.sh` on Linux: OIBus starts in the terminal.
+4. When you have finished, stop OIBus in the terminal, then **start the service again**.
+
+## Best practices {#best-practices}
+
+- Disable or delete the connector once the data flow works, to keep the console readable.
+- To keep the data, use a [File writer](./file-writer.md) North connector.

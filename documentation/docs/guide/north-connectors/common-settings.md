@@ -1,195 +1,194 @@
 ---
-sidebar_position: 0
+title: Common settings of the North connectors
+sidebar_label: Common settings
+description: Set when an OIBus North connector sends its data, how much it keeps in its cache, how it retries after an error, and which transformers it uses.
+keywords: [North connector, cache, retry, error folder, throttling, archive, transformers, sending schedule]
 ---
 
-# Common settings
+# Common settings of the North connectors
 
-A **North connector** sends data from OIBus to a target application. This page explains how to configure and manage
-North connectors.
+A North connector sends the data collected by OIBus to an application, a database, a device or a folder. This page explains the settings
+every North connector has: when it sends the data, what it does after an error, and how much it keeps on disk. The settings of each
+type are on its own page.
 
-## Adding a North Connector {#adding-a-north-connector}
-
-1. Navigate to the **North** page.
-2. Click the **+** button.
-3. Select a connector type and configure its settings.
-4. Monitor or adjust settings from the connector's display page.
-
-## General Settings {#general-settings}
-
-| Setting         | Description                                                                      | Example Value       |
-| --------------- | -------------------------------------------------------------------------------- | ------------------- |
-| **Name**        | A user-friendly label to identify the connector's purpose.                       | `My MQTT Connector` |
-| **Description** | Optional details about the connection, access rights, or unique characteristics. | `Production broker` |
-| **Status**      | Enable or disable the connector (from the list or its display page).             | Enabled/Disabled    |
-
-:::caution Disabled North Connectors
-A disabled North connector **will not cache any data**.
+:::concept[What does a North connector do?]
+Each [South connector](../concepts/data-flow.mdx#south-and-north) gives its data to the North connectors. A North connector transforms this
+data into the format its target expects, writes it to its own _cache_, on disk, then sends it. If the target cannot be reached, the data
+waits in the cache. Each North connector has its own cache: a slow or stopped target does not delay the others.
 :::
 
-## Specific Section {#specific-section}
+## Add a North connector {#adding-a-north-connector}
 
-Refer to each connector’s documentation for type-specific settings.
+1. On the **North** page, click **+** and select a type.
+2. Fill in the settings of the connector, and test them with **Test settings**.
+3. Set when the data is sent, and what happens after an error, in the [cache settings](#cache-settings).
+4. Add a [transformer](#transformers) for each source: without one, the connector receives nothing.
+5. Save, and follow the data on the page of the connector.
 
-### Testing Connection {#testing-connection}
+## General settings {#general-settings}
 
-Use the **Test settings** button to verify your connection configuration.
+| Setting         | Description                                                        | Example value              |
+| --------------- | ------------------------------------------------------------------ | -------------------------- |
+| **Name**        | Name of the connector, which must be explicit for the other users. | `MQTT broker of the plant` |
+| **Description** | Optional details: contact, access rights, purpose...               | `Production broker`        |
+| **Status**      | Enable or disable the connector.                                   | Enabled                    |
 
-## Cache Settings {#cache-settings}
+:::warning
+A disabled North connector receives no data. What the South connectors collect meanwhile is not kept for it.
+:::
 
-### Trigger Conditions {#trigger-conditions}
+## Settings of the type {#specific-section}
 
-Configure when data is sent to the target application:
+See the page of each connector.
 
-| Setting                | Description                                                                                                                   | Example Value |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Schedule**           | Define how often data is transmitted. Configure using [scan modes](../engine/scan-modes.mdx).                                 | `Every 10 s`  |
-| **Number of elements** | (Record lists) Send data when the specified number of elements is reached, bypassing the schedule. `0` disables this trigger. | `1000`        |
-| **Number of files**    | (Files) Send data when the specified number of files is reached, bypassing the schedule. `0` disables this trigger.           | `10`          |
+### Connection test {#testing-connection}
+
+**Test settings** connects to the target with the settings of the form, before you save them. When the target presents a certificate or a
+host key OIBus does not trust yet, the test shows it, and lets you trust it. See
+[Server identity](../security/overview.md#server-identity).
+
+## Cache settings {#cache-settings}
+
+### When the data is sent {#trigger-conditions}
+
+The data is sent at the first of these conditions:
+
+| Setting                | Description                                                                                                                                            | Example value      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| **Schedule**           | The [scan mode](../data-flow/scan-modes.mdx) which sends the data of the cache.                                                                        | `Every 10 seconds` |
+| **Number of elements** | Send as soon as the cache holds this number of elements (records, values, messages...), without waiting for the schedule. `0`: never. Default: `1000`. | `1000`             |
+| **Number of files**    | Send as soon as the cache holds this number of files, without waiting for the schedule. `0`: never. Default: `1`.                                      | `10`               |
 
 ### Throttling {#throttling}
 
-Control data transmission to avoid overwhelming the target or network:
+These settings protect the target, the network and the disk of OIBus.
 
-| Setting                                                 | Description                                                                                                                                                                                                                             | Example Value |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **Minimum delay between transmissions**                 | Time (in milliseconds) to wait between transmissions.                                                                                                                                                                                   | `1000`        |
-| **Maximum number of elements**                          | Maximum number of elements sent in a single transmission. `0` means no limit. Cached contents of the same type and data source are grouped into one transmission, up to 32 MB; a content is never split, and files are sent one by one. | `10000`       |
-| **Maximum storage size**                                | Maximum size (in MB) for cache + error + archive. Excess data is discarded once the limit is reached. `0` means no limit.                                                                                                               | `1000`        |
-| **Maximum contents waiting to be cached**               | Most contents waiting in the [queue](#content-waiting-to-be-cached) of the North connector.                                                                                                                                             | `100`         |
-| **Maximum memory of the contents waiting to be cached** | Most memory (in MiB) held by the contents waiting in the [queue](#content-waiting-to-be-cached) of the North connector.                                                                                                                 | `64`          |
+| Setting                                                 | Description                                                                                                                             | Example value |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Minimum delay between two transmissions**             | Time, in milliseconds, between two transmissions. Default: `200`.                                                                       | `1000`        |
+| **Maximum number of elements**                          | Most elements sent in one transmission. `0`: no limit. Default: `10000`.                                                                | `10000`       |
+| **Maximum cache size (0 = no limit)**                   | Size of the cache, in MB, above which new data is **discarded**. The error folder and the archive have their own maximum. Default: `0`. | `1000`        |
+| **Maximum contents waiting to be cached**               | Most contents in the [queue](#content-waiting-to-be-cached), from 1 to 100,000. Default: `100`.                                         | `100`         |
+| **Maximum memory of the contents waiting to be cached** | Most memory used by this queue, in MiB, from 1 to 16,384. Default: `64`.                                                                | `64`          |
 
-### Content waiting to be cached {#content-waiting-to-be-cached}
+The contents of the same type and of the same source are grouped in one transmission, up to the **Maximum number of elements** and 32 MB.
+A content is never split, and files are sent one by one.
 
-The content of the South connectors waits in a queue of each North connector until the North connector has
-transformed it and written it to its cache. A South connector does not wait for the North connectors, so a North
-connector slow to transform or cache its content (a custom transformer running until its timeout, a large file to
-convert, a slow disk) does not delay the South connectors nor the other North connectors.
+### Queue before the cache {#content-waiting-to-be-cached}
 
-The queue of a North connector holds at most 100 contents and 64 MiB of content held in memory by default (a file read
-from disk only counts for its name), set by **Maximum contents waiting to be cached** and **Maximum memory of the
-contents waiting to be cached** in its [throttling settings](#throttling), from 1 to 100000 contents and from 1 to
-16384 MiB (16 GiB). A change applies at once, without restarting
-the North connector. Raise them only if the machine has the memory for them, for each North connector. When it is full,
-a new content is written to the cache of the North connector as it came, waiting for its transformation, and so is every
-content after it, to keep them in order: the North connector transforms them, oldest first, once its queue is empty, then
-queues the next contents in memory again. It logs a warning when it starts writing content to disk. Such a warning means
-the North connector transforms and caches content slower than it receives it: check its transformers and the scan modes
-of the South connectors. The contents waiting to be written to disk are held in memory, whatever their number, up to
-**Maximum memory of the contents waiting to be cached**: beyond, a new content is dropped, with a warning at most once a
-minute with the number of contents dropped, as when the **Maximum storage size** is reached.
+The data of the South connectors waits in a queue, in memory, until the North connector has transformed it and written it to its cache. A
+slow North connector (long custom transformer, large file to convert, slow disk) therefore delays neither the South connectors nor the
+other North connectors. History queries, the OIBus API and the OIAnalytics setpoints do not use this queue.
 
-The contents written to disk count towards the **Maximum storage size**, and the cache explorer shows
-them in the cache, marked as not transformed: they are never sent as they are. One whose transformation fails is moved
-to the error folder, like the input of any [failed transformation](#errors).
+**When the queue is full**
 
-A file of a South connector is kept in the `cache/queue` folder of the data folder until every North connector has
-cached it: the South connector removes or moves its own file as soon as it is queued. The files waiting in its queue
-count towards the **Maximum storage size** of a North connector: a new file is dropped, with the same warning, once its
-cache and the files waiting reach it. When none of the North connectors using the file takes it, the South connector
-leaves it at its source and sends it again at a next scan. A file taken by at least one of them is not sent again to the
-others.
+- The new contents are written to disk as they came, and transformed later, in order. They appear in the cache explorer as
+  **Not transformed**, and are never sent as they are.
+- A warning is logged. The North connector is slower than the data it receives: check its transformers and the scan modes of the South
+  connectors.
+- The contents waiting to be written to disk stay in memory, up to **Maximum memory of the contents waiting to be cached**. Beyond, new
+  contents are **dropped**. A warning gives their number, at most once a minute.
 
-When OIBus stops or restarts (including a restart from the web interface or OIAnalytics, an upgrade or a configuration
-import), the North connectors write to disk the content waiting in their queue, and the content queued while the South
-connectors stop: they cache it at the next start, before the content received then. The content being transformed has
-up to 5 seconds in all to be cached: then its transformation is interrupted, and it is written to disk too. The content
-not written to disk by then, or waiting in memory when OIBus stops unexpectedly, is lost: the files left in
-`cache/queue` are removed at the next start, with a warning listing them.
+A change of the two limits applies at once, without restarting the connector. Raise them only if the machine has enough memory for every
+North connector. A file only counts for its name, as it stays on disk.
 
-History queries, the OIBus API and the OIAnalytics setpoints do not use this queue. A history query waits for its North
-connector to cache its content, and for its cache to go below its **Maximum storage size**, instead of dropping content.
+**Files of the South connectors**
+
+- A file is kept in the `cache/queue` folder of the data folder until every North connector has cached it. The South connector removes or
+  moves its own file as soon as it is in the queue.
+- The files waiting, and the contents of the queue written to disk, count towards the **Maximum cache size**. Once it is reached, a new file
+  is dropped, with a warning.
+- When no North connector takes the file, the South connector leaves it at its source, and sends it again at a next scan. When at least one
+  takes it, it is not sent again to the others.
+
+**When OIBus stops**
+
+- The contents of the queue are written to disk. They are cached at the next start, before the new ones.
+- The content being transformed has 5 seconds in all to finish. Its transformation is then interrupted, and the content is written to disk.
+- After an unexpected stop, such as a power cut, the contents which were only in memory are lost. The files left in `cache/queue` are
+  removed at the next start, with a warning listing them.
+
+:::info[History queries]
+A history query does not drop data when the cache is full: it waits until its North connector has cached its content, and until the cache is
+below its maximum size.
+:::
 
 ### Errors {#errors}
 
-Manage how OIBus handles transmission failures:
+| Setting                                         | Description                                                                                   | Example value |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------- |
+| **Delay to wait before retry after error**      | Time, in milliseconds, before a content is sent again. Default: `5000`.                       | `5000`        |
+| **Number of retries**                           | Number of times a content is sent again before it is moved to the error folder. Default: `3`. | `3`           |
+| **Retention duration for errored data**         | Time, in hours, the contents stay in the error folder. `0`: forever. Default: `0`.            | `72`          |
+| **Maximum size of errored data (0 = no limit)** | Size of the error folder, in MB, above which the oldest contents are deleted. Default: `0`.   | `1000`        |
 
-| Setting                                 | Description                                                                    | Example Value |
-| --------------------------------------- | ------------------------------------------------------------------------------ | ------------- |
-| **Delay to wait before retry**          | Time (in milliseconds) to wait before retrying after a failure.                | `5000`        |
-| **Number of retries**                   | Number of retry attempts before moving failed data to the error folder.        | `3`           |
-| **Retention duration for errored data** | Duration (in hours) to retain errored data. Set to `0` to retain indefinitely. | `72`          |
+Not every error counts as an attempt:
 
-The failed attempts of a content are kept in the cache, so a content that keeps failing reaches the error folder even if
-OIBus restarts in between. Moving a content back to the cache from the cache explorer gives it all its retries again.
-The cache explorer shows the failed attempts of each content waiting to be sent and the error of the last one, why each
-content of the error folder is there, and the transformer that produced each content.
-A search of the cache explorer returns at most 10,000 contents per folder, the oldest first, and says how many more
-recent ones match it, counted up to 100,000: narrow the search by date or name to see them. The name searched is the
-name of the content, or its id.
+| Error                                                                               | What happens                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The target cannot be reached, or cannot answer for now                              | Most connectors keep the content in the cache and send it again **without limit**. The attempts are not counted. The page of each connector tells which errors are concerned, under **Errors and retries**. |
+| The target refuses the content                                                      | The attempts are counted, even across restarts of OIBus. After the last one, the content is moved to the error folder, and the next one is sent.                                                            |
+| The type of the content is not accepted by the connector                            | The content is moved to the error folder at once.                                                                                                                                                           |
+| The size of the content has changed since it was cached (power cut, file edited...) | The content is moved to the error folder at once.                                                                                                                                                           |
+| The transformation fails                                                            | The original content is kept in the error folder, marked **Not transformed**, with the error of the transformer.                                                                                            |
 
-:::note Failed transformations
-A content whose transformation fails is not lost: the content the South connector or the history query sent is kept in
-the error folder as it came, marked **Not transformed** in the cache explorer, with the error of the transformer. Once
-the cause is fixed (a custom transformer corrected, for example), retrying it from the cache explorer transforms it again
-with the current transformers, and the contents produced replace it in the cache. If its transformation fails again, it
-stays in the error folder with the new error. The content of the OIBus API and of the OIAnalytics setpoints is not kept:
-their sender gets the error.
-:::
+**Send a content of the error folder again**
 
-:::tip Retryable Send
-Some North connectors, such as the [OIAnalytics North Connector](./oianalytics.md), will **indefinitely retry** sending
-data for specific errors, even after the retry count is exceeded. This covers network failures as well as certain HTTP
-error responses (e.g. authentication or rate-limiting errors) that are expected to resolve once the underlying issue —
-a misconfigured API key, a temporary outage — is fixed, rather than moving the data to the error folder. These
-failures are not counted as failed attempts: once their cause is fixed, a content failing for another reason still gets
-all its retries.
-:::
+The cache explorer, opened with **Explore cache** on the page of the connector, shows why each content failed, its number of attempts and the
+transformer which produced it. Fix the cause, then move the content back to the cache:
 
-:::note Size check
-OIBus records the size of each content it caches, and checks it before sending the content. A content whose size changed
-since it was cached (truncated by a power loss, edited) is moved to the error folder at once, without retry, and an error
-is logged. Moving a content back to the cache from the cache explorer records its size again: a content edited to fix it
-is sent as it is.
+- It gets all its retries again.
+- A content edited to fix it is sent as it is now: its new size is recorded.
+- A content marked **Not transformed** goes through the current transformers again. If the transformation still fails, it stays in the error
+  folder with the new error.
+
+The search returns at most 10,000 contents per folder, the oldest first, and says how many others match, up to 100,000. Search by date, name
+or id to narrow it.
+
+:::info
+A failed transformation of data received from the OIBus API or from the OIAnalytics setpoints is not kept: their sender gets the error.
 :::
 
 ### Archive {#archive}
 
-Enable archiving to retain transmitted data:
+The archive keeps a copy of the data already sent.
 
-| Setting                                  | Description                                                                     | Example Value    |
-| ---------------------------------------- | ------------------------------------------------------------------------------- | ---------------- |
-| **Enabled**                              | Toggle to enable or disable archiving.                                          | Enabled/Disabled |
-| **Retention duration for archived data** | Duration (in hours) to retain archived data. Set to `0` to retain indefinitely. | `168`            |
+| Setting                                          | Description                                                                            | Example value |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------- |
+| **Enabled**                                      | Keep the contents sent in the archive. Default: disabled.                              | Enabled       |
+| **Retention duration for archived data**         | Time, in hours, the contents stay in the archive. `0`: forever. Default: `72`.         | `168`         |
+| **Maximum size of archived data (0 = no limit)** | Size of the archive, in MB, above which the oldest contents are deleted. Default: `0`. | `1000`        |
 
-:::caution Disk Space
-If files are retained indefinitely, manually clear the archive folder periodically to avoid excessive disk usage.
+:::warning[Disk space]
+With a retention of `0` and no maximum size, the error folder and the archive grow until the disk is full. Set at least one of them.
 :::
 
 ## Transformers {#transformers}
 
-Transformers run **before data is cached** — they process incoming data from South connectors and determine what
-actually enters the North connector's cache. You can apply one or more transformers to a North connector to:
+A [transformer](../data-flow/transformers.mdx) converts the data of a source into the format the target expects, **before** it is written to the
+cache. It can also filter the data, rename its fields or change its values.
 
-- **Filter data**: Include or exclude specific data points based on their source.
-- **Modify data**: Change values, rename fields, or restructure data.
-- **Enrich data**: Add additional context or metadata.
-- **Convert formats**: Transform data between different formats (e.g., JSON to CSV).
+Each transformer applies to a **source**: a South connector (with all or some of its items), the OIBus API, or the OIAnalytics setpoints.
+Select the source first: OIBus then lists the transformers which suit both this source and the type of the North connector. See
+[Configure a transformer](../data-flow/transformers.mdx#configuring-a-transformer).
 
-Each transformer is associated with a **source** (a South connector, the OIBus API or OIAnalytics setpoints) and, for a
-South connector, the items it applies to. When adding a transformer, you select the source first, then choose a compatible
-transformer for that North connector type. See [Configuring a Transformer](../engine/transformers.mdx#configuring-a-transformer).
+| North connector                                                                                                                                                                                                     | Transformers                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Amazon S3](./aws-s3.md), [Azure Blob Storage](./azure-blob.md), [Azure Data Explorer](./azure-data-explorer.md), [File writer](./file-writer.md), [FTP / FTPS](./ftp.md), [REST API](./rest.md), [SFTP](./sftp.md) | File ([records](../data-flow/transformers.mdx#file-from-records), [files](../data-flow/transformers.mdx#file-from-file))                                       |
+| [OIAnalytics](./oianalytics.md)                                                                                                                                                                                     | OIAnalytics payload ([records](../data-flow/transformers.mdx#oianalytics-payload), [files](../data-flow/transformers.mdx#oianalytics-payload-from-file)), File |
+| [MQTT](./mqtt.md)                                                                                                                                                                                                   | MQTT payloads ([records](../data-flow/transformers.mdx#mqtt-payloads), [files](../data-flow/transformers.mdx#mqtt-payloads-from-file))                         |
+| [Modbus](./modbus.mdx)                                                                                                                                                                                              | Modbus values ([records](../data-flow/transformers.mdx#modbus-values), [files](../data-flow/transformers.mdx#modbus-values-from-file))                         |
+| [OPC UA](./opcua.md)                                                                                                                                                                                                | OPC UA values ([records](../data-flow/transformers.mdx#opcua-values), [files](../data-flow/transformers.mdx#opcua-values-from-file))                           |
+| [InfluxDB](./influxdb.md)                                                                                                                                                                                           | InfluxDB points ([records](../data-flow/transformers.mdx#influxdb-points), [files](../data-flow/transformers.mdx#influxdb-points-from-file))                   |
+| [SQL Server](./mssql.md), [MySQL and MariaDB](./mysql.md), [Oracle](./oracle.md), [PostgreSQL](./postgresql.md), [SQLite](./sqlite.md)                                                                              | SQL rows ([records](../data-flow/transformers.mdx#sql-rows), [files](../data-flow/transformers.mdx#sql-rows-from-file))                                        |
+| [Console](./console.md)                                                                                                                                                                                             | Records ([files](../data-flow/transformers.mdx#records-from-file)), File                                                                                       |
 
-:::info Standard Transformers
-Standard transformers are pre-built and available based on the source and North connector type. These transformers
-cover common use cases and can be configured directly in the UI.
-:::
+When none of them suits your need, write a [custom transformer](../data-flow/transformers.mdx#custom-transformers).
 
-:::tip Custom Transformers
-For advanced use cases, you can create custom transformers:
+## Choose the data to send {#data-filtering}
 
-- Go to the [Engine transformers section](../engine/transformers.mdx).
-- Create a new transformer with your own code.
-- Define configurable options for the transformer.
+A North connector only receives the data of the sources and items its transformers are set for. **The data without a transformer is
+ignored.**
 
-Your custom transformer will then be available for selection in the North connector settings.
-
-:::
-
-## Data Filtering {#data-filtering}
-
-Transformers are also the mechanism for filtering which data a North connector receives: a North connector only
-caches the data of the sources (and items) a transformer is configured for. **Data without transformer is ignored.**
-
-To send data as it is, use a passthrough transformer: [File](../engine/transformers.mdx#file-from-file) for files
-and JSON payloads, or [File](../engine/transformers.mdx#file-from-records) for record lists (the OIAnalytics setpoints
-included).
+To send data as it is, use the File transformer, for [files and JSON payloads](../data-flow/transformers.mdx#file-from-file) or for
+[record lists](../data-flow/transformers.mdx#file-from-records).

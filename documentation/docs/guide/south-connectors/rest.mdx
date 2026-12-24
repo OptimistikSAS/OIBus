@@ -1,226 +1,222 @@
 ---
-sidebar_position: 15
+title: REST API South connector
+sidebar_label: REST API
+description: 'Collect the data of any REST API with OIBus over HTTP or HTTPS: authentication, query parameters, headers, body and time variables.'
+keywords: [REST API, HTTP, JSON, API key, bearer token, web service, JSONPath]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
-# REST
+# REST API South connector
 
-Query data from any HTTP/HTTPS REST API using configurable methods, query parameters, headers, and request bodies.
+The REST South connector of OIBus sends requests to a **REST API** over HTTP or HTTPS, and collects its responses: JSON, XML or any file. Use it
+for the applications and cloud services without a dedicated connector.
 
-## Connection Settings {#connection-settings}
+## At a glance {#at-a-glance}
 
-### Main Configuration {#main-configuration}
+| Characteristic | Value                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| Reads          | The response of an HTTP request                                                                    |
+| Collection     | [History queries](../concepts/data-flow.mdx#history): each run reads the period since the last one |
+| Default port   | `80` with `http://`, `443` with `https://`                                                         |
+| Platforms      | Windows, Linux, macOS                                                                              |
+| Data sent      | Files, with the content of the responses                                                           |
+| Explore        | Not available                                                                                      |
 
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                   | Example Value            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| **Host**                          | Base URL of the REST API server. Must start with `http://` or `https://`.                                                                                                                                                                                                                                                                                                                                                                     | `http://server.com:8080` |
-| **Server certificate validation** | **Standard**: the server certificate is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the server itself, which must match exactly. | Standard                 |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed server certificate from the selector, or trust the certificate the server presents from the connection test.                                                                                                                                                                                               | `My CA`                  |
-| **Request timeout**               | Duration in seconds before a connection failure is reported. Default: `30`.                                                                                                                                                                                                                                                                                                                                                                   | `30`                     |
+:::concept[What is a REST API?]
+An application offers a REST API so that other programs read its data over HTTP, like a browser reads a web page. Each kind of data has an
+address, the **endpoint** (`/api/measures`). A request names the endpoint, a **method** (`GET` to read, `POST` to send), and details its needs in
+**query parameters** (`?from=...&to=...`), **headers** or a **body**. The response is usually in JSON.
+:::
+
+## Prerequisites {#prerequisites}
+
+- The documentation of the API: address, authentication, endpoints and their parameters.
+- Credentials limited to reading the data OIBus needs.
+
+## Connection settings {#connection-settings}
+
+### Server {#main-configuration}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                     | Example value             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **Host**                          | Address of the API, starting with `http://` or `https://`. It can include a path.                                                                                                                                                                                                                                                                                                                               | `https://server.com:8443` |
+| **Server certificate validation** | With `https://`. `Standard` (default): the certificate of the server is validated like a browser does, against the public certification authorities and the ones of the operating system. `Trusted certificate`: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                |
+| **Trusted certificate**           | With the `Trusted certificate` validation, the certification authority or the certificate of the server OIBus trusts. Import it, or trust the certificate the server presents from the connection test.                                                                                                                                                                                                         | `My CA`                   |
+| **Request timeout**               | Time given to the server to answer a request, in seconds. Default: `30` s.                                                                                                                                                                                                                                                                                                                                      | `30`                      |
 
 ### Authentication {#authentication}
 
-| Setting      | Description                                                       | Example Value                             |
-| ------------ | ----------------------------------------------------------------- | ----------------------------------------- |
-| Type         | Authentication type for the connection.                           | `None`, `Basic`, `Bearer`, `API Key`      |
-| Username     | Username for Basic authentication.                                | `api_user`                                |
-| Password     | Password for Basic authentication.                                | `••••••••`                                |
-| Bearer token | Bearer token sent in the `Authorization` header.                  | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` |
-| API Key      | Name of the header or query parameter for API Key authentication. | `X-Api-Key`                               |
-| API Value    | Secret value sent with the request (stored encrypted).            | `••••••••`                                |
-| Add to       | Where the API key/value pair is injected.                         | `header`, `query-params`                  |
+| Setting          | Description                                                            | Example value  |
+| ---------------- | ---------------------------------------------------------------------- | -------------- |
+| **Type**         | `None`, `Basic (username/password)`, `Bearer token` or `API key`.      | `Bearer token` |
+| **Username**     | With `Basic (username/password)`, user of the API.                     | `api_user`     |
+| **Password**     | With `Basic (username/password)`, password of this user.               | `••••••••`     |
+| **Bearer token** | With `Bearer token`, token sent in the `Authorization` header.         | `••••••••`     |
+| **API key**      | With `API key`, name of the header or of the query parameter.          | `X-Api-Key`    |
+| **API value**    | With `API key`, secret value sent with each request.                   | `••••••••`     |
+| **Add to**       | With `API key`, where the key is sent: `Header` or `Query parameters`. | `Header`       |
 
-:::caution Credentials in clear
-On an `http://` host, the credentials, the token or the API key cross the network in clear: use an `https://` host,
-unless the network between OIBus and the server is trusted. OIBus warns about it, without refusing the settings (see
-[credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::warning
+With an `http://` host, the password, the token or the API key cross the network in clear: use an `https://` host. See
+[Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
 :::
 
-### Proxy Configuration {#proxy-configuration}
+### Proxy {#proxy-configuration}
 
-If your network infrastructure requires requests to pass through a proxy server to reach the REST API, enable
-**Use a proxy** and configure the proxy below. With an `https://` proxy, OIBus connects to the proxy itself with TLS
-and validates its certificate: see [HTTPS Proxy](../advanced/oibus-security.md#https-proxy).
+| Setting                          | Description                                                                                         | Example value                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Use a proxy**                  | Sends the requests through a proxy. Default: disabled.                                              | Disabled                        |
+| **Proxy URL**                    | URL of the proxy, starting with `http://` or `https://`.                                            | `http://proxy.example.com:8080` |
+| **Username**                     | User of the proxy, when it requires an authentication.                                              | `proxy_user`                    |
+| **Password**                     | Password of this user.                                                                              | `••••••••`                      |
+| **Proxy certificate validation** | With an `https://` proxy. `Standard` (default) or `Trusted certificate`, as for the server.         | `Standard`                      |
+| **Trusted certificate**          | With the `Trusted certificate` validation of the proxy, the certificate OIBus trusts for the proxy. | `Proxy CA`                      |
 
-| Setting                          | Description                                                                                                                                                                                                                                                                                                           | Example Value                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Use a proxy**                  | Route the requests through a proxy server.                                                                                                                                                                                                                                                                            | Enabled/Disabled                |
-| **Proxy URL**                    | URL of the proxy server, starting with `http://` or `https://`. Required when **Use a proxy** is enabled.                                                                                                                                                                                                             | `http://proxy.example.com:8080` |
-| **Username**                     | Username for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `proxy_user`                    |
-| **Password**                     | Password for proxy authentication (if required).                                                                                                                                                                                                                                                                      | `••••••••`                      |
-| **Proxy certificate validation** | With an `https://` proxy only. **Standard**: the certificate of the proxy is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate). | Standard                        |
-| **Trusted certificate** (proxy)  | With **Trusted certificate** proxy validation, the certificate OIBus trusts for the proxy. Import an internal certification authority or a self-signed certificate from the selector.                                                                                                                                 | `Proxy CA`                      |
+See [Connections through a proxy](../security/overview.md#proxy) and [HTTPS proxy](../security/overview.md#https-proxy).
 
-### Connection Test {#connection-test}
+### Connection test {#connection-test}
 
-These settings are used by the **Test settings** button to check the connection to the server. They are not used when items are queried. This is useful to verify credentials and reachability.
+These settings are only used by **Test settings**, to check the address and the credentials.
 
-| Setting                   | Description                                                          | Example Value |
-| ------------------------- | -------------------------------------------------------------------- | ------------- |
-| **Method**                | HTTP method used for the test request. Default: `GET`.               | `GET`         |
-| **Test Endpoint**         | Path appended to the host. Default: `/`.                             | `/health`     |
-| **Body**                  | Optional JSON body for `POST` or `PUT` test requests.                | `{}`          |
-| **Expected success code** | HTTP status code indicating a successful connection. Default: `200`. | `200`         |
+| Setting                   | Description                                               | Example value |
+| ------------------------- | --------------------------------------------------------- | ------------- |
+| **Method**                | `GET` (default), `POST` or `PUT`.                         | `GET`         |
+| **Test Endpoint**         | Path added to the **Host**. Default: `/`.                 | `/health`     |
+| **Body**                  | With `POST` or `PUT`, JSON body of the request. Optional. | `{}`          |
+| **Expected success code** | HTTP status code of a successful test. Default: `200`.    | `200`         |
 
-:::info
-The test body is only sent when the method is `POST` or `PUT`.
-:::
+## Group settings {#group-settings}
 
-## Group Settings {#group-settings}
+A [group](./common-settings.md#groups) gives the same schedule and the same throttling settings to several items. Each item keeps its own
+request and its own tracked instant, and the items are read one after the other.
 
-Items can be organised into groups. Each group defines a shared collection schedule and throttling
-settings. Items in the same group are still fetched **one at a time** in sequence — the group simply
-provides common settings to its items.
+| Setting                 | Description                                                                        | Example value       |
+| ----------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| **Group name**          | Unique name of the group in the connector.                                         | `Production line 1` |
+| **Schedule**            | [Scan mode](../data-flow/scan-modes.mdx) on which the items of the group are read. | `Every minute`      |
+| **Throttling settings** | How the periods are read: see [Throttling settings](#throttling-settings).         |                     |
 
-| Setting        | Description                                                                                                                                                     | Example Value                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Name**       | Unique label for the group within this connector.                                                                                                               | `Group A`                       |
-| **Scan mode**  | Schedule used to collect all items in the group.                                                                                                                | `Every 1 min`                   |
-| **Throttling** | Throttling values (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found) used by all items in the group. | `3600, 200, 0, 0, oldest, keep` |
+## Item settings {#item-settings}
 
-## Item Settings {#item-settings}
+An item is one request, sent on its schedule or on the one of its group.
 
-Each item targets a specific API endpoint and defines how to request and interpret the response. Items in a
-group use its scan mode and throttling settings: to read an item with other settings, put it in another group or
-in none.
+### Request {#request-configuration}
 
-<ThrottlingSettings />
+| Setting         | Description                                                       | Example value       |
+| --------------- | ----------------------------------------------------------------- | ------------------- |
+| **Method**      | `GET` (default), `POST`, `PUT`, `PATCH` or `DELETE`.              | `GET`               |
+| **Endpoint**    | Path added to the **Host**. Default: `/api/data`.                 | `/api/measures`     |
+| **Return type** | What to do with the response: see [Response](#response-handling). | `Body (JSON / XML)` |
 
-### Request Configuration {#request-configuration}
+For example, this item reads the measures of the period since the last run:
 
-| Setting         | Description                                                                  | Example Value  |
-| --------------- | ---------------------------------------------------------------------------- | -------------- |
-| **Method**      | HTTP method for the data request. Default: `GET`.                            | `GET`          |
-| **Endpoint**    | Path appended to the host.                                                   | `/api/data`    |
-| **Return type** | How the response is processed — as a structured body or a raw file download. | `body`, `file` |
+| Setting              | Value                                    |
+| -------------------- | ---------------------------------------- |
+| **Method**           | `GET`                                    |
+| **Endpoint**         | `/api/measures`                          |
+| **Query parameters** | `from` = `@StartTime`, `to` = `@EndTime` |
+| **JSON path**        | `$.data[*].timestamp`                    |
 
-### Query Parameters {#query-parameters}
+### Query parameters {#query-parameters}
 
-Add key/value pairs appended to the request URL as query string parameters. Use the `@StartTime` and `@EndTime`
-variables (see [Time Variables](#time-variables)) to inject the query's time window directly into a parameter value.
+| Setting   | Description                                                                             | Example value |
+| --------- | --------------------------------------------------------------------------------------- | ------------- |
+| **Key**   | Name of the parameter. The same key can be added several times, to send several values. | `from`        |
+| **Value** | Value of the parameter. It can contain the [time variables](#time-variables).           | `@StartTime`  |
 
-| Setting         | Description                                                                                         | Example Value |
-| --------------- | --------------------------------------------------------------------------------------------------- | ------------- |
-| **Key**         | Name of the query parameter.                                                                        | `from`        |
-| **Value**       | Value of the parameter; may contain `@StartTime` or `@EndTime` placeholders.                        | `@StartTime`  |
-| **Date format** | Shown when the value contains `@StartTime` or `@EndTime` — configures how the instant is formatted. | `iso-string`  |
+#### Format of the dates {#datetime-format-for-query-parameters}
 
-#### Date/Time Format for Query Parameters {#datetime-format-for-query-parameters}
+When a value contains `@StartTime` or `@EndTime`, the **Date time input format** sets how the date is written:
 
-When a parameter value includes `@StartTime` or `@EndTime`, a date format configuration section appears:
-
-| Setting      | Description                                       | Example Value                                         |
-| ------------ | ------------------------------------------------- | ----------------------------------------------------- |
-| **Type**     | Representation of the datetime value.             | `iso-string`, `unix-epoch`, `unix-epoch-ms`, `string` |
-| **Timezone** | Timezone for formatting (only for `string` type). | `UTC`, `Europe/Paris`                                 |
-| **Format**   | Custom format pattern (only for `string` type).   | `yyyy-MM-dd HH:mm:ss`                                 |
+| Setting      | Description                                                                       | Example value         |
+| ------------ | --------------------------------------------------------------------------------- | --------------------- |
+| **Type**     | `ISO string`, `Unix epoch (s)`, `Unix epoch (ms)` or `String`. Default: `String`. | `ISO string`          |
+| **Timezone** | With the type `String`, timezone of the date. Default: `UTC`.                     | `Europe/Paris`        |
+| **Format**   | With the type `String`, format of the date.                                       | `yyyy-MM-dd HH:mm:ss` |
 
 ### Headers {#headers}
 
-Add custom HTTP headers to the request. Like query parameters, header values support `@StartTime` and `@EndTime`
-substitution with the same date/time format configuration.
+| Setting                  | Description                                                                                                                         | Example value     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **HTTP header key name** | Name of the header.                                                                                                                 | `X-Custom-Header` |
+| **HTTP header value**    | Value of the header. It can contain the time variables, with the same [format of the dates](#datetime-format-for-query-parameters). | `my_value`        |
 
-| Setting   | Description                                                        | Example Value     |
-| --------- | ------------------------------------------------------------------ | ----------------- |
-| **Key**   | Header name.                                                       | `X-Custom-Header` |
-| **Value** | Header value; may contain `@StartTime` or `@EndTime` placeholders. | `Bearer my_token` |
+When the request has a body and no `Content-Type` header, OIBus adds `Content-Type: application/json`.
 
-:::info Content-Type
-When a body is configured and no `Content-Type` header is explicitly defined, OIBus automatically adds
-`Content-Type: application/json`.
-:::
+### Request body {#request-body}
 
-### Request Body {#request-body}
+| Setting     | Description                                                                                                                                                                       | Example value            |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| **Content** | With `POST`, `PUT`, `PATCH` or `DELETE`, JSON body of the request. It can contain the time variables, with the same [format of the dates](#datetime-format-for-query-parameters). | `{"from": "@StartTime"}` |
 
-A JSON body can be sent for `POST`, `PUT`, `PATCH`, and `DELETE` requests. The body supports `@StartTime` and
-`@EndTime` placeholders to inject the query time window into the payload.
+### Response {#response-handling}
 
-| Setting         | Description                                                                                        | Example Value            |
-| --------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
-| **Content**     | JSON body of the request; may contain `@StartTime` or `@EndTime` placeholders.                     | `{"from": "@StartTime"}` |
-| **Date format** | Shown when the body contains `@StartTime` or `@EndTime` — configures how the instant is formatted. | `iso-string`             |
+The content of the response is sent to the North connectors as a file, unchanged. An empty response is not sent.
 
-The date/time format configuration for the body follows the same settings as [query parameters](#datetime-format-for-query-parameters).
+| Return type                   | Name of the file                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Body (JSON / XML)` (default) | Name of the connector and of the item, with the extension `.json` or `.xml` given by the `Content-Type` header, or `.json` when a response of another type is JSON |
+| `File (Content-Disposition)`  | Name given by the server in the `Content-Disposition` header. Without it, name of the connector and of the item, with a random identifier                          |
 
-### Response Handling {#response-handling}
+- With `File (Content-Disposition)`, any kind of file can be collected: PDF, ZIP, images... OIBus reads the parameter `filename*` first, then
+  `filename`, and replaces by `-` the characters other than letters, digits, `-`, `_` and `.`.
+- **Charset**: to read a response, OIBus uses the `charset` of the `Content-Type` header, else the `encoding` of the XML declaration, else
+  UTF-8. The file keeps its own charset.
+- **Test of an item**: the response is shown as text, up to its first megabyte. For a binary file, only the size is shown.
 
-The `Return type` setting controls how OIBus interprets the server's response.
+### Tracking the most recent date {#tracking-the-maximum-instant}
 
-| Setting     | Description                                                                                                                                                                                                                                                                                                                                                                                     | Example Value  |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Return type | `body`: the response is saved byte for byte as a file named after the connector and the item, with a `.json` or `.xml` extension detected from the `Content-Type` header (or `.json` when the response of another type is JSON). `file`: the response is saved byte for byte as a file (binary files such as PDF, ZIP or images included) using the `Content-Disposition` filename if provided. | `body`, `file` |
+With the return type `Body (JSON / XML)` and a JSON response, OIBus can find the most recent date of the response, and use it as the next
+`@StartTime`: each request then only asks for new data. Enable the tracking in **Track max instant**, then set:
 
-:::info Filename in file mode
-The file is named after the `filename*` parameter of the `Content-Disposition` header (an encoded name, such as
-`filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf`), else after its `filename` parameter. Characters other than letters,
-digits, `-`, `_` and `.` are replaced by `-`. When the server does not provide a file name, the file is saved with an
-auto-generated name based on the connector name, item name, and a random identifier.
-:::
+| Setting                    | Description                                                                                                                                             | Example value         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| **JSON path**              | Where the dates are in the response, as a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression. The most recent of the dates found is used. | `$.data[*].timestamp` |
+| **Date time input format** | How to read the dates: see [Format of the dates of the response](#tracking-instant-datetime-format).                                                    | `ISO string`          |
 
-:::info Charset of the response
-The response is cached as the server sent it, in its own charset. When OIBus reads it (to track the maximum instant,
-or to show it when an item is tested), it decodes it with the `charset` of the `Content-Type` header, else with the
-`encoding` of its XML declaration, else as UTF-8.
-:::
+A response announced as JSON whose content is not JSON makes the query fail.
 
-:::info Testing an item
-When testing an item, the response is shown as text. A binary file (one that is not valid UTF-8 text, and has no
-charset) is not shown: only its size is. Only the first megabyte of a larger response is downloaded and shown, with the
-size of the response when the server gives it (`Content-Length` header).
-:::
+#### Format of the dates of the response {#tracking-instant-datetime-format}
 
-### Tracking the Maximum Instant {#tracking-the-maximum-instant}
+| Setting      | Description                                                                         | Example value         |
+| ------------ | ----------------------------------------------------------------------------------- | --------------------- |
+| **Type**     | `ISO string`, `Unix epoch (s)`, `Unix epoch (ms)` or `String`.                      | `ISO string`          |
+| **Timezone** | With the type `String`, timezone of the dates.                                      | `Europe/Paris`        |
+| **Format**   | With the type `String`, format of the dates.                                        | `yyyy-MM-dd HH:mm:ss` |
+| **Locale**   | With the type `String`, language of the names of days and months. Default: `en-En`. | `fr`                  |
 
-When the return type is `body` and the response is JSON, OIBus can automatically track the most recent timestamp
-found in the response. This advances the `@StartTime` of the next query to avoid re-fetching already seen data. The
-response is parsed only to find this timestamp: it is cached unchanged. A response whose `Content-Type` is JSON but
-whose content is not fails the query.
+## Time variables {#time-variables}
 
-| Setting           | Description                                                                                 | Example Value         |
-| ----------------- | ------------------------------------------------------------------------------------------- | --------------------- |
-| **Track instant** | Enable extraction of the maximum timestamp from the JSON response.                          | Enabled/Disabled      |
-| **JSONPath**      | Expression used to locate timestamp values inside the JSON response.                        | `$.data[*].timestamp` |
-| **Date format**   | How OIBus should interpret the extracted timestamp values (type, timezone, format, locale). | `iso-string`          |
+Use these variables in the query parameters, the headers and the body, to ask for a period:
 
-#### Tracking Instant Date/Time Format {#tracking-instant-datetime-format}
+| Variable     | Value                                                                                                                                 | Example value              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `@StartTime` | The tracked instant, plus the **Start time offset**. At the first run, now minus the **Max read interval** (one hour when it is `0`). | `2024-01-15T10:00:00.000Z` |
+| `@EndTime`   | Now, plus the **End time offset**, or the end of the sub-interval when the period is cut.                                             | `2024-01-15T11:00:00.000Z` |
 
-| Setting      | Description                                                 | Example Value                                         |
-| ------------ | ----------------------------------------------------------- | ----------------------------------------------------- |
-| **Type**     | Representation of the datetime in the JSON field.           | `iso-string`, `unix-epoch`, `unix-epoch-ms`, `string` |
-| **Timezone** | Timezone for parsing (only for `string` type).              | `UTC`, `Europe/Paris`                                 |
-| **Format**   | Custom format pattern for parsing (only for `string` type). | `yyyy-MM-dd HH:mm:ss`                                 |
-| **Locale**   | Locale for month/day name parsing (only for `string` type). | `en-En`                                               |
+They are not replaced in the **Host** nor in the **Endpoint**. [Tuning the history settings](../data-flow/history-tuning.md#the-history-query-strategy) explains how the periods are chosen and read.
 
-:::info JSONPath
-OIBus uses the [JSONPath Plus](https://github.com/JSONPath-Plus/JSONPath) library. When multiple values match the
-JSONPath expression, the maximum timestamp among all of them is used as the new `@StartTime`.
-:::
+### Shifting a time variable {#shifting-a-time-variable}
 
-## Time Variables {#time-variables}
+Add `.add(amount, 'unit')` to a variable to shift it. The amount is an integer, negative to go back in time, and the unit is `millisecond`,
+`second`, `minute`, `hour` or `day`, singular or plural.
 
-The following variables can be used in query parameter values, header values, and request bodies:
+| Example                       | Meaning                                    |
+| ----------------------------- | ------------------------------------------ |
+| `@StartTime.add(-1, 'day')`   | One day before the start of the period     |
+| `@EndTime.add(30, 'minutes')` | Thirty minutes after the end of the period |
 
-| Setting      | Description                                                                               | Example Value              |
-| ------------ | ----------------------------------------------------------------------------------------- | -------------------------- |
-| `@StartTime` | Start of the current query interval. Updated to the tracked max instant after each query. | `2024-01-15T10:00:00.000Z` |
-| `@EndTime`   | End of the current query interval (capped to the current time or the sub-interval end).   | `2024-01-15T11:00:00.000Z` |
+The shift applies to each sub-interval. To read the whole period earlier or later, set the **Start time offset** or the **End time offset**
+instead.
 
-:::info Query Splitting
-When a large time range is requested, OIBus splits it into smaller sub-intervals based on the **Max read interval**
-throttling setting. Each sub-interval gets its own `@StartTime` / `@EndTime` pair.
-:::
+<ThrottlingSettings />
 
-### Shifting a Time Variable
+## Troubleshooting {#troubleshooting}
 
-Append `.add(amount, unit)` to `@StartTime` or `@EndTime` to shift it by a fixed offset before it is formatted.
-`amount` is an integer (negative to shift backwards) and `unit` is one of `millisecond(s)`, `second(s)`,
-`minute(s)`, `hour(s)`, or `day(s)`.
-
-| Example                       | Meaning                                       |
-| ----------------------------- | --------------------------------------------- |
-| `@StartTime.add(-1, 'day')`   | One day before the start of the interval.     |
-| `@EndTime.add(30, 'minutes')` | Thirty minutes after the end of the interval. |
-
-This is useful for APIs that expect a small buffer or lag around the actual query window, for example
-`{"from": "@StartTime.add(-5, 'minutes')", "to": "@EndTime"}`.
+| Message                                             | What to check                                                                                                                                   |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Fetch error: ...`                                  | The server cannot be reached: check the address, the port, the firewall, the proxy and the certificate. The end of the message gives the cause. |
+| `HTTP request failed with status code 401` or `403` | The server refused the credentials, or this user has no access to the endpoint.                                                                 |
+| `HTTP request failed with status code 404`          | Check the **Host** and the **Endpoint**.                                                                                                        |
+| `HTTP request failed with status code 400`          | Check the parameters and the format of the dates. The message of the server follows.                                                            |

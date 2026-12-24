@@ -1,119 +1,155 @@
 ---
-sidebar_position: 4
+title: Modbus TCP South connector
+sidebar_label: Modbus
+description: Read the coils and registers of PLCs, meters and gateways with OIBus over Modbus TCP, with the right address, data type and byte order.
+keywords: [Modbus TCP, holding register, input register, coil, JBus, Modicon address, swap words, Modbus endianness]
 ---
 
-import ModbusDataFormatTester from '../../../src/components/ModbusDataFormatTester/index';
+import ModbusDataFormatTester from '@site/src/components/ModbusDataFormatTester/index';
 
 # Modbus
 
-Modbus is a communication protocol utilized in PLC networks. Originally developed for serial interfaces like RS232,
-RS422, and RS485, it was later expanded to include TCP mode. OIBus uses
-the [jsmodbus](https://github.com/Cloud-Automation/node-modbus) library **in TCP mode only**.
+The Modbus South connector reads the coils and registers of a Modbus TCP device, at each run of a scan mode. Use it for PLCs,
+energy meters, sensors and gateways. Modbus over a serial line (RS232, RS422, RS485) requires a gateway to Modbus TCP.
 
-## Specific Settings {#specific-settings}
+## At a glance {#at-a-glance}
 
-### Connection Configuration {#connection-configuration}
+|                  |                                                            |
+| ---------------- | ---------------------------------------------------------- |
+| **Reads**        | Coils, discrete inputs, input registers, holding registers |
+| **How**          | Polling, on a scan mode                                    |
+| **Default port** | `502` (TCP)                                                |
+| **Platforms**    | Windows, Linux, macOS                                      |
+| **Gives**        | A record list: one record per item                         |
 
-| Setting                | Description                                                                                                                                                                       | Example Value   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Host**               | IP address or hostname of the Modbus server machine.                                                                                                                              | `192.168.1.100` |
-| **Port**               | Port to use for connection (502 by default).                                                                                                                                      | `502`           |
-| **Connection timeout** | Maximum time to wait for a connection (in milliseconds).                                                                                                                          | `10000`         |
-| **Retry interval**     | Time to wait (in milliseconds) between reconnections after a connection failure.                                                                                                  | `10000`         |
-| **Network timeout**    | Delay (in milliseconds) before TCP keepalive probes start being sent on an idle connection. Keeps the connection alive through firewalls and NAT devices that close idle sockets. | `15000`         |
-| **Slave ID**           | Identifies the Modbus source machine (default is 1).                                                                                                                              | `1`             |
-| **Address offset**     | For most PLCs, there is no offset (Modbus option). Some PLCs may start the address range at 1 instead of 0 (JBus option)                                                          | `Modbus`        |
+:::concept[Registers and coils]
+A Modbus device exposes its data as four numbered tables. A **coil** is one bit that can be read and written, such as the
+command of a valve. A **discrete input** is one bit that can only be read, such as a contact. An **input register** is a 16-bit
+number that can only be read, such as a measurement. A **holding register** is a 16-bit number that can be read and written,
+such as a setpoint.
 
-### Data Format Options {#data-format-options}
+The device sends bare numbers: neither name, unit nor type. A 32-bit value uses two registers in a row, a 64-bit value four. The
+documentation of the device gives the meaning of each address: you need it to configure the items.
+:::
 
-| Setting        | Description                                                   | Example Value    |
-| -------------- | ------------------------------------------------------------- | ---------------- |
-| **Endianness** | Type of bit encoding.                                         | `Big Endian`     |
-| **Swap Bytes** | Whether bytes within a 16-bit word should be swapped.         | Enabled/Disabled |
-| **Swap Words** | Whether 16-bit words should be swapped within a 32-bit group. | Enabled/Disabled |
+## Connection settings {#specific-settings}
 
-Use the tester below to see how these three settings affect the decoded value for a given set of register values.
+### Connection {#connection-configuration}
+
+| Setting                | Description                                                                                                                                                 | Example value   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Host**               | IP address or host name of the device or of the gateway                                                                                                     | `192.168.1.100` |
+| **Port**               | TCP port. Default: `502`                                                                                                                                    | `502`           |
+| **Connection timeout** | Maximum time in milliseconds to connect. Default: `10000`                                                                                                   | `10000`         |
+| **Network timeout**    | Idle time in milliseconds before OIBus sends TCP keepalive probes. They prevent firewalls and NAT devices from closing an idle connection. Default: `15000` | `15000`         |
+| **Retry interval**     | Time in milliseconds before OIBus connects again after a failure. Default: `10000`                                                                          | `10000`         |
+| **Slave ID**           | Number of the device, from `1` to `255`. Behind a gateway, it selects the serial device. Default: `1`                                                       | `1`             |
+| **Address offset**     | `Modbus`: OIBus sends the address of the item as it is. `JBus`: OIBus subtracts 1. See [Finding the address of a register](#addresses). Default: `Modbus`   | `Modbus`        |
+
+**Test settings** opens the TCP connection only. Test an item to check the slave ID, the address and the data type.
+
+### Data format {#data-format-options}
+
+Modbus does not define how a device orders the bytes of a 32-bit or 64-bit value. These settings apply to every item of the
+connector.
+
+| Setting         | Description                                                              | Example value |
+| --------------- | ------------------------------------------------------------------------ | ------------- |
+| **Endianness**  | Order in which OIBus reads the bytes of the value. Default: `Big endian` | `Big endian`  |
+| **Swap Bytes?** | Swap the two bytes of each 16-bit register. Default: disabled            | Disabled      |
+| **Swap Words?** | Swap the two registers of each 32-bit group. Default: disabled           | Enabled       |
+
+For a 32-bit value whose bytes are `A B C D`, `A` being the most significant, keep `Big endian` and set the swaps from the order in
+which the device sends them:
+
+| Order sent by the device | Often described as                  | **Swap Bytes?** | **Swap Words?** |
+| ------------------------ | ----------------------------------- | --------------- | --------------- |
+| `C D A B`                | Little-endian words, low word first | Disabled        | Disabled        |
+| `A B C D`                | Big endian, high word first         | Disabled        | Enabled         |
+| `D C B A`                | Little endian                       | Enabled         | Disabled        |
+| `B A D C`                | Big endian with swapped bytes       | Enabled         | Enabled         |
+
+If you do not know the order, test an item whose value you can read on the device and try the four combinations.
+
+The tester below reads the registers as OIBus does. Enter the registers sent by the device, and change the settings until you find the
+expected value.
 
 <ModbusDataFormatTester />
 
-### Query Optimisation {#query-optimisation}
+### Grouping the requests {#query-optimisation}
 
-| Setting                          | Description                                                                                                                                                                                                                                             | Example Value    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| **Group batch queries?**         | Enable to merge items of the same Modbus type into as few requests as possible, instead of issuing one request per item. Disabled by default.                                                                                                           | Enabled/Disabled |
-| **Max grouping gap (addresses)** | _(Only shown when **Group batch queries?** is enabled)_ Maximum address gap (in registers) allowed when merging non-consecutive items of the same type into a single Modbus request. Set to `0` to batch only strictly consecutive addresses (default). | `0` – `100`      |
+| Setting                          | Description                                                                                                                                                      | Example value |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Group batch queries?**         | Read several items of the same Modbus type in one request. When disabled, OIBus sends one request per item. Default: disabled                                    | Enabled       |
+| **Max grouping gap (addresses)** | Number of unused addresses, from `0` to `100`, OIBus accepts to read between two items to keep them in one request. Default: `0`, for consecutive addresses only | `10`          |
 
-With **Group batch queries?** disabled (the default), OIBus issues one Modbus request per item — no merging at all.
-Enabling it makes OIBus group items of the same Modbus type (coil, discrete input, input register, holding register)
-whose addresses are consecutive into a single request, reducing round-trips to the device.
+For example, three items read the holding registers 1, 3 and 5. With a gap of `0`, OIBus sends three requests. With a gap of `2`,
+it sends one, and ignores the registers in between.
 
-With a **grouping gap > 0**, items that are almost—but not quite—consecutive are also merged. For example, three holding registers at addresses 1, 3, and 5 would normally require three separate requests. With a grouping gap of 2, all three are read in one request (the two intermediate filler registers are fetched and discarded).
+Grouping makes the reads much faster on a slow device or a slow network. Some devices refuse a request covering an address they
+do not define: keep the gap at `0` for these.
 
-:::tip When to increase the grouping gap
+OIBus never exceeds the limits of the protocol, and splits larger ranges: 2,000 coils or discrete inputs, or 125 registers per
+request.
 
-A larger gap trades a small amount of extra data on the wire (filler registers) for fewer TCP round-trips. This is usually beneficial when the device is slow to respond or when the network latency is high. Keep it at `0` if minimising traffic is more important than minimising round-trips.
+## Item settings {#item-settings}
 
-:::
+| Setting                    | Description                                                                                                                                           | Example value      |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| **Address**                | Address in the table, in decimal or in hexadecimal with the prefix `0x`, without the digit giving the type. Default: `0x0001`                         | `0x0063`           |
+| **Modbus type**            | `Coil`, `Discrete input`, `Input register` or `Holding register`. Default: `Holding register`                                                         | `Holding register` |
+| **Data type**              | For the registers: `UInt16`, `Int16`, `UInt32`, `Int32`, `Big UInt64`, `Big Int64`, `Float` (32 bits), `Double` (64 bits) or `Bit`. Default: `UInt16` | `Float`            |
+| **Bit index**              | For the data type `Bit`, the bit of the register to read, from `0` to `15`. Default: `1`                                                              | `0`                |
+| **Multiplier coefficient** | For the registers, number by which the value is multiplied. Use `0.1` for a device sending `215` for 21.5 °C. Default: `1`                            | `0.1`              |
 
-:::info Protocol limits
+The items can also filter the values to send with a [caching strategy](./common-settings.md#caching-strategy).
 
-Regardless of the grouping gap, OIBus never exceeds the Modbus specification limits per request:
+### Finding the address of a register {#addresses}
 
-- **Coils / Discrete inputs (FC01 / FC02):** 2 000 bits maximum.
-- **Input registers / Holding registers (FC03 / FC04):** 125 words maximum.
+The documentation of a device often uses the
+[Modicon convention](https://www.modbus.org/docs/PI_MBUS_300.pdf): the first digit is the type, the other digits are the
+number of the register, **starting at 1**.
 
-Ranges that exceed these limits are automatically split into multiple requests.
+| First digit | Modbus type      | 5 digits      | 6 digits        |
+| ----------- | ---------------- | ------------- | --------------- |
+| `0`         | Coil             | 00001 – 09999 | 000001 – 065535 |
+| `1`         | Discrete input   | 10001 – 19999 | 100001 – 165535 |
+| `3`         | Input register   | 30001 – 39999 | 300001 – 365535 |
+| `4`         | Holding register | 40001 – 49999 | 400001 – 465535 |
 
-:::
+On the network, the addresses start at 0: the register `40001` has the address 0. Remove the first digit, then follow the **Address
+offset** of the connector:
 
-## Item Settings {#item-settings}
+- **`Modbus`**: subtract 1 from the number.
+- **`JBus`**: enter the number as it is, OIBus subtracts 1 itself.
 
-| Setting                | Description                                                                                                                                                                           | Example Value      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Address                | Address of the register within the device, without the leading data type digit. Accepts a plain decimal number (e.g. `1`) or a hexadecimal number prefixed with `0x` (e.g. `0x0001`). | `0x0001`           |
-| Modbus type            | Specifies whether it's a _coil_, _discrete input_, _input register_, or _holding register_ (default).                                                                                 | `Holding Register` |
-| Data type              | Relevant for _holding registers_ or _input registers_. Defines the type of data fetched from the register (Bit, UInt16, Int16, UInt32, Int32, Big UInt64, Big Int64, Float, Double).  | `UInt16`           |
-| Bit index              | (_Bit data type only_) The index of the bit to retrieve from the read value (0 to 15).                                                                                                | `0` to `15`        |
-| Multiplier Coefficient | Multiplies the retrieved value (default is 1).                                                                                                                                        | `1`                |
+| Modicon address | Modbus type      | Address with `Modbus` | Address with `JBus` |
+| --------------- | ---------------- | --------------------- | ------------------- |
+| `40001`         | Holding register | `0` or `0x0000`       | `1` or `0x0001`     |
+| `40100`         | Holding register | `99` or `0x0063`      | `100` or `0x0064`   |
+| `30005`         | Input register   | `4` or `0x0004`       | `5` or `0x0005`     |
+| `00157`         | Coil             | `156` or `0x009C`     | `157` or `0x009D`   |
 
-:::info About Modbus Addresses
+When the documentation gives addresses starting at 0, or in hexadecimal, they are usually the addresses of the network: enter them as
+they are with `Modbus`. If the values look shifted by one register, change the **Address offset**.
 
-PLC documentation typically uses the **Modicon Convention Notation (MCN)**: a decimal number whose **leading digit encodes the data type** and whose remaining digits are the register number.
+## Values {#values}
 
-| Leading digit | Data type        |
-| ------------- | ---------------- |
-| `0`           | Coil             |
-| `1`           | Discrete Input   |
-| `3`           | Input Register   |
-| `4`           | Holding Register |
+- Each record holds the name of the item, a value sent as text, and the time of the scan.
+- A coil or a discrete input gives `0` or `1`.
+- When the device refuses to read an address, OIBus logs the Modbus exception, skips the items of this request, and still reads the
+  others.
 
-OIBus expects the address **without the leading type digit**, entered as a plain decimal number or as a hexadecimal number prefixed with `0x`. The data type is declared separately via the **Modbus type** field.
+## Troubleshooting {#troubleshooting}
 
-**Converting an MCN address to an OIBus address:**
+OIBus logs `Modbus exception <code> (<message>)` when the device refuses a request:
 
-1. Strip the leading type digit from the MCN address.
-2. Enter the remaining number directly. Both decimal and `0x`-prefixed hexadecimal are accepted.
+| Code | Message                                   | What to check                                                                |
+| ---- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| 1    | `ILLEGAL FUNCTION`                        | The device does not have this **Modbus type**                                |
+| 2    | `ILLEGAL DATA ADDRESS`                    | The **Address**, the **Address offset**, or a grouping gap that is too large |
+| 6    | `SLAVE DEVICE BUSY`                       | Use a slower scan mode, or group the requests                                |
+| 10   | `GATEWAY PATH UNAVAILABLE`                | The configuration of the gateway                                             |
+| 11   | `GATEWAY TARGET DEVICE FAILED TO RESPOND` | The **Slave ID**, and the serial line between the gateway and the device     |
 
-**Examples:**
-
-| MCN address | Strip type digit | OIBus address     | Modbus type      |
-| ----------- | ---------------- | ----------------- | ---------------- |
-| `40001`     | `0001`           | `1` or `0x0001`   | Holding Register |
-| `40100`     | `0100`           | `100` or `0x0064` | Holding Register |
-| `30005`     | `0005`           | `5` or `0x0005`   | Input Register   |
-| `00157`     | `0157`           | `157` or `0x009D` | Coil             |
-
-**MCN address ranges:**
-
-| Type             | Standard (5 digits) | Extended (6 digits) |
-| ---------------- | ------------------- | ------------------- |
-| Coil             | 00001 – 09999       | 000001 – 065535     |
-| Discrete Input   | 10001 – 19999       | 100001 – 165535     |
-| Input Register   | 30001 – 39999       | 300001 – 365535     |
-| Holding Register | 40001 – 49999       | 400001 – 465535     |
-
-**Address offset:** The **Address offset** setting controls whether register numbering starts at 0 (Modbus) or 1 (JBus). Most PLCs use the Modbus convention (no offset). Check your device documentation if values seem shifted by one.
-
-:::
-
-For more details, see the [Modicon Convention Notation (MCN)](https://www.modbus.org/docs/PI_MBUS_300.pdf).
+_OIBus uses the open-source [jsmodbus](https://github.com/Cloud-Automation/node-modbus) library._

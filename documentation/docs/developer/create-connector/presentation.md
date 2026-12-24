@@ -1,136 +1,144 @@
 ---
+title: Create a connector
+sidebar_label: Overview
+description: Add a South or North connector to OIBus in TypeScript, with its files, the way it works with the engine, and the places to register it.
+keywords: [OIBus connector, South connector, North connector, TypeScript, connector development, registration, manifest]
 displayed_sidebar: developerSidebar
-sidebar_position: 1
 ---
 
 # Create a new OIBus connector
 
-OIBus connectors are written in [TypeScript](https://www.typescriptlang.org/). **South** connectors _retrieve_
-data from a source (PLC, file system, database, MQTT broker, etc.); **North** connectors _deliver_ it to a
-destination (file, OIAnalytics, OPC UA® server, S3, etc.).
+An OIBus connector is a [TypeScript](https://www.typescriptlang.org/) class with a manifest, which describes its settings. A **South connector** collects data from a source, such as a PLC, a database or a folder. A **North connector** sends data to a destination, such as OIAnalytics, a database or an object storage.
 
-This guide walks through the file layout, the mental model, and the wiring steps required to register a new
-connector with the engine.
+This page shows the files of a connector, how it works with the engine, and where to register it. If the terms item, scan mode or cache are new to you, read [How data flows through OIBus](../../guide/concepts/data-flow.mdx) first.
 
-:::tip Before you start
-Reach out to the OIBus team if you're not sure where to begin — what you need might already be supported by an
-existing connector, or might be a better fit as an enhancement to one.
+:::tip[Before you start]
+Contact the OIBus team, for example in an [issue on GitHub](https://github.com/OptimistikSAS/OIBus/issues). An existing connector may already do what you need, or may only need a new option.
 :::
 
-## File layout {#file-layout}
+## Files {#file-layout}
 
-Each connector lives in its own folder under `backend/src/north/` or `backend/src/south/`:
+Each connector has its own folder in `backend/src/south/` or `backend/src/north/`:
 
-```
+```text
 backend/src/south/south-<type>/
-├── manifest.ts                  ← form schema: settings + items
-├── south-<type>.ts              ← the connector class
-└── south-<type>.spec.ts         ← unit tests (target 100% coverage)
-```
+├── manifest.ts             settings of the connector and of its items
+├── south-<type>.ts         connector class
+└── south-<type>.spec.ts    unit tests
 
-```
 backend/src/north/north-<type>/
-├── manifest.ts                  ← form schema: settings only
-├── north-<type>.ts              ← the connector class
-└── north-<type>.spec.ts         ← unit tests
+├── manifest.ts             settings of the connector
+├── north-<type>.ts         connector class
+└── north-<type>.spec.ts    unit tests
 ```
 
-Connectors that share protocol-specific helpers (parsing, certificate handling, socket utilities) typically
-extract them to `backend/src/service/utils-<type>.ts` so the connector class stays focused on lifecycle and
-orchestration. Examples: `service/utils-opcua.ts`, `service/utils-mqtt.ts`, `service/utils-modbus.ts`.
+Put the code that a South and a North connector of the same protocol share in `backend/src/service/utils-<type>.ts`, such as `utils-opcua.ts`, `utils-mqtt.ts` or `utils-modbus.ts`. The class then only deals with its lifecycle.
 
-## Mental model {#mental-model}
+## How a connector works {#mental-model}
 
-|                  | **South**                                                    | **North**                                        |
-| ---------------- | ------------------------------------------------------------ | ------------------------------------------------ |
-| Direction        | Pulls _from_ a source                                        | Pushes _to_ a destination                        |
-| Trigger          | Cron (scan mode), subscription push, or direct query         | Cron-driven _pull_ from a local file cache       |
-| Output           | Pushes batches to the engine via `this.addContent(...)`      | Implements `handleContent(fileStream, metadata)` |
-| Persistent state | Per-item `trackedInstant` cached for resumable history reads | Per-file cache → archive / error folders         |
+|              | South connector                                                         | North connector                                                        |
+| ------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Role         | Collects data from a source                                             | Sends data to a destination                                            |
+| Runs when    | A scan mode triggers, or the source sends data (subscription)           | A scan mode triggers, or the cache holds enough data                   |
+| Main method  | `directQuery()`, `historyQuery()` or `subscribe()`                      | `handleContent()`                                                      |
+| Data         | Passes what it reads to the engine with `addContent()`                  | Receives the content of its cache, already transformed                 |
+| Stored state | For each item, the instant up to which data was read (`trackedInstant`) | A cache on disk, with a folder for the errors and one for the archives |
 
-South batches are written into the engine's per-North file cache by the engine itself; each North then drains
-that cache at its own cadence. This decoupling means a flaky destination doesn't block South ingestion — files
-just pile up in the cache and get retried on the next tick.
+The engine writes the data of a South connector in the cache of each North connector that receives it. Each North connector then empties its cache at its own pace, so a destination that does not answer never blocks the collection.
 
 ## Registration steps {#registration-steps}
 
-Adding a new connector type requires four edits beyond the connector folder. The TypeScript compiler catches
-the first three; the fourth is a runtime check.
+A new connector type is declared in the places below. The compiler reports most omissions once the type is in the list of step 1: run `pnpm run typecheck` in `backend/`. The examples add a South connector of the type `my-source`.
 
-### 1. Add the type id to the shared list {#1-add-the-type-id-to-the-shared-list}
+### 1. Add the type {#1-add-the-type-id-to-the-shared-list}
 
-For a South connector, append your id to `OIBUS_SOUTH_TYPES` in
-`backend/shared/model/connector/south-manifest.model.ts`:
+Add the type, in kebab case, to `OIBUS_SOUTH_TYPES`:
 
 ```typescript title="backend/shared/model/connector/south-manifest.model.ts"
 export const OIBUS_SOUTH_TYPES = [
-  // ...existing types...
-  'my-new-source' // ← your new type id (kebab-case)
+  // ...existing types
+  'my-source'
 ] as const;
 ```
 
-North connectors use `OIBUS_NORTH_TYPES` in `backend/shared/model/connector/north-manifest.model.ts`.
+Two other lists of this file may apply:
 
-Pick a `category` from the existing list (`OIBUS_SOUTH_CATEGORIES` or `OIBUS_NORTH_CATEGORIES`). Don't add a
-new category unless you have a strong reason — the UI groups connectors by category, and a one-off category
-makes that grouping less useful.
+- `SOUTH_SINGLE_ITEMS`: the types whose items are queried one at a time, such as the SQL and file connectors.
+- `IOT_FAMILY_SOUTH_TYPES`: the types whose items have a caching strategy, such as OPC UA or Modbus.
 
-### 2. Register in the factory {#2-register-in-the-factory}
+For a North connector, the list is `OIBUS_NORTH_TYPES`, in `north-manifest.model.ts`.
 
-The factory builds a connector instance from a stored configuration row. Add a `case` for your type:
+### 2. Add it to the factory {#2-register-in-the-factory}
+
+The factory creates the connector from its configuration:
 
 ```typescript title="backend/src/south/south-connector-factory.ts"
-case 'my-new-source':
-  return new SouthMyNewSource(
-    settings as SouthConnectorEntity<SouthMyNewSourceSettings, SouthMyNewSourceItemSettings>,
+case 'my-source':
+  return new SouthMySource(
+    settings as SouthConnectorEntity<SouthMySourceSettings, SouthMySourceItemSettings>,
     addContent,
     southCacheRepository,
-    logger,
     southCacheFolder
   );
 ```
 
-The North equivalent is `buildNorth(...)` in `backend/src/north/north-connector-factory.ts`.
+A connector which uses certificates also receives `certificateService`. For a North connector, add the type to `buildNorth()` in `backend/src/north/north-connector-factory.ts`.
 
-### 3. Map the type id to the generated settings interface name {#3-map-the-type-id-to-the-generated-settings-interface-name}
+### 3. Add its manifest to the list {#add-the-manifest}
 
-Settings types (`South<Type>Settings`, `South<Type>ItemSettings`) are generated from the manifest. Tell the
-generator how to name them in `backend/src/settings-interface.generator.ts`:
+Import the [manifest](./manifest.md) in `backend/src/service/south-manifests.ts` and add it to `southManifestList`. For a North connector, use `north-manifests.ts`.
+
+### 4. Generate the types of its settings {#3-map-the-type-id-to-the-generated-settings-interface-name}
+
+The TypeScript types of the settings are generated from the manifests. Name the ones of your connector:
 
 ```typescript title="backend/src/settings-interface.generator.ts"
 function buildSouthInterfaceName(connectorId: string, itemInterface: boolean): string {
   const prefix = itemInterface ? 'Item' : '';
   switch (connectorId) {
     // ...
-    case 'my-new-source':
-      return `SouthMyNewSource${prefix}Settings`;
+    case 'my-source':
+      return `SouthMySource${prefix}Settings`;
   }
 }
 ```
 
-Then regenerate from `backend/`:
+For a North connector, the function is `buildNorthInterfaceName()`. Then run from `backend/`:
 
 ```bash
-npm run generate:settings-interface
+pnpm run generate:settings-interface
 ```
 
-This reads every `manifest.ts`, derives the corresponding TypeScript interface, and writes it into
-`backend/shared/model/connector/south-settings.model.ts` (and the North equivalent). The generator also refreshes the
-OpenAPI definitions.
+The command updates `south-settings.model.ts` and `north-settings.model.ts` in `backend/shared/model/connector/`, and the OpenAPI specification. Your class only compiles after this step, because it uses the generated types.
 
-:::caution
-On the first run after adding a new type, the generated types don't exist yet — that's expected. After it
-finishes, your connector class will compile against the freshly generated types.
-:::
+### 5. Add it to the API {#add-the-api-types}
 
-### 4. Translation keys {#4-translation-keys}
+The API has a type for each connector type. Add yours next to the existing ones, in `backend/shared/model/api/`:
 
-Every `translationKey` in your manifest must resolve to a string in the frontend's i18n bundles
-(`frontend/src/assets/i18n/*.json`). The convention is
-`configuration.oibus.manifest.<south|north>.<connector-type>.<field>`. Missing keys fall back to the key
-itself — the UI keeps working, it just looks rough.
+- `south-connector.model.ts` or `north-connector.model.ts`;
+- `history-query.model.ts`.
 
-## What's next {#whats-next}
+Then run `pnpm run generate:openapi` from `backend/`.
 
-- **[The manifest](./manifest.md)** — settings schema, attribute types, validators, conditional display.
-- **[The connector class](./class.md)** — base classes, capability interfaces, lifecycle, examples.
+### 6. Add the translations {#4-translation-keys}
+
+Each `translationKey` of the manifest needs a text in the three languages of the web interface: `en.json`, `fr.json` and `zh.json`, in `frontend/src/i18n/locales/`. The keys follow this pattern:
+
+```text
+configuration.oibus.manifest.<south|north>.<type>.<field>
+```
+
+### 7. Set the type of its data {#set-the-data-type}
+
+This step is for South connectors only. The web interface proposes the transformers that accept the data of a connector. If yours produces record lists, add it to `getAssociatedInputType()` in `frontend/src/app/shared/utils/utils.ts`. Otherwise, its data is treated as files.
+
+### 8. Update the tests and the documentation {#update-tests-and-documentation}
+
+- Add the type to the specs of the factory, of the list of manifests and of the generator of types.
+- Write a page in `documentation/docs/guide/south-connectors/` or `north-connectors/`, and add it to `documentation/sidebars.js` and `documentation/src/data/connectors.js`.
+
+## Next steps {#whats-next}
+
+- [The manifest](./manifest.md): settings, types of fields, validators and conditions.
+- [The connector class](./class.md): methods to write, lifecycle and tests.
+- [Local test stack](../local-test-stack.md): simulated servers to try your connector.

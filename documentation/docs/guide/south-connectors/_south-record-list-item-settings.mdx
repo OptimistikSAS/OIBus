@@ -1,105 +1,95 @@
 import ThrottlingSettings from './_throttling-settings.mdx';
 
-## Group Settings {#group-settings}
+## Group settings {#group-settings}
 
-Items can be organised into groups. Each group defines a shared collection schedule and throttling
-settings. Items in the same group are still fetched **one at a time** in sequence — unless **Max parallel queries** is
-above 1 (MSSQL, MySQL, PostgreSQL, Oracle, ODBC) — the group simply provides common settings to its items.
+A [group](./common-settings.md#groups) gives the same schedule and the same throttling settings to several items. Each item keeps its own
+query and its own tracked instant.
 
-| Setting        | Description                                                                                                                                                     | Example Value                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Name**       | Unique label for the group within this connector.                                                                                                               | `Group A`                       |
-| **Scan mode**  | Schedule used to collect all items in the group.                                                                                                                | `Every 1 min`                   |
-| **Throttling** | Throttling values (Max read interval, Read delay, Start time offset, End time offset, Recovery strategy, When no data is found) used by all items in the group. | `3600, 200, 0, 0, oldest, keep` |
+| Setting                 | Description                                                                        | Example value       |
+| ----------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| **Group name**          | Unique name of the group in the connector.                                         | `Production line 1` |
+| **Schedule**            | [Scan mode](../data-flow/scan-modes.mdx) on which the items of the group are read. | `Every minute`      |
+| **Throttling settings** | How the periods are read: see [Throttling settings](#throttling-settings).         |                     |
 
-## Item Settings {#item-settings}
+The queries run one after the other, unless the connector has a **Max parallel queries** setting above `1`.
 
-Each item can be individually configured with its own query parameters and, optionally, a tracking instant used
-to read the source incrementally. Items in a group use its scan mode and throttling settings: to read an item with
-other settings, put it in another group or in none.
+## Item settings {#item-settings}
 
-<ThrottlingSettings />
-### Query Configuration {#query-configuration}
+An item is one SQL query, run on its schedule or on the one of its group. Its rows are sent as a record list.
 
-The query field accepts standard SQL syntax with support for internal variables that enhance data retrieval
-resilience and performance optimization.
+### Query {#query-configuration}
 
-#### Query Variables {#query-variables}
-
-| Setting      | Description                                                                                           | Example Value              |
-| ------------ | ----------------------------------------------------------------------------------------------------- | -------------------------- |
-| `@StartTime` | Initialized to first execution time, then updated to the most recent timestamp from the tracked field | `2024-01-15T10:00:00.000Z` |
-| `@EndTime`   | Set to current time (`now()`) or sub-interval end when queries are split                              | `2024-01-15T11:00:00.000Z` |
-
-Example Query:
+:::concept[How does OIBus read only the new rows?]
+For each item, OIBus remembers the most recent date it has read: the **tracked instant**. Each run queries the rows recorded between this
+date and now, then moves the date forward. In the query, `@StartTime` and `@EndTime` stand for the two ends of this period. After a stop
+or a network failure, the next run starts from the same date, and collects the rows recorded in the meantime. A long period is cut into
+several shorter queries, so that the database never has to answer a very large one.
+:::
 
 ```sql
 SELECT device_id, value, reading_time
 FROM sensor_data
 WHERE reading_time > @StartTime
-AND reading_time < @EndTime
+  AND reading_time <= @EndTime
 ORDER BY reading_time
 ```
 
-:::info Query Splitting
-For handling large datasets, queries can be automatically divided into smaller time-based chunks based on the
-**Max read interval** throttling setting.
-:::
+Compare the start with `>` and the end with `<=`: a row recorded exactly between two periods is then read once.
 
-### Tracking Instant Configuration {#tracking-instant-configuration}
+#### Variables {#query-variables}
 
-Every column returned by the query is sent downstream exactly as the database returned it — OIBus does not parse,
-reformat, or reshape any of it. The only optional per-item setting is a **tracking instant**: a single column
-whose maximum value across a batch becomes the next query's `@StartTime`, for incremental collection.
+| Variable     | Value                                                                                                                                 | Example value              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `@StartTime` | The tracked instant, plus the **Start time offset**. At the first run, now minus the **Max read interval** (one hour when it is `0`). | `2024-01-15T10:00:00.000Z` |
+| `@EndTime`   | Now, plus the **End time offset**, or the end of the sub-interval when the period is cut.                                             | `2024-01-15T11:00:00.000Z` |
 
-| Setting           | Description                                                                                                    | Example Value               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| **Track instant** | Enables incremental collection using the field below. When disabled, every query re-reads the full result set. | Enabled/Disabled            |
-| **Field name**    | Name of the datetime column in your SELECT statement to track                                                  | `timestamp`, `reading_time` |
-| **Type**          | Data type of that column. Available values differ by connector — see the connector-specific note below.        | `iso-string`, `unix-epoch`  |
-| **Timezone**      | Timezone of the stored datetime (for string/date types)                                                        | `UTC`, `Europe/Paris`       |
-| **Format**        | Format pattern for string-based datetimes                                                                      | `yyyy-MM-dd HH:mm:ss`       |
-| **Locale**        | Locale for format elements (e.g., month names)                                                                 | `en_US`, `fr_FR`            |
+- **Format**: the variables are written with the **Type**, the **Timezone** and the **Format** of the
+  [tracked column](#tracking-instant-configuration). Without tracking, they are ISO 8601 strings in UTC.
+- **Quotes**: write `@StartTime` without quotes, except with ODBC and OLE DB, where the value is written in the query as text:
+  `'@StartTime'`.
+- **Splitting**: only a query using both variables is cut into sub-intervals. Without them, OIBus runs it once for the whole period and
+  logs a warning.
+- **Shifting**: to read earlier or later, set the **Start time offset** or the **End time offset** rather than changing the variables in
+  the query (`@StartTime - INTERVAL ...`), which applies to every sub-interval.
 
-:::warning Type Consistency Requirement
-When using datetime conversions in queries, keep the type consistent in both the SELECT list and the WHERE
-clause:
+### Tracking instant {#tracking-instant-configuration}
 
-Problematic approach (may cause unexpected behavior):
+Track the column holding the date of the rows, so that each run only reads what is new.
+
+| Setting           | Description                                                                             | Example value      |
+| ----------------- | --------------------------------------------------------------------------------------- | ------------------ |
+| **Track instant** | Remembers the most recent date of the rows as the next `@StartTime`. Default: disabled. | Enabled            |
+| **Field name**    | Name of the column, exactly as the query returns it, upper and lower case included.     | `reading_time`     |
+| **Type**          | Type of the column. The types of each connector are listed at the end of its page.      | `String`           |
+| **Timezone**      | Timezone of the dates, for the types without one. Default: `UTC`.                       | `Europe/Paris`     |
+| **Format**        | Format of the dates, with the type `String`. Default: `yyyy-MM-dd HH:mm:ss`.            | `dd/MM/yyyy HH:mm` |
+| **Locale**        | Language of the names of days and months, with the type `String`. Default: `en-En`.     | `fr`               |
+
+Without tracking, each run reads the same duration, the **Max read interval** up to now (one hour when it is `0`): the rows may be read
+twice, or missed, depending on the schedule. **Skip this period next time** is the exception: OIBus then remembers the end of each period it
+has read.
+
+:::warning[Use the same expression in SELECT and WHERE]
+When the query converts the date, compare the converted value too. Comparing the raw column with a variable of another type gives
+wrong results, or an error.
 
 ```sql
-SELECT value, CONVERT(datetime, string_field) AS timestamp
-FROM table
-WHERE string_field > @StartTime
-```
-
-Recommended approach:
-
-```sql
-SELECT value, CONVERT(datetime, string_field) AS timestamp
-FROM table
-WHERE CONVERT(datetime, string_field) > @StartTime
+SELECT value, CONVERT(datetime, text_date) AS reading_time
+FROM sensor_data
+WHERE CONVERT(datetime, text_date) > @StartTime
+  AND CONVERT(datetime, text_date) <= @EndTime
 ```
 
 :::
 
-### Data Flow Process {#data-flow-process}
-
-1. OIBus executes each configured query sequentially, unless **Max parallel queries** is above 1 (MSSQL, MySQL,
-   PostgreSQL, Oracle, ODBC).
-2. Rows are sent downstream as-is — no column is parsed, reformatted, or reshaped.
-3. If **Track instant** is enabled, the tracked field's max value across the batch is extracted, converted to
-   UTC, and stored as the next `@StartTime`.
-4. Data is sent to configured North connectors as record-list content (one entry per row).
-5. To render this data as CSV (or another format), attach a compatible transformer — e.g. the
-   [File](../engine/transformers.mdx#file-from-records) transformer — to the North connector or history query. See
-   [Transformers](../engine/transformers.mdx) for details.
-
-:::tip Best Practices
-
-1. When tracking an instant, choose a field with consistent, increasing values.
-2. For string datetimes, ensure the format matches between database storage and query variables.
-3. Add indexes on datetime fields for better query performance.
-4. Use the Max read interval to split large time ranges into manageable chunks.
-
+:::tip
+Track a date which only increases, such as the insertion date of the row, and add an index on its column.
 :::
+
+### Rows sent to the North connectors {#data-flow-process}
+
+The rows are sent as a record list, with one record per row and the values as the database returned them: OIBus neither converts nor
+renames the columns. A [transformer](../concepts/data-flow.mdx#transformers) then shapes them for each North connector, for example the
+[File](../data-flow/transformers.mdx#file-from-records) transformer to write a CSV file.
+
+<ThrottlingSettings />

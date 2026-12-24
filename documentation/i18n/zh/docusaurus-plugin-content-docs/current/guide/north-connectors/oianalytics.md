@@ -20,7 +20,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 
 | 设置                      | 描述                                                                      | 示例值        |
 | ------------------------- | ------------------------------------------------------------------------- | ------------- |
-| **使用 OIAnalytics 注册** | 使用[OIAnalytics 注册](../installation/oianalytics.mdx)中的连接设置。     | 已启用/已禁用 |
+| **使用 OIAnalytics 注册** | 使用[OIAnalytics 注册](../administration/oianalytics-registration.mdx)中的连接设置。     | 已启用/已禁用 |
 | **超时**                  | 报告连接失败之前的持续时间（秒）。                                        | `30`          |
 | **压缩**                  | 如果数据尚未压缩则进行压缩。为文件添加 `.gz` 扩展名并压缩 JSON 有效载荷。 | 已启用/已禁用 |
 
@@ -29,7 +29,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 | 设置               | 描述                                                                                                                                                                                                                                                                               | 示例值                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | **URL**            | OIAnalytics® SaaS 应用程序的 URL。                                                                                                                                                                                                                                                 | `https://optimistik.oianalytics.com` |
-| **服务器证书验证** | **标准**：像浏览器一样，根据公共证书颁发机构验证 OIAnalytics 的证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是 OIAnalytics 本身的证书（必须完全一致）。 | 标准                                 |
+| **服务器证书验证** | **标准**：像浏览器一样，根据公共证书颁发机构验证 OIAnalytics 的证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证：可以是证书颁发机构（验证证书和主机名），也可以是 OIAnalytics 本身的证书（必须完全一致）。 | 标准                                 |
 | **受信任的证书**   | 使用**受信任的证书**验证时，OIBus 信任的证书。可以从选择器导入内部证书颁发机构或自签名证书。                                                                                                                                                                                       | `我的 CA`                            |
 
 #### 身份验证 {#authentication}
@@ -48,7 +48,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 #### 代理配置 {#proxy-configuration}
 
 如果您的网络基础设施要求请求通过代理服务器才能到达 OIAnalytics®，请启用**使用代理**并在下方配置代理。使用 `https://`
-代理时，OIBus 通过 TLS 连接代理本身并验证其证书：请参阅 [HTTPS 代理](../advanced/oibus-security.md#https-proxy)。
+代理时，OIBus 通过 TLS 连接代理本身并验证其证书：请参阅 [HTTPS 代理](../security/overview.md#https-proxy)。
 
 | 设置                     | 描述                                                                                                                                                                                                       | 示例值                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
@@ -56,7 +56,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 | **代理 URL**             | 代理服务器的 URL，以 `http://` 或 `https://` 开头。启用**使用代理**时为必填项。                                                                                                                            | `http://proxy.example.com:8080` |
 | **用户名**               | 代理身份验证用户名（如有需要）。                                                                                                                                                                           | `proxy_user`                    |
 | **密码**                 | 代理身份验证密码（如有需要）。                                                                                                                                                                             | `••••••••`                      |
-| **代理证书验证**         | 仅适用于 `https://` 代理。**标准**：像浏览器一样，根据公共证书颁发机构验证代理的证书。**受信任的证书**：根据 OIBus [证书存储](../engine/certificates.md#importing-a-trusted-certificate)中的证书进行验证。 | 标准                            |
+| **代理证书验证**         | 仅适用于 `https://` 代理。**标准**：像浏览器一样，根据公共证书颁发机构验证代理的证书。**受信任的证书**：根据 OIBus [证书存储](../security/certificates.md#importing-a-trusted-certificate)中的证书进行验证。 | 标准                            |
 | **受信任的证书**（代理） | 使用代理的**受信任的证书**验证时，OIBus 为代理信任的证书。可以从选择器导入内部证书颁发机构或自签名证书。                                                                                                   | `代理 CA`                       |
 
 ## 将 OIBus 连接到 OIAnalytics® {#connecting-oibus-to-oianalytics}
@@ -68,7 +68,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
    - 这消除了手动传输 API 密钥的需要，提升了安全性。
 
 :::tip OIBus 在 OIAnalytics® 中的注册
-有关完整的注册流程，请参阅 [OIAnalytics 注册指南](../installation/oianalytics.mdx)。
+有关完整的注册流程，请参阅 [OIAnalytics 注册指南](../administration/oianalytics-registration.mdx)。
 :::
 
 ### 备选方法：API 密钥身份验证 {#alternative-approach-api-key-authentication}
@@ -80,7 +80,7 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 3. 复制并安全保存 **API 密钥**及其关联的密码。
 4. 在 OIBus 中输入该 API 密钥和秘密密钥。
 
-![生成 OIAnalytics API 密钥](@site/static/img/guide/north/oianalytics/oia-api-key-gen.png)
+![生成 OIAnalytics API 密钥](@site/images/guide/north/oianalytics/oia-api-key-gen.png)
 
 :::danger 密码找回
 该密码在生成 API 密钥期间**仅显示一次**。如果遗失，您必须生成新的 API 密钥。
@@ -95,6 +95,6 @@ OIAnalytics® 内置**文件解析器**，无需预处理。解析直接在 SaaS
 
 ## 数据格式 {#data-format}
 
-- 记录通过 [OIAnalytics 转换器](../engine/transformers.mdx#oianalytics-payload)以 **JSON 有效载荷**的形式发送到
+- 记录通过 [OIAnalytics 转换器](../data-flow/transformers.mdx#oianalytics-payload)以 **JSON 有效载荷**的形式发送到
   OIAnalytics®，该转换器读取其点位 ID、时间戳和值列。没有转换器时，记录列表不会发送到 OIAnalytics®。
 - OIAnalytics® 直接在 `pointId` 字段中引用外部数据（无需文件解析器）。

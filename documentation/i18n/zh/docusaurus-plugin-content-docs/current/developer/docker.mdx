@@ -9,7 +9,7 @@ OIBus 提供官方的多架构 Docker 镜像。本页介绍该镜像包含的内
 `Dockerfile` 构建自定义变体。
 
 有关部署说明（数据卷、网络、环境变量、推荐的运行时参数），请参阅面向用户的文档中的
-[Docker 安装指南](../guide/installation/installation.mdx)。
+[Docker 安装指南](../guide/getting-started/installation.mdx)。
 
 ## 🐳 使用官方镜像 {#-use-the-official-image}
 
@@ -106,7 +106,7 @@ CMD ["./oibus-launcher", "--config", "./OIBusData", "--ignoreIpFilters", "true",
   [Releases](https://github.com/OptimistikSAS/OIBus/releases) 获取 `oibus-linux_<arch>-<version>.zip`。这个压缩包本身也是由发布流水线产生的 —— 参见
   [发布流程](./release.mdx#-what-the-release-workflow-actually-produces)。
 - **`--ignoreIpFilters true`** 被固化在默认的 `CMD` 中：容器假定你已经在网络层（Docker 网络、反向代理等）隔离了访问。如果你希望应用内的
-  [允许的地址](../guide/engine/allowed-addresses.mdx)生效，请覆盖 `CMD` 或在不带该参数的情况下重新构建。
+  [允许的地址](../guide/security/allowed-addresses.mdx)生效，请覆盖 `CMD` 或在不带该参数的情况下重新构建。
 - **`--ignoreRemoteUpdate true`** 禁用了 launcher 的自动更新路径：在容器中，更新是通过用更新的标签替换镜像来完成的，而不是修改正在运行的容器。
 - **Distroless 运行时**：镜像只包含 OIBus 二进制文件及其加载的系统库，没有 shell 也没有包管理器，因此无法使用
   `docker exec -it oibus sh`（可使用 `docker cp` 或 `docker debug` 查看其内容）。如需添加系统软件包（例如 unixODBC 和 ODBC

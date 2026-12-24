@@ -124,7 +124,7 @@ Avec le mode de sécurité `None`, les messages ne sont ni signés ni chiffrés,
 n'importe qui sur le réseau peut lire et modifier les données, et se faire passer pour le serveur. Un mot de passe envoyé
 par l'authentification **Basic** n'est protégé que si la politique de jeton utilisateur du serveur le chiffre. OIBus en
 avertit dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
-[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+[Avertissements de sécurité](../security/overview.md#security-warnings)).
 
 :::
 
@@ -151,7 +151,7 @@ propose pas d'autre.
 | Authentification       | Méthode d'authentification pour la connexion au serveur OPC UA.                                                                                               | `None`, `Username/Password`, `Certificate` |
 | Nom d'utilisateur      | Nom d'utilisateur pour l'authentification par nom d'utilisateur/mot de passe.                                                                                 | `opc_user`                                 |
 | Mot de passe           | Mot de passe pour l'authentification par nom d'utilisateur/mot de passe.                                                                                      | `••••••••`                                 |
-| Certificat utilisateur | Certificat identifiant l'utilisateur, sélectionné dans le [magasin de certificats](../engine/certificates.md). Requis pour l'authentification par certificat. | `OIBus user`                               |
+| Certificat utilisateur | Certificat identifiant l'utilisateur, sélectionné dans le [magasin de certificats](../security/certificates.md). Requis pour l'authentification par certificat. | `OIBus user`                               |
 
 ## Paramètres du groupe {#group-settings}
 
@@ -208,8 +208,8 @@ paramètres, placez-le dans un autre groupe ou dans aucun.
 
 ## Métadonnées des nœuds {#node-metadata}
 
-Lors de la navigation dans le serveur — avec [**Explorer**](./common-settings.md#exploring-the-data-source), ou lors
-de l'exécution d'une [synchronisation des points](./common-settings.md#items-synchronisation) — OIBus lit les champs
+Lors de la navigation dans le serveur — avec [**Explorer**](./explore-and-sync.md#exploring-the-data-source), ou lors
+de l'exécution d'une [synchronisation des points](./explore-and-sync.md#items-synchronisation) — OIBus lit les champs
 suivants pour chaque nœud Variable, lorsque le serveur les expose :
 
 | Champ                     | Source dans l'espace d'adressage OPC UA                                                                                            | Explorer | Synchronisation des points |
@@ -233,13 +233,13 @@ Un champ que le serveur n'expose pas pour un nœud est simplement omis. La valeu
 synchronisation : elle change à chaque exécution, ce qui ferait paraître chaque nœud comme modifié. Dans une
 synchronisation, ces champs peuvent être utilisés dans le filtre d'éligibilité et dans les expressions de
 correspondance des champs d'élément (par ex. `{{unit}}`). Les
-[valeurs par défaut de découverte](./common-settings.md#discovery-defaults) nomment chaque élément d'après son `path`,
+[valeurs par défaut de découverte](./explore-and-sync.md#discovery-defaults) nomment chaque élément d'après son `path`,
 qui reste unique d'un dossier à l'autre, contrairement au seul nom d'affichage. Le `path` commence toujours sous le
 dossier `Objects`, quel que soit le nœud sélectionné : une variable sélectionnée seule est nommée avec les noms de tous
 ses nœuds parents.
 
 Les nœuds sélectionnés peuvent être ajoutés comme éléments, ou synchronisés, directement depuis la fenêtre
-**Explorer la source de données** — voir [Sélectionner des nœuds](./common-settings.md#selecting-nodes).
+**Explorer la source de données** — voir [Sélectionner des nœuds](./explore-and-sync.md#selecting-nodes).
 
 Les requêtes sont regroupées par niveau parcouru et découpées pour respecter les limites d'opération annoncées par le
 serveur (`MaxNodesPerRead` / `MaxNodesPerBrowse`), ou par lots de 1000 nœuds lorsque le serveur n'en annonce aucune. Si
@@ -252,7 +252,7 @@ synchronisation échoue plutôt que d'enregistrer des métadonnées incomplètes
 
 Lorsque le **Mode de sécurité** est défini sur `Sign` ou `Sign and Encrypt`, OIBus s'authentifie auprès du serveur OPC UA
 à l'aide du certificat sélectionné dans le paramètre **Certificat**, depuis le
-[magasin de certificats](../engine/certificates.md) d'OIBus : générez-y un certificat auto-signé, ou importez-en un signé
+[magasin de certificats](../security/certificates.md) d'OIBus : générez-y un certificat auto-signé, ou importez-en un signé
 par votre propre autorité de certification. Chaque connecteur OPC UA peut présenter son propre certificat, ou en partager
 un avec les autres. Sa clé privée reste chiffrée dans la configuration d'OIBus et n'est jamais écrite sur le disque.
 
@@ -263,7 +263,7 @@ pas dans le magasin de confiance du serveur, OIBus enregistrera dans les journau
 The connection may have been rejected by the server
 ```
 
-Pour l'autoriser, [téléchargez le certificat](../engine/certificates.md#downloading-a-certificate) depuis le magasin de
+Pour l'autoriser, [téléchargez le certificat](../security/certificates.md#downloading-a-certificate) depuis le magasin de
 certificats et importez-le dans le magasin de certificats de confiance du serveur. Régénérer le certificat dans le
 magasin le remplace : le serveur doit alors faire confiance au nouveau.
 
@@ -281,11 +281,11 @@ qu'OIBus génère sans certificat sélectionné change à chaque démarrage d'OI
 refuse OIBus tant qu'il ne fait pas confiance au nouveau certificat. Le paramètre n'est pas requis, afin qu'une
 configuration importée sans clés privées soit acceptée, mais OIBus avertit tant qu'aucun n'est sélectionné : sous le
 paramètre dans le formulaire, dans ses journaux lorsque le connecteur se connecte, et sur la page d'accueil (voir
-[Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+[Avertissements de sécurité](../security/overview.md#security-warnings)).
 
 :::
 
-![Exemple de certificat Prosys](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
+![Exemple de certificat Prosys](@site/images/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 
 :::info Serveur de simulation Prosys — chemins du magasin de confiance
 
@@ -297,7 +297,7 @@ paramètre dans le formulaire, dans ses journaux lorsque le connecteur se connec
 
 Quand le **Mode de sécurité** est `Sign` ou `Sign and Encrypt`, OIBus doit aussi approuver le certificat du serveur : il
 ne se connecte qu'à un serveur dont le certificat est validé avec le **Certificat serveur approuvé** sélectionné dans le
-[magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate), et refuse sinon de se connecter,
+[magasin de certificats](../security/certificates.md#importing-a-trusted-certificate), et refuse sinon de se connecter,
 sans envoyer d'identifiant. Le certificat serveur approuvé est soit :
 
 - une **autorité de certification** : OIBus accepte les certificats qu'elle a émis, directement ou via les certificats
@@ -310,19 +310,19 @@ Importez l'autorité de certification ou le certificat du serveur depuis le sél
 certificat que présente le serveur en testant la connexion : OIBus l'affiche (empreinte, sujet, émetteur, validité,
 noms), et **Approuver cette identité** l'ajoute au magasin et le sélectionne, après que vous avez comparé son empreinte
 avec celle du certificat du serveur. Quand le serveur présente ensuite un certificat qui n'est pas validé, la page du
-connecteur l'affiche, avec **Vérifier et approuver**. Voir [Identité des serveurs](../advanced/oibus-security.md#server-identity).
+connecteur l'affiche, avec **Vérifier et approuver**. Voir [Identité des serveurs](../security/overview.md#server-identity).
 
-Un certificat [révoqué](../engine/certificates.md#revoking-a-certificate) n'est jamais approuvé : un serveur qui le
+Un certificat [révoqué](../security/certificates.md#revoking-a-certificate) n'est jamais approuvé : un serveur qui le
 présente, comme son certificat ou dans sa chaîne, est refusé.
 
 ### Certificat d'authentification {#authentication-certificate}
 
 Lorsque l'**Authentification** est définie sur `Certificate`, sélectionnez le certificat identifiant l'_utilisateur_
-dans le paramètre **Certificat utilisateur**, depuis le [magasin de certificats](../engine/certificates.md), où il est
+dans le paramètre **Certificat utilisateur**, depuis le [magasin de certificats](../security/certificates.md), où il est
 importé avec sa clé privée. Il identifie l'utilisateur, indépendamment du certificat de communication ci-dessus. Le
 paramètre n'est pas obligatoire, pour qu'une configuration importée sans clés privées soit acceptée, mais le connecteur ne
 peut pas se connecter sans lui : OIBus avertit tant qu'il n'en sélectionne aucun, sous le paramètre dans le formulaire et
-sur la page d'accueil (voir [Avertissements de sécurité](../advanced/oibus-security.md#security-warnings)).
+sur la page d'accueil (voir [Avertissements de sécurité](../security/overview.md#security-warnings)).
 
 Le serveur doit également faire confiance à ce certificat d'identité. Pour Prosys, importez-le dans :
 
@@ -395,6 +395,6 @@ openssl x509 -inform PEM -outform DER -in oibus.pem -out oibus.der
 cp oibus.der ".prosysopc/prosys-opc-ua-simulation-server/USERS_PKI/CA/certs/"
 ```
 
-Ensuite, [importez](../engine/certificates.md#importing-a-certificate-signed-by-your-own-ca) `oibus.pem` et `oibus.key`
+Ensuite, [importez](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca) `oibus.pem` et `oibus.key`
 dans le magasin de certificats, et sélectionnez le certificat dans le paramètre **Certificat utilisateur** du connecteur
 OIBus.

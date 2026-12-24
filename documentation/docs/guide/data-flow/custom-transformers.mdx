@@ -1,0 +1,472 @@
+---
+title: Custom transformers
+sidebar_label: Custom transformers
+description: Write your own OIBus transformer in JavaScript or TypeScript - the transform function, its result, the libraries, the limits and five examples.
+keywords: [custom transformer, JavaScript, TypeScript, sandbox, JSONPath, PapaParse, Luxon, data conversion]
+---
+
+# Custom transformers
+
+A custom transformer is a function in JavaScript or TypeScript which converts the data OIBus sends to a North connector. Write
+one when no [standard transformer](./transformers.mdx#choosing-a-transformer) does what you need: compute a value from several
+fields, filter the records on a condition, or read a format OIBus does not know.
+
+The code runs in an isolated sandbox. It has no access to the files of the machine, to the network, to the environment variables
+or to the Node.js modules.
+
+## Create a custom transformer {#creating-a-custom-transformer}
+
+1. On the **Engine** page, open **Custom Transformers** and add a transformer.
+2. Fill in its settings, and write the [transform function](#transform-function).
+3. [Test](#testing-a-custom-transformer) the code on sample data, then save.
+4. On a North connector, choose the transformer for a source, as a
+   [standard one](./transformers.mdx#configuring-a-transformer).
+
+| Setting                | Description                                                                                                                                                    | Example value          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **Name**               | Unique name of the transformer, shown in the list of the North connectors                                                                                      | `Above threshold`      |
+| **Description**        | What the transformer does                                                                                                                                      | `Drops the low values` |
+| **Input**              | What the code reads: files, or records. See [Record lists and files](./transformers.mdx#record-lists-and-files)                                                | Records                |
+| **Output**             | What the code returns. It decides which North connectors can use the transformer. See [Output types](#output-types)                                            | Files                  |
+| **Execution timeout**  | Maximum time the code can take, in milliseconds. Default: `2000`, minimum: `100`                                                                               | `5000`                 |
+| **Maximum input size** | The largest file or batch of records given to the code, in MiB. Default: `64`, at most half the **Custom transformer memory** of the [run limits](#run-limits) | `64`                   |
+| **Language**           | JavaScript or TypeScript                                                                                                                                       | TypeScript             |
+| **Code**               | The code, with its `transform` function                                                                                                                        |                        |
+| **Options**            | The settings of the transformer, filled in on each North connector and given to the code                                                                       | `threshold`, a number  |
+
+:::warning[Changing a transformer in use]
+
+A new version of the code applies to every North connector and history query using the transformer, which are reloaded. The
+**Used by** column of the list shows them. Two changes also remove the transformer from them, and you have to choose it again:
+
+- deleting the transformer;
+- changing its **Options**.
+
+:::
+
+## The transform function {#transform-function}
+
+The code must define a function named `transform`, or export a function by default. The function can be asynchronous.
+
+```typescript
+export function transform(
+  content: string,
+  source: object,
+  filename: string,
+  options: object
+): { data: unknown; filename: string; numberOfElement?: number } {
+  // …
+}
+```
+
+### Arguments {#transform-arguments}
+
+| Argument   | Content                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`  | The data, as a UTF-8 text. For records, a JSON array: use `JSON.parse(content)`                                                                               |
+| `source`   | Where the data comes from. `source.source` is `south`, `oibus-api`, `oianalytics-setpoints`, or `test` for a test of the code. See the other properties below |
+| `filename` | The name of the file followed by a random identifier, such as `report-x7Kd92LmQa.csv`, or a generated name ending with `.json` for data without file          |
+| `options`  | The values of the **Options**, as filled in on the North connector                                                                                            |
+
+The other properties of `source` depend on its type:
+
+| `source.source` | Properties                                                                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `south`         | `southId`, `southName`, `items`, `queryTime`, and `queryStartTime` and `queryEndTime` for a query by time range. `historyQuery` is `true` for a history query, whose id and name are then in `southId` and `southName` |
+| `oibus-api`     | `dataSourceId`                                                                                                                                                                                                         |
+
+### Result {#transform-result}
+
+| Property          | Content                                                                 |
+| ----------------- | ----------------------------------------------------------------------- |
+| `data`            | The converted data. Required                                            |
+| `filename`        | The name of the file. Without a text here, OIBus uses the name received |
+| `numberOfElement` | Optional: the number of records, for the logs and the metrics           |
+
+The type of `data` decides how it is stored:
+
+| `data` is                                   | Stored as          | Use it for                |
+| ------------------------------------------- | ------------------ | ------------------------- |
+| A text                                      | The text, in UTF-8 | Any output                |
+| An object or a list                         | JSON               | Any output                |
+| Binary data (`Uint8Array` or `ArrayBuffer`) | The same bytes     | The output **Files** only |
+
+- `data` cannot be empty: an empty text, or a missing `data`, is an error. When there is nothing to send, return an empty list.
+- A value which cannot be written in JSON, such as a function or a `BigInt`, is an error.
+- When the filename comes from the data, such as an MQTT topic, replace its `/` and `\` by another character.
+
+### Output types {#output-types}
+
+| Output                  | North connectors                                                                               | Expected `data`                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Files                   | Amazon S3, Azure Blob, Azure Data Explorer, Console, File Writer, FTP, OIAnalytics, REST, SFTP | The content of the file                                                                                              |
+| Records                 | Console                                                                                        | A list of records                                                                                                    |
+| OIAnalytics time values | OIAnalytics                                                                                    | `{ timestamps, values, references }`: three lists of the same size, whose elements at the same position make a value |
+| MQTT                    | MQTT                                                                                           | A list of `{ topic, payload }`                                                                                       |
+| OPC UA                  | OPC UA                                                                                         | A list of `{ nodeId, value }`                                                                                        |
+| Modbus                  | Modbus                                                                                         | A list of `{ address, value, modbusType }`, with the type `coil` or `register`                                       |
+| SQL rows                | MySQL/MariaDB, Oracle, PostgreSQL, SQL Server, SQLite                                          | A list of writes, one per table: see below                                                                           |
+| InfluxDB points         | InfluxDB                                                                                       | A list of `{ measurement, tags, fields, timestamp }`: see below                                                      |
+
+```json title="Data for the output SQL rows"
+[
+  {
+    "table": "measures",
+    "mode": "upsert",
+    "columns": ["id", "value"],
+    "keyColumns": ["id"],
+    "rows": [[1, 23.5]]
+  }
+]
+```
+
+The `mode` is `insert` or `upsert`. Each row holds a text, a number, a boolean or `null` for every column.
+
+```json title="Data for the output InfluxDB points"
+[
+  {
+    "measurement": "measures",
+    "tags": { "reference": "temp1" },
+    "fields": { "value": 23.5, "count": { "integer": "12" } },
+    "timestamp": "2024-01-15T10:00:00.000Z"
+  }
+]
+```
+
+A field is a text, a number, a boolean, or `{ "integer": … }` for an integer.
+
+## Libraries {#available-libraries}
+
+These libraries are available with `require`. Any other `require` is an error.
+
+| Library                                                            | Name for `require` | Use it to                      |
+| ------------------------------------------------------------------ | ------------------ | ------------------------------ |
+| [Luxon](https://moment.github.io/luxon/)                           | `luxon`            | Read, format and compute dates |
+| [JSONPath Plus](https://jsonpath-plus.github.io/JSONPath/docs/ts/) | `jsonpath-plus`    | Find values in a JSON document |
+| [PapaParse](https://www.papaparse.com/docs)                        | `papaparse`        | Read and write CSV             |
+
+## Logs {#logging}
+
+The messages of `console` are written in the OIBus logs, after `CUSTOM TRANSFORMER:`.
+
+| Function                       | Log level |
+| ------------------------------ | --------- |
+| `console.error`                | Error     |
+| `console.warn`                 | Warning   |
+| `console.info`                 | Info      |
+| `console.log`, `console.debug` | Debug     |
+| `console.trace`                | Trace     |
+
+A run writes at most 1,000 messages with each function, and a message is cut after 10,000 characters.
+
+## Testing a custom transformer {#testing-a-custom-transformer}
+
+Use **Test** in the editor, paste a sample of the data in **Input Data**, fill in the options and select **Run Test**. The result
+shows the name of the file, its size, the number of elements and the content, as a table, as JSON or as raw text.
+
+You can also [test the transformer on the data of an item](./transformers.mdx#testing-a-transformer-against-a-real-south-item),
+once it is chosen on a North connector.
+
+## Limits {#limits}
+
+| Limit             | Value                                                                                                                                    | Change it in                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Execution time    | 2 seconds by default. The time a run waits for its turn does not count                                                                   | **Execution timeout** of the transformer  |
+| Size of the input | 64 MiB by default                                                                                                                        | **Maximum input size** of the transformer |
+| Memory            | 256 MiB per run by default                                                                                                               | [Run limits](#run-limits)                 |
+| Runs at once      | 3 by default, for all the North connectors and history queries. The others wait for their turn, and a warning is logged after 10 seconds | [Run limits](#run-limits)                 |
+
+The timeout applies twice: to the code outside the function when it is loaded, then to the call of `transform`, until its result is
+ready.
+
+A run exceeding a limit fails: OIBus logs an error naming the transformer, and handles the content as for any
+[failed transformation](./transformers.mdx#when-a-transformation-fails).
+
+:::tip[Large contents]
+
+- For large batches of records, lower the **Maximum number of elements** of the
+  [North connector](../north-connectors/common-settings.md#throttling): the code receives smaller batches.
+- For large files, raise the **Custom transformer memory**, then the **Maximum input size**.
+
+:::
+
+### Run limits {#run-limits}
+
+The **Run limits**, above the list of the **Custom Transformers** page, bound the memory used by all the custom transformers. A
+change applies to the next runs, without restart.
+
+| Setting                                 | Description                                                                                                                                         | Example value |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Large file size**                     | Size from which a file on disk is a large file, in MiB. Default: `16`, from `1` to `1048576`                                                        | `16`          |
+| **Large files transformed at once**     | Number of large files read by custom transformers at the same time. The others wait for their turn. Default: `2`, from `1` to `64`                  | `2`           |
+| **Custom transformers running at once** | Number of runs at the same time. Default: `3`, from `1` to `64`                                                                                     | `3`           |
+| **Custom transformer memory**           | Memory of each run, in MiB. It must be at least twice the largest **Maximum input size** of your transformers. Default: `256`, from `32` to `16384` | `256`         |
+
+:::warning[Check the memory of the machine]
+
+The custom transformers can use up to **Custom transformers running at once** times **Custom transformer memory**: 768 MiB with the
+default values.
+
+:::
+
+Standard transformers are not concerned by these limits.
+
+## Examples {#examples}
+
+### JSON list to CSV, in JavaScript {#example-1--reformat-a-json-array-to-csv-javascript}
+
+**Input**: files. **Output**: files. A REST API returns a JSON list, written in a CSV file separated by semi colons.
+
+```json title="Input"
+[
+  { "ts": "2024-01-15T10:00:00.000Z", "id": "temp1", "val": 23.5 },
+  { "ts": "2024-01-15T10:01:00.000Z", "id": "temp1", "val": 23.8 },
+  { "ts": "2024-01-15T10:00:00.000Z", "id": "pressure1", "val": 102.1 }
+]
+```
+
+```csv title="Output"
+Timestamp;Tag;Value
+2024-01-15T10:00:00.000Z;temp1;23.5
+2024-01-15T10:01:00.000Z;temp1;23.8
+2024-01-15T10:00:00.000Z;pressure1;102.1
+```
+
+```javascript title="Code"
+export function transform(content, source, filename, options) {
+  const Papa = require('papaparse');
+  const rows = JSON.parse(content);
+
+  const csv = Papa.unparse(
+    rows.map(r => ({
+      Timestamp: r.ts,
+      Tag: r.id,
+      Value: r.val
+    })),
+    { delimiter: ';', header: true }
+  );
+
+  return {
+    data: csv,
+    filename: `export_${filename.replace('.json', '.csv')}`,
+    numberOfElement: rows.length
+  };
+}
+```
+
+### Filter and complete records, in TypeScript {#example-2--filter-and-enrich-point-records-typescript}
+
+**Input**: records. **Output**: records. The code keeps the values above the option `threshold`, and adds a `status` to each one.
+
+```json title="Input, with a threshold of 20"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "23.5" },
+  { "pointId": "plant/temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": "18.0" },
+  { "pointId": "plant/pressure1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "102.1" }
+]
+```
+
+```json title="Output"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "23.5", "status": "NORMAL" },
+  { "pointId": "plant/pressure1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "102.1", "status": "HIGH" }
+]
+```
+
+```typescript title="Code"
+type PointRecord = { pointId: string; timestamp: string; value: string };
+
+export function transform(
+  content: string,
+  _source: object,
+  _filename: string,
+  options: { threshold: number }
+): { data: string; filename: string; numberOfElement: number } {
+  const records: Array<PointRecord> = JSON.parse(content);
+  const threshold = options.threshold ?? 0;
+
+  const filtered = records
+    .filter(record => parseFloat(record.value) > threshold)
+    .map(record => ({
+      ...record,
+      status: parseFloat(record.value) > threshold * 2 ? 'HIGH' : 'NORMAL'
+    }));
+
+  console.info(`Kept ${filtered.length} / ${records.length} records above threshold ${threshold}`);
+
+  return {
+    data: JSON.stringify(filtered),
+    filename: `filtered_${Date.now()}.json`,
+    numberOfElement: filtered.length
+  };
+}
+```
+
+### Nested JSON with JSONPath, in JavaScript {#example-3--extract-fields-from-a-nested-json-with-jsonpath-javascript}
+
+**Input**: files. **Output**: records. The code reads the values at several levels of a JSON document.
+
+```json title="Input"
+{
+  "records": [
+    { "header": { "ts": "2024-01-15T10:00:00.000Z" }, "tag": "plant/temp1", "measurements": { "val": 23.5 } },
+    { "header": { "ts": "2024-01-15T10:01:00.000Z" }, "tag": "plant/temp1", "measurements": { "val": 23.8 } },
+    { "header": { "ts": "2024-01-15T10:00:00.000Z" }, "tag": "plant/pressure1", "measurements": { "val": 102.1 } }
+  ]
+}
+```
+
+```json title="Output"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5 },
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:01:00.000Z", "value": 23.8 },
+  { "pointId": "plant/pressure1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 102.1 }
+]
+```
+
+```javascript title="Code"
+export function transform(content, _source, _filename, _options) {
+  const { JSONPath } = require('jsonpath-plus');
+  const data = JSON.parse(content);
+
+  const timestamps = JSONPath({ path: '$.records[*].header.ts', json: data });
+  const tags = JSONPath({ path: '$.records[*].tag', json: data });
+  const values = JSONPath({ path: '$.records[*].measurements.val', json: data });
+
+  const records = timestamps.map((ts, i) => ({
+    pointId: tags[i],
+    timestamp: ts,
+    value: values[i]
+  }));
+
+  return {
+    data: JSON.stringify(records),
+    filename: `extracted_${Date.now()}.json`,
+    numberOfElement: records.length
+  };
+}
+```
+
+### Dates with Luxon, in JavaScript {#example-4--timestamp-conversion-with-luxon-javascript}
+
+**Input**: files. **Output**: files. The code converts a Unix time in milliseconds to an ISO date time in the time zone
+`Europe/Paris`.
+
+```json title="Input"
+[
+  { "id": "plant/temp1", "epoch_ms": 1705312800000, "val": 23.5 },
+  { "id": "plant/pressure1", "epoch_ms": 1705312800000, "val": 102.1 }
+]
+```
+
+```json title="Output"
+[
+  { "id": "plant/temp1", "epoch_ms": 1705312800000, "val": 23.5, "timestamp": "2024-01-15T11:00:00.000+01:00" },
+  { "id": "plant/pressure1", "epoch_ms": 1705312800000, "val": 102.1, "timestamp": "2024-01-15T11:00:00.000+01:00" }
+]
+```
+
+```javascript title="Code"
+export function transform(content, _source, _filename, _options) {
+  const { DateTime } = require('luxon');
+  const rows = JSON.parse(content);
+
+  const converted = rows.map(row => ({
+    ...row,
+    timestamp: DateTime.fromMillis(row.epoch_ms, { zone: 'Europe/Paris' }).toISO()
+  }));
+
+  return {
+    data: JSON.stringify(converted),
+    filename: `converted_${Date.now()}.json`,
+    numberOfElement: converted.length
+  };
+}
+```
+
+### MQTT messages of any shape, in JavaScript {#example-5--normalize-mqtt-json-messages-to-records-javascript}
+
+**Input**: files. **Output**: records. An MQTT South connector gives a JSON list of `{ message, timestamp, topic, item }`, whose `message`
+is the payload as a text. The payload can be a number, an object or a list of values: the code turns them all into records, whose
+`pointId` is the topic.
+
+```json title="Input"
+[
+  {
+    "message": "{\"value\":35.17,\"unit\":\"celsius\",\"timestamp\":\"2026-06-04T08:15:06.673+00:00\",\"quality\":\"good\"}",
+    "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop1/json/flat",
+    "item": { "id": "i1", "name": "flat", "topic": "workshop1/json/flat" }
+  },
+  {
+    "message": "44.53",
+    "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop2/json/number",
+    "item": { "id": "i2", "name": "number", "topic": "workshop2/json/number" }
+  },
+  {
+    "message": "[{\"timestamp\":\"2026-06-04T08:15:06.673+00:00\",\"value\":34.95},{\"timestamp\":\"2026-06-04T08:15:08.673+00:00\",\"value\":35.48}]",
+    "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop1/json/array",
+    "item": { "id": "i3", "name": "array", "topic": "workshop1/json/array" }
+  }
+]
+```
+
+```json title="Output"
+[
+  { "pointId": "workshop1/json/flat", "timestamp": "2026-06-04T08:15:06.673+00:00", "value": "35.17" },
+  { "pointId": "workshop2/json/number", "timestamp": "2026-06-04T08:15:06.700Z", "value": "44.53" },
+  { "pointId": "workshop1/json/array", "timestamp": "2026-06-04T08:15:06.673+00:00", "value": "34.95" },
+  { "pointId": "workshop1/json/array", "timestamp": "2026-06-04T08:15:08.673+00:00", "value": "35.48" }
+]
+```
+
+```javascript title="Code"
+export function transform(content, _source, _filename, _options) {
+  const messages = JSON.parse(content); // [{ message, timestamp, topic, item }, …]
+  const records = [];
+
+  // Extract a scalar value from one reading, whatever its shape.
+  const toValue = reading => {
+    if (reading !== null && typeof reading === 'object') {
+      // Flat reading ({ value, … }); fall back to the whole object for nested shapes.
+      return reading.value ?? JSON.stringify(reading);
+    }
+    return reading; // number, string or boolean
+  };
+
+  for (const { message, timestamp, topic } of messages) {
+    // The raw MQTT payload may be JSON (object/array/number/string) or plain text.
+    let parsed;
+    try {
+      parsed = JSON.parse(message);
+    } catch {
+      parsed = message; // non-JSON payload: keep the raw string
+    }
+
+    const readings = Array.isArray(parsed) ? parsed : [parsed];
+    for (const reading of readings) {
+      records.push({
+        pointId: topic,
+        timestamp: (reading && reading.timestamp) || timestamp,
+        value: String(toValue(reading))
+      });
+    }
+  }
+
+  return {
+    data: JSON.stringify(records),
+    // The filename must be a text
+    filename: `mqtt_${Date.now()}.json`,
+    numberOfElement: records.length
+  };
+}
+```
+
+:::tip[Try it without equipment]
+
+The [local test stack](../../developer/local-test-stack.md#json-topics) of the OIBus repository publishes MQTT messages of these
+shapes.
+
+:::

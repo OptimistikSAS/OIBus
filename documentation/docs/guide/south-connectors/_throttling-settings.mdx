@@ -1,50 +1,36 @@
-### Throttling Settings {#throttling-settings}
+### Throttling settings {#throttling-settings}
 
-Throttling controls how OIBus paces historical data requests. These settings appear on each **group** (for
-connectors that support groups) or on each **item** (for single-item connectors). Items in a group always use the
-settings of the group: to read an item with other settings, put it in another group or in none.
+A period of time to read is cut into shorter ones, the **sub-intervals**, queried one after the other. These settings control their
+length, their pace and their order. They are set on the group or, for an item without group, on the item itself: an item in a group
+always uses the settings of the group.
 
-| Setting                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Example Value                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| **Max read interval**     | Maximum duration of each sub-query in seconds. Larger time ranges are automatically split into chunks not exceeding this value (only if the query uses both `@StartTime` and `@EndTime`, see [History connectors tuning](../advanced/history-query-timing.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `3600`                                  |
-| **Read delay**            | Pause in milliseconds between consecutive sub-queries. Helps prevent server overload and manages rate limits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `1000`                                  |
-| **Start time offset**     | Milliseconds added to the start of the query window (`@StartTime`). A **negative** value moves the start earlier, to capture late-arriving data from the previous interval — this is the old "Overlap" behavior. A **positive** value moves the start later instead, skipping that much of the window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `-60000`                                |
-| **End time offset**       | Milliseconds added to the end of the query window (`@EndTime`). A **negative** value pulls the end in earlier — useful for eventually-consistent sources where the very latest rows aren't reliable yet. A **positive** value extends the window later. If the resulting end is not after the effective start, the query is skipped for this run.                                                                                                                                                                                                                                                                                                                                                                                                                       | `0`                                     |
-| **Recovery strategy**     | Order in which OIBus catches up on a backlog of unqueried sub-intervals — e.g. after being stopped for a while, or on first run against a wide time range. `From oldest to newest` (default) processes the backlog chronologically. `From newest to oldest` queries the most recent sub-interval first, so up-to-date values become available immediately while older gaps are backfilled afterward.                                                                                                                                                                                                                                                                                                                                                                    | `From oldest to newest`                 |
-| **When no data is found** | What the next run does with a period in which the source returned no data. `Query the same period again next time` (default) asks for that period again, so values the source records late are still collected — but a point without any value for a long time has its whole silent period queried again on every run, which makes the runs longer and longer. `Skip this period next time` moves on, so the next run only queries what is new: pick it for points that rarely get new values, when the source does not record values late. With the `From newest to oldest` recovery strategy, the periods are only skipped once all of them have been queried. See [When no data is found](../advanced/history-query-timing.md#when-no-data-is-found-sparse-sources). | `Query the same period again next time` |
+| Setting                   | Description                                                                                                                                                                                        | Example value                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **Max read interval**     | Maximum duration of a sub-interval, in seconds. With `0`, the period is not cut. Default: `3600` s.                                                                                                | `3600`                       |
+| **Read delay**            | Pause between two sub-intervals, in milliseconds. Default: `200` ms.                                                                                                                               | `1000`                       |
+| **Start time offset**     | Duration added to the start of the period, in milliseconds. A negative value starts earlier, to collect the values recorded late. A positive value starts later. Default: `0` ms.                  | `-60000`                     |
+| **End time offset**       | Duration added to the end of the period, in milliseconds. A negative value ends earlier, when the latest values of the source are not final yet. A positive value ends later. Default: `0` ms.     | `-30000`                     |
+| **Recovery strategy**     | Order of the sub-intervals. `From oldest to newest` (default) follows the chronological order. `From newest to oldest` collects the most recent values first, and fills the older gaps afterwards. | `From oldest to newest`      |
+| **When no data is found** | What to do after a period without data. `Query the same period again next time` (default) also collects the values recorded late. `Skip this period next time` moves on.                           | `Skip this period next time` |
 
-#### How Throttling Works {#how-throttling-works}
+#### How it works {#how-throttling-works}
 
-1. **Interval splitting** — A 24-hour range with `Max read interval = 3600` (1 hour) is split into 24 separate
-   1-hour sub-queries.
-2. **Read delay** — A pause is inserted between sub-queries to manage server load.
-3. **Start/End time offset** — With `Start time offset = -60000` (-1 minute), a query for `[10:00–11:00]` actually
-   requests `[9:59–11:00]`, ensuring no late-arriving data is missed. `End time offset` shifts the other boundary
-   the same way.
-4. **Recovery strategy** — Only matters when there's more than one sub-interval to catch up on. With `From newest
-to oldest`, the tracked instant only advances once every sub-interval in the backlog has been queried — this
-   avoids skipping over not-yet-queried older intervals if OIBus restarts mid-catch-up.
-5. **When no data is found** — By default, a period that returns no data is queried again by the next run. With
-   `Skip this period next time`, the next run starts after that period instead (with `From newest to oldest`, only once
-   every period has been queried).
+- **Splitting**: with a **Max read interval** of `3600`, a period of 24 hours is read with 24 queries of one hour. When the item has a
+  query, it must use both `@StartTime` and `@EndTime`: otherwise the whole period is read at once.
+- **Offsets**: they apply once, to the whole period, not to each sub-interval. With a **Start time offset** of `-60000`, the period from
+  10:00 to 11:00 is read from 9:59 to 11:00. When the end is not after the start, the run is skipped.
+- **Recovery**: `From newest to oldest` only moves the tracked instant once every sub-interval is read, so that a restart does not leave
+  a gap.
+- **No data**: a point without values for a long time has its whole silent period read again at each run, with the default setting. Select
+  `Skip this period next time` for the points that rarely change, when the source does not record values late.
 
-:::info Offsets apply to the full query range
-Start/End time offset are applied once, to the start and end of the overall query window — not to the start of
-each individual sub-interval when a large range is split into chunks by Max read interval.
-:::
+#### Recommended values {#recommended-configurations}
 
-#### Recommended Configurations {#recommended-configurations}
+| Scenario                       | Max read interval   | Read delay | Start time offset             |
+| ------------------------------ | ------------------- | ---------- | ----------------------------- |
+| Stable network, small datasets | `3600` (1 hour)     | `500`      | `0`                           |
+| Unstable network               | `1800` (30 minutes) | `2000`     | `0`                           |
+| Large historical retrievals    | `7200` (2 hours)    | `1000`     | `0`                           |
+| Real time with occasional gaps | `900` (15 minutes)  | `200`      | `-15000` (15 seconds earlier) |
 
-| Scenario                       | Max read interval | Read delay | Start time offset |
-| ------------------------------ | ----------------- | ---------- | ----------------- |
-| Stable network, small datasets | 3600 (1 hour)     | 500        | 0 (none)          |
-| Unstable network               | 1800 (30 min)     | 2000       | 0 (none)          |
-| Large historical retrievals    | 7200 (2 hours)    | 1000       | 0 (none)          |
-| Real-time with occasional gaps | 900 (15 min)      | 200        | -15000 (-15 sec)  |
-
-:::tip Going deeper
-For the reasoning behind these numbers — sizing Max read interval against real data volumes, the Read delay /
-Max read interval trade-off on a large backlog, and worked examples of Start vs. End time offset (including the
-batched multi-item case where items don't all flush at once) — see
-[Tuning South History Call Settings](../advanced/history-query-timing.md).
-:::
+[Tuning the history settings](../data-flow/history-tuning.md) explains how to choose these values for your data, with examples.

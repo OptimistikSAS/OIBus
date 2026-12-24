@@ -1,95 +1,119 @@
 ---
-sidebar_position: 18
+title: Beckhoff TwinCAT ADS South connector
+sidebar_label: TwinCAT ADS
+description: Read the variables of Beckhoff TwinCAT PLCs with OIBus over ADS, through a local or a remote AMS router, including structures and arrays.
+keywords: [TwinCAT, ADS, AMS Net ID, AMS router, Beckhoff PLC, TwinCAT static route, PLC data collection]
 ---
 
-# TwinCAT® ADS
+# Beckhoff TwinCAT® ADS
 
-The **Automation Device Specification (ADS)** protocol is a transport layer integrated into TwinCAT® systems, developed
-by Beckhoff. It enables OIBus to access PLC data by uniquely identifying each data item through a distinct address in
-the controller.
+The ADS South connector reads the variables of Beckhoff TwinCAT® PLCs by name, at each run of a scan mode. OIBus reaches the
+PLC through the TwinCAT router installed on its own machine, or directly through the router of a remote machine.
 
-OIBus uses the [ads-client](https://github.com/jisotalo/ads-client) library to communicate with TwinCAT® systems.
+## At a glance {#at-a-glance}
 
-## Specific Settings {#specific-settings}
+|                   |                                                                     |
+| ----------------- | ------------------------------------------------------------------- |
+| **Reads**         | PLC variables: simple types, enumerations, arrays and structures    |
+| **How**           | Polling, on a scan mode                                             |
+| **Default ports** | `48898` (TCP) for the AMS router, `851` (ADS port) for the PLC      |
+| **Platforms**     | Windows, Linux, macOS                                               |
+| **Gives**         | A record list: one record per variable, array element or field kept |
+
+:::concept[ADS, AMS Net ID and routes]
+A PLC (programmable logic controller) is the industrial computer driving a machine. TwinCAT is the Beckhoff software that
+turns a PC into a PLC, and ADS (Automation Device Specification) is the protocol its programs use to exchange data.
+
+Each TwinCAT system has an **AMS Net ID**, six numbers such as `192.168.1.10.1.1`. It looks like an IP address but is
+independent of it. Inside a system, an **ADS port** designates one program: the PLC runtime is usually `851`. It is not a
+network port.
+
+An **AMS router** delivers the messages between systems. It only accepts the systems declared in its list of **routes**.
+:::
+
+## Connection settings {#specific-settings}
 
 ### Connection {#connection}
 
-#### Local AMS Server (TwinCAT Runtime) {#local-ams-server-twincat-runtime}
+The settings to fill in depend on where the AMS router is.
 
-Use this configuration if TwinCAT is installed on the same machine and network as OIBus.
+#### TwinCAT on the OIBus machine {#local-ams-server-twincat-runtime}
 
-**Local AMS Server Settings**
+OIBus uses the local TwinCAT router. This router can reach several PLCs, each one read by its own connector.
 
-| Setting | Description                                                                             | Example Value   |
-| ------- | --------------------------------------------------------------------------------------- | --------------- |
-| Net ID  | Unique address of the PLC, resembling an IP address with two additional numeric values. | `127.0.0.1.1.1` |
-| Port    | Communication endpoint for the PLC.                                                     | `851`           |
+| Setting    | Description                                                                             | Example value   |
+| ---------- | --------------------------------------------------------------------------------------- | --------------- |
+| **Net ID** | AMS Net ID of the PLC. Default: `127.0.0.1.1.1`, the TwinCAT system of the same machine | `127.0.0.1.1.1` |
+| **Port**   | ADS port of the PLC runtime. Default: `851`                                             | `851`           |
 
-> **Note**: When using a local AMS server, you do not need to specify the Router address, Router TCP port, Client AMS
-> Net ID, or Client ADS port.
+Leave **Router address**, **Router TCP port**, **AMS Net ID** and **ADS Client port** empty.
 
-#### Remote AMS Server {#remote-ams-server}
+#### TwinCAT on a remote machine {#remote-ams-server}
 
-Use this configuration if TwinCAT is installed on a remote machine.
+OIBus connects over the network to the router of the machine running TwinCAT.
 
-**Remote AMS Server Settings**
+| Setting             | Description                                                                                                | Example value      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------ |
+| **Net ID**          | AMS Net ID of the PLC                                                                                      | `192.168.1.10.1.1` |
+| **Port**            | ADS port of the PLC runtime. Default: `851`                                                                | `851`              |
+| **Router address**  | IP address or host name of the machine running the AMS router                                              | `192.168.1.10`     |
+| **Router TCP port** | TCP port of the AMS router, to open in the [firewalls](../concepts/industrial-networks.mdx#firewall-ports) | `48898`            |
+| **AMS Net ID**      | Identifier OIBus presents to the router. It must match a route declared on the remote machine              | `192.168.1.50.1.1` |
+| **ADS Client port** | Optional. ADS port used by OIBus, unused by any other client. When empty, the router assigns one           | `1200`             |
 
-| Setting         | Description                                                                              | Example Value      |
-| --------------- | ---------------------------------------------------------------------------------------- | ------------------ |
-| Net ID          | Unique address of the PLC.                                                               | `192.168.1.10.1.1` |
-| Port            | Communication endpoint for the PLC.                                                      | `851`              |
-| Router Address  | IP address or domain name of the AMS Router.                                             | `192.168.1.100`    |
-| Router TCP Port | Port used by the AMS Router for communication.                                           | `48898`            |
-| AMS Net ID      | Client identifier for connecting to the TwinCAT runtime.                                 | `192.168.1.50.1.1` |
-| ADS Client Port | (Optional) Port used by the client. If left empty, the AMS server assigns a random port. | `1200`             |
+On the remote machine, declare OIBus with the _TwinCAT Static Routes_ tool. The AMS Net ID of the route must be the one of the
+**AMS Net ID** setting.
 
-:::caution Static Routes
-To enable communication, configure **Static Routes** using the _TwinCAT Static Routes_ tool. The
-**AMS Net ID** specified in the tool must match the one in the OIBus configuration.
+<div style={{ textAlign: 'center' }}>
+  ![List of routes in the TwinCAT Static Routes tool](@site/images/guide/south/ads/installation-ads-distant.png)
+</div>
+
+<div style={{ textAlign: 'center' }}>![Adding a route in the TwinCAT Static Routes tool](@site/images/guide/south/ads/routes.png)</div>
+
+:::warning[One remote connector at a time]
+OIBus supports a single ADS connector with a remote router. To read several PLCs, install a TwinCAT router on the OIBus machine
+and use it for all of them.
 :::
 
-<div style={{ textAlign: 'center' }}>![TwinCAT Static Routes tool](@site/static/img/guide/south/ads/installation-ads-distant.png)</div>
+### Advanced settings {#advanced-settings}
 
-<div style={{ textAlign: 'center' }}>![Add a TwinCAT Static Route](@site/static/img/guide/south/ads/routes.png)</div>
+| Setting               | Description                                                                                                                                                              | Example value |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| **Retry interval**    | Time in milliseconds before OIBus connects again after a failure. Default: `10000`                                                                                       | `10000`       |
+| **PLC name**          | Prefix added to the item names in the data sent. It tells apart the same variables of several PLCs: with `PLC001.`, the item `MyVariable` is sent as `PLC001.MyVariable` | `PLC001.`     |
+| **Enumeration value** | Send the enumerations as `Integer` (their number) or as `Text` (their name). Default: `Integer`                                                                          | `Text`        |
+| **Boolean value**     | Send the booleans as `Integer` (`1` or `0`) or as `Text` (`true` or `false`). Default: `Integer`                                                                         | `Integer`     |
 
-:::danger
-OIBus supports only **one remote ADS connector at a time**. To connect to multiple PLCs
-simultaneously, use a local AMS server.
-:::
+#### Structure filtering {#structure-filtering}
 
-### Advanced Settings {#advanced-settings}
+A structure groups several fields under one variable. OIBus only sends the structures whose type is in the
+**Structure filtering** list: a variable of any other structure type gives no value.
 
-**Advanced Settings**
+| Setting                              | Description                                                                                   | Example value     |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------- |
+| **Structure name**                   | Name of the structure type, as declared in the PLC                                            | `MyStructure`     |
+| **Fields to keep (comma separated)** | Fields to send, separated by commas without spaces. Enter `*` to send every field of the type | `MyDate,MyNumber` |
 
-| Setting           | Description                                                                                                                                     | Example Value |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Retry Interval    | Time to wait (in milliseconds) before retrying the connection.                                                                                  | `10000`       |
-| PLC Name          | Prefix added to each item name (e.g., `PLC001.MyVariable.Value`). Useful for distinguishing data from multiple PLCs in North caches or exports. | `PLC001.`     |
-| Enumeration Value | Choose to serialize enumerations as integers or text.                                                                                           | `text`        |
-| Boolean Value     | Choose to serialize booleans as integers or text.                                                                                               | `integer`     |
+For example, `MyVariable` is of type `MyStructure`, with the fields `MyDate`, `MyNumber` and `Value`. Keeping
+`MyDate,MyNumber` gives two records, `MyVariable.MyDate` and `MyVariable.MyNumber`.
 
-#### Structure Filtering {#structure-filtering}
+## Item settings {#item-settings}
 
-| Setting        | Description                                                                                           | Example Value     |
-| -------------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
-| Structure Name | Name of the structure to filter.                                                                      | `MyStructure`     |
-| Fields to Keep | Comma-separated list (no spaces) of fields to retrieve from the structure, or `*` to keep all fields. | `MyDate,MyNumber` |
+| Setting     | Description                                                        | Example value     |
+| ----------- | ------------------------------------------------------------------ | ----------------- |
+| **Address** | Full name of the variable in the PLC, with the name of its program | `MAIN.MyVariable` |
 
-> **Example**: If `MyVariable` is of type `MyStructure` with fields `MyDate`, `MyNumber`, and `Value`, filtering to keep
-> only `MyDate,MyNumber` (no spaces around the commas) will generate unique point IDs:
->
-> - `MyVariable.MyDate`
-> - `MyVariable.MyNumber`
+The items can also filter the values to send with a [caching strategy](./common-settings.md#caching-strategy).
 
-:::tip Keep every field
-Set **Fields to Keep** to `*` to keep all fields of the structure instead of listing them individually.
-:::
+## Values {#values}
 
-## Item Settings {#item-settings}
+- Each record holds the name of the item, a value sent as text, and the time at which OIBus read it.
+- An array gives one record per element: `MyArray.0`, `MyArray.1`, and so on.
+- `DATE` and `DATE_AND_TIME` variables are sent as ISO 8601 dates in UTC, `TIME` and `TIME_OF_DAY` variables as numbers.
 
-| Setting | Description                           | Example Value     |
-| ------- | ------------------------------------- | ----------------- |
-| Address | The PLC address of the data to query. | `MAIN.MyVariable` |
+When the PLC refuses an address, such as the one of an unknown variable, OIBus logs an error for this item and sends the values of the
+others.
 
-When the PLC refuses an address (an unknown variable, for example), OIBus logs an error for this item and sends the values
-of the others.
+**Test settings** connects to the PLC and shows the name and the firmware version of the device, and the state of its runtime.
+
+_OIBus uses the open-source [ads-client](https://github.com/jisotalo/ads-client) library._

@@ -3,7 +3,7 @@ displayed_sidebar: developerSidebar
 sidebar_position: 6
 ---
 
-import DownloadButton from '../../../../../src/components/DownloadButton';
+import DownloadButton from '@site/src/components/DownloadButton';
 
 # 本地测试环境
 
@@ -354,8 +354,8 @@ docker compose logs -f syslog-server
 | **配置** | `docker/squid/conf.d/auth.conf`、`docker/squid/entrypoint.sh` |
 
 一个需要 HTTP 基本身份验证的真实 Squid 正向代理，用于测试 OIBus 的
-[代理服务器](../guide/engine/engine-settings.mdx#proxy-server) ——特别是
-[“转发到上游代理”](../guide/engine/engine-settings.mdx#forward-to-an-upstream-proxy)
+[代理服务器](../guide/administration/engine-settings.mdx#proxy-server) ——特别是
+[“转发到上游代理”](../guide/administration/engine-settings.mdx#forward-to-an-upstream-proxy)
 功能。`docker/squid/entrypoint.sh` 会在容器启动时根据 `SQUID_USER`（默认为
 `oibus`）/ `SQUID_PASSWORD`（默认为 `pass`）环境变量，使用 `openssl passwd -6`
 生成 `/etc/squid/passwords`；`docker/squid/conf.d/auth.conf` 会被默认 squid.conf 中的

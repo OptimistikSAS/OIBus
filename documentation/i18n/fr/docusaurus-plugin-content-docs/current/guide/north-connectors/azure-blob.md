@@ -51,7 +51,7 @@ ou l'URL du compte sur Azure) selon la **Validation du certificat du stockage** 
 
 - **Standard** : le certificat est validé comme le fait un navigateur, avec les autorités de certification publiques.
 - **Certificat approuvé** : le certificat doit être émis par le **Certificat approuvé** du
-  [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) sélectionné (une autorité de
+  [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) sélectionné (une autorité de
   certification interne, comme celle d'un Azure Stack Hub, d'Azurite ou d'un proxy d'inspection TLS), ou être ce
   certificat lui-même.
 
@@ -67,7 +67,7 @@ toujours validé avec la validation standard.
 
 Si votre infrastructure réseau exige que les requêtes passent par un serveur proxy pour atteindre Azure Blob Storage,
 activez **Utiliser un proxy** et configurez le proxy ci-dessous. Avec un proxy `https://`, OIBus se connecte au proxy
-lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus-security.md#https-proxy).
+lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../security/overview.md#https-proxy).
 
 | Paramètre                             | Description                                                                                                                                                                                                                                                                                                                  | Exemple de valeur               |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
@@ -75,7 +75,7 @@ lui-même en TLS et valide son certificat : voir [Proxy HTTPS](../advanced/oibus
 | **URL du proxy**                      | URL du serveur proxy, commençant par `http://` ou `https://`. Requis lorsque **Utiliser un proxy** est activé.                                                                                                                                                                                                               | `http://proxy.example.com:8080` |
 | **Nom d'utilisateur**                 | Nom d'utilisateur pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                              | `proxy_user`                    |
 | **Mot de passe**                      | Mot de passe pour l'authentification du proxy (si requis).                                                                                                                                                                                                                                                                   | `••••••••`                      |
-| **Validation du certificat du proxy** | Avec un proxy `https://` uniquement. **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../engine/certificates.md#importing-a-trusted-certificate) d'OIBus. | Standard                        |
+| **Validation du certificat du proxy** | Avec un proxy `https://` uniquement. **Standard** : le certificat du proxy est validé comme le fait un navigateur, avec les autorités de certification publiques. **Certificat approuvé** : il est validé avec un certificat du [magasin de certificats](../security/certificates.md#importing-a-trusted-certificate) d'OIBus. | Standard                        |
 | **Certificat approuvé** (proxy)       | Avec la validation **Certificat approuvé** du proxy, le certificat approuvé par OIBus pour le proxy. Importez une autorité de certification interne ou un certificat auto-signé depuis le sélecteur.                                                                                                                         | `AC du proxy`                   |
 
 ## Bonnes pratiques {#best-practices}

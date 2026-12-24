@@ -1,0 +1,151 @@
+---
+title: Scan modes and cron expressions
+sidebar_label: Scan modes
+description: Schedule when OIBus reads its sources and sends its data with scan modes, based on a cron expression or an interval, and limited to an activation window.
+keywords: [scan mode, schedule, cron expression, polling interval, activation window, data collection frequency]
+---
+
+import CronTester from '@site/src/components/CronTester/index';
+
+# Scan modes
+
+A **scan mode** is a named schedule. OIBus uses it to decide when a [South connector](../south-connectors/common-settings.md)
+reads its items, and when a [North connector](../north-connectors/common-settings.md#trigger-conditions) sends its cache. A scan
+mode follows either a **cron** expression or a fixed **interval**, and can be limited to an **activation window**.
+
+:::concept[Polling and subscription]
+With **polling**, OIBus asks the source for its values at regular times: the scan mode sets how often. With a
+**subscription**, the source sends its values when they change, and no schedule is needed. A fast schedule gives fresher data, but
+loads the source and the network more. See
+[Polling or subscription](../concepts/industrial-networks.mdx#polling-or-subscription).
+:::
+
+## Default scan modes {#default-scan-modes}
+
+| Scan mode        | Cron expression  | Runs                               |
+| ---------------- | ---------------- | ---------------------------------- |
+| Every second     | `* * * * * *`    | Every second                       |
+| Every 10 seconds | `*/10 * * * * *` | At 0, 10, 20… seconds              |
+| Every minute     | `0 * * * * *`    | At the start of each minute        |
+| Every 10 minutes | `0 */10 * * * *` | At 0, 10, 20… minutes of each hour |
+| Every hour       | `0 0 * * * *`    | At the start of each hour          |
+| Every 24 hours   | `0 0 0 * * *`    | Every day at midnight              |
+
+The items of a connector that receives its data by subscription, such as MQTT or OPC UA in DA mode, can use the **Subscribe**
+schedule instead. It is not in the list of scan modes, because it has nothing to configure.
+
+## List of scan modes {#scan-mode-list}
+
+The **Scan modes** page shows, for each scan mode, its schedule, its activation window, its next three executions and what uses
+it: South connectors (through their items, groups or [items synchronisations](../south-connectors/explore-and-sync.md#items-synchronisation)), North
+connectors and history queries (through the trigger of their cache).
+
+A scan mode that is used cannot be deleted: select another one where it is used first.
+
+## Custom scan modes {#custom-scan-modes}
+
+Create a scan mode when none of the default ones suits your need. Give it a unique name and a type: **Cron** or **Interval**.
+
+| Type         | Use it to                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| **Interval** | Run every N milliseconds, seconds, minutes or hours, whatever the time of day                   |
+| **Cron**     | Run at given times: at the start of each hour, every day at 6:00, on the first day of the month |
+
+## Interval {#interval-scan-modes}
+
+An interval is a whole number and a unit: milliseconds, seconds, minutes or hours. It runs a whole number of periods after OIBus
+started, or after the scan mode was created or edited.
+
+- The interval is at least 10 ms, and at most 2,147,483,647 ms (about 24.8 days).
+- Under one second, OIBus displays a warning: the source, the network or the machine may not keep up.
+
+## Cron expression {#tips-for-cron-expressions}
+
+:::concept[What is a cron expression?]
+**Cron** is a common notation to describe a schedule. It is a line of fields separated by spaces: one for the seconds, one for
+the minutes, and so on. The schedule runs each time the clock matches all the fields. A star means "any value". For example,
+`0 30 6 * * *` runs when the seconds are 0, the minutes 30 and the hours 6, on any day: every day at 6:30.
+:::
+
+An expression has six fields:
+
+| Position | Field            | Values                                      |
+| -------- | ---------------- | ------------------------------------------- |
+| 1        | Seconds          | 0–59                                        |
+| 2        | Minutes          | 0–59                                        |
+| 3        | Hours            | 0–23                                        |
+| 4        | Day of the month | 1–31                                        |
+| 5        | Month            | 1–12, or `JAN` to `DEC`                     |
+| 6        | Day of the week  | 0–7 (0 and 7 are Sunday), or `SUN` to `SAT` |
+
+Each field accepts:
+
+| Notation | Meaning                | Example                                       |
+| -------- | ---------------------- | --------------------------------------------- |
+| `*`      | Any value              | `* * * * * *`: every second                   |
+| `*/n`    | Every n                | `*/10 * * * * *`: every 10 seconds            |
+| `a,b`    | Several values         | `0 0 6,18 * * *`: every day at 6:00 and 18:00 |
+| `a-b`    | A range                | `0 0 8 * * 1-5`: Monday to Friday at 8:00     |
+| `a-b/n`  | Every n within a range | `0 0 8-18/2 * * *`: at 8:00, 10:00… 18:00     |
+
+- The times are those of the **timezone of the machine** that runs OIBus.
+- When both the day of the month and the day of the week are set, the schedule runs when **either** matches.
+- With five fields, the seconds are left out: `* * * * *` runs every minute.
+- A seventh field (the year) and the characters `L`, `W`, `#`, `?` and `H` are refused.
+- Write a step with its star: `*/10`, not `/10`.
+
+:::tip
+Set the seconds to `0` for a schedule in minutes or hours. `* */10 * * * *` runs every second of one minute in ten, while
+`0 */10 * * * *` runs once every ten minutes.
+:::
+
+### Examples {#example-cron-expressions}
+
+| Expression      | Runs                                      |
+| --------------- | ----------------------------------------- |
+| `30 * * * * *`  | At 30 seconds of every minute             |
+| `0 15 10 * * *` | Every day at 10:15                        |
+| `0 0 22 * * 1`  | Every Monday at 22:00                     |
+| `0 0 0 1 * *`   | On the first day of the month at midnight |
+
+### Test your cron expression {#test-your-cron-expression}
+
+<CronTester />
+
+## Activation window {#activation-window}
+
+**Restrict activation window** limits a scan mode to a period. Outside the window, the executions are skipped: they are not
+postponed until the window opens, and no error is raised. A history-capable South connector then reads the missed period at its
+next run, from its [tracked instant](../south-connectors/common-settings.md#max-instant-tracking).
+
+A window combines these criteria. All of those you set must be satisfied:
+
+| Setting          | Description                                                                                    | Example value      |
+| ---------------- | ---------------------------------------------------------------------------------------------- | ------------------ |
+| **Date range**   | A start, an end, or both. These are fixed instants, displayed in the timezone of your account. | From 1 to 31 March |
+| **Days of week** | The days on which the window opens. No day selected means every day.                           | Monday to Friday   |
+| **Time of day**  | From a start time (included) to an end time (excluded). Empty means the whole day.             | 08:00–18:00        |
+
+The days and times follow the timezone of the account that saves the scan mode, including its daylight-saving changes. When a
+user with another timezone saves it again, the window follows this new timezone: OIBus displays a warning first.
+
+### Overnight windows {#overnight-windows}
+
+When the end time is before the start time, the window ends on the next day. **Days of week** then applies to the day on which it
+opens: a window on Friday from 22:00 to 02:00 stays open until Saturday 02:00, although Saturday is not selected. A window whose
+start and end times are the same never opens.
+
+### Examples {#examples}
+
+| Need                                       | Date range               | Days of week        | Time of day |
+| ------------------------------------------ | ------------------------ | ------------------- | ----------- |
+| Collect during working hours               | Not set                  | Monday to Friday    | 08:00–18:00 |
+| Query on weekends only, for the next month | Today to today + 1 month | Saturday and Sunday | Not set     |
+
+### Behaviour to know {#activation-window-behaviour}
+
+- The window applies to everything that uses the scan mode, including the North connectors: they send nothing on schedule
+  while it is closed.
+- [Testing an item](../south-connectors/common-settings.md#testing-an-item) ignores the window.
+- When a window can never open again, for example because its end date is past, OIBus displays a warning on the scan mode and on the
+  items and history queries that use it.

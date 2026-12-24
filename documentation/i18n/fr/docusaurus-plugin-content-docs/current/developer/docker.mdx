@@ -9,7 +9,7 @@ OIBus fournit une image Docker officielle multi-architecture. Cette page décrit
 elle provient, et comment construire une variante personnalisée à partir du même `Dockerfile` si nécessaire.
 
 Pour les instructions de déploiement (volumes, réseau, variables d'environnement, indicateurs d'exécution
-recommandés), consultez le [Guide d'installation Docker](../guide/installation/installation.mdx) du côté
+recommandés), consultez le [Guide d'installation Docker](../guide/getting-started/installation.mdx) du côté
 de la documentation destinée aux utilisateurs.
 
 ## 🐳 Utiliser l'image officielle {#-use-the-official-image}
@@ -112,7 +112,7 @@ Quelques points à connaître :
   release — voir le [Processus de release](./release.mdx#-what-the-release-workflow-actually-produces).
 - **`--ignoreIpFilters true`** est intégré dans le `CMD` par défaut : le conteneur suppose que vous isolez
   déjà l'accès au niveau réseau (réseau Docker, reverse proxy, etc.). Si vous voulez que les
-  [adresses autorisées](../guide/engine/allowed-addresses.mdx) de l'application s'appliquent, surchargez `CMD` ou
+  [adresses autorisées](../guide/security/allowed-addresses.mdx) de l'application s'appliquent, surchargez `CMD` ou
   reconstruisez sans cette option.
 - **`--ignoreRemoteUpdate true`** désactive le chemin de mise à jour automatique du launcher : dans un
   conteneur, les mises à jour se font en remplaçant l'image par un tag plus récent, pas en modifiant le

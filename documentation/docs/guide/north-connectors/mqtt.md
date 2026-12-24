@@ -1,38 +1,71 @@
-# MQTT
+---
+title: MQTT North connector
+sidebar_label: MQTT
+description: Publish the data collected by OIBus to the topics of an MQTT broker, with TLS, a password or a client certificate, and the QoS you choose.
+keywords: [MQTT, MQTT publish, MQTT broker, topic, QoS, IoT platform, MQTTS]
+---
 
-The **MQTT North Connector** enables OIBus to **publish data to MQTT brokers**, allowing seamless integration with IoT platforms, message queues, and MQTT-compatible systems.
+# MQTT North connector
 
-**Example Use Cases**
+The MQTT North connector of OIBus publishes messages to an **MQTT broker**. Use it to share the data of your machines with several
+applications at once, to feed an IoT platform, or to send commands to devices.
 
-- **IoT Platform Integration**: Publish sensor data to cloud IoT platforms
-- **Real-time Notifications**: Send alerts and events to subscribed systems
-- **Edge Device Control**: Send commands to edge devices via MQTT topics
+## At a glance {#at-a-glance}
 
-## Specific Settings {#specific-settings}
+| Characteristic | Value                                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Writes         | MQTT messages, on the topics given by the transformers                                                                                                                                          |
+| Data accepted  | Messages prepared by the **MQTT payloads** transformers, for [record lists](../data-flow/transformers.mdx#mqtt-payloads) and for [files](../data-flow/transformers.mdx#mqtt-payloads-from-file) |
+| Default port   | `1883`, or `8883` with TLS (`mqtts://`)                                                                                                                                                         |
+| Platforms      | Windows, Linux, macOS                                                                                                                                                                           |
 
-### Connection Configuration {#connection-configuration}
+:::concept[What is MQTT?]
+MQTT is a light messaging protocol. Applications do not talk to each other, but to a server in the middle, the _broker_. A publisher
+sends a message on a _topic_, such as `factory/oven1/temperature`. The broker passes it to every application subscribed to this topic.
+The publisher does not need to know who reads its messages.
+:::
 
-| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Example Value                    |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| **URL**                           | URL of the MQTT broker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `mqtt://broker.example.com:1883` |
-| **QoS**                           | Quality of Service level: `0` (at most once), `1` (at least once), `2` (exactly once).                                                                                                                                                                                                                                                                                                                                                                                                                    | `0`, `1`, `2`                    |
-| **Server certificate validation** | **Standard**: the certificate of the broker is validated like a browser does, against the public certification authorities. **Trusted certificate**: it is validated against a certificate of the OIBus [certificate store](../engine/certificates.md#importing-a-trusted-certificate): a certification authority, against which the certificate and the host name are validated, or the certificate of the broker itself, which must match exactly. Only used with TLS (`mqtts://`, `tls://`, `wss://`). | Standard                         |
-| **Trusted certificate**           | With **Trusted certificate** validation, the certificate OIBus trusts. Import an internal certification authority or a self-signed broker certificate from the selector, or trust the certificate the broker presents from the connection test.                                                                                                                                                                                                                                                           | `My CA`                          |
-| **Reconnect period**              | Time interval between reconnection attempts (in milliseconds).                                                                                                                                                                                                                                                                                                                                                                                                                                            | `10000`                          |
-| **Connect timeout**               | Maximum time to wait for a connection (in milliseconds).                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `10000`                          |
-| **Persistent**                    | Enable for persistent sessions that survive broker restarts. Only available when **QoS** is `1` or `2` — a QoS `0` session cannot be persistent.                                                                                                                                                                                                                                                                                                                                                          | Enabled/Disabled                 |
+## Connection settings {#specific-settings}
+
+### Broker {#connection-configuration}
+
+| Setting                           | Description                                                                                                                                                                                                                                                                                                                                                                                                  | Example value                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| **URL**                           | URL of the broker, starting with `mqtt://` or `tcp://`, `mqtts://` or `tls://` (TLS), `ws://`, or `wss://` (TLS).                                                                                                                                                                                                                                                                                            | `mqtts://broker.example.com:8883` |
+| **QoS**                           | Quality of service: `0` (at most once), `1` (at least once, default) or `2` (exactly once). See [Quality of service](../south-connectors/mqtt.mdx#quality-of-service).                                                                                                                                                                                                                                       | `1`                               |
+| **Persistent**                    | With QoS `1` or `2`, the broker keeps the session of OIBus between two connections. Default: disabled.                                                                                                                                                                                                                                                                                                       | Disabled                          |
+| **Server certificate validation** | With TLS. **Standard** (default): the certificate of the broker is validated like a browser does, against the public certification authorities and the ones of the operating system. **Trusted certificate**: it is validated against a certificate of the [certificate store](../security/certificates.md#importing-a-trusted-certificate). See [Server identity](../security/overview.md#server-identity). | `Standard`                        |
+| **Trusted certificate**           | With the **Trusted certificate** validation, the certification authority or the certificate of the broker OIBus trusts. Import it, or trust the certificate the broker presents from the connection test.                                                                                                                                                                                                    | `My CA`                           |
+| **Reconnect period**              | Time, in milliseconds, before OIBus connects again after a lost connection. Default: `10000`.                                                                                                                                                                                                                                                                                                                | `10000`                           |
+| **Connect timeout**               | Time, in milliseconds, given to the connection. Default: `10000`.                                                                                                                                                                                                                                                                                                                                            | `10000`                           |
 
 ### Authentication {#authentication}
 
-| Setting                | Description                                                                                                                                                                                                                                                                                              | Example Value                              |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **Authentication**     | Authentication method.                                                                                                                                                                                                                                                                                   | `None`, `Username/Password`, `Certificate` |
-| **Username**           | Username for broker authentication. Required for Username/Password.                                                                                                                                                                                                                                      | `mqtt_user`                                |
-| **Password**           | Password for broker authentication. Used with Username/Password (leave blank when editing to keep the existing password).                                                                                                                                                                                | `••••••••`                                 |
-| **Client certificate** | The certificate OIBus presents to the broker, from the [certificate store](../engine/certificates.md), with its private key and the **Client authentication** purpose. Required for Certificate authentication: see [the South MQTT connector](../south-connectors/mqtt.mdx#certificate-authentication). | `MQTT client`                              |
+| Setting                | Description                                                                                                                                                                                                                                  | Example value       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| **Authentication**     | `None` (default), `Username/Password` or `Certificate`.                                                                                                                                                                                      | `Username/Password` |
+| **Username**           | User of the broker.                                                                                                                                                                                                                          | `mqtt_user`         |
+| **Password**           | Password of this user.                                                                                                                                                                                                                       | `••••••••`          |
+| **Client certificate** | With `Certificate`, the certificate OIBus presents to the broker. Select one of the certificate store with the **Client authentication** purpose. See [Certificate authentication](../south-connectors/mqtt.mdx#certificate-authentication). | `MQTT client`       |
 
-:::caution Credentials in clear
-On an `mqtt://`, `ws://` or `tcp://` URL, the username and the password cross the network in clear: use an `mqtts://`
-or `wss://` URL, unless the network between OIBus and the broker is trusted. OIBus warns about it, without refusing
-the settings (see [credentials sent in clear](../advanced/oibus-security.md#credentials-sent-in-clear)).
+:::warning
+With an `mqtt://`, `tcp://` or `ws://` URL, the username, the password and the messages cross the network in clear. Prefer `mqtts://` or
+`wss://`. See [Credentials sent in clear](../security/overview.md#credentials-sent-in-clear).
 :::
+
+## Messages published {#messages}
+
+The topic and the payload of the messages are set in the **MQTT payloads** transformer of each source, for
+[record lists](../data-flow/transformers.mdx#mqtt-payloads) (OPC UA, Modbus, SQL databases, OIAnalytics setpoints...) or for [files](../data-flow/transformers.mdx#mqtt-payloads-from-file) (CSV and JSON
+files, REST payloads, OIBus API...). The data of a source without a transformer is not sent.
+
+- The messages of a topic are published in order.
+- The messages are not retained: an application subscribing later does not receive the last value.
+
+## Errors and retries {#errors}
+
+- When the broker cannot be reached, or the connection is lost, the content stays in the cache, and is sent again once OIBus is
+  connected. All its messages are then published again: a subscriber may receive some of them twice.
+- A content with an invalid topic is not published. A topic is invalid when it is empty, longer than 65,535 bytes, or contains `#`, `+`
+  or a null character. The content is retried as many times as set in the [error settings](./common-settings.md#errors), then moved to the
+  error folder: correct the topic in the transformer.

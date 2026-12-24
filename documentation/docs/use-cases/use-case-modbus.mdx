@@ -1,70 +1,87 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 4
+title: 'Tutorial: Modbus to CSV files'
+sidebar_label: Modbus to files
+description: Tutorial - read the registers of a Modbus TCP device or simulator with OIBus and write their values in CSV files, in a local or shared folder.
+keywords: [Modbus TCP tutorial, Modbus to CSV, holding register, PLC data logging, File Writer, OIBus use case]
 ---
 
-# Modbus → File Writer
+# Modbus to files
 
-## Beforehand {#beforehand}
+In this tutorial, OIBus reads the registers of a Modbus TCP device and writes them in CSV files. A Modbus South connector reads the
+registers at a regular interval, and a File Writer North connector writes the files in a folder.
 
-This use case is a good starting point for testing OIBus — you can use a Modbus simulator to try it without real hardware.
-
-See the [North File Writer](../guide/north-connectors/file-writer.md) and [South Modbus](../guide/south-connectors/modbus.mdx) connector pages for full configuration details. The example uses the following fictional network.
-
-<div style={{ textAlign: 'center' }}>
-
-![Modbus -> File writer](@site/static/img/use-cases/modbus-file-writer.svg)
-
-</div>
-
-## South Modbus {#south-modbus}
-
-You need the IP address (or hostname) and port of the Modbus server (port 502 is the default). If the server has multiple slaves, you also need the slave ID of your target — use `1` when there is only one slave.
-
-In this example, the IP address is `10.0.0.1` and the port is `502`.
-
-Select **JBus** or **Modbus** address offset depending on whether register addresses start at 0 or 1 on your PLC. Also confirm the endianness, byte swapping, and word swapping with the PLC documentation or its administrator.
+It is a good way to try OIBus: it needs no cloud account, and a Modbus simulator can replace the device.
 
 <div style={{ textAlign: 'center' }}>
 
-![Modbus settings](@site/static/img/use-cases/modbus-settings.png)
+![Network diagram: OIBus, in the industrial network, reads a PLC with Modbus and writes files in the folder D:\DATA of its machine](@site/images/use-cases/modbus-file-writer.svg)
 
 </div>
 
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
+## Before you start {#beforehand}
+
+You need:
+
+- A Modbus TCP device, or a simulator, and its IP address and port (`502` by default).
+- The documentation of the device: the addresses of the registers, their types, and the order of the bytes.
+- A folder OIBus can write in.
+
+## Connect to the device {#south-modbus}
+
+Create a South connector of type **Modbus** and enter these settings:
+
+| Setting                       | Value        | Why                                                                                                                                          |
+| ----------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Host**                      | `10.0.0.1`   | The IP address or the name of the device                                                                                                     |
+| **Port**                      | `502`        | The default port of Modbus                                                                                                                   |
+| **Slave ID**                  | `1`          | The device to read, when several ones share the address. Keep `1` for a single device                                                        |
+| **Address offset**            | `Modbus`     | See [Finding the address of a register](../guide/south-connectors/modbus.mdx#addresses)                                                      |
+| **Endianness**, swap settings | The defaults | The order of the bytes. Change them if the values make no sense: see [Data format](../guide/south-connectors/modbus.mdx#data-format-options) |
+
+Select **Test settings** to check the connection.
+
+### Choose the registers to read {#items}
+
+Create an item for each value:
+
+| Setting                    | Value              | Why                                                                          |
+| -------------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| **Name**                   | `My point 1`       | The name of the value in the files. Unique in the connector                  |
+| **Schedule**               | `Every 10 seconds` | How often OIBus reads the register                                           |
+| **Address**                | `0x0001`           | The address of the register, in decimal or in hexadecimal                    |
+| **Modbus type**            | `Holding register` | Where the value is: coil, discrete input, input register or holding register |
+| **Data type**              | `UInt16`           | How to read the value                                                        |
+| **Multiplier coefficient** | `1`                | Multiplies the value: use `0.1` when the register holds tenths               |
+
+Test an item to check its value before saving. To create many items, [import them](../guide/south-connectors/common-settings.md#importexport-items)
+from a CSV file.
+
+## Write the files {#north-file-writer}
+
+1. Create a North connector of type **File writer**, with the **Output folder** `D:\DATA`.
+2. Select **Test settings** to check that OIBus can write in the folder.
+3. In the **Data sources** of the North connector, select **Send** next to the Modbus connector. OIBus suggests the transformer
+   [File](../guide/data-flow/transformers.mdx#file-from-records), which writes CSV files by default.
+4. Set the **Filename** to `modbus-@CurrentDate.csv`, and save. `@CurrentDate` gives each file its own name.
+5. Check that both connectors are enabled.
+
+:::warning[The account running OIBus must reach the folder]
+
+OIBus runs under [an account of its own](../guide/security/overview.md#service-account), without administrator rights. Give this account
+the right to write in the output folder. For a network share, on Windows, you can enter
+[another account](../guide/north-connectors/file-writer.md#network-share-authentication-windows-only) in the connector.
+
 :::
 
-### Items {#items}
+## Check the result {#result}
 
-Add the register addresses you want to read. Ask the Modbus server administrator for the available addresses, their Modbus type, data type, and multiplier coefficient. Select a [scan mode](../guide/engine/scan-modes.mdx) to control the collection interval.
+New files arrive in the folder at each reading, for example `modbus-2024_01_15_10_00_00_000.csv`:
 
-<div style={{ textAlign: 'center' }}>
+```csv
+pointId,timestamp,value
+My point 1,2024-01-15T10:00:00.000Z,1450
+```
 
-![Modbus item settings](@site/static/img/use-cases/modbus-item.png)
-
-</div>
-
-:::tip Bulk import
-Click **Export** to download a CSV template with the correct columns, fill in one item per row, then import it back. Item names must be unique.
-:::
-
-## North File Writer {#north-file-writer}
-
-You need the path to the output folder and the OIBus service account must have write access to it (e.g. `D:\Data`).
-
-:::info OIBus system user on Windows
-When OIBus runs as a Windows service, the default account is **SYSTEM**. Change it via the Windows service manager if you need access to network shares or folders restricted to a specific user. Restart the service after changing the account. Note that the **SYSTEM** account does not have access to remote (UNC) paths by default.
-:::
-
-OIBus can write data as raw files or as JSON files. Files received from South connectors are written as-is; JSON values are serialised to JSON files. You can also add a prefix and suffix to every filename written to the output folder.
-
-<div style={{ textAlign: 'center' }}>
-
-![File writer settings](@site/static/img/use-cases/file-writer-settings.png)
-
-</div>
-
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
-:::
+To rename the columns or change the format of the dates, see the
+[settings of the written file](../guide/data-flow/transformers.mdx#settings).

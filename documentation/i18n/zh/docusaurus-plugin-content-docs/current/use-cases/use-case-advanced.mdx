@@ -14,7 +14,7 @@ sidebar_position: 7
 
 <div style={{ textAlign: 'center' }}>
 
-![复杂集成](@site/static/img/use-cases/advanced-integration.svg)
+![复杂集成](@site/images/use-cases/advanced-integration.svg)
 
 </div>
 
@@ -28,33 +28,33 @@ sidebar_position: 7
 
 #### MSSQL {#mssql}
 
-有关设置说明，请参阅 [MSSQL 使用案例](./use-case-mssql)和[连接器文档](../guide/south-connectors/mssql)。
+有关设置说明，请参阅 [MSSQL 使用案例](./use-case-mssql.mdx)和[连接器文档](../guide/south-connectors/mssql.mdx)。
 
 #### MQTT {#mqtt}
 
-按照 [MQTT 连接器页面](../guide/south-connectors/mqtt)中的说明订阅 MQTT 主题。
+按照 [MQTT 连接器页面](../guide/south-connectors/mqtt.mdx)中的说明订阅 MQTT 主题。
 
 #### 文件夹扫描器 {#folder-scanner}
 
-OIBus 可以监视一个文件夹，并获取匹配正则表达式模式的文件 — 当脚本或其他工具生成 OIBus 无法直接查询的 CSV 文件时，这非常有用。参见[文件夹扫描器连接器页面](../guide/south-connectors/folder-scanner)。
+OIBus 可以监视一个文件夹，并获取匹配正则表达式模式的文件 — 当脚本或其他工具生成 OIBus 无法直接查询的 CSV 文件时，这非常有用。参见[文件夹扫描器连接器页面](../guide/south-connectors/folder-scanner.mdx)。
 
 #### ODBC {#odbc}
 
-[ODBC 连接器](../guide/south-connectors/odbc)使用安装在 OIBus 机器上的 ODBC 驱动程序，例如用于 IP21 的 AspenTech SQLplus 驱动程序。设置详情请参见 [IP21 使用案例](./use-case-ip21)。
+[ODBC 连接器](../guide/south-connectors/odbc.mdx)使用安装在 OIBus 机器上的 ODBC 驱动程序，例如用于 IP21 的 AspenTech SQLplus 驱动程序。设置详情请参见 [IP21 使用案例](./use-case-ip21.mdx)。
 
 #### OSIsoft PI {#osisoft-pi}
 
-[OSIsoft PI 连接器](../guide/south-connectors/osisoft-pi)使用安装在 OIBus 计算机（Windows x64）上的 PI AF Client。设置详情请参见 [OSIsoft PI 使用案例](./use-case-pi)。
+[OSIsoft PI 连接器](../guide/south-connectors/osisoft-pi.mdx)使用安装在 OIBus 计算机（Windows x64）上的 PI AF Client。设置详情请参见 [OSIsoft PI 使用案例](./use-case-pi.mdx)。
 
 ### 北向连接器 {#north-connectors}
 
 #### OIAnalytics {#oianalytics}
 
-首先[将 OIBus 注册到 OIAnalytics](../guide/installation/oianalytics)，然后在[北向 OIAnalytics 连接器](../guide/north-connectors/oianalytics)中启用该注册。
+首先[将 OIBus 注册到 OIAnalytics](../guide/administration/oianalytics-registration.mdx)，然后在[北向 OIAnalytics 连接器](../guide/north-connectors/oianalytics.md)中启用该注册。
 
 ### 代理服务器 {#proxy-server}
 
-在 OIBus IT 上启用[代理服务器](../guide/engine/engine-settings#proxy-server)，并确保所选端口可用，并在防火墙中对入站连接开放。
+在 OIBus IT 上启用[代理服务器](../guide/administration/engine-settings.mdx#proxy-server)，并确保所选端口可用，并在防火墙中对入站连接开放。
 
 ## OIBus OT {#oibus-ot}
 
@@ -64,18 +64,18 @@ OIBus OT 从工业网络中的 PLC 采集数据，并通过 OIBus IT 代理将�
 
 #### TwinCAT ADS {#twincat-ads}
 
-参见 [TwinCAT ADS 使用案例](./use-case-ads) — 在此场景中 ADS 服务器为远程。
+参见 [TwinCAT ADS 使用案例](./use-case-ads.mdx) — 在此场景中 ADS 服务器为远程。
 
 #### OPC UA® {#opc-ua}
 
-参见 [OPC UA 使用案例](./use-case-opcua)。
+参见 [OPC UA 使用案例](./use-case-opcua.mdx)。
 
 #### Modbus {#modbus}
 
-参见 [Modbus 使用案例](./use-case-modbus)。
+参见 [Modbus 使用案例](./use-case-modbus.mdx)。
 
 ### 北向连接器 {#north-connectors-1}
 
 #### OIAnalytics {#oianalytics-1}
 
-[将 OIBus OT 注册到 OIAnalytics](../guide/installation/oianalytics)，并在注册设置中配置代理（即 OIBus IT 代理服务器）。在[北向 OIAnalytics 连接器](../guide/north-connectors/oianalytics)中启用该注册，并确认防火墙允许从 OIBus OT 到 OIBus IT 的连接。
+[将 OIBus OT 注册到 OIAnalytics](../guide/administration/oianalytics-registration.mdx)，并在注册设置中配置代理（即 OIBus IT 代理服务器）。在[北向 OIAnalytics 连接器](../guide/north-connectors/oianalytics.md)中启用该注册，并确认防火墙允许从 OIBus OT 到 OIBus IT 的连接。

@@ -1,343 +1,280 @@
 ---
-sidebar_position: 11
+title: OPC UA South connector
+sidebar_label: OPC UA
+description: Read live values, subscribe to changes and collect history from OPC UA servers with OIBus, with certificates, security modes and node exploration.
+keywords: [OPC UA, node ID, OPC UA subscription, historical access, OPC UA certificate, Sign and encrypt, Prosys, data collection]
 ---
 
 import ThrottlingSettings from './_throttling-settings.mdx';
 
 # OPC UA®
 
-OPC Unified Architecture (OPC UA) protocol for secure industrial data access in read-only mode, supporting both Historical Access (HA) and Data Access (DA) modes.
+The OPC UA South connector reads the data of an OPC UA server, such as a recent PLC, a SCADA or a historian. OIBus reads the current
+values on a schedule, receives the changes as they happen, or collects the recorded history. It never writes to the server: the
+[OPC UA North connector](../north-connectors/opcua.md) does.
 
-:::info Technology Overview
+## At a glance {#at-a-glance}
 
-- Modern successor to OPC Classic (see [OPC Classic connector](./opc.mdx))
-- TCP/IP based with tree-like address space
-- Uses node IDs for data referencing
-- Implemented using [node-opcua library](https://github.com/node-opcua/node-opcua)
-- Natively embedded in many industrial controllers
-  :::
+|                  |                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| **Reads**        | The variables of an OPC UA server: current values (DA) and history (HA)                    |
+| **How**          | Polling, [subscription](#subscription), or history on a scan mode and with a history query |
+| **Default port** | Given by the URL of the server, often `4840` (TCP)                                         |
+| **Platforms**    | Windows, Linux, macOS                                                                      |
+| **Gives**        | A record list: one record per value, with its quality                                      |
 
-## OPC Classic vs OPC UA {#opc-classic-vs-opc-ua}
+:::concept[Nodes and node IDs]
+**OPC UA** (Unified Architecture) is the common language of recent industrial equipment. An OPC UA server presents its data as a tree of
+**nodes**, its _address space_: folders, objects such as a pump, and variables such as its speed.
 
-|                          | OPC Classic                                                                                         | OPC UA                                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Standard**             | Three separate specs: **DA** (live values), **HDA** (historical data), **AE** (alarms &amp; events) | Single unified standard: **DA** (live values) + **HA** (historical access) + alarms        |
-| **Historical mode name** | **HDA** — Historical Data Access                                                                    | **HA** — Historical Access (OPC UA Part 11). Same concept, different name — see note below |
-| **Transport**            | COM/DCOM — Windows inter-process communication only                                                 | TCP/IP or HTTPS — works over any IP network                                                |
-| **Platform**             | Windows only                                                                                        | Cross-platform: Windows, Linux, macOS, embedded                                            |
-| **Security**             | Relies on Windows domain/DCOM security                                                              | Built-in: message signing, encryption, certificate-based auth                              |
-| **Introduced**           | 1996                                                                                                | 2006                                                                                       |
-| **OIBus requirement**    | OIBus running on Windows, with the OPC Core Components installed                                    | Connects directly from OIBus                                                               |
+Each node has an identifier, the **node ID**, such as `ns=3;s=Pump1.Speed`. The first part, `ns=3`, is the number of a namespace, which
+separates the names of several vendors. The second part is a text (`s=`) or a number (`i=`).
 
-:::note HDA vs HA — the naming confusion
-Users coming from an OPC Classic background often look for **HDA** in OPC UA and cannot find it.
-OPC UA renames the equivalent feature **HA** (Historical Access, defined in OPC UA Part 11).
-The concept is identical — querying a server for values recorded in the past — but the acronym
-changed. In OIBus, the OPC Classic connector calls the mode `HDA`, and the OPC UA connector calls
-it `HA`. Do not confuse OPC UA HA with OPC Classic HDA: they are separate protocols and are **not
-interoperable**.
+You do not have to know the node IDs: OIBus can browse the tree and create the items for you.
 :::
 
-**Choose OPC Classic** when your infrastructure already runs OPC DA or OPC HDA servers that cannot be migrated. OIBus must run on Windows, with the OPC Core Components installed, ideally on the same host as the OPC server.
+## OPC Classic or OPC UA {#opc-classic-vs-opc-ua}
 
-**Choose OPC UA** for any new deployment. OPC UA is the current industry standard: platform-independent, network-friendly, and with native security built in.
+OPC UA is the successor of [OPC Classic](./opc.mdx). It works on every platform over a normal TCP/IP network, with its own security.
+Choose it for any new installation, and OPC Classic only for the OPC DA or OPC HDA servers that cannot be replaced. The OPC Classic
+page [compares the two](./opc.mdx#opc-classic-vs-opc-ua).
 
-## Common OPC UA Servers {#common-opc-ua-servers}
-
-| Server                                                                                                         | Vendor               | Modes  | Notes                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------- | -------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [S7-1500 / S7-1200](https://www.siemens.com/global/en/products/automation/systems/industrial/plc/s7-1500.html) | Siemens              | DA     | Native OPC UA server built into modern Siemens PLCs — no additional software needed. Older S7-300/400 use OPC Classic via SIMATIC NET instead |
-| [KEPServerEX](https://www.ptc.com/en/products/kepware/kepserverex)                                             | PTC (Kepware)        | DA     | Exposes an OPC UA endpoint in addition to its OPC Classic interface — useful transition path                                                  |
-| [Ignition](https://inductiveautomation.com/ignition/)                                                          | Inductive Automation | DA     | Popular SCADA platform with a built-in OPC UA server                                                                                          |
-| [PI Server](https://www.aveva.com/en/products/aveva-pi-system/)                                                | AVEVA (OSIsoft)      | DA, HA | Also exposes an OPC Classic HDA interface — see the OPC Classic connector page                                                                |
-| [OPC UA Simulation Server](https://www.prosysopc.com/products/opc-ua-simulation-server/)                       | Prosys               | DA, HA | Free simulation server; ideal for testing OIBus configuration before connecting to a real server                                              |
-
-## Specific Settings {#specific-settings}
-
-### Connection Configuration {#connection-configuration}
-
-| Setting                                     | Description                                                                                                                                                     | Example Value              |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| **Endpoint URL**                            | URL of the OPC UA server.                                                                                                                                       | `opc.tcp://localhost:4840` |
-| **Keep session alive**                      | Ping the server regularly so that it does not delete the session while it is idle. Enabled by default.                                                          | Enabled/Disabled           |
-| **Connection timeout**                      | Maximum time in milliseconds to connect to the server: TCP connection, secure channel and session creation. The connector retries after the **Retry Interval**. | `15000`                    |
-| **Retry Interval**                          | Delay in milliseconds between retries.                                                                                                                          | `5000`                     |
-| **Max parallel queries** (`maxParallelRun`) | Maximum number of item/group queries OIBus may run concurrently against this server. From `1` (fully sequential) to `32`.                                       | `1`                        |
-| **Read timeout**                            | Maximum time in milliseconds to wait for the response of a request (read, history read, browse...).                                                             | `15000`                    |
-
-The OPC UA server deletes a session that stays idle for too long (60 seconds by default). When **Keep session alive** is
-disabled and the scan mode of an item is longer than that, the session has expired by the next scan, which fails, and the
-connector reconnects. Keep this setting enabled, unless the server does not support it.
-
-### Parallel Queries {#parallel-queries}
-
-By default (**Max parallel queries** = `1`), OIBus queries this connector's items and groups one at a
-time, even if several of them are due at once. Raising this setting lets OIBus pipeline up to that many
-queries concurrently instead, which helps when many items/groups are on short scan modes and waiting
-their turn would otherwise fall behind.
-
-All concurrent queries share the **same OPC UA session** — OIBus does not open a separate session per
-query. A single session already supports overlapping running requests safely, and many OPC UA
-servers (especially those embedded in PLCs) cap the number of concurrent sessions per client at a low
-number, sometimes exactly one, so sharing one session avoids hitting that cap. **Max parallel queries**
-only bounds how many requests get pipelined over that shared session at once — it does not open
-additional sessions.
-
-:::tip Raise gradually
-Each concurrent query still adds load on the same underlying connection and on the server itself.
-Increase **Max parallel queries** gradually and watch server response times and the connector's
-logs — a server with limited processing capacity may respond better to a lower value even if more
-concurrent queries would technically be allowed.
+:::info[HDA and HA]
+Reading the history is called **HDA** (_Historical Data Access_) in OPC Classic and **HA** (_Historical Access_) in OPC UA. The idea is the
+same, but the two protocols are not compatible: an OPC HDA server cannot be read with this connector.
 :::
+
+## Common OPC UA servers {#common-opc-ua-servers}
+
+| Server                                                                                                         | Vendor               | Modes  | Notes                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | -------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| [S7-1500 / S7-1200](https://www.siemens.com/global/en/products/automation/systems/industrial/plc/s7-1500.html) | Siemens              | DA     | OPC UA server built in the PLC. For the S7-300 and S7-400, see the [S7](./s7.mdx) connector |
+| [KEPServerEX](https://www.ptc.com/en/products/kepware/kepserverex)                                             | PTC (Kepware)        | DA     | Gateway to hundreds of types of PLC. Also an OPC Classic server                             |
+| [Ignition](https://inductiveautomation.com/ignition/)                                                          | Inductive Automation | DA     | SCADA with a built-in OPC UA server                                                         |
+| [PI Server](https://www.aveva.com/en/products/aveva-pi-system/)                                                | AVEVA (OSIsoft)      | DA, HA | Historian. See also the [PI System](./osisoft-pi.mdx) connector                             |
+| [OPC UA Simulation Server](https://www.prosysopc.com/products/opc-ua-simulation-server/)                       | Prosys               | DA, HA | Free simulation server, to test a configuration of OIBus                                    |
+
+## Connection settings {#specific-settings}
+
+### Connection {#connection-configuration}
+
+| Setting                  | Description                                                                                                                | Example value                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **URL**                  | Address of the OPC UA server, starting with `opc.tcp://`                                                                   | `opc.tcp://192.168.1.10:4840` |
+| **Keep session alive**   | Contact the server regularly, so that it does not close the session while it is idle. Default: enabled                     | Enabled                       |
+| **Connection timeout**   | Maximum time in milliseconds to connect and open a session. Default: `15000`                                               | `15000`                       |
+| **Retry interval**       | Time in milliseconds before OIBus connects again after a failure. Default: `10000`                                         | `10000`                       |
+| **Max parallel queries** | Number of items or groups read at the same time, from `1` to `32`. See [Parallel queries](#parallel-queries). Default: `1` | `1`                           |
+| **Read timeout**         | Maximum time in milliseconds to receive the response to a request: read, history read, browse. Default: `15000`            | `15000`                       |
+
+A server closes the sessions that stay idle too long, often after 60 seconds. If **Keep session alive** is disabled and the items are
+read less often than that, each read fails and OIBus connects again. Keep it enabled, unless the server does not support it.
+
+### Parallel queries {#parallel-queries}
+
+By default, OIBus reads the items and the groups one after the other. Increase **Max parallel queries** when many of them are due at the
+same time and the reads fall behind.
+
+All the queries share the **same session**: OIBus never opens one session per query. The servers embedded in PLCs often accept very few
+sessions, sometimes a single one. Each parallel query still adds to the load of the server: increase the value little by little, and
+watch its response times.
 
 ### Subscription {#subscription}
 
-These settings apply to the items in subscription mode.
+These settings apply to the items whose schedule is **Subscription**.
 
-| Setting                                                         | Description                                                                                                                                                                                                                                                                                                                                          | Example Value |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **How often the server sends new values (publishing interval)** | For the items in subscription mode: every this many milliseconds, the server checks their values and sends OIBus the ones that changed. A smaller value brings changes to OIBus sooner, but makes the server and the network work more, and a change that lasts less than this interval may be missed. The server may adjust it to what it supports. | `150`         |
-| **Max keep alive count**                                        | When nothing changes, how many of these intervals the server waits before telling OIBus that the subscription is still alive. The server may adjust it.                                                                                                                                                                                              | `10`          |
-| **Number of messages before flush** (data throttling)           | Number of messages to accumulate before flushing to North caches.                                                                                                                                                                                                                                                                                    | `1000`        |
-| **Delay between flush** (data throttling)                       | Time delay (in milliseconds) between automatic flushes of accumulated messages.                                                                                                                                                                                                                                                                      | `1000`        |
+| Setting                                                         | Description                                                                                                                                                                                                                                                                            | Example value |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **How often the server sends new values (publishing interval)** | Time in milliseconds between two checks of the values by the server, which then sends those that changed. A smaller value brings the changes sooner, but loads the server and the network. A change shorter than this interval can be missed. The server may adjust it. Default: `150` | `150`         |
+| **Max keep alive count**                                        | When nothing changes, number of intervals after which the server confirms that the subscription is alive. The server may adjust it. Default: `10`                                                                                                                                      | `10`          |
+| **Number of messages before flush**                             | Number of values received before OIBus writes them to the cache. Default: `1000`                                                                                                                                                                                                       | `1000`        |
+| **Delay between flush**                                         | Time in milliseconds after which OIBus writes the values received to the cache, even if they are fewer. Default: `1000`                                                                                                                                                                | `1000`        |
 
-The keep alive period is the **publishing interval** multiplied by the **Max keep alive count**. The server drops the
-subscription when it has not received a publish request for 10 keep alive periods: when the subscription is silent for as
-long, OIBus considers it lost and reconnects. The **Read timeout** is not used for subscriptions.
+The publishing interval multiplied by the **Max keep alive count** gives the keep alive period: 1.5 seconds by default. When OIBus receives
+nothing for 10 periods, it considers the subscription lost and connects again. The **Read timeout** is not used here.
 
-### Security Settings {#security-settings}
+### Security settings {#security-settings}
 
-| Setting                        | Description                                                                                                                                                                                                                                                          | Example Value                                       |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Security Mode**              | Security mode for the connection, `Sign and encrypt` for a new connector.                                                                                                                                                                                            | `None`, `Sign`, `Sign and encrypt`                  |
-| **Security Policy**            | Security policy for the connection, `Basic256-SHA256` for a new connector. See note below for full list.                                                                                                                                                             | `None`, `Basic256-SHA256`, `AES128-SHA256-RSA-OAEP` |
-| **Certificate**                | Certificate of OIBus presented to the server, selected from the certificate store. To select when **Security Mode** is `Sign` or `Sign and encrypt`. See [Communication Certificate](#communication-certificate).                                                    | `OIBus OPC UA`                                      |
-| **Trusted server certificate** | Certificate of the store OIBus validates the certificate of the server against: a certification authority, or the certificate of the server itself. Only used when **Security Mode** is `Sign` or `Sign and encrypt`. See [Server Certificate](#server-certificate). | `OPC UA server`                                     |
+| Setting                        | Description                                                                                                                                                                          | Example value      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| **Security mode**              | `None`, `Sign` (the messages cannot be changed) or `Sign and encrypt` (nor read). Default: `Sign and encrypt`                                                                        | `Sign and encrypt` |
+| **Security policy**            | Algorithms used to sign and encrypt, see below. Default: `Basic256-SHA256`                                                                                                           | `Basic256-SHA256`  |
+| **OIBus client certificate**   | Certificate OIBus presents to the server, from the [certificate store](../security/certificates.md). See [Communication certificate](#communication-certificate)                     | `OIBus OPC UA`     |
+| **Trusted server certificate** | Certificate of the store against which OIBus validates the server: a certification authority, or the certificate of the server itself. See [Server certificate](#server-certificate) | `OPC UA server`    |
 
-Keep `Sign and encrypt` and a recent policy unless the server does not offer them.
+The policy and the certificates only apply to the modes `Sign` and `Sign and encrypt`. **Test settings** shows the modes and the policies
+that the server supports. Keep `Sign and encrypt` and a recent policy whenever it offers them.
 
-:::warning Security mode None
+| Security policy                                        | Protection                                                         | Use it                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------- |
+| `AES256-SHA256-RSA-PSS`                                | AES-256 encryption, SHA-256 and RSA-PSS signatures                 | When the server supports it: the strongest one |
+| `AES128-SHA256-RSA-OAEP`                               | AES-128 encryption, SHA-256 signature                              | On recent servers                              |
+| `Basic256-SHA256`                                      | AES-256 encryption, SHA-256 signature                              | In most cases: the most common one             |
+| `Basic256 (deprecated)`, `Basic128-RSA15 (deprecated)` | SHA-1 signature, and RSA PKCS#1 v1.5 for the second one, both weak | Only if the server offers nothing else         |
+| `None`                                                 | None                                                               | Never with a secured mode                      |
 
-With the security mode `None`, the messages are neither signed nor encrypted, and OIBus does not authenticate the server:
-anyone on the network can read and change the data, and impersonate the server. A password sent by the **Basic**
-authentication is only protected if the user token policy of the server encrypts it. OIBus warns about it in the form,
-in its logs when the connector connects, and on the home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
-
+:::danger[Security mode None]
+With `None`, the messages are neither signed nor encrypted, and OIBus does not check the identity of the server. Anyone on the network can
+read or change the data, or impersonate the server. A password is only protected if the server requires its encryption. OIBus shows a
+[security warning](../security/overview.md#security-warnings) for this mode and for the deprecated policies.
 :::
 
-:::note Security Policy values
+### Authentication {#authentication-methods}
 
-| Value                  | Description                                                                                                                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| None                   | No security. Data is transmitted unencrypted with no message authentication.                                                                                                  |
-| Basic256               | ⚠️ **Deprecated.** AES-256 encryption, HMAC-SHA1 signing. Avoid — SHA-1 is cryptographically weak.                                                                            |
-| Basic128-RSA15         | ⚠️ **Deprecated.** AES-128 encryption, HMAC-SHA1 signing, RSA PKCS#1 v1.5 padding. Avoid — both SHA-1 and RSA-1.5 are weak.                                                   |
-| Basic256-SHA256        | AES-256 encryption, HMAC-SHA256 signing, RSA-OAEP padding. **Recommended** for most deployments.                                                                              |
-| AES128-SHA256-RSA-OAEP | AES-128 encryption, SHA-256 signing, RSA-OAEP padding. Modern standard (OPC UA Part 2 rev. 1.05).                                                                             |
-| AES256-SHA256-RSA-PSS  | AES-256 encryption, HMAC-SHA256 signing, RSA-PSS signatures, RSA-OAEP-SHA256 padding. The strongest RSA policy (OPC UA Part 7 rev. 1.04): use it when the server supports it. |
+The certificates above identify the **application** OIBus. The authentication identifies the **user** whose rights apply on the server.
 
-OIBus warns about the deprecated policies like about the security mode `None`: keep one only for a server offering no
-other.
+| Setting              | Description                                                                                                                                                           | Example value       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| **Authentication**   | `None` (anonymous), `Username/Password` or `Certificate`. Default: `None`                                                                                             | `Username/Password` |
+| **Username**         | With `Username/Password`, user of the server                                                                                                                          | `opc_user`          |
+| **Password**         | With `Username/Password`, its password                                                                                                                                | `••••••••`          |
+| **User certificate** | With `Certificate`, certificate of the user, from the [certificate store](../security/certificates.md). See [Authentication certificate](#authentication-certificate) | `OIBus user`        |
 
-:::
+## Group settings {#group-settings}
 
-### Authentication Methods {#authentication-methods}
-
-| Setting          | Description                                                                                                                                  | Example Value                              |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Authentication   | Authentication method for the OPC UA server connection.                                                                                      | `None`, `Username/Password`, `Certificate` |
-| Username         | Username for Username/Password authentication.                                                                                               | `opc_user`                                 |
-| Password         | Password for Username/Password authentication.                                                                                               | `••••••••`                                 |
-| User certificate | Certificate identifying the user, selected from the [certificate store](../engine/certificates.md). Required for Certificate authentication. | `OIBus user`                               |
-
-## Group Settings {#group-settings}
-
-Items are organised into **groups**. Each group defines a shared schedule and, for HA mode, the
-throttling parameters for all items it contains.
-
-| Setting       | Description                                             | Example Value |
-| ------------- | ------------------------------------------------------- | ------------- |
-| **Name**      | Unique label for the group within this connector.       | `Group A`     |
-| **Scan mode** | Collection schedule applied to every item in the group. | `Every 1 min` |
+The items of a [group](./common-settings.md#groups) share its schedule and its throttling settings, which apply to the items in `HA` mode.
 
 <ThrottlingSettings />
 
-:::tip Reading an item with other throttling settings
-The items of a group always use its throttling settings. To read an item with other settings, put it in another group
-or in none.
+## Item settings {#item-settings}
+
+| Setting              | Description                                                                                                                                                                                                                                         | Example value    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Node ID**          | Identifier of the variable on the server                                                                                                                                                                                                            | `ns=3;s=Counter` |
+| **Mode**             | `HA` to collect the recorded history, `DA` to read the current value. The server must record the variable for `HA`. Default: `HA`                                                                                                                   | `DA`             |
+| **Aggregate**        | In `HA` mode, calculation made by the server on each interval: `Raw` (every recorded value), `Average`, `Minimum`, `Maximum` or `Count` (number of values). Default: `Raw`                                                                          | `Raw`            |
+| **Resampling**       | With an aggregate other than `Raw`, interval of the calculation: `None`, `1 second`, `10 seconds`, `30 seconds`, `1 minute`, `1 hour` or `1 day`. Default: `None`                                                                                   | `1 minute`       |
+| **Timestamp origin** | In `DA` mode, date given to the value: `OIBus` (time of the read), `Point` (date given by the source of the value) or `Server` (date given by the server). OIBus uses the time of the read when the server does not give the date. Default: `OIBus` | `Point`          |
+
+An item whose schedule is **Subscription** receives the changes of the variable, whatever its mode. Its values have the date at which OIBus
+received them.
+
+The items can also filter the values to send with a [caching strategy](./common-settings.md#caching-strategy).
+
+:::tip[Check what the server supports]
+Not every server records the history or calculates aggregates. **Test settings** shows the aggregates it supports. `HA` with `Raw` is the
+most common choice for history, and `DA` works on every server.
 :::
 
-## Item Settings {#item-settings}
+### Values {#values}
 
-| Setting          | Description                                                                                                                 | Example Value                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Node ID          | Path to the data point in the OPC UA server namespace.                                                                      | `ns=3;i=1001`, `ns=3;s=Counter`                 |
-| Mode             | Data access method: `ha` (Historical Access) or `da` (Data Access).                                                         | `ha`, `da`                                      |
-| Aggregate        | Value aggregation method (HA mode only).                                                                                    | `Raw`, `Average`, `Minimum`, `Maximum`, `Count` |
-| Resampling       | Interval resampling (HA mode only).                                                                                         | `None`, `1 second`, `1 hour`, `1 day`           |
-| Timestamp origin | Timestamp source (DA mode only): `OIBus` (query time), `Point` (server-reported timestamp), `Server` (server current time). | `OIBus`, `Point`, `Server`                      |
+- Each record holds the name of the item, a value sent as text, its date, and its quality, such as `Good`.
+- A boolean gives `1` or `0`, a `ByteString` its content in hexadecimal.
+- The complex types, such as `ExtensionObject`, `LocalizedText`, `NodeId` and `Guid`, are not supported.
 
-:::caution Server Compatibility
+## Exploring the nodes {#node-metadata}
 
-1. Verify server supports selected mode (HA/DA)
-2. Not all servers support all aggregation/resampling options
-3. Recommended: Use `Raw` aggregation and `None` resampling
+[**Explore**](./explore-and-sync.md#exploring-the-data-source) browses the nodes of the server. Select some, then **Add as items** or
+**Keep in sync…** (see [Selecting nodes](./explore-and-sync.md#selecting-nodes)). **Explore** and an
+[items synchronisation](./explore-and-sync.md#items-synchronisation) read these fields for each variable:
 
-:::
+| Field                     | Source in the OPC UA address space                                                                             | Explore | Items synchronisation |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | :-----: | :-------------------: |
+| `id`                      | Node ID, which recognises the node from one run to the next                                                    |         |           ✓           |
+| `nodeId`                  | Node ID                                                                                                        |    ✓    |           ✓           |
+| `name`                    | Display name of the node                                                                                       |    ✓    |           ✓           |
+| `path`                    | The display names from under the `Objects` folder down to the node, joined by `/`                              |         |           ✓           |
+| `type`                    | Class of the node (`Variable`, `Object`, …)                                                                    |    ✓    |           ✓           |
+| `description`             | The `Description` attribute                                                                                    |    ✓    |           ✓           |
+| `unit`                    | Display name of the `EngineeringUnits` property (analog items)                                                 |    ✓    |           ✓           |
+| `min` / `max`             | Low / high bounds of the `EURange` property, the normal operating range (analog items)                         |    ✓    |           ✓           |
+| `dataType`                | The `DataType` attribute: a standard type name (`Double`, `Boolean`…), or the node ID of a server-defined type |    ✓    |           ✓           |
+| `typeDefinition`          | Browse name of the type definition (`AnalogItemType`, `BaseDataVariableType`…)                                 |    ✓    |           ✓           |
+| `accessLevel`             | The `AccessLevel` attribute, as flags (`CurrentRead \| CurrentWrite \| HistoryRead`…)                          |    ✓    |           ✓           |
+| `historizing`             | The `Historizing` attribute: whether the server records the history of the value                               |    ✓    |           ✓           |
+| `minimumSamplingInterval` | The `MinimumSamplingInterval` attribute, in ms (`0`: continuous, `-1`: unknown)                                |    ✓    |           ✓           |
+| `value`                   | Current value                                                                                                  |    ✓    |                       |
 
-:::note Aggregate values (HA mode)
+- A field that the server does not give for a node is left out.
+- A synchronisation does not read the current value, which would make every node look changed at each run.
+- The fields can be used in the filter and in the mapping of a synchronisation, such as `{{unit}}`.
+- By default ([discovery defaults](./explore-and-sync.md#discovery-defaults)), the items are named after their `path`, because the same
+  display name can exist in several folders. The path always starts under the `Objects` folder, whatever node is selected.
 
-| Value   | Description                    |
-| ------- | ------------------------------ |
-| Raw     | All raw values in the interval |
-| Average | Arithmetic mean                |
-| Minimum | Minimum value in the interval  |
-| Maximum | Maximum value in the interval  |
-| Count   | Number of data points          |
+OIBus splits its requests according to the limits announced by the server (`MaxNodesPerRead`, `MaxNodesPerBrowse`), or by 1,000 nodes. If the
+fields cannot be read, **Explore** shows the nodes without them, while a synchronisation fails rather than record incomplete data.
 
-:::
+## Certificates {#security-configuration}
 
-:::note Resampling values
+A secured connection works both ways: the server must trust the certificate of OIBus, and OIBus the certificate of the server. A third
+certificate can identify the user.
 
-`None` · `1 second` · `10 seconds` · `30 seconds` · `1 minute` · `1 hour` · `1 day`
+| Certificate                                   | Identifies               | Setting                        | Who must trust it |
+| --------------------------------------------- | ------------------------ | ------------------------------ | ----------------- |
+| [Communication](#communication-certificate)   | OIBus, as an application | **OIBus client certificate**   | The server        |
+| [Server](#server-certificate)                 | The OPC UA server        | **Trusted server certificate** | OIBus             |
+| [Authentication](#authentication-certificate) | The user                 | **User certificate**           | The server        |
 
-:::
+### Communication certificate {#communication-certificate}
 
-## Node Metadata {#node-metadata}
+1. In **OIBus client certificate**, select a certificate, or **Create a new certificate...** to generate one. A generated certificate suits
+   OPC UA: an RSA key, the usages of an OPC UA application, and the application URI `urn:<host name>:OIBus`. You can also
+   [import one](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca) issued by your certification authority.
+2. [Export the certificate](../security/certificates.md#downloading-a-certificate) from the certificate store, without its private key.
+3. Import it in the trusted certificates of the OPC UA server.
 
-When browsing the server — with [**Explore**](./common-settings.md#exploring-the-data-source), or in an
-[items synchronisation](./common-settings.md#items-synchronisation) run — OIBus reads the following fields for every
-Variable node, when the server exposes them:
-
-| Field                     | Source in the OPC UA address space                                                                              | Explore | Items synchronisation |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- | :-----: | :-------------------: |
-| `id`                      | The node identifier, identifying the record across runs                                                         |         |           ✓           |
-| `nodeId`                  | The node identifier                                                                                             |    ✓    |           ✓           |
-| `name`                    | The node's display name                                                                                         |    ✓    |           ✓           |
-| `path`                    | The display names from under the `Objects` folder down to the node, joined by `/`                               |         |           ✓           |
-| `type`                    | The node class (`Variable`, `Object`, …)                                                                        |    ✓    |           ✓           |
-| `description`             | The node's `Description` attribute                                                                              |    ✓    |           ✓           |
-| `unit`                    | Display name of the `EngineeringUnits` property (analog items)                                                  |    ✓    |           ✓           |
-| `min` / `max`             | Low / high bounds of the `EURange` property — the normal operating range (analog items)                         |    ✓    |           ✓           |
-| `dataType`                | The `DataType` attribute — a standard type name (`Double`, `Boolean`…), or the node ID of a server-defined type |    ✓    |           ✓           |
-| `typeDefinition`          | Browse name of the node's type definition (`AnalogItemType`, `BaseDataVariableType`…)                           |    ✓    |           ✓           |
-| `accessLevel`             | The `AccessLevel` attribute, as flags (`CurrentRead \| CurrentWrite \| HistoryRead`…)                           |    ✓    |           ✓           |
-| `historizing`             | The `Historizing` attribute — whether the server currently archives the value's history                         |    ✓    |           ✓           |
-| `minimumSamplingInterval` | The `MinimumSamplingInterval` attribute, in ms (`0`: continuous, `-1`: unknown)                                 |    ✓    |           ✓           |
-| `value`                   | The current value                                                                                               |    ✓    |                       |
-
-A field the server doesn't expose for a node is simply left out. The current value is never read by a
-synchronisation: it changes on every run, which would make every node look changed. In a synchronisation, these
-fields can be used in the eligibility filter and in item field mapping expressions (e.g. `{{unit}}`). The
-[discovery defaults](./common-settings.md#discovery-defaults) name each item after its `path`, which stays unique
-across folders, unlike the display name alone. The `path` always starts under the `Objects` folder, whatever node is
-selected: a variable selected on its own is named with the names of all its parent nodes.
-
-Selected nodes can be added as items, or kept in sync, straight from the Explore modal — see
-[Selecting Nodes](./common-settings.md#selecting-nodes).
-
-Requests are batched per browsed level and split to respect the server's advertised operation limits
-(`MaxNodesPerRead` / `MaxNodesPerBrowse`), or batches of 1000 nodes when the server doesn't advertise any. If a
-metadata request fails, Explore still shows the nodes without these fields, while a synchronisation run fails rather
-than record incomplete metadata.
-
-## Security Configuration {#security-configuration}
-
-### Communication Certificate {#communication-certificate}
-
-When **Security Mode** is set to `Sign` or `Sign and Encrypt`, OIBus authenticates itself to the OPC UA server
-using the certificate selected in the **Certificate** setting, from OIBus's
-[certificate store](../engine/certificates.md): generate a self-signed certificate there, or import one signed by your
-own CA. Each OPC UA connector can present its own certificate, or share one with the others. Its private key stays
-encrypted in OIBus's configuration and is never written to disk.
-
-Before a secured connection can be established, **the OPC UA server must trust this certificate**. If it is
-not in the server's trusted store, OIBus will log:
+Until the server trusts it, the connection fails and OIBus logs:
 
 ```
-The connection may have been rejected by the server
+The connection may have been rejected by server
 ```
 
-To authorise it, [download the certificate](../engine/certificates.md#downloading-a-certificate) from the certificate
-store and import it into the server's trusted certificate store. Regenerating the certificate in the store replaces it:
-the server must then trust the new one.
+Many servers keep the certificates they refused in a list: move the one of OIBus from this list to the trusted ones. If you generate the
+certificate again, the server must trust the new one.
 
-Select a certificate in the **Certificate** setting in these modes: select **Create a new certificate...** in it to
-generate one without leaving the connector. The store generates certificates fit for OPC UA: an RSA key, the key usages
-of an OPC UA application, and the application URI `urn:<host name>:OIBus`, which OIBus announces to the server.
+Several connectors can share a certificate, or each have their own. Its private key stays encrypted in the configuration of OIBus and is
+never written to disk.
 
-Without a certificate selected, OIBus presents a certificate it generates in memory at startup. When **Security Mode** is
-`None`, the server does not check it.
-
-:::warning No certificate selected
-
-In the security modes `Sign` and `Sign and encrypt`, the server trusts OIBus by its certificate. The one OIBus generates
-without a certificate selected changes at each start of OIBus: after each restart, the server refuses OIBus until it
-trusts the new certificate. The setting is not required, so that a configuration imported without private keys is
-accepted, but OIBus warns while it selects none: under the setting in the form, in its logs when the connector connects,
-and on the home page (see [Security Warnings](../advanced/oibus-security.md#security-warnings)).
-
+:::warning[Always select a certificate]
+Without one, OIBus presents a certificate that it generates at each start: after each restart, the server refuses it until you trust the new
+one. OIBus shows a [security warning](../security/overview.md#security-warnings) in this case. It can happen after importing a configuration
+without its private keys. In the mode `None`, the server does not check the certificate.
 :::
 
-![Prosys Certificate Example](@site/static/img/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
+For example, in the Prosys OPC UA Simulation Server:
 
-:::info Prosys simulation server — trusted store paths
+![List of the certificates of the clients, trusted or rejected, in the Prosys OPC UA Simulation Server](@site/images/guide/south/opcua/prosys-opcua-simulation-server-certificates.png)
 
-- **Trusted**: `.prosysopc\prosys-opc-ua-simulation-server\PKI\CA\trusted\certs\`
-- **Rejected** (move from here to trusted): `.prosysopc\prosys-opc-ua-simulation-server\PKI\CA\rejected\`
-  :::
+It stores the trusted certificates in `.prosysopc\prosys-opc-ua-simulation-server\PKI\CA\trusted\certs\` and the refused ones in
+`.prosysopc\prosys-opc-ua-simulation-server\PKI\CA\rejected\`.
 
-### Server Certificate {#server-certificate}
+### Server certificate {#server-certificate}
 
-When **Security Mode** is set to `Sign` or `Sign and Encrypt`, OIBus must also trust the certificate of the server: it
-only connects to a server whose certificate validates against the **Trusted server certificate** selected from the
-[certificate store](../engine/certificates.md#importing-a-trusted-certificate), and otherwise refuses to connect, without
-sending any credential. The trusted server certificate is either:
+In the modes `Sign` and `Sign and encrypt`, OIBus only connects to a server whose certificate validates against the **Trusted server
+certificate**. Otherwise, it refuses the connection before sending any credential. Select either:
 
-- a **certification authority**: OIBus accepts the certificates it issued, directly or through the intermediate
-  certificates the server presents, while they are valid. Trusting the CA of your OPC UA servers lets them renew their
-  certificate without trusting it again;
-- the **certificate of the server** itself: the server must present exactly this certificate, and must be trusted again
-  when it renews it.
+- **A certification authority**: OIBus accepts the valid certificates it issued, directly or through the intermediate certificates the
+  server presents. The servers can renew their certificate without any change in OIBus.
+- **The certificate of the server**: the server must present exactly this one. Trust it again when the server renews it.
 
-Import the certification authority or the certificate of the server from the selector of the setting, or trust the
-certificate the server presents when testing the connection: OIBus shows it (fingerprint, subject, issuer, validity,
-names), and **Trust this identity** adds it to the store and selects it, after you compared its fingerprint with the
-one of the server's certificate. When the server later presents a certificate which does not validate, the page of the
-connector shows it, with **Review and trust**. See [Server Identity](../advanced/oibus-security.md#server-identity).
+You can [import the certificate](../security/certificates.md#importing-a-trusted-certificate), or trust the one the server presents:
 
-A [revoked](../engine/certificates.md#revoking-a-certificate) certificate is never trusted: a server presenting it, as its
-certificate or in its chain, is refused.
+1. Click **Test settings**. OIBus shows the certificate of the server: fingerprint, subject, issuer, validity and names.
+2. Compare the fingerprint with the one shown on the server.
+3. Click **Trust this identity**. OIBus adds the certificate to the store and selects it.
 
-### Authentication Certificate {#authentication-certificate}
+If the server later presents a certificate that does not validate, the page of the connector shows it, with **Review and trust**. A
+[revoked](../security/certificates.md#revoking-a-certificate) certificate is always refused. See
+[Server identity](../security/overview.md#server-identity).
 
-When **Authentication** is set to `Certificate`, select the certificate identifying the _user_ in the **User
-certificate** setting, from the [certificate store](../engine/certificates.md), where it is imported with its private
-key. It identifies the user, independently of the communication certificate above. The setting is not required, so that
-a configuration imported without private keys is accepted, but the connector can't connect without it: OIBus warns while
-it selects none, under the setting in the form and on the home page (see
-[Security Warnings](../advanced/oibus-security.md#security-warnings)).
+### Authentication certificate {#authentication-certificate}
 
-The server must also trust this identity certificate. For Prosys, import it into:
+With the authentication `Certificate`, the certificate selected in **User certificate** identifies the user.
+[Import it](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca) in the certificate store with its private key. The
+connector cannot connect while none is selected, and OIBus shows a [security warning](../security/overview.md#security-warnings).
 
-```
-.prosysopc\prosys-opc-ua-simulation-server\USERS_PKI\CA\certs\
-```
+The server must also trust this certificate. When it refuses it, OIBus logs `BadIdentityTokenRejected (0x80210000)`. In the Prosys OPC UA
+Simulation Server, move the certificate from `.prosysopc\prosys-opc-ua-simulation-server\USERS_PKI\CA\rejected\` to
+`.prosysopc\prosys-opc-ua-simulation-server\USERS_PKI\CA\certs\`.
 
-If the server rejects it, OIBus logs `BadIdentityTokenRejected (0x80210000)`. In Prosys, rejected identity
-certificates land in `.prosysopc\prosys-opc-ua-simulation-server\USERS_PKI\CA\rejected\` — move them to
-the `certs\` folder next to it.
-
-:::warning Use a dedicated certificate for the user
-Do not select the communication certificate as the **User certificate**: the user would then be authenticated by the
-same key as the application, adding no proof of its own, and the rights of the user could not be revoked without
-breaking the secure channel. Create a certificate for the user, as shown below.
+:::warning[Use another certificate than the communication one]
+With the same certificate for both, the user proves nothing more than the application does, and you cannot withdraw the rights of the user
+without cutting the connection.
 :::
 
-## Creating a Custom Authentication Certificate for Prosys {#creating-a-custom-authentication-certificate-for-prosys}
+## Creating a user certificate for Prosys {#creating-a-custom-authentication-certificate-for-prosys}
 
-If you need a dedicated identity certificate, used to authenticate OIBus, not only signing the communication,
-generate one with OpenSSL:
+This example generates with OpenSSL a certificate that identifies a user, and declares it in the Prosys OPC UA Simulation Server.
 
 1. Create `cert.conf`:
 
@@ -369,7 +306,7 @@ organizationName = OI
 commonName = oibus
 ```
 
-2. Generate the certificate and strip the passphrase:
+2. Generate the certificate, and remove the passphrase of its key:
 
 ```bash
 # Create key and certificate
@@ -382,11 +319,24 @@ openssl rsa -in oibus.key -out oibus.key
 openssl x509 -inform PEM -outform DER -in oibus.pem -out oibus.der
 ```
 
-3. Install in Prosys's user PKI store:
+3. Copy the certificate in the user certificates of Prosys:
 
 ```bash
 cp oibus.der ".prosysopc/prosys-opc-ua-simulation-server/USERS_PKI/CA/certs/"
 ```
 
-Then [import](../engine/certificates.md#importing-a-certificate-signed-by-your-own-ca) `oibus.pem` and `oibus.key` into
-the certificate store, and select the certificate in the **User certificate** setting of the OIBus connector.
+4. [Import](../security/certificates.md#importing-a-certificate-signed-by-your-own-ca) `oibus.pem` and `oibus.key` in the certificate store
+   of OIBus, and select the certificate in **User certificate**.
+
+## Troubleshooting {#troubleshooting}
+
+| Message or symptom                                | What to check                                                                                                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `The connection may have been rejected by server` | The server does not trust the [certificate of OIBus](#communication-certificate), or does not offer the selected security mode and policy |
+| The server is not trusted                         | The [server certificate](#server-certificate): trust it again if the server renewed it                                                    |
+| `BadIdentityTokenRejected`                        | The username and the password, or the [user certificate](#authentication-certificate) and its trust on the server                         |
+| The items in `HA` mode give nothing               | The server does not record these variables: check `historizing` with **Explore**, or use the mode `DA`                                    |
+| Each read fails, then OIBus connects again        | Enable **Keep session alive**                                                                                                             |
+
+_OIBus uses the open-source [node-opcua](https://github.com/node-opcua/node-opcua) library. OPC UA® is a registered trademark of the OPC
+Foundation._

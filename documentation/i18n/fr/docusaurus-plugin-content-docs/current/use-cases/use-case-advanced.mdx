@@ -14,7 +14,7 @@ Ce cas d'usage présente un réseau hétérogène avec deux zones isolées :
 
 <div style={{ textAlign: 'center' }}>
 
-![Intégration complexe](@site/static/img/use-cases/advanced-integration.svg)
+![Intégration complexe](@site/images/use-cases/advanced-integration.svg)
 
 </div>
 
@@ -28,33 +28,33 @@ Configurez d'abord **OIBus IT** — configurez son serveur proxy et les règles 
 
 #### MSSQL {#mssql}
 
-Consultez le [cas d'usage MSSQL](./use-case-mssql) et la [documentation du connecteur](../guide/south-connectors/mssql) pour les instructions de configuration.
+Consultez le [cas d'usage MSSQL](./use-case-mssql.mdx) et la [documentation du connecteur](../guide/south-connectors/mssql.mdx) pour les instructions de configuration.
 
 #### MQTT {#mqtt}
 
-Abonnez-vous aux sujets MQTT comme décrit dans la [page du connecteur MQTT](../guide/south-connectors/mqtt).
+Abonnez-vous aux sujets MQTT comme décrit dans la [page du connecteur MQTT](../guide/south-connectors/mqtt.mdx).
 
 #### Folder Scanner {#folder-scanner}
 
-OIBus peut surveiller un dossier et récupérer les fichiers correspondant à une expression régulière — utile lorsqu'un script ou un autre outil dépose des fichiers CSV qu'OIBus ne peut pas interroger directement. Consultez la [page du connecteur Folder Scanner](../guide/south-connectors/folder-scanner).
+OIBus peut surveiller un dossier et récupérer les fichiers correspondant à une expression régulière — utile lorsqu'un script ou un autre outil dépose des fichiers CSV qu'OIBus ne peut pas interroger directement. Consultez la [page du connecteur Folder Scanner](../guide/south-connectors/folder-scanner.mdx).
 
 #### ODBC {#odbc}
 
-Le [connecteur ODBC](../guide/south-connectors/odbc) utilise un pilote ODBC installé sur la machine OIBus, par exemple le pilote AspenTech SQLplus pour IP21. Consultez le [cas d'usage IP21](./use-case-ip21) pour les détails de configuration.
+Le [connecteur ODBC](../guide/south-connectors/odbc.mdx) utilise un pilote ODBC installé sur la machine OIBus, par exemple le pilote AspenTech SQLplus pour IP21. Consultez le [cas d'usage IP21](./use-case-ip21.mdx) pour les détails de configuration.
 
 #### OSIsoft PI {#osisoft-pi}
 
-Le [connecteur OSIsoft PI](../guide/south-connectors/osisoft-pi) utilise le PI AF Client installé sur la machine OIBus (Windows x64). Consultez le [cas d'usage OSIsoft PI](./use-case-pi) pour les détails de configuration.
+Le [connecteur OSIsoft PI](../guide/south-connectors/osisoft-pi.mdx) utilise le PI AF Client installé sur la machine OIBus (Windows x64). Consultez le [cas d'usage OSIsoft PI](./use-case-pi.mdx) pour les détails de configuration.
 
 ### Connecteurs North {#north-connectors}
 
 #### OIAnalytics {#oianalytics}
 
-[Enregistrez OIBus auprès d'OIAnalytics](../guide/installation/oianalytics) d'abord, puis activez l'enregistrement dans le [connecteur North OIAnalytics](../guide/north-connectors/oianalytics).
+[Enregistrez OIBus auprès d'OIAnalytics](../guide/administration/oianalytics-registration.mdx) d'abord, puis activez l'enregistrement dans le [connecteur North OIAnalytics](../guide/north-connectors/oianalytics.md).
 
 ### Serveur proxy {#proxy-server}
 
-Activez le [serveur proxy](../guide/engine/engine-settings#proxy-server) sur OIBus IT et assurez-vous que le port choisi est disponible et ouvert pour les connexions entrantes dans le pare-feu.
+Activez le [serveur proxy](../guide/administration/engine-settings.mdx#proxy-server) sur OIBus IT et assurez-vous que le port choisi est disponible et ouvert pour les connexions entrantes dans le pare-feu.
 
 ## OIBus OT {#oibus-ot}
 
@@ -64,18 +64,18 @@ OIBus OT collecte les données des automates du réseau industriel et les transm
 
 #### TwinCAT ADS {#twincat-ads}
 
-Consultez le [cas d'usage TwinCAT ADS](./use-case-ads) — le serveur ADS est distant dans ce scénario.
+Consultez le [cas d'usage TwinCAT ADS](./use-case-ads.mdx) — le serveur ADS est distant dans ce scénario.
 
 #### OPC UA® {#opc-ua}
 
-Consultez le [cas d'usage OPC UA](./use-case-opcua).
+Consultez le [cas d'usage OPC UA](./use-case-opcua.mdx).
 
 #### Modbus {#modbus}
 
-Consultez le [cas d'usage Modbus](./use-case-modbus).
+Consultez le [cas d'usage Modbus](./use-case-modbus.mdx).
 
 ### Connecteurs North {#north-connectors-1}
 
 #### OIAnalytics {#oianalytics-1}
 
-[Enregistrez OIBus OT auprès d'OIAnalytics](../guide/installation/oianalytics) et configurez le proxy (le serveur proxy d'OIBus IT) dans les paramètres d'enregistrement. Activez l'enregistrement dans le [connecteur North OIAnalytics](../guide/north-connectors/oianalytics) et vérifiez que le pare-feu autorise la connexion d'OIBus OT vers OIBus IT.
+[Enregistrez OIBus OT auprès d'OIAnalytics](../guide/administration/oianalytics-registration.mdx) et configurez le proxy (le serveur proxy d'OIBus IT) dans les paramètres d'enregistrement. Activez l'enregistrement dans le [connecteur North OIAnalytics](../guide/north-connectors/oianalytics.md) et vérifiez que le pare-feu autorise la connexion d'OIBus OT vers OIBus IT.

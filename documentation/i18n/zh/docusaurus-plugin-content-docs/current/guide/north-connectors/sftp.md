@@ -8,7 +8,7 @@
 | -------------------- | --------------------------------------------------------------------------------------------- | --------------- |
 | **主机**             | SFTP 服务器的 IP 地址或主机名。                                                               | `192.168.1.100` |
 | **端口**             | 连接使用的端口（默认：`22`）。                                                                | `22`            |
-| **受信任的主机密钥** | SFTP 服务器的主机密钥，从[证书存储](../engine/certificates.md#adding-an-ssh-host-key)中选择。 | `SFTP server`   |
+| **受信任的主机密钥** | SFTP 服务器的主机密钥，从[证书存储](../security/certificates.md#adding-an-ssh-host-key)中选择。 | `SFTP server`   |
 
 ### 身份验证 {#authentication}
 
@@ -22,7 +22,7 @@
 
 OIBus 会检查 SFTP 服务器的主机密钥，并且只连接到提供**受信任的主机密钥**的服务器：参见
 [服务器主机密钥](../south-connectors/sftp.mdx#server-host-key)和
-[服务器身份](../advanced/oibus-security.md#server-identity)。它只协商 [SSH 算法](../south-connectors/sftp.mdx#ssh-algorithms)中列出的 SSH 算法，
+[服务器身份](../security/overview.md#server-identity)。它只协商 [SSH 算法](../south-connectors/sftp.mdx#ssh-algorithms)中列出的 SSH 算法，
 不包括基于 SHA-1 的算法。
 
 ### 文件配置 {#file-configuration}
@@ -32,5 +32,5 @@ OIBus 会检查 SFTP 服务器的主机密钥，并且只连接到提供**受信
 | **远程文件夹** | SFTP 服务器上存储文件的目录。 | `/data/oibus` |
 
 文件以其转换器给出的名称写入，不含其子文件夹：即
-[文件](../engine/transformers.mdx#file-from-file)和
-[文件](../engine/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。
+[文件](../data-flow/transformers.mdx#file-from-file)和
+[文件](../data-flow/transformers.mdx#file-from-records)转换器的**文件名**（例如 `@SourceFilename-@CurrentDate@SourceExtension`）。

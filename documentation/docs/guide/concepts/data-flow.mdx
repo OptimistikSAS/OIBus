@@ -1,0 +1,111 @@
+---
+title: How OIBus works
+description: Follow a value through OIBus, from the South connector which reads it to the North connector which sends it, through scan modes, transformers and the cache on disk.
+keywords: [OIBus architecture, store and forward, data pipeline, South connector, North connector, cache, transformer, scan mode]
+---
+
+import Flow from '@site/src/components/Flow';
+
+Every data flow of OIBus follows the same path: a South connector reads a value, a transformer converts it, and a North connector stores
+it on disk, then sends it. This page explains each step, and the words used in the rest of the documentation.
+
+<Flow
+  label="The steps of a data flow"
+  steps={[
+    { meta: 'Step 1', title: 'South connector', text: 'Reads its items when their scan mode says so' },
+    { meta: 'Step 2', title: 'Transformer', text: 'Converts the data to the format of the destination' },
+    { meta: 'Step 3', title: 'Cache', text: 'Keeps the data on disk until it is received' },
+    { meta: 'Step 4', title: 'North connector', text: 'Sends the data, and retries when it fails' }
+  ]}
+/>
+
+## South and North connectors {#south-and-north}
+
+A **South connector** is a connection to one data source, such as a PLC, a database or a folder. A **North connector** is a connection to
+one destination, such as OIAnalytics, a bucket or a broker.
+
+:::concept[Why South and North?]
+
+On the diagrams of an industrial network, the machines are drawn at the bottom and the business applications at the top. The data goes up,
+from the South to the North. OIBus uses these words for the direction of the data, not for the place of the system: a database is reached
+by a South connector when OIBus reads it, and by a North connector when OIBus writes to it.
+
+:::
+
+The connectors are independent. A South connector does not wait for the destinations: when one of them is down, the collection goes on, and
+the other destinations receive their data. The same data can be sent to several North connectors, each with its own format.
+
+A South connector produces two kinds of data:
+
+| Data            | Content                                                                                 | Produced by                                  |
+| --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Record list** | Rows with named fields: a reference, a timestamp and a value, or the columns of a query | Industrial protocols, databases, OIAnalytics |
+| **File**        | A file, whatever its format                                                             | Folder scanner, FTP, SFTP, REST API          |
+
+## Items and groups {#items-and-groups}
+
+An **item** is what a South connector reads: a node, a register, a tag, a topic, a SQL query or a file name pattern. An item has its own
+settings, and a schedule.
+
+A **group** gathers items which share their schedule and settings. Change the group, and all its items follow. Depending on the protocol,
+OIBus reads the items of a group in a single request, which is lighter for the source.
+
+Rather than typing hundreds of items, you can [explore the source](../south-connectors/explore-and-sync.md) and select them, import a CSV
+file, or let OIBus keep the items synchronised with the source.
+
+## Scan modes {#scan-modes}
+
+A [scan mode](../data-flow/scan-modes.mdx) is a schedule with a name, such as _Every minute_. The South connectors use scan modes to read
+their items, and the North connectors to send their cache. Several connectors can share a scan mode.
+
+Some sources can notify OIBus of a change instead: their items can use a **subscription**, with no scan mode. See
+[Polling or subscription](./industrial-networks.mdx#polling-or-subscription).
+
+## Transformers {#transformers}
+
+A [transformer](../data-flow/transformers.mdx) converts the data of a source to the format of a destination: record lists to CSV files, to
+SQL rows, to MQTT messages, to Modbus registers. Each North connector says **which sources it receives, and through which transformer**.
+
+:::warning[No transformer, no data]
+
+A North connector only receives the data one of its transformers applies to. Data without a transformer is dropped. If nothing arrives in a
+North connector, check its transformers first.
+
+:::
+
+OIBus provides a transformer for every usual conversion. You can also write your own, in JavaScript or TypeScript.
+
+## Cache {#cache}
+
+Each North connector has a **cache**, a folder of the OIBus machine where the data waits to be sent. It has three parts:
+
+| Part        | Content                                                                            | What happens next                                   |
+| ----------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Cache**   | The data waiting to be sent                                                        | Sent at the next run of the connector, then removed |
+| **Error**   | The data the destination refused after several attempts, or a transformer rejected | Kept until you retry it or remove it                |
+| **Archive** | The data already sent, when the archive is enabled                                 | Removed after the retention duration                |
+
+:::concept[What is store and forward?]
+
+A network link, or a server, is unavailable from time to time. A program which only forwards data loses what it reads during that time.
+With _store and forward_, each value is written on disk first, and removed only once the destination has received it. After a failure, the
+connector sends what it stored. The collection has no gap, only a delay.
+
+:::
+
+The cache is limited by the size you set in the [throttling settings](../north-connectors/common-settings.md#throttling). Choose it from the
+longest failure you want to cover: the [Sizing](../administration/sizing.mdx) page helps you calculate it.
+
+## History and catch-up {#history}
+
+The sources which record their data, such as a historian or a database, are read by **time interval**: OIBus asks for the data between the
+last instant it retrieved and now. If OIBus or the source stops, the next interval covers the missing period: nothing is lost.
+
+A [**history query**](../data-flow/history-queries.md) uses the same principle for a one-off transfer: a source, a destination, a start and
+an end. Use it to load the past months in a new application, or to fill a gap.
+
+## Where to go next {#next}
+
+- [Build your first data flow](../getting-started/first-data-flow.mdx) to see these steps in the interface.
+- [Industrial networks and protocols](./industrial-networks.mdx), to choose where to install OIBus and how to reach your equipment.
+- [Glossary](./glossary.mdx), for a short definition of each term.

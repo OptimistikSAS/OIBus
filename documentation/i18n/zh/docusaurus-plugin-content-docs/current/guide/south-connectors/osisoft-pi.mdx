@@ -68,9 +68,9 @@ PI AF Client 中的 **AF SDK**。OIBus 不包含任何 AVEVA 软件：按下文�
    - **Windows Account**：OIBus 服务账户（Local System 时为 `DOMAIN\MACHINE$`）
    - **PI Identity**：对点位及其数据拥有读取权限的身份，例如 `PIWorld` 或专用身份
 
-![PI add mapping](@site/static/img/guide/south/osisoft-pi/3-add-mapping.png)
+![PI add mapping](@site/images/guide/south/osisoft-pi/3-add-mapping.png)
 
-![PI list mapping](@site/static/img/guide/south/osisoft-pi/4-mapping-list.png)
+![PI list mapping](@site/images/guide/south/osisoft-pi/4-mapping-list.png)
 
 #### 信任（旧机制） {#trust-configuration}
 
@@ -78,9 +78,9 @@ PI AF Client 中的 **AF SDK**。OIBus 不包含任何 AVEVA 软件：按下文�
 2. 创建与 OIBus 计算机匹配的信任：其 IP 地址和子网掩码，以及适用时的域或账户。
 3. 选择用于连接的 **PI Identity**。
 
-![PI add trust](@site/static/img/guide/south/osisoft-pi/1-add-trust.png)
+![PI add trust](@site/images/guide/south/osisoft-pi/1-add-trust.png)
 
-![PI list trust](@site/static/img/guide/south/osisoft-pi/2-trust-list.png)
+![PI list trust](@site/images/guide/south/osisoft-pi/2-trust-list.png)
 
 ### 5. 测试连接 {#test-connection}
 
@@ -152,7 +152,7 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 
 ## 浏览 PI System {#exploring-the-pi-system}
 
-[**浏览**](./common-settings.md#exploring-the-data-source)逐级浏览两棵树：
+[**浏览**](./explore-and-sync.md#exploring-the-data-source)逐级浏览两棵树：
 
 - **PI Data Archive。** 其点位按**点源**（为点位提供数据的接口）列出。点位超过 500 个的点源改为按名称的前几个字符列出点位分组（`FIC*`，然后 `FIC1*`……），直到分组中的点位不超过 500 个。
 - **PI AF Server**，在设置了该服务器或已知服务器表中有默认服务器时显示。它列出其数据库，然后是数据库中的元素（工厂、区域、设备……），每个元素包含其子元素和属性。
@@ -171,7 +171,7 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 | `dataReference` | 属性的数据引用：`PI Point`、`Formula`、`Table Lookup`……静态属性为空                                              |
 | `piPoint`       | 数据引用为 `PI Point` 的属性所读取的 PI 点位                                                                     |
 
-[项同步](./common-settings.md#items-synchronisation)运行会记录所选节点下的每个 PI 点位，包含以下字段：
+[项同步](./explore-and-sync.md#items-synchronisation)运行会记录所选节点下的每个 PI 点位，包含以下字段：
 
 | 字段          | 内容                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------ |
@@ -184,7 +184,7 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 | `type`        | 点位的类型，或属性的值类型                                                                             |
 | `pointSource` | 点位的点源                                                                                             |
 
-[发现默认值](./common-settings.md#discovery-defaults)将每条记录转换为以 `name` 命名、读取 `piPoint` 的 `PI point` 项目。因此 AF 属性通过其 PI 点位读取：只记录数据引用为 `PI Point` 的属性。其他属性（公式、查找表、静态值……）以及点位位于连接器之外的另一个 PI Data Archive 上的属性会被排除，并在日志中列出。
+[发现默认值](./explore-and-sync.md#discovery-defaults)将每条记录转换为以 `name` 命名、读取 `piPoint` 的 `PI point` 项目。因此 AF 属性通过其 PI 点位读取：只记录数据引用为 `PI Point` 的属性。其他属性（公式、查找表、静态值……）以及点位位于连接器之外的另一个 PI Data Archive 上的属性会被排除，并在日志中列出。
 
 同步整个 PI System（未选择任何节点）时，即使无法浏览 PI AF Server 或其中一部分，仍会记录 PI 点位：日志会说明原因。选择了 AF 节点时，运行则会失败。
 
@@ -194,7 +194,7 @@ OIBus 读取每个区间开始和结束之间（包含两端）的记录值（�
 
 浏览 PI AF 所需的账户与读取相同：PI AF Client 必须知道该 PI AF Server（在 PI System Explorer 中通过 **File** → **Connections** → **Add Asset Server** 添加），该账户必须有权读取其数据库，并且必须开放从 OIBus 计算机到 PI AF Server 的 TCP **5457** 端口。
 
-所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./common-settings.md#selecting-nodes)。
+所选节点可以直接从浏览弹窗中添加为项目或保持同步——参见[选择节点](./explore-and-sync.md#selecting-nodes)。
 
 ## 故障排除 {#troubleshooting}
 

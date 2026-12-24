@@ -127,7 +127,7 @@ export class HistoryQueryDetailComponent {
   private readonly docsUrlService = inject(DocsUrlService);
   private readonly historyQueryEditor = inject(HistoryQueryEditorService);
 
-  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#item-section');
+  readonly itemSectionHelpUrl = this.docsUrlService.resolve('guide/south-connectors/common-settings#items');
 
   private readonly references = toSignal(
     combineLatest([this.scanModeService.list(), this.certificateService.list(), this.transformerService.list(), this.engineService.info$])

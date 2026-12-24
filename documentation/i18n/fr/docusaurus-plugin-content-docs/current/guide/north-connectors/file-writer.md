@@ -5,7 +5,7 @@ est utile pour le stockage local, les pipelines de traitement de données ou l'i
 des fichiers.
 
 Il ne reçoit que des fichiers : les listes d'enregistrements (consignes OIAnalytics comprises) sont écrites dans des
-fichiers par un transformateur (par exemple [Fichier](../engine/transformers.mdx#file-from-records)).
+fichiers par un transformateur (par exemple [Fichier](../data-flow/transformers.mdx#file-from-records)).
 
 ## Paramètres spécifiques {#specific-settings}
 
@@ -15,7 +15,7 @@ fichiers par un transformateur (par exemple [Fichier](../engine/transformers.mdx
 
 :::info Fichiers d'OIBus
 Le connecteur n'écrit jamais sur les fichiers qu'OIBus utilise lui-même : `oibus.db`, `crypto.db`, le
-[fichier d'initialisation](../installation/init-file.mdx) (`oibus.init.json` ou `oibus.init.failed.json`), ses vidages
+[fichier d'initialisation](../administration/init-file.mdx) (`oibus.init.json` ou `oibus.init.failed.json`), ses vidages
 mémoire (`oibus-memory-dump-*.heapsnapshot`), ses bases de données et fichiers de logs du dossier `logs`, et tout le
 contenu des dossiers `cache`, `certs` et `helpers` du dossier de données et des dossiers `binaries` et `update` du dossier
 d'installation. Ces cinq dossiers ne peuvent pas être utilisés comme dossier de sortie. Les fichiers du launcher dans le
@@ -46,14 +46,14 @@ ailleurs d'un accès au partage.
 ### Noms des fichiers {#file-names}
 
 Les fichiers sont écrits avec le nom donné par leur transformateur, sans leur sous-dossier : le **Nom du fichier** des
-transformateurs [Fichier](../engine/transformers.mdx#file-from-file)
-et [Fichier](../engine/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).
+transformateurs [Fichier](../data-flow/transformers.mdx#file-from-file)
+et [Fichier](../data-flow/transformers.mdx#file-from-records) (par exemple `@SourceFilename-@CurrentDate@SourceExtension`).
 
 ## Bonnes pratiques {#best-practices}
 
 - Utilisez des **chemins absolus** pour le dossier de sortie afin d'éviter toute ambiguïté.
 - Créez un **répertoire dédié** pour chaque connecteur afin de conserver des fichiers organisés.
-- Combinez avec des [transformateurs](./common-settings#transformers) pour :
+- Combinez avec des [transformateurs](./common-settings.md#transformers) pour :
   - Convertir les données dans d'autres formats (par exemple, JSON, CSV).
   - Filtrer ou enrichir les données avant leur écriture.
 - Surveillez l'utilisation de l'espace disque, en particulier lors du traitement de gros volumes de données.

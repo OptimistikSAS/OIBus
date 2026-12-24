@@ -1,78 +1,116 @@
 ---
 displayed_sidebar: useCasesSidebar
-sidebar_position: 3
+title: 'Tutorial: TwinCAT ADS to OIAnalytics'
+sidebar_label: TwinCAT ADS to OIAnalytics
+description: Tutorial - read the variables of a Beckhoff TwinCAT PLC with OIBus, installed on the PLC or on another machine, and send them to OIAnalytics.
+keywords: [TwinCAT ADS, Beckhoff, AMS Net ID, ADS router, PLC to cloud, OIAnalytics, OIBus use case]
 ---
 
 import NorthOIAnalytics from './_north_oianalytics.mdx';
 
-# ADS / TwinCAT® → OIAnalytics®
+# TwinCAT® ADS to OIAnalytics®
 
-## Beforehand {#beforehand}
+In this tutorial, OIBus reads the variables of a Beckhoff PLC and sends them to OIAnalytics. A TwinCAT ADS South connector reads the
+variables through the ADS router, and an OIAnalytics North connector sends their values over HTTPS.
 
-See the [North OIAnalytics](../guide/north-connectors/oianalytics.md) and [South ADS](../guide/south-connectors/ads.mdx) connector pages for full configuration details.
+:::concept[ADS router and AMS Net ID]
 
-Read the [connector-specific network settings](../guide/south-connectors/ads.mdx#specific-settings) before configuring the ADS connector — the required parameters depend on how OIBus is deployed relative to the ADS router.
+ADS is the protocol of the TwinCAT controllers. The messages go through a **router**, part of TwinCAT, which knows each participant by
+its **AMS Net ID**: six numbers, such as `127.0.0.1.1.1`, which look like an IP address but are not one. A program running on another
+machine must have its own AMS Net ID, and the router only answers it when a **static route** is declared for it.
 
-Two deployment scenarios are described below.
-
-## South ADS {#south-ads}
-
-### Local ADS {#local-ads}
-
-OIBus is installed on the same machine as the ADS router.
-
-<div style={{ textAlign: 'center' }}>
-
-![Twincat local -> OIA](@site/static/img/use-cases/twincat-local-oia.svg)
-
-</div>
-
-Only the **Net ID** needs to be specified (here `127.0.0.1.1.1`).
-
-<div style={{ textAlign: 'center' }}>
-
-![Twincat local settings](@site/static/img/use-cases/twincat-local-settings.png)
-
-</div>
-
-### Remote ADS {#remote-ads}
-
-OIBus is deployed on a separate machine and must connect to the ADS router over the network.
-
-<div style={{ textAlign: 'center' }}>
-
-![Twincat remote -> OIA](@site/static/img/use-cases/twincat-remote-oia.svg)
-
-</div>
-
-- **Router address**: `10.0.0.1`, port `48898`
-- **AMS Net ID**: must match the static route configured on the AMS server. The first four segments typically correspond to the OIBus machine's IP address (e.g. `193.164.196.201.1.1`)
-- **ADS Client port**: an unused local port used to connect to the PLC through the router (e.g. `48899`)
-
-<div style={{ textAlign: 'center' }}>
-
-![Twincat remote settings](@site/static/img/use-cases/twincat-remote-settings.png)
-
-</div>
-
-:::tip Testing connection
-Click **Test settings** to verify the connection before saving.
 :::
 
-### Items {#items}
+## Before you start {#beforehand}
 
-Add the addresses you want to read. Ask the PLC administrator for the available addresses. Select a [scan mode](../guide/engine/scan-modes.mdx) to control the collection interval.
+You need:
+
+- The AMS Net ID and the port of the PLC (`851` by default).
+- The names of the variables to read, given by the PLC programmer.
+- The firewall open from OIBus to OIAnalytics (port `443`).
+- An OIAnalytics account allowed to accept a new OIBus.
+
+Then choose where to install OIBus:
+
+| OIBus is                                                             | Follow                    |
+| -------------------------------------------------------------------- | ------------------------- |
+| On the machine running TwinCAT                                       | [Local ADS](#local-ads)   |
+| On another machine, for example in the DMZ of the enterprise network | [Remote ADS](#remote-ads) |
+
+## Connect to the PLC {#south-ads}
+
+Create a South connector of type **ADS**, with one of the following configurations.
+
+### OIBus on the TwinCAT machine {#local-ads}
 
 <div style={{ textAlign: 'center' }}>
 
-![ADS item settings](@site/static/img/use-cases/twincat-item.png)
+![Network diagram: OIBus runs on the PLC, reads it with ADS, and sends the data to OIAnalytics through port 443](@site/images/use-cases/twincat-local-oia.svg)
 
 </div>
 
-:::tip Bulk import
-Click **Export** to download a CSV template with the correct columns, fill in one item per row, then import it back. Item names must be unique.
+| Setting    | Value           |
+| ---------- | --------------- |
+| **Net ID** | `127.0.0.1.1.1` |
+| **Port**   | `851`           |
+
+Leave the settings of the router and of the client empty.
+
+### OIBus on another machine {#remote-ads}
+
+<div style={{ textAlign: 'center' }}>
+
+![Network diagram: OIBus in the DMZ reaches the ADS router of the industrial network through port 48898, and sends the data to OIAnalytics through port 443](@site/images/use-cases/twincat-remote-oia.svg)
+
+</div>
+
+1. Open the port `48898` of the firewall, from OIBus to the ADS router.
+2. On the TwinCAT machine, declare a [static route](../guide/south-connectors/ads.mdx#remote-ams-server) for OIBus, with the AMS Net ID you
+   choose for it. The first four numbers are usually the IP address of the OIBus machine.
+3. Enter these settings:
+
+   | Setting             | Value                 | Why                                                             |
+   | ------------------- | --------------------- | --------------------------------------------------------------- |
+   | **Net ID**          | `127.0.0.1.1.1`       | The AMS Net ID of the PLC                                       |
+   | **Port**            | `851`                 | The port of the PLC                                             |
+   | **Router address**  | `10.0.0.1`            | The machine of the ADS router                                   |
+   | **Router TCP port** | `48898`               | The port of the ADS router                                      |
+   | **AMS Net ID**      | `193.164.196.201.1.1` | The AMS Net ID of OIBus, the same as in the static route        |
+   | **ADS Client port** | `48899`               | Optional: a free port. When it is empty, the router chooses one |
+
+:::warning[One remote connector]
+
+OIBus supports a single remote ADS connector at a time. To read several PLCs, use a local AMS server on the OIBus machine.
+
 :::
 
-When collecting data from multiple PLCs that share the same address namespace, export items from one ADS connector and import them into another. Because the item names will be identical, use the **PLC name** field in the connector settings (e.g. `PLC001`) — OIBus prepends it to every item name to keep them unique.
+Select **Test settings** to check the connection, whichever configuration you use.
 
-<NorthOIAnalytics></NorthOIAnalytics>
+### Choose the variables to read {#items}
+
+Create an item for each variable:
+
+| Setting      | Value               | Why                                                           |
+| ------------ | ------------------- | ------------------------------------------------------------- |
+| **Name**     | `GVL_Test1.TestINT` | Becomes the reference in OIAnalytics. Unique in the connector |
+| **Schedule** | `Every 10 seconds`  | How often OIBus reads the variable                            |
+| **Address**  | `GVL_Test1.TestINT` | The name of the variable in the PLC                           |
+
+Test an item to check its value before saving. To create many items, [import them](../guide/south-connectors/common-settings.md#importexport-items)
+from a CSV file.
+
+:::tip[Several identical PLCs]
+
+PLCs running the same program have the same variables. Create a connector for each PLC, import the same items, and enter a different
+**PLC name** in each one, with its separator: with `PLC001.`, the reference is `PLC001.GVL_Test1.TestINT`.
+
+:::
+
+<NorthOIAnalytics />
+
+## Check the result {#result}
+
+- The page of the South connector shows the values it reads, and the one of the North connector the data it sends.
+- In OIAnalytics, you find a value every 10 seconds for the reference of each item, with its **PLC name** in front.
+
+If nothing arrives, see [Troubleshooting](../guide/troubleshooting.mdx).

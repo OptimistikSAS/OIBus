@@ -165,7 +165,7 @@ export class EditNorthComponent implements DismissibleEditor {
   private readonly serverTrust = inject(FormServerTrustService).track('north');
 
   readonly generalSettingsHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings');
-  readonly cachingHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#caching');
+  readonly cachingHelpUrl = this.docsUrlService.resolve('guide/north-connectors/common-settings#cache-settings');
 
   readonly mode = signal<'create' | 'edit'>('create');
   readonly choosesConnector = choosesConnector(this.edition);

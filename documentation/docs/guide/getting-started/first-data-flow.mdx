@@ -1,0 +1,103 @@
+---
+title: Build your first data flow
+sidebar_label: First data flow
+description: Collect files from a folder and send them to another one with OIBus in ten minutes, to learn how South connectors, North connectors and transformers work together.
+keywords: [OIBus tutorial, quick start, South connector, North connector, transformer, folder scanner, file writer]
+---
+
+This tutorial builds a complete data flow in about ten minutes, without any equipment: OIBus collects the CSV files of a folder, and writes
+them in another folder. The steps are the same with a PLC as the source and a cloud application as the destination.
+
+## Before you start {#before-you-start}
+
+- [OIBus is installed](./installation.mdx), and you are [signed in to its web interface](./first-access.mdx).
+- Create two folders on the OIBus machine, for example `C:\Data\input` and `C:\Data\output` on Windows, or `/data/input` and `/data/output`
+  on Linux.
+- Allow the [account running OIBus](../security/overview.md#service-account) to read the first folder and to write in the second one.
+
+## 1. Create the South connector {#create-south}
+
+The South connector watches the input folder.
+
+1. On the **South** page, click **Create**, then select **Folder scanner**.
+2. Enter the path of your input folder in **Input folder**, and click **Test settings**. OIBus shows the number of files it sees. If the test
+   fails, check the path and the rights of the account.
+3. In the **Items** step, click **Add**. An item says what to collect, and when:
+
+   | Setting                    | Value              |
+   | -------------------------- | ------------------ |
+   | **Name**                   | `CSV files`        |
+   | **Schedule**               | `Every 10 seconds` |
+   | **Regex to pick up files** | `.*\.csv`          |
+
+   Keep the other values, then click **OK**. The schedule is a [scan mode](../data-flow/scan-modes.mdx).
+
+4. In the **General** step, name the connector `Line 1 folder`, then save it.
+
+The connector starts at once. Its files go nowhere yet: no North connector asks for them.
+
+## 2. Create the North connector {#create-north}
+
+The North connector writes in the output folder.
+
+1. On the **North** page, click **Create**, then select **File writer**.
+2. Enter the path of your output folder in **Output folder**, and click **Test settings**.
+3. In the **Cache** step, select `Every 10 seconds` as the **Schedule**: the North connector sends the content of its
+   [cache](../concepts/data-flow.mdx#cache) at this pace.
+4. In the **Transformers** step, open **Not sent to this North**: your South connector is there. Click **Send**.
+
+   ![The Transformers step lists the South connector under Not sent to this North, with a Send button and a suggested transformer](@site/images/guide/getting-started/send-source.png)
+
+5. Keep **All the items** and click **Next**. OIBus suggests the **File** transformer, which sends the files as they are: click **Done**, then
+   **OK**.
+6. In the **General** step, name the connector `CSV archive`, then save it.
+
+:::warning[Do not skip the transformer]
+
+A North connector only receives the data one of its transformers applies to. This is the most frequent reason for a North connector which
+receives nothing.
+
+:::
+
+## 3. Watch the data go through {#watch}
+
+Put a CSV file in the input folder, for example `line1.csv`:
+
+```csv
+timestamp,line,temperature
+2026-01-15T08:00:00Z,L1,21.4
+2026-01-15T08:01:00Z,L1,21.9
+```
+
+Within twenty seconds, the file is in the output folder. On the home page, the two connectors are linked, with what they retrieved and sent.
+
+![The home page of OIBus shows the South connector linked to the North connector, with the files retrieved and the size sent](@site/images/guide/getting-started/home-page.png)
+
+:::info[Files already collected]
+
+The files present in the input folder before you created the North connector are not sent: they were collected when no destination asked for
+them, and OIBus does not collect a file twice, unless it is modified. Add a new file, or modify one, to see it go through.
+
+:::
+
+If nothing arrives, open the **Logs** of the **Monitoring** page, then see [Troubleshooting](../troubleshooting.mdx).
+
+## What happens when the destination is down {#store-and-forward}
+
+When its destination does not answer, a North connector keeps the data in its cache, on disk, and tries again. The South connectors go on
+collecting. See [Cache](../concepts/data-flow.mdx#cache).
+
+:::warning[A stopped connector is not a connector in failure]
+
+A North connector you stop receives nothing: what is collected in the meantime is not kept for it. To resend it afterwards, use a
+[history query](../data-flow/history-queries.md) if the source keeps its history.
+
+:::
+
+## Go further {#go-further}
+
+- **Change the source**: choose a [South connector](../connectors.mdx#south-connectors) for your PLC, your OPC server or your database.
+- **Change the destination**: choose a [North connector](../connectors.mdx#north-connectors), such as OIAnalytics, a bucket or a database.
+- **Convert the data**: the [transformers](../data-flow/transformers.mdx) turn records into CSV, JSON, SQL rows or MQTT messages.
+- **Retrieve the past**: create a [history query](../data-flow/history-queries.md).
+- Follow a complete [use case](../../use-cases/index.md).

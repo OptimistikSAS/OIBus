@@ -1,16 +1,20 @@
 ---
+title: OIBus REST API reference
+sidebar_label: API reference
+description: Automate OIBus with its REST API - configure connectors, push data, read metrics and logs. Base URL, tokens, scopes and endpoints.
+keywords: [OIBus API, REST API, OpenAPI, API token, scopes, automation, push content]
 hide_table_of_contents: true
 sidebar: false
 ---
 
-import RedocWrapper from '../../src/components/Redoc/index';
+import RedocWrapper from '@site/src/components/Redoc/index';
 import openApi from './openapi.json';
 
-# OIBus API Reference
+# OIBus REST API reference
 
-The OIBus REST API lets you automate an OIBus instance over HTTP: configure the connectors, history queries, items, scan modes, transformers and certificates, the engine settings and the registration with OIAnalytics, import and export the configuration, search the logs, push data directly into North connector caches, and check that OIBus is up.
+The REST API of OIBus lets your scripts and applications do what you do in the web interface: configure the connectors, the history queries and the engine, import and export the configuration, search the logs and read the metrics. It also receives data to send to the North connectors.
 
-The endpoints documented here are the public API, under `/api`: they are kept compatible between OIBus versions. The web UI also uses an internal API, under `/internal/api`, which is not documented here and changes without notice: don't call it from a script.
+This page documents the public API, under `/api`, which stays compatible from one version of OIBus to the next. The web interface also uses an internal API, under `/internal/api`. It changes without notice: do not call it from a script.
 
 ## Base URL {#base-url}
 
@@ -18,61 +22,53 @@ The endpoints documented here are the public API, under `/api`: they are kept co
 https://<oibus-host>:2223
 ```
 
-The default port is `2223`. Replace `<oibus-host>` with the hostname or IP address of the machine running OIBus. An OIBus
-upgraded from a version before 4.0 serves HTTP until [HTTPS](../guide/engine/engine-settings.mdx#https) is enabled, and
-the self-signed certificate of a new OIBus must be trusted by the client (`curl --insecure` skips the check).
+Replace `<oibus-host>` with the name or the IP address of the machine that runs OIBus. The default port is `2223`.
+
+A new OIBus presents a self-signed certificate. Make your client trust it, or [replace it](../guide/administration/engine-settings.mdx#replacing-the-self-signed-certificate). For a first test, `curl --insecure` skips the check.
+
+If your client runs on another machine, add its address to the [allowed addresses](../guide/security/allowed-addresses.mdx).
 
 ## Authentication {#authentication}
 
-Every request must be authenticated, except the status endpoints (`/api/status`, `/api/engine/status`). OIBus supports
-two methods:
-
-| Method                 | When to use                                                                                                                                                                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **API token**          | Scripts and integrations. Create a token from the **My account** page of the web UI (**API tokens**), and pass it as `Authorization: Bearer oibus_…`. A token acts as its user, limited to its scopes; it expires after the time chosen, and can be revoked. |
-| **JWT (Bearer token)** | The sessions of the web UI, which obtains the token when the user signs in. Tokens are valid for 7 days by default and are invalidated if the password changes.                                                                                              |
-
-The API does not accept the login and the password of a user (`Authorization: Basic …`): a request sending them is
-refused with `401`, like a request without credentials, and the response asks for a token
-(`WWW-Authenticate: Bearer realm="OIBus"`).
-
-The scopes of an API token decide the requests it may make. Each endpoint lists the scopes it requires in its description
-and in the `x-required-scopes` field of the OpenAPI specification; an endpoint requiring several scopes needs all of them.
-
-| Scope                | Requests                                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read:config`        | Reading the configuration: connectors, history queries, items, scan modes, transformers, certificates, engine settings, registration, export |
-| `read:metrics`       | Reading the metrics (`/api/engine/metrics`, `/api/{south,north,history-queries}/{id}/metrics`) and their history (`/api/metrics-history`)    |
-| `read:data`          | Reading the last value of a South item                                                                                                       |
-| `read:logs`          | Searching the logs (`/api/logs`)                                                                                                             |
-| `operate:oibus`      | Starting and stopping the connectors and the history queries, restarting OIBus                                                               |
-| `write:data-flow`    | Creating, updating and deleting the connectors, history queries, items, groups and scan modes, trusting the identity of their servers        |
-| `write:custom-code`  | Creating, updating and deleting the custom transformers (`/api/transformers`)                                                                |
-| `write:engine`       | Updating the general, transformation, proxy and logger settings of the engine                                                                |
-| `write:access`       | Updating the web server settings (`PUT /api/engine/web-server`). `PUT /api/engine` requires it with `write:engine`                           |
-| `write:certificates` | Changing the certificate store, exporting the private key of a certificate                                                                   |
-| `write:registration` | Registering OIBus with OIAnalytics, updating or removing its registration                                                                    |
-| `push:content`       | The content endpoints (`/api/content`)                                                                                                       |
-
-`GET /api/engine/info` accepts a token with any scope. A request the token has no scope for is refused with `403`, which
-names the missing scopes, and an unknown, revoked or expired token with `401`. API
-tokens are not accepted by the internal API of the web UI (`/internal/api`). See
-[API tokens](../guide/advanced/oibus-security.md#api-tokens) for how they are stored and audited.
+Create an **API token** in the **API tokens** section of the **My account** page, and send it in the `Authorization` header:
 
 ```bash
 curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"
 ```
 
-Send the token over HTTPS, or from the OIBus host itself (`localhost`), so that it is not transmitted over the network
-in cleartext.
+A token acts as its user, limited to its scopes. It expires after the time you choose, and you can revoke it. Send it over HTTPS, or from the machine that runs OIBus (`localhost`). See [API tokens](../guide/security/overview.md#api-tokens) for how OIBus stores and audits them.
+
+Two endpoints need no authentication: `/api/status` and `/api/engine/status`. They tell whether OIBus is up.
+
+| Response | Cause                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`    | No token, or a token that is unknown, revoked or expired. The API also refuses the login and the password of a user (`Authorization: Basic …`). |
+| `403`    | The token does not have the scopes the endpoint requires. The response names the missing ones.                                                  |
+
+### Scopes {#scopes}
+
+Each endpoint lists the scopes it requires in its description, and in the field `x-required-scopes` of the OpenAPI specification. When it lists several scopes, the token needs all of them. `GET /api/engine/info` accepts any token.
+
+| Scope                | Requests                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read:config`        | Read the connectors, history queries, items, scan modes, transformers, certificates, engine settings and registration, and export the configuration         |
+| `read:metrics`       | Read the metrics (`/api/engine/metrics`, `/api/{south,north,history-queries}/{id}/metrics`) and their history (`/api/metrics-history`)                      |
+| `read:data`          | Read the last value of a South item                                                                                                                         |
+| `read:logs`          | Search the logs (`/api/logs`)                                                                                                                               |
+| `operate:oibus`      | Start and stop the connectors and the history queries, restart OIBus                                                                                        |
+| `write:data-flow`    | Create, update and delete the connectors, history queries, items, groups and scan modes, and trust the identity of their servers                            |
+| `write:custom-code`  | Create, update and delete the custom transformers (`/api/transformers`)                                                                                     |
+| `write:engine`       | Update the general, transformation, proxy and logger settings of the engine                                                                                 |
+| `write:access`       | Update the web server settings (`PUT /api/engine/web-server`). `PUT /api/engine` requires it together with `write:engine`                                   |
+| `write:certificates` | Change the certificate store, and export the private key of a certificate                                                                                   |
+| `write:registration` | Register OIBus with OIAnalytics, and update or remove its registration                                                                                      |
+| `push:content`       | Send data to the North connectors (`/api/content`), when the [content endpoints](../guide/administration/engine-settings.mdx#content-endpoints) are enabled |
 
 ## Common patterns {#common-patterns}
 
-**Pagination** — list endpoints that return `Page<T>` accept a `page` query parameter (zero-based). The response includes `totalElements`, `totalPages`, `size`, and `number`.
-
-**Comma-separated multi-values** — some query parameters (e.g. `northId`, `levels`, `types`, `status`) accept multiple values as a comma-separated string: `?levels=error,warn`.
-
-**204 No Content** — `PUT` and `DELETE` operations return `204` on success with an empty body.
+- **Pagination**: the endpoints that return pages accept a `page` query parameter, which starts at `0`. The response contains `content`, `totalElements`, `totalPages`, `size` and `number`.
+- **Several values**: some query parameters accept a list separated by commas, for example `?levels=error,warn`. The endpoints say which ones.
+- **Empty responses**: `PUT` and `DELETE` requests return `204`, without a body, when they succeed.
 
 ---
 

@@ -3,7 +3,7 @@ hide_table_of_contents: true
 sidebar: false
 ---
 
-import RedocWrapper from '../../../../../src/components/Redoc/index';
+import RedocWrapper from '@site/src/components/Redoc/index';
 import openApi from '../../../../../docs/api/openapi.json';
 
 # OIBus API 参考
@@ -16,7 +16,7 @@ OIBus REST API 可让您自动化 OIBus 实例的方方面面：配置连接器�
 https://<oibus-host>:2223
 ```
 
-默认端口是 `2223`。将 `<oibus-host>` 替换为运行 OIBus 的主机名或 IP 地址。从 4.0 之前版本升级的 OIBus 在启用 [HTTPS](../guide/engine/engine-settings.mdx#https) 之前通过 HTTP 提供服务，而新安装 OIBus 的自签名证书必须被客户端信任（`curl --insecure` 会跳过此检查）。
+默认端口是 `2223`。将 `<oibus-host>` 替换为运行 OIBus 的主机名或 IP 地址。从 4.0 之前版本升级的 OIBus 在启用 [HTTPS](../guide/administration/engine-settings.mdx#https) 之前通过 HTTP 提供服务，而新安装 OIBus 的自签名证书必须被客户端信任（`curl --insecure` 会跳过此检查）。
 
 ## 身份验证 {#authentication}
 
@@ -49,7 +49,7 @@ API 令牌的权限范围决定了它可以发出的请求。每个端点在其�
 | `push:content`       | 内容端点（`/api/content`）                                                                                             |
 
 `GET /api/engine/info` 接受具有任意权限范围的令牌。令牌没有相应权限范围的请求会以 `403` 被拒绝（响应会指出缺少的权限范围），未知、已撤销或已过期的令牌会以 `401` 被拒绝。Web 界面的内部 API
-（`/internal/api`）不接受 API 令牌。有关令牌的存储和审计方式，请参见 [API 令牌](../guide/advanced/oibus-security.md#api-tokens)。
+（`/internal/api`）不接受 API 令牌。有关令牌的存储和审计方式，请参见 [API 令牌](../guide/security/overview.md#api-tokens)。
 
 ```bash
 curl https://localhost:2223/api/south -H "Authorization: Bearer oibus_…"

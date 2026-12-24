@@ -1,0 +1,897 @@
+---
+title: Transformers
+sidebar_label: Transformers
+description: Convert the data OIBus collects into what each North connector expects - files, MQTT messages, OPC UA or Modbus values, SQL rows, InfluxDB points.
+keywords: [OIBus transformer, data conversion, CSV, JSON, MQTT payload, SQL rows, InfluxDB points, field processing]
+---
+
+# Transformers
+
+A transformer converts the data OIBus collects into the format a North connector sends: a CSV file, MQTT messages, the rows
+of a database table. It is configured on the North connector, for each source of data, and it also decides which data the
+North connector receives.
+
+:::concept[Why a transformer?]
+
+A Modbus register, an SQL query and a CSV file do not look alike, and neither do an MQTT broker, a database and OIAnalytics.
+The transformer is the translator between the two: it reads the data of a source and writes it as the destination expects it.
+
+**A North connector ignores the data no transformer is configured for.** Choosing a transformer is therefore also how you
+select what is sent: see [Data filtering](../north-connectors/common-settings.md#data-filtering).
+
+:::
+
+## Choose a transformer {#choosing-a-transformer}
+
+Start from the North connector: it only accepts some formats, and OIBus only offers the transformers producing them.
+
+| North connector                                                          | Transformer                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| OIAnalytics                                                              | [OIAnalytics payload](#oianalytics-payload) for values, [File](#file) for files |
+| Amazon S3, Azure Blob, Azure Data Explorer, File Writer, FTP, REST, SFTP | [File](#file)                                                                   |
+| MQTT                                                                     | [MQTT payloads](#mqtt-payloads)                                                 |
+| OPC UA                                                                   | [OPC UA values](#opcua-values)                                                  |
+| Modbus                                                                   | [Modbus values](#modbus-values)                                                 |
+| MySQL/MariaDB, Oracle, PostgreSQL, SQL Server, SQLite                    | [SQL rows](#sql-rows)                                                           |
+| InfluxDB                                                                 | [InfluxDB points](#influxdb-points)                                             |
+| Console                                                                  | [File](#file), or [Records](#records-from-file) for the content of a file       |
+
+When no standard transformer does what you need, write a [custom transformer](./custom-transformers.mdx).
+
+### Record lists and files {#record-lists-and-files}
+
+What a transformer reads depends on the source, which sends either **record lists** or **files**. Every standard transformer
+reads both, except **Records**, which only reads files.
+
+| Source                                                                                | Sends        |
+| ------------------------------------------------------------------------------------- | ------------ |
+| BACnet, EtherNet/IP, Modbus, OPC Classic, OPC UA, OSIsoft PI, Siemens S7, TwinCAT ADS | Record lists |
+| InfluxDB, MongoDB, MySQL, ODBC, OLE DB, Oracle, PostgreSQL, SQL Server, SQLite        | Record lists |
+| OIAnalytics (South connector), OIAnalytics setpoints                                  | Record lists |
+| Folder Scanner, FTP, MQTT, REST, SFTP                                                 | Files        |
+| [OIBus API](../administration/engine-settings.mdx#content-endpoints)                  | Files        |
+
+#### Record lists {#for-record-list-south-connectors}
+
+A record list is a list of flat records, each one with its fields:
+
+- The connectors reading **points** send the point, the timestamp and the value of each reading, sometimes with other fields,
+  such as the OPC UA `quality`:
+
+  ```json
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "quality": "Good" }
+  ```
+
+- The connectors running **queries** send each row, or document, exactly as the database returned it:
+
+  ```json
+  { "deviceId": "sensor-1", "readingTime": "2024-01-15T10:00:00.000Z", "reading": 23.5 }
+  ```
+
+The transformers needing a point, a timestamp or a value read them from the fields `pointId`, `timestamp` and `value` by
+default. Points therefore work without changing these settings. For the rows of a query, enter the names of your columns.
+
+#### Files {#for-file-and-query-based-south-connectors}
+
+A file is any content: a CSV report, a PDF, the answer of a REST API, or the messages of an MQTT topic, which are received
+as a JSON file. [Reading a file](#reading-the-file) explains how a transformer finds the rows and the fields of a CSV or JSON
+file.
+
+---
+
+## Configuring a transformer {#configuring-a-transformer}
+
+Transformers are configured in the **Data sources** section of a North connector.
+
+1. Select the source: a South connector, the OIBus API, or the OIAnalytics setpoints. A source which is not sent yet shows the
+   transformer OIBus suggests for it: **Send** starts with this one.
+2. Choose the [data](#1--data) the transformer handles: all of it, a group, or some items.
+3. Choose the [transformer](#2--transformer) and set its options.
+4. [Test it](#testing-a-transformer-against-a-real-south-item) on the data of an item.
+5. Save the North connector.
+
+To reuse a configuration, **Copy from another North or history query** takes the transformer and the options of another one.
+
+### The sources of a North connector {#the-sources-of-a-north-connector}
+
+The **Data sources** section shows how much of each source is sent: **All items**, only some of them, or nothing.
+
+Some sources are listed under conditions:
+
+- The **OIBus API**, when the [content endpoints](../administration/engine-settings.mdx#content-endpoints) of the web server are
+  enabled.
+- The **OIAnalytics setpoints**, when OIBus is [registered](../administration/oianalytics-registration.mdx) and OIAnalytics is
+  allowed to send setpoints.
+
+### The transformers of a source {#the-modal-of-a-source}
+
+A source usually has one transformer for all its data and, if needed, **exceptions**: other transformers for a group, some items,
+or one data source of the OIBus API.
+
+| To                                             | Use                                       |
+| ---------------------------------------------- | ----------------------------------------- |
+| Send everything the source collects            | **Choose a transformer for all the data** |
+| Convert some of the data differently           | **Add an exception**                      |
+| Check which transformer each item goes through | **See every item**                        |
+| Send an item left out of a transformer again   | **Send again**, next to the item          |
+| Stop sending the source                        | **Stop sending this source**              |
+
+A transformer marked **Never used** handles no data, because another transformer applies to the same items first.
+
+### 1. Data {#1--data}
+
+| Choice                   | The transformer handles                                        |
+| ------------------------ | -------------------------------------------------------------- |
+| **All the items**        | Every item of the South connector, including those added later |
+| **The items of a group** | The items of the group, including those added to it later      |
+| **Chosen items**         | The items you select                                           |
+| **All the data sources** | Everything received by the OIBus API                           |
+| **One data source**      | The content the OIBus API receives with this data source id    |
+
+**Leave some items out** excludes items from a transformer handling all the items or a group.
+
+#### Which transformer applies {#which-transformer-applies}
+
+A North connector can have several transformers for the same source, for example one for the temperatures and one for the flow
+meters. Each item goes through a single one, the most specific first:
+
+1. The transformer of the **item**.
+2. The transformer of its **group**.
+3. The transformer of **all the items**.
+
+A transformer an item is left out of is skipped, and the next one in this order applies. Between two transformers of the same
+level, the first of the list applies. When a batch of points mixes items going through different transformers, OIBus splits it.
+
+### 2. Transformer {#2--transformer}
+
+OIBus lists the transformers compatible with both the source and the North connector, custom ones included. It suggests:
+
+1. **File**, which sends the files as they are, for a source of files and a North connector accepting files.
+2. Otherwise, the standard transformer producing the format of the North connector, such as **MQTT payloads** or **OIAnalytics
+   payload**.
+3. Otherwise, **File**, which writes the records in a CSV file.
+
+### When a transformation fails {#when-a-transformation-fails}
+
+OIBus logs an error naming the transformer. What happens to the content depends on the source:
+
+- The content of a South connector or a history query is kept with the
+  [errors of the North connector](../north-connectors/common-settings.md#errors), and can be transformed again.
+- The content sent to the OIBus API and the setpoints are not kept: the sender receives the error.
+
+---
+
+## Reading a file {#reading-the-file}
+
+To read a CSV or JSON file, a transformer needs to know how to find its rows. This is the purpose of the **Incoming file**
+settings.
+
+| Setting                   | Description                                                                                         | Example value  |
+| ------------------------- | --------------------------------------------------------------------------------------------------- | -------------- |
+| **File type**             | `CSV` (default) or `JSON`. The [File](#file-from-file) transformer also has `Any file`, its default | `JSON`         |
+| **CSV delimiter**         | CSV: the column separator. Default: semi colon                                                      | `Comma`        |
+| **Has Header**            | CSV: whether the first line holds the names of the columns. Default: enabled                        | Enabled        |
+| **Row iterator JSONPath** | JSON: the path of the rows in the file. Default: `$[*]`, each element of the array                  | `$.sensors[*]` |
+
+The other settings of the transformer then name **fields** of these rows:
+
+| File     | A field is                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **CSV**  | A column: its name in the header or, without header, its position from `0`. Numbers and booleans are recognised, and empty lines are skipped               |
+| **JSON** | A property of the row, such as `value`, or a JSONPath starting with `$`, such as `$.sensors[*].data.value`. An object or an array is read as its JSON text |
+
+:::concept[JSONPath]
+
+A JSONPath is the address of a value in a JSON document. `$` is the document, `.name` a property, and `[*]` every element of a
+list.
+
+In `{ "site": "plant", "sensors": [{ "id": "t1" }, { "id": "t2" }] }`:
+
+- `$.sensors[*]` gives two rows, one per sensor.
+- `$.sensors[*].id` gives the `id` of the sensor of the current row: `t1`, then `t2`.
+- `$.site` gives `plant` for every row.
+
+:::
+
+:::info[JSON inside a text]
+
+Some sources put a JSON document in a text: an MQTT South connector gives each payload as a text, for example. A JSONPath goes
+through it as if it were part of the document, row iterator included. See the
+[MQTT example](#example--mqtt-messages-with-a-json-stringified-payload).
+
+:::
+
+Except for the file type `Any file`, a transformer reads the whole file in memory.
+
+## Processing the fields {#field-processes}
+
+**Field processing** applies operations to the value of a field, in order, each one on the result of the previous one. The
+OIAnalytics payload names it **Reference processing**, **Timestamp processing** and **Value processing**.
+
+| Operation                                       | Example                                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Convert**                                     | The text `23.5` to a number. Also to a text, a boolean, or a JSON object or array   |
+| **Upper case**, **Lower case**, **Trim spaces** | `Temp1` to `TEMP1`                                                                  |
+| **Substring**, **Add text**, **Replace text**   | `plant/temp1` to `temp1`, by replacing `plant/` with nothing                        |
+| **Number operation**, **Round**                 | `23.456` to `23.46`                                                                 |
+| **Date time conversion**                        | `2024-01-15T10:00:00.000Z` to `15/01/2024 11:00:00` in the time zone `Europe/Paris` |
+
+They are the operations of the items synchronisations: see their
+[settings](../south-connectors/explore-and-sync.md#field-processing). The **Precision** of a date time conversion rounds the
+date down to the second, minute, hour or day.
+
+Use **Set up…** to edit the operations and try them on sample values. After a test of the transformer, the samples are the
+first values of the field in the tested data.
+
+Some values are not processed:
+
+- A missing value stays missing.
+- An object or an array can only be converted.
+- A value an operation fails on, such as a text in a number operation, is logged as a warning and replaced by an empty value. A
+  **Reference** of the OIAnalytics payload is kept as it is instead. Convert the field before the operation which needs it.
+
+---
+
+## Standard transformers {#standard-transformers}
+
+Standard transformers are part of OIBus and only need settings.
+
+### File {#file}
+
+The **File** transformer gives files to a North connector: it writes records in a CSV or JSON file, sends a file as it is, or
+converts a file into another format.
+
+#### From a record list {#file-from-records}
+
+By default, the records are written in a CSV file, with all their fields. Configure a field only to rename it, convert it or
+process it.
+
+##### Settings of the written file {#settings}
+
+| Setting                   | Description                                                                                                                                   | Example value                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **File type**             | `CSV` (default) or `JSON`                                                                                                                     | `CSV`                         |
+| **Encoding**              | `UTF-8` (default), `UTF-8 BOM`, `Latin-1` or `UTF-16 LE`                                                                                      | `UTF-8`                       |
+| **Compress file**         | Compresses the file with gzip and adds `.gz` to its name. Default: disabled                                                                   | Disabled                      |
+| **First row as header**   | CSV: writes the names of the columns. Default: enabled                                                                                        | Enabled                       |
+| **Delimiter**             | CSV: the column separator. Default: comma                                                                                                     | `Semi colon`                  |
+| **Newline**               | CSV: the row separator, `LF` (default), `CRLF` or `CR`                                                                                        | `CRLF`                        |
+| **Quote character**       | CSV: quotes every value with this character. Default: none, only the values needing quotes are quoted                                         | `Double quote`                |
+| **Escape character**      | CSV: precedes a quote inside a quoted value. Default: double quote                                                                            | `Double quote`                |
+| **Null value**            | CSV: written for a missing value. Default: empty. A JSON file holds `null`                                                                    | `N/A`                         |
+| **Filename**              | Name of the file, with [variables](#filename-variables). Default: `@ConnectorName-@ItemName-@QueryStartTime-@CurrentDate.csv`                 | `measures-@CurrentDate.csv`   |
+| **Fields**                | The fields to rename, convert or process: the **Field**, its **Written name** (empty to keep its name) and its [processing](#field-processes) | `pointId` written `Reference` |
+| **Keep the other fields** | Also writes the fields which are not configured, before the configured ones. Default: enabled                                                 | Disabled                      |
+
+For a JSON file, also change the extension in **Filename**.
+
+##### Variables of a filename {#filename-variables}
+
+| Variable                              | Replaced by                                                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@ConnectorName`                      | The name of the South connector                                                                                        |
+| `@ItemName`                           | The name of the item. Empty when the file holds the data of several items                                              |
+| `@CurrentDate`                        | The current date, in UTC: `2024_01_15_10_00_00_000`                                                                    |
+| `@QueryStartTime`, `@QueryEndTime`    | The bounds of the time range queried, in the same format. Empty when the data does not come from a query by time range |
+| `@SourceFilename`, `@SourceExtension` | When the source is a file: its name without extension, and its extension with the dot                                  |
+
+Two files with the same name replace each other at the destination: add `@CurrentDate` to the **Filename** to keep both.
+
+In the values of these variables, every character other than a letter, a digit, `-`, `_` or `.` is replaced by `-`.
+
+##### Example: points in a CSV file {#example}
+
+**Settings**: delimiter `Semi colon`, **Keep the other fields** disabled, and three fields.
+
+| Field       | Written name | Field processing                                                                                       |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| `pointId`   | `Reference`  | **Replace text**: `plant/` by nothing                                                                  |
+| `timestamp` | `Timestamp`  | **Date time conversion**: ISO string to string, format `yyyy-MM-dd HH:mm:ss`, time zone `Europe/Paris` |
+| `value`     | `Value`      |                                                                                                        |
+
+**Input**
+
+```json
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "quality": "Good" },
+  { "pointId": "plant/pressure1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 102.1, "quality": "Good" }
+]
+```
+
+**Output**, without the `quality`
+
+```csv
+Reference;Timestamp;Value
+temp1;2024-01-15 11:00:00;23.5
+pressure1;2024-01-15 11:00:00;102.1
+```
+
+##### Example: rows of a query in a CSV file {#example-7}
+
+**Settings**: one field, `readingTime`, with the same date time conversion. The other fields are kept.
+
+**Input**
+
+```json
+[
+  { "deviceId": "sensor-1", "readingTime": "2024-01-15T10:00:00.000Z", "value": 23.5 },
+  { "deviceId": "sensor-1", "readingTime": "2024-01-15T10:01:00.000Z", "value": 23.8 }
+]
+```
+
+**Output**
+
+```csv
+deviceId,value,readingTime
+sensor-1,23.5,2024-01-15 11:00:00
+sensor-1,23.8,2024-01-15 11:01:00
+```
+
+##### Example: records as they are {#example-1}
+
+With the file type `JSON` and the filename `@ItemName-@CurrentDate.json`, without any field configured, the records are saved
+unchanged in a JSON file.
+
+#### From a file {#file-from-file}
+
+The **File type** of the [incoming file](#reading-the-file) decides what the transformer does:
+
+| File type            | Result                                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Any file` (default) | The file is sent as it is. It can only be renamed (**Filename**) and compressed (**Compress file**)                                          |
+| `CSV` or `JSON`      | The file is converted into a CSV or JSON file, with the [settings of the written file](#settings). In a JSON file, a field can be a JSONPath |
+
+With `Any file`:
+
+- The filename is `@SourceFilename@SourceExtension` by default, so that the file keeps its name. A file the Folder Scanner found
+  in a sub-folder keeps its folder.
+- The content of the MQTT South connector and of the OIBus API has no name: it is saved in a `.json` file with a random name.
+- OIBus does not read the file in memory, whatever its size.
+
+##### Example: JSON to CSV {#example-6}
+
+**Settings**: incoming file type `JSON`, row iterator `$.data[*]`, written file type `CSV`, filename `report-@CurrentDate.csv`, **Keep
+the other fields** disabled, and the fields `ts` (written `Timestamp`), `tag` (`Tag`), `val` (`Value`) and `ok` (`OK`).
+
+**Input**, the answer of a REST API
+
+```json
+{
+  "data": [
+    { "ts": "2024-01-15T10:00:00.000Z", "tag": "temp1", "val": 23.5, "ok": true },
+    { "ts": "2024-01-15T10:01:00.000Z", "tag": "temp1", "val": 23.8, "ok": true },
+    { "ts": "2024-01-15T10:00:00.000Z", "tag": "pressure1", "val": 102.1, "ok": false }
+  ]
+}
+```
+
+**Output**
+
+```csv
+Timestamp,Tag,Value,OK
+2024-01-15T10:00:00.000Z,temp1,23.5,true
+2024-01-15T10:01:00.000Z,temp1,23.8,true
+2024-01-15T10:00:00.000Z,pressure1,102.1,false
+```
+
+##### Example: renaming a file {#example--renaming-a-file}
+
+With the file type `Any file` and the filename `@SourceFilename_@CurrentDate@SourceExtension`, the file `report.pdf` is sent
+unchanged as `report_2024_01_15_10_00_00_000.pdf`.
+
+---
+
+### Records {#records-from-file}
+
+The **Records** transformer reads the rows of a CSV or JSON file and sends them as records, with all their fields. Only the
+Console North connector accepts records. Its only settings are those of the [incoming file](#reading-the-file).
+
+#### Example {#example-5}
+
+**Input**, read with the delimiter `Comma`
+
+```csv
+SensorID,Timestamp,Reading
+tag/temp1,2024-01-15T10:00:00.000Z,23.5
+tag/pressure1,2024-01-15T10:00:00.000Z,102.1
+```
+
+**Output**
+
+```json
+[
+  { "SensorID": "tag/temp1", "Timestamp": "2024-01-15T10:00:00.000Z", "Reading": 23.5 },
+  { "SensorID": "tag/pressure1", "Timestamp": "2024-01-15T10:00:00.000Z", "Reading": 102.1 }
+]
+```
+
+---
+
+### OIAnalytics payload {#oianalytics-payload}
+
+The **OIAnalytics payload** transformer sends time values to the [OIAnalytics](../north-connectors/oianalytics.md) North
+connector: a reference, a timestamp and a value for each record. The other fields are not sent.
+
+#### Settings {#settings-3}
+
+| Setting                  | Description                                                                                                                  | Example value                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Reference field**      | Field holding the reference. Default: `pointId`                                                                              | `deviceId`                           |
+| **Reference processing** | [Operations](#field-processes) applied to the reference                                                                      | **Replace text** `plant/` by nothing |
+| **Timestamp field**      | Field holding the timestamp. Default: `timestamp`                                                                            | `readingTime`                        |
+| **Timestamp processing** | Operations applied to the timestamp, which must give an ISO date time. Not needed for points, whose timestamp already is one | **Date time conversion**             |
+| **Value field**          | Field holding the value. Default: `value`                                                                                    | `reading`                            |
+| **Value processing**     | Operations applied to the value                                                                                              | **Round** to 2 decimals              |
+
+A record without reference, value or valid timestamp is skipped. OIBus logs one warning for the whole batch.
+
+The values are written in the **compact format** of OIAnalytics, to save bandwidth: three lists of the same size, whose elements
+at the same position make a value.
+
+#### Example: rounding the timestamps {#example--precision-s}
+
+**Settings**: a **Date time conversion** of the timestamp from ISO string to ISO string, with the **Precision** `Second`. Rounding
+the timestamps reduces the storage needed.
+
+```json title="Input"
+[{ "pointId": "tag/temp1", "timestamp": "2024-01-15T10:00:00.523Z", "value": "23.5", "quality": "good" }]
+```
+
+```json title="Output"
+{ "timestamps": ["2024-01-15T10:00:00.000Z"], "values": ["23.5"], "references": ["tag/temp1"] }
+```
+
+#### Example: rows of a query {#example--query-rows}
+
+**Settings**: reference field `deviceId`, timestamp field `readingTime`, value field `reading`, and a **Date time conversion** of the
+timestamp from a string (format `yyyy-MM-dd HH:mm:ss`, time zone `Europe/Paris`) to an ISO string.
+
+```json title="Input"
+[{ "deviceId": "sensor-1", "readingTime": "2024-01-15 11:00:00", "reading": 23.5 }]
+```
+
+```json title="Output"
+{ "timestamps": ["2024-01-15T10:00:00.000Z"], "values": [23.5], "references": ["sensor-1"] }
+```
+
+#### From a file {#oianalytics-payload-from-file}
+
+The settings of the [incoming file](#reading-the-file) come first, then the same settings as above, whose fields are read in the
+rows of the file. Use it to send the content of MQTT messages, of a REST API or of CSV files as time values, without custom
+transformer.
+
+#### Example: MQTT messages holding JSON {#example--mqtt-messages-with-a-json-stringified-payload}
+
+An MQTT South connector gives a list of messages, whose `message` is the payload as a text. Here, a payload holds several
+measures.
+
+**Settings**: incoming file type `JSON`, row iterator `$[*].message.metrics[*]`, reference field `name`, timestamp field `timestamp`,
+value field `value`.
+
+The first `[*]` goes through the messages, the second one through the measures of each message. Each measure is a row.
+
+```json title="Input"
+[
+  {
+    "message": "{\"metrics\":[{\"name\":\"TANK3.LEVEL\",\"value\":52.2,\"timestamp\":\"2026-07-16T08:50:18.808Z\"},{\"name\":\"TANK3.TEMP\",\"value\":18.4,\"timestamp\":\"2026-07-16T08:50:19.001Z\"}]}"
+  },
+  { "message": "{\"metrics\":[{\"name\":\"PUMP1.SPEED\",\"value\":1450,\"timestamp\":\"2026-07-16T08:50:20.500Z\"}]}" }
+]
+```
+
+```json title="Output"
+{
+  "timestamps": ["2026-07-16T08:50:18.808Z", "2026-07-16T08:50:19.001Z", "2026-07-16T08:50:20.500Z"],
+  "values": [52.2, 18.4, 1450],
+  "references": ["TANK3.LEVEL", "TANK3.TEMP", "PUMP1.SPEED"]
+}
+```
+
+---
+
+### MQTT payloads {#mqtt-payloads}
+
+The **MQTT payloads** transformer creates the messages the [MQTT](../north-connectors/mqtt.md) North connector publishes: a topic
+and a payload for each record.
+
+#### From a record list {#mqtt-payloads-from-records}
+
+A **Mapping** gives the topic of each point. The records of a point which is not mapped are dropped, without any log.
+
+##### Settings {#settings-1}
+
+| Setting             | Description                                                                         | Example value                        |
+| ------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| **Point ID Column** | Field holding the point. Default: `pointId`                                         | `pointId`                            |
+| **Payload**         | `Record` (default): the record as JSON, without its point. `Value`: the value alone | `Record`                             |
+| **Value Column**    | With the payload `Value`, the field holding the value. Default: `value`             | `value`                              |
+| **Mapping**         | The **MQTT Topic** of each **Point ID (Reference)**                                 | `plant/temp1`: `sensors/temperature` |
+
+##### Example {#example-2}
+
+**Settings**: payload `Record`, and the mapping `plant/temp1` to `sensors/temperature`.
+
+```json title="Input"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "23.5" },
+  { "pointId": "plant/unknown", "timestamp": "2024-01-15T10:00:00.000Z", "value": "0" }
+]
+```
+
+```json title="Output, without the point which is not mapped"
+[{ "topic": "sensors/temperature", "payload": "{\"timestamp\":\"2024-01-15T10:00:00.000Z\",\"value\":\"23.5\"}" }]
+```
+
+#### From a file {#mqtt-payloads-from-file}
+
+Each row of the file is a message. The rows without topic, or without value for a `Value` payload, are skipped.
+
+##### Settings {#settings-6}
+
+After the settings of the [incoming file](#reading-the-file):
+
+| Setting              | Description                                                                                                   | Example value        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- |
+| **Topic field**      | Field holding the topic. Default: `topic`                                                                     | `topic`              |
+| **Payload Type**     | `Object` (default): a JSON object made of several fields. `Value`: a single field                             | `Value`              |
+| **Value field**      | With `Value`, the field holding the payload. Default: `value`                                                 | `value`              |
+| **Value processing** | With `Value`, the [operations](#field-processes) applied to it                                                | **Round**            |
+| **Object Fields**    | With `Object`, the properties of the payload: the **Key**, the **Field** and an optional **Field processing** | `site` from `$.site` |
+
+##### Example: a value {#example--simple-payload}
+
+**Settings**: delimiter `Comma`, payload type `Value`.
+
+```csv title="Input"
+topic,value
+plant/pump1/speed,1450
+plant/pump1/running,true
+```
+
+```json title="Output"
+[
+  { "topic": "plant/pump1/speed", "payload": "1450" },
+  { "topic": "plant/pump1/running", "payload": "true" }
+]
+```
+
+##### Example: an object {#example--object-payload}
+
+**Settings**: incoming file type `JSON`, row iterator `$.sensors[*]`, payload type `Object`, and the object fields `value` from
+`value`, `quality` from `quality` and `site` from `$.site`.
+
+```json title="Input"
+{
+  "site": "plant",
+  "sensors": [
+    { "topic": "plant/sensor1", "value": 23.5, "quality": "good" },
+    { "topic": "plant/sensor2", "value": 48.0, "quality": "good" }
+  ]
+}
+```
+
+```json title="Output"
+[
+  { "topic": "plant/sensor1", "payload": "{\"value\":23.5,\"quality\":\"good\",\"site\":\"plant\"}" },
+  { "topic": "plant/sensor2", "payload": "{\"value\":48,\"quality\":\"good\",\"site\":\"plant\"}" }
+]
+```
+
+---
+
+### OPC UA values {#opcua-values}
+
+The **OPC UA values** transformer gives the [OPC UA](../north-connectors/opcua.md) North connector the values to write and the
+node to write each one in.
+
+#### Settings {#settings-4}
+
+A record is dropped when its point is not mapped, or when it has no value. The value is written as it is.
+
+| Setting             | Description                                             | Example value                       |
+| ------------------- | ------------------------------------------------------- | ----------------------------------- |
+| **Point ID Column** | Field holding the point. Default: `pointId`             | `pointId`                           |
+| **Value Column**    | Field holding the value to write. Default: `value`      | `value`                             |
+| **Mapping**         | The **OPC UA Node ID** of each **Point ID (Reference)** | `plant/temp1`: `ns=1;s=Temperature` |
+
+#### Example {#example-4}
+
+**Settings**: the mapping `plant/temp1` to `ns=1;s=Temperature` and `plant/valve1` to `ns=1;s=Valve1`.
+
+```json title="Input"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "23.5" },
+  { "pointId": "plant/valve1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "true" }
+]
+```
+
+```json title="Output"
+[
+  { "nodeId": "ns=1;s=Temperature", "value": "23.5" },
+  { "nodeId": "ns=1;s=Valve1", "value": "true" }
+]
+```
+
+#### From a file {#opcua-values-from-file}
+
+The settings are the same, after those of the [incoming file](#reading-the-file). The columns are fields of the rows of the file.
+
+##### Example: values of a JSON file {#example--opcua-values-from-a-json-file}
+
+**Settings**: incoming file type `JSON`, row iterator `$.setpoints[*]`, point ID column `tag`, value column
+`$.setpoints[*].data.value`, and the mapping `valve1` to `ns=1;s=Valve1`.
+
+```json title="Input"
+{ "setpoints": [{ "tag": "valve1", "data": { "value": true } }] }
+```
+
+```json title="Output"
+[{ "nodeId": "ns=1;s=Valve1", "value": true }]
+```
+
+---
+
+### Modbus values {#modbus-values}
+
+The **Modbus values** transformer gives the [Modbus](../north-connectors/modbus.mdx) North connector the values to write and the
+coil or register to write each one in.
+
+#### Settings {#settings-2}
+
+The records of a point which is not mapped are dropped.
+
+| Setting             | Description                                                                                                        | Example value                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| **Point ID Column** | Field holding the point. Default: `pointId`                                                                        | `pointId`                           |
+| **Value Column**    | Field holding the value to write. Default: `value`                                                                 | `value`                             |
+| **Mapping**         | The **Modbus address** and the **Modbus type** (`Register` by default, or `Coil`) of each **Point ID (Reference)** | `plant/speed`: `0x0020`, `Register` |
+
+#### Value conversion {#modbus-value-conversion}
+
+| Value                                 | Coil                    | Register                |
+| ------------------------------------- | ----------------------- | ----------------------- |
+| `true`                                | Set                     | `1`                     |
+| `false`                               | Cleared                 | `0`                     |
+| `0`                                   | Cleared                 | `0`                     |
+| Another number, such as `12.7`        | Set                     | `12`, its integer part  |
+| Anything else, such as `on`, or empty | Skipped, with a warning | Skipped, with a warning |
+
+These values are also accepted as texts.
+
+#### Example {#example-3}
+
+**Settings**: the mapping `plant/valve1` to the coil `0x0010` and `plant/speed` to the register `0x0020`.
+
+```json title="Input"
+[
+  { "pointId": "plant/valve1", "timestamp": "2024-01-15T10:00:00.000Z", "value": "true" },
+  { "pointId": "plant/speed", "timestamp": "2024-01-15T10:00:00.000Z", "value": "1450" }
+]
+```
+
+```json title="Output"
+[
+  { "address": "0x0010", "value": true, "modbusType": "coil" },
+  { "address": "0x0020", "value": 1450, "modbusType": "register" }
+]
+```
+
+#### From a file {#modbus-values-from-file}
+
+The settings are the same, after those of the [incoming file](#reading-the-file). The columns are fields of the rows of the file.
+
+##### Example: values of a CSV file {#example--modbus-values-from-a-csv-file}
+
+**Settings**: point ID column `tag`, value column `setpoint`, and the mapping `pump1/speed` to the register `0x0010` and
+`valve1/open` to the coil `0x0001`.
+
+```csv title="Input"
+tag;setpoint
+pump1/speed;1450
+valve1/open;true
+```
+
+```json title="Output"
+[
+  { "address": "0x0010", "value": 1450, "modbusType": "register" },
+  { "address": "0x0001", "value": true, "modbusType": "coil" }
+]
+```
+
+---
+
+### SQL rows {#sql-rows}
+
+The **SQL rows** transformer writes each record as a row of a database table, for the
+[PostgreSQL](../north-connectors/postgresql.md), [SQL Server](../north-connectors/mssql.md),
+[MySQL/MariaDB](../north-connectors/mysql.md), [Oracle](../north-connectors/oracle.md) and
+[SQLite](../north-connectors/sqlite.md) North connectors.
+
+#### Settings {#settings-sql-rows}
+
+A record without any of the configured fields is skipped, with a warning.
+
+| Setting        | Description                                                                                                                                      | Example value                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| **Table**      | Name of the table, with its schema if needed                                                                                                     | `public.measures`                   |
+| **Write mode** | `Insert` (default) adds the rows. `Insert or update` updates the rows whose key is already in the table                                          | `Insert or update`                  |
+| **Columns**    | The **Column** written, the **Field** holding its value, whether it is part of the **Key**, and an optional [field processing](#field-processes) | `measured_at` from `timestamp`, key |
+
+- `Insert or update` needs at least one key column.
+- A date is written as an ISO date time, in UTC. For a column expecting something else, such as a local time, add a **Date time
+  conversion**.
+- A value an operation fails on is written as `NULL`.
+
+#### Example {#example-sql-rows}
+
+**Settings**: table `measures`, write mode `Insert or update`, and the columns `reference` from `pointId` (key), `measured_at` from
+`timestamp` (key) and `value` from `value`.
+
+```json title="Input"
+[
+  { "pointId": "plant/temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5 },
+  { "pointId": "plant/temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48 }
+]
+```
+
+**Rows of the table**
+
+| `reference`   | `measured_at`            | `value` |
+| ------------- | ------------------------ | ------- |
+| `plant/temp1` | `2024-01-15 10:00:00+00` | `23.5`  |
+| `plant/temp2` | `2024-01-15 10:00:00+00` | `48`    |
+
+#### From a file {#sql-rows-from-file}
+
+The settings are the same, after those of the [incoming file](#reading-the-file). The fields are those of the rows of the file.
+
+##### Example: rows of a CSV file {#example--sql-rows-from-a-csv-file}
+
+**Settings**: table `measures`, write mode `Insert`, and the columns `tag` from `tag`, `value` from `reading` and `measured_at` from
+`date`, with a **Date time conversion** from a string (format `dd/MM/yyyy HH:mm:ss`, time zone `Europe/Paris`) to an ISO string.
+
+```csv title="Input"
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+**Rows of the table**
+
+| `tag`   | `measured_at`            | `value` |
+| ------- | ------------------------ | ------- |
+| `temp1` | `2024-01-15 09:00:00+00` | `23.5`  |
+| `temp2` | `2024-01-15 09:00:00+00` | `48`    |
+
+---
+
+### InfluxDB points {#influxdb-points}
+
+The **InfluxDB points** transformer writes each record as a point, for the [InfluxDB](../north-connectors/influxdb.md) North
+connector.
+
+#### Settings {#settings-influxdb-points}
+
+A record without time, without measurement, or without any of the fields is skipped, with a warning.
+
+| Setting                    | Description                                                                                                                                                                       | Example value              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Measurement**            | `Fixed name` (default) or `From a field`                                                                                                                                          | `Fixed name`               |
+| **Measurement name**       | With `Fixed name`, the measurement of all the points                                                                                                                              | `measures`                 |
+| **Measurement field**      | With `From a field`, the field holding the measurement. Default: `pointId`                                                                                                        | `pointId`                  |
+| **Measurement processing** | With `From a field`, the [operations](#field-processes) applied to it                                                                                                             | **Lower case**             |
+| **Timestamp field**        | Field holding the time of the point, an ISO date time. Default: `timestamp`                                                                                                       | `timestamp`                |
+| **Timestamp processing**   | For another format, a **Date time conversion** to an ISO string                                                                                                                   | **Date time conversion**   |
+| **Tags and fields**        | The **Name in InfluxDB**, the **Type**, the **Record field** holding the value and an optional **Field processing**. At least one must not be a tag, and none can be named `time` | `reference` from `pointId` |
+
+#### Types {#influxdb-types}
+
+| Type                | Written as                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tag**             | An indexed text identifying the series of the point, such as the reference of the sensor or its unit                                           |
+| **Field (number)**  | A decimal number (default). A text holding a number is converted: many South connectors, such as OPC UA and Modbus, give their values as texts |
+| **Field (integer)** | A number rounded to an integer, for a field which already has this type or for large integers                                                  |
+| **Field (text)**    | A text. A date is written as an ISO string                                                                                                     |
+| **Field (boolean)** | `true` or `false`, read from a boolean, `1` or `0`, or their text                                                                              |
+
+An empty value is left out of its point. So is a value which cannot be converted to its type, with a warning.
+
+:::warning[Choose the tags and the types before writing]
+
+- Two points with the same measurement, tags and time are the same point: the last one replaces the first. Map what
+  distinguishes the records, such as `pointId`, to a tag or to the measurement.
+- InfluxDB keeps the type of the first value written in a field.
+
+:::
+
+#### Example {#example-influxdb-points}
+
+**Settings**: measurement name `measures`, and `reference` from `pointId` (tag), `unit` from `unit` (tag) and `value` from `value`
+(number).
+
+```json title="Input"
+[
+  { "pointId": "temp1", "timestamp": "2024-01-15T10:00:00.000Z", "value": 23.5, "unit": "°C" },
+  { "pointId": "temp2", "timestamp": "2024-01-15T10:00:00.000Z", "value": 48, "unit": "°C" }
+]
+```
+
+```text title="Points written, in line protocol"
+measures,reference=temp1,unit=°C value=23.5 1705312800000
+measures,reference=temp2,unit=°C value=48 1705312800000
+```
+
+#### From a file {#influxdb-points-from-file}
+
+The settings are the same, after those of the [incoming file](#reading-the-file). The fields are those of the rows of the file.
+
+##### Example: points of a CSV file {#example--influxdb-points-from-a-csv-file}
+
+**Settings**: measurement from the field `tag`, `value` from `reading` (number), and the timestamp field `date` with a **Date time
+conversion** from a string (format `dd/MM/yyyy HH:mm:ss`, time zone `Europe/Paris`) to an ISO string.
+
+```csv title="Input"
+tag;date;reading
+temp1;15/01/2024 10:00:00;23.5
+temp2;15/01/2024 10:00:00;48
+```
+
+```text title="Points written, in line protocol"
+temp1 value=23.5 1705309200000
+temp2 value=48 1705309200000
+```
+
+---
+
+## Sending the OIAnalytics setpoints {#for-oianalytics-setpoints}
+
+A setpoint is a value OIAnalytics asks OIBus to write in your equipment. OIBus receives the setpoints as records, with the fields
+`reference` and `value`:
+
+```json
+[
+  { "reference": "pump1/setSpeed", "value": 1200 },
+  { "reference": "valve2/open", "value": true }
+]
+```
+
+They go through the transformers reading record lists. Set the **Point ID Column** to `reference`, and map each reference:
+
+| To write in                | Transformer                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| A coil or a register       | [Modbus values](#modbus-values)                                               |
+| A node of an OPC UA server | [OPC UA values](#opcua-values)                                                |
+| An MQTT topic              | [MQTT payloads](#mqtt-payloads), with the payload `Value` for the value alone |
+| A file, or the Console     | [File](#file)                                                                 |
+
+For example, **MQTT payloads** with the payload `Value` and the mapping `pump1/setSpeed` to `control/pump1/speed` gives a single
+message, `valve2/open` not being mapped:
+
+```json
+[{ "topic": "control/pump1/speed", "payload": "1200" }]
+```
+
+---
+
+## Testing a transformer {#testing-a-transformer-against-a-real-south-item}
+
+Test a transformer on real data before saving it. The options you edit during a test are only used by this test until you save
+them.
+
+| Where                                                                                        | What is tested                                                                                                                                      |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The transformer of a North connector or of a history query                                   | The options being edited, on the data of an item (**From a source item**) or on data you paste (**Paste data**)                                     |
+| The **North** step of a South item                                                           | The item, through the transformer of a North connector it is sent to. See [Testing an item](../south-connectors/common-settings.md#testing-an-item) |
+| The editor of a [custom transformer](./custom-transformers.mdx#testing-a-custom-transformer) | The code, on data you paste                                                                                                                         |
+
+The result shows the name of the file and its content, as a **Table**, as **JSON** or as **Raw** text.
+
+- The variables of the **Filename** are replaced as they are when OIBus runs.
+- For the Folder Scanner, FTP and SFTP, the transformer runs on the most recent file matching the item. Only the first MB of a
+  larger file is read.
+
+## Custom transformers {#custom-transformers}
+
+When no standard transformer fits, write your own in JavaScript or TypeScript: compute a value from several fields, filter the
+records on a condition, or read a format OIBus does not know. Once created, a custom transformer is available in every North
+connector which accepts its output. See [Custom transformers](./custom-transformers.mdx).
