@@ -258,7 +258,7 @@ const manifest: SouthConnectorManifest = {
               contentType: 'sql',
               translationKey: 'configuration.oibus.manifest.south.items.oledb.query',
               defaultValue:
-                'SELECT level, message, timestamp, scope_name as scopeName FROM logs WHERE timestamp > @StartTime AND timestamp <= @EndTime',
+                "SELECT level, message, timestamp, scope_name as scopeName FROM logs WHERE timestamp > '@StartTime' AND timestamp <= '@EndTime'",
               validators: [
                 {
                   type: 'REQUIRED',
