@@ -35,6 +35,7 @@ import type {
   OIAnalyticsFetchReinstateCertificateCommandDTO,
   OIAnalyticsFetchRestartEngineCommandDTO,
   OIAnalyticsFetchRetrieveLogsDatabaseCommandDTO,
+  OIAnalyticsFetchRevokeCertificateAuthorityCommandDTO,
   OIAnalyticsFetchRevokeCertificateCommandDTO,
   OIAnalyticsFetchSearchHistoryCacheContentCommandDTO,
   OIAnalyticsFetchSearchNorthCacheContentCommandDTO,
@@ -906,6 +907,28 @@ describe('OIAnalyticsCommandRepository', () => {
       result: null,
       certificateId: 'certificateId',
       commandContent: { reason: 'leaked' }
+    });
+  });
+
+  it('should create a revoke certificate authority command', () => {
+    const command: OIAnalyticsFetchRevokeCertificateAuthorityCommandDTO = {
+      id: 'revokeCertificateAuthorityCommandId',
+      targetVersion: 'v4.0.0',
+      type: 'revoke-certificate-authority',
+      commandContent: { fingerprint: 'SHA256:authority', reason: null }
+    };
+    repository.create(command);
+
+    assert.deepStrictEqual(stripAuditFields(repository.findById(command.id)), {
+      id: command.id,
+      type: command.type,
+      status: 'RETRIEVED',
+      ack: false,
+      targetVersion: command.targetVersion,
+      retrievedDate: testData.constants.dates.FAKE_NOW,
+      completedDate: null,
+      result: null,
+      commandContent: { fingerprint: 'SHA256:authority', reason: null }
     });
   });
 

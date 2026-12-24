@@ -51,6 +51,7 @@ import type {
   OIBusOpenInteractiveSessionCommand,
   OIBusReinstateCertificateCommand,
   OIBusRetrieveLogsDatabaseCommand,
+  OIBusRevokeCertificateAuthorityCommand,
   OIBusRevokeCertificateCommand,
   OIBusSearchHistoryCacheContentCommand,
   OIBusSearchNorthCacheContentCommand,
@@ -496,6 +497,11 @@ const executionCases = (): Array<ExecutionCase> => {
     certificateId: 'certificateId',
     commandContent: { reason: 'leaked' }
   });
+  const revokeCertificateAuthorityCommand = buildCommand<OIBusRevokeCertificateAuthorityCommand>({
+    id: 'revokeCertificateAuthorityId',
+    type: 'revoke-certificate-authority',
+    commandContent: { fingerprint: 'SHA256:authority', reason: 'distrusted' }
+  });
   const reinstateCertificateCommand = buildCommand<OIBusReinstateCertificateCommand>({
     id: 'reinstateCertificateId',
     type: 'reinstate-certificate',
@@ -715,6 +721,12 @@ const executionCases = (): Array<ExecutionCase> => {
       calls: () => certificateService.revoke.mock.calls,
       args: ['certificateId', 'leaked', 'oianalytics'],
       result: 'Certificate revoked successfully'
+    },
+    {
+      command: revokeCertificateAuthorityCommand,
+      calls: () => certificateService.revokeAuthority.mock.calls,
+      args: ['SHA256:authority', 'distrusted', 'oianalytics'],
+      result: 'Certification authority revoked successfully'
     },
     {
       command: reinstateCertificateCommand,

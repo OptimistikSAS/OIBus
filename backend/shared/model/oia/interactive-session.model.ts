@@ -1,4 +1,6 @@
+import type { CertificateAuthorityDTO } from '../api/certificate.model';
 import type { ConfigurationWorkflowCommandDTO } from '../api/configuration-workflow.model';
+import type { EngineLoggerCommandDTO, EngineProxyCommandDTO } from '../api/engine.model';
 import type { Instant } from '../common/types';
 import type { OIBusSouthType } from '../connector/south-manifest.model';
 import type { SouthItemSettings, SouthSettings } from '../connector/south-settings.model';
@@ -18,7 +20,12 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_TYPES = [
   'TEST_SOUTH_ITEM',
   'PREVIEW_WORKFLOW',
   'GET_SERVER_TRUST',
-  'TRUST_SERVER_IDENTITY'
+  'TRUST_SERVER_IDENTITY',
+  'LIST_CERTIFICATE_AUTHORITIES',
+  'PREVIEW_CONFIGURATION_IMPORT',
+  'TEST_LOKI',
+  'TEST_SYSLOG',
+  'TEST_UPSTREAM_PROXY'
 ] as const;
 export type OIBusInteractiveSessionRequestType = (typeof OIBUS_INTERACTIVE_SESSION_REQUEST_TYPES)[number];
 
@@ -26,7 +33,8 @@ export type OIBusInteractiveSessionRequestType = (typeof OIBUS_INTERACTIVE_SESSI
  * The commands a request of an interactive session requires OIAnalytics to be allowed to send, all of them: a request does
  * what these commands do. Trusting the identity of a server adds it to the certificate store, as importing a certificate
  * does, and also requires the command updating its target (see `OIBUS_SERVER_TRUST_TARGET_COMMANDS`), as it changes which
- * server receives the credentials and the data of a connector, as changing its URL does.
+ * server receives the credentials and the data of a connector, as changing its URL does. Testing the engine settings sends
+ * their credentials to the server they name, as saving them does. Previewing an import tells what the configuration holds.
  */
 export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
   Record<OIBusInteractiveSessionRequestType, ReadonlyArray<OIBusCommandType>>
@@ -38,7 +46,12 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
   TEST_SOUTH_ITEM: ['open-interactive-session', 'test-south-item'],
   PREVIEW_WORKFLOW: ['open-interactive-session'],
   GET_SERVER_TRUST: ['open-interactive-session'],
-  TRUST_SERVER_IDENTITY: ['open-interactive-session', 'import-certificate']
+  TRUST_SERVER_IDENTITY: ['open-interactive-session', 'import-certificate'],
+  LIST_CERTIFICATE_AUTHORITIES: ['open-interactive-session'],
+  PREVIEW_CONFIGURATION_IMPORT: ['open-interactive-session', 'import-configuration'],
+  TEST_LOKI: ['open-interactive-session', 'update-engine-logger'],
+  TEST_SYSLOG: ['open-interactive-session', 'update-engine-logger'],
+  TEST_UPSTREAM_PROXY: ['open-interactive-session', 'update-engine-proxy']
 };
 
 /**
@@ -242,4 +255,119 @@ export interface OIBusTrustServerIdentityRequestContent extends OIBusServerTrust
    * @example "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s"
    */
   fingerprint: string;
+}
+
+/**
+ * The result of a `LIST_CERTIFICATE_AUTHORITIES` request, whose content is empty: the certification authorities of Node.js and
+ * of the operating system the standard validation can trust. One of them is revoked by a `revoke-certificate-authority`
+ * command, and reinstated by a `reinstate-certificate` command.
+ */
+export type OIBusListCertificateAuthoritiesResult = Array<CertificateAuthorityDTO>;
+
+/**
+ * Content of a `TEST_LOKI` or `TEST_SYSLOG` request: the logging settings of an `update-engine-logger` command, the password
+ * of Loki encrypted like in this command. Without password, the saved one is used for the same address and username. Its
+ * result is an `OIBusConnectionTestResult`, carrying the identity the server presents (`serverIdentity`): when it is not
+ * trusted, the connection is not tested further.
+ */
+export type OIBusTestLoggerRequestContent = EngineLoggerCommandDTO;
+
+/**
+ * Content of a `TEST_UPSTREAM_PROXY` request: the proxy settings of an `update-engine-proxy` command. Only the connection to
+ * the upstream proxy is tested, without its credentials. Its result is the one of a `TEST_LOKI` request.
+ */
+export type OIBusTestUpstreamProxyRequestContent = EngineProxyCommandDTO;
+
+/**
+ * The entities a configuration import replaces, all of them.
+ */
+export const OIBUS_CONFIGURATION_SECTIONS = [
+  'southConnectors',
+  'northConnectors',
+  'historyQueries',
+  'transformers',
+  'scanModes',
+  'certificates'
+] as const;
+export type OIBusConfigurationSection = (typeof OIBUS_CONFIGURATION_SECTIONS)[number];
+
+/**
+ * The groups of engine settings a configuration import replaces.
+ */
+export const OIBUS_ENGINE_SETTINGS_SECTIONS = ['general', 'webServer', 'proxyServer', 'logger', 'transformation'] as const;
+export type OIBusEngineSettingsSection = (typeof OIBUS_ENGINE_SETTINGS_SECTIONS)[number];
+
+/**
+ * An entity a configuration import would add, change or remove.
+ */
+export interface OIBusConfigurationEntityChange {
+  id: string;
+  name: string;
+  /**
+   * The type of a South or North connector, `null` for the other entities.
+   */
+  type: string | null;
+  /**
+   * How many items of a changed South connector or history query would be added, changed and removed, `null` when none.
+   */
+  items: { added: number; changed: number; removed: number } | null;
+}
+
+/**
+ * What a configuration import would do to the entities of a section, compared by their id.
+ */
+export interface OIBusConfigurationSectionChanges {
+  section: OIBusConfigurationSection;
+  added: Array<OIBusConfigurationEntityChange>;
+  changed: Array<OIBusConfigurationEntityChange>;
+  removed: Array<OIBusConfigurationEntityChange>;
+}
+
+/**
+ * What an import requested by OIAnalytics does besides writing the configuration of the file, which has no secret.
+ */
+export interface OIBusConfigurationImportConsequences {
+  /**
+   * The South and North connectors of the file: they are all imported disabled, without their credentials.
+   */
+  disabledConnectors: number;
+  /**
+   * The configuration workflows of the file: they are all imported disabled.
+   */
+  disabledWorkflows: number;
+  /**
+   * The certificates of the file which can't be presented until their private key is imported again.
+   */
+  certificatesWithoutPrivateKey: number;
+  /**
+   * The users of the file, not imported: the ones of OIBus are kept.
+   */
+  ignoredUsers: number;
+  /**
+   * Whether the web server serves HTTPS now, and would serve HTTP once the configuration is imported.
+   */
+  webServerHttpsDisabled: boolean;
+}
+
+/**
+ * The result of a `PREVIEW_CONFIGURATION_IMPORT` request, whose content is empty: OIBus downloads the configuration file of
+ * the request from OIAnalytics, and tells what the `import-configuration` command would do with it, without writing
+ * anything. The request fails with the errors of the file when it can't be imported.
+ */
+export interface OIBusConfigurationImportPreviewResult {
+  /**
+   * The version of OIBus the file was exported from.
+   */
+  fromVersion: string;
+  /**
+   * The version of OIBus the configuration would be upgraded to and imported into.
+   */
+  toVersion: string;
+  appliedUpgrades: Array<{ version: string; description: string }>;
+  /**
+   * The groups of engine settings which would change.
+   */
+  engine: Array<OIBusEngineSettingsSection>;
+  sections: Array<OIBusConfigurationSectionChanges>;
+  consequences: OIBusConfigurationImportConsequences;
 }

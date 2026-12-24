@@ -3333,6 +3333,7 @@
       "delete-certificate": "删除证书",
       "revoke-certificate": "吊销证书",
       "reinstate-certificate": "恢复证书",
+      "revoke-certificate-authority": "吊销证书颁发机构",
       "create-south": "创建 South 连接器",
       "update-south": "更新 South 连接器",
       "delete-south": "删除 South 连接器",

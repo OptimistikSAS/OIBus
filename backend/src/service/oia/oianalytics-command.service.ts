@@ -53,6 +53,7 @@ import type {
   OIBusReinstateCertificateCommand,
   OIBusRestartEngineCommand,
   OIBusRetrieveLogsDatabaseCommand,
+  OIBusRevokeCertificateAuthorityCommand,
   OIBusRevokeCertificateCommand,
   OIBusSearchHistoryCacheContentCommand,
   OIBusSearchNorthCacheContentCommand,
@@ -89,7 +90,7 @@ import { NotFoundError } from '../../model/types';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import type CertificateService from '../certificate.service';
 import type ConfigImportService from '../config-transfer/config-import.service';
-import { ConfigImportError } from '../config-transfer/config-import.service';
+import { ConfigImportError, describeConfigImportError } from '../config-transfer/config-import.service';
 import { encryptionService } from '../encryption.service';
 import { writeRedactedHeapSnapshot } from '../heap-snapshot';
 import type HistoryQueryService from '../history-query.service';
@@ -538,6 +539,9 @@ export default class OIAnalyticsCommandService {
         case 'reinstate-certificate':
           await this.executeReinstateCertificateCommand(command);
           break;
+        case 'revoke-certificate-authority':
+          await this.executeRevokeCertificateAuthorityCommand(command);
+          break;
         case 'create-south':
           {
             const privateKeys = getPrivateCipherKeys(registration);
@@ -892,17 +896,7 @@ export default class OIAnalyticsCommandService {
     try {
       result = await this.configImportService.importConfigurationFromOIAnalytics(configuration);
     } catch (error: unknown) {
-      if (error instanceof ConfigImportError && error.validationErrors.length > 0) {
-        throw new Error(
-          `${error.message}\n${error.validationErrors
-            .map(
-              validationError =>
-                `- ${validationError.scope}${validationError.entityName ? ` "${validationError.entityName}"` : ''}: ${validationError.message}`
-            )
-            .join('\n')}`
-        );
-      }
-      throw error;
+      throw error instanceof ConfigImportError ? new Error(describeConfigImportError(error)) : error;
     }
     this.logger.info(`Configuration imported (from version ${result.fromVersion}), restarting OIBus...`);
     await delay(1500);
@@ -1086,6 +1080,16 @@ export default class OIAnalyticsCommandService {
   private async executeReinstateCertificateCommand(command: OIBusReinstateCertificateCommand) {
     await this.certificateService.reinstate(command.certificateId, 'oianalytics');
     this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'Certificate reinstated successfully');
+  }
+
+  private async executeRevokeCertificateAuthorityCommand(command: OIBusRevokeCertificateAuthorityCommand) {
+    const { fingerprint, reason } = command.commandContent;
+    await this.certificateService.revokeAuthority(fingerprint, reason ?? null, 'oianalytics');
+    this.oIAnalyticsCommandRepository.markAsCompleted(
+      command.id,
+      DateTime.now().toUTC().toISO(),
+      'Certification authority revoked successfully'
+    );
   }
 
   private decryptSouthSettings(
@@ -1867,6 +1871,12 @@ export const toOIBusCommandDTO = (command: OIBusCommand): OIBusCommandDTO => {
         ...toBaseOIBusCommandDTO(command),
         type: command.type,
         certificateId: command.certificateId
+      };
+    case 'revoke-certificate-authority':
+      return {
+        ...toBaseOIBusCommandDTO(command),
+        type: command.type,
+        commandContent: command.commandContent
       };
     case 'reinstate-certificate':
       return {

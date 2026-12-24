@@ -3333,6 +3333,7 @@
       "delete-certificate": "Supprimer le certificat",
       "revoke-certificate": "Révoquer le certificat",
       "reinstate-certificate": "Rétablir le certificat",
+      "revoke-certificate-authority": "Révoquer l'autorité de certification",
       "create-south": "Créer un connecteur South",
       "update-south": "Mettre à jour le connecteur South",
       "delete-south": "Supprimer le connecteur South",

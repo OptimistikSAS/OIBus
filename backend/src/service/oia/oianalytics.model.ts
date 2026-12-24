@@ -17,7 +17,11 @@ import type { CustomTransformerCommandDTO, TransformerTestRequest } from '../../
 import type { CacheContentUpdateCommand, CacheSearchParam, DataFolderType } from '../../../shared/model/domain/engine.model';
 import type { HistoryQueryStatus } from '../../../shared/model/domain/history-query.model';
 import type { SouthConnectorItemTestingSettings } from '../../../shared/model/domain/south-connector.model';
-import type { CertificateImportCommandContentDTO, OIBusTestTransformerItemCommandContent } from '../../../shared/model/oia/command.model';
+import type {
+  CertificateImportCommandContentDTO,
+  OIBusRevokeCertificateAuthorityCommandContent,
+  OIBusTestTransformerItemCommandContent
+} from '../../../shared/model/oia/command.model';
 
 //
 // DTO fetch from OIAnalytics
@@ -62,6 +66,7 @@ export const OIANALYTICS_FETCH_COMMAND_TYPES = [
   'delete-certificate',
   'revoke-certificate',
   'reinstate-certificate',
+  'revoke-certificate-authority',
   'create-south',
   'update-south',
   'delete-south',
@@ -218,6 +223,11 @@ export interface OIAnalyticsFetchRevokeCertificateCommandDTO extends BaseOIAnaly
 export interface OIAnalyticsFetchReinstateCertificateCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'reinstate-certificate';
   certificateId: string;
+}
+
+export interface OIAnalyticsFetchRevokeCertificateAuthorityCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
+  type: 'revoke-certificate-authority';
+  commandContent: OIBusRevokeCertificateAuthorityCommandContent;
 }
 
 export interface OIAnalyticsFetchCreateSouthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -465,6 +475,7 @@ export type OIAnalyticsFetchCommandDTO =
   | OIAnalyticsFetchDeleteCertificateCommandDTO
   | OIAnalyticsFetchRevokeCertificateCommandDTO
   | OIAnalyticsFetchReinstateCertificateCommandDTO
+  | OIAnalyticsFetchRevokeCertificateAuthorityCommandDTO
   | OIAnalyticsFetchCreateSouthConnectorCommandDTO
   | OIAnalyticsFetchUpdateSouthConnectorCommandDTO
   | OIAnalyticsFetchDeleteSouthConnectorCommandDTO

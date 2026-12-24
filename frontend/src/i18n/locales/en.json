@@ -381,6 +381,7 @@
       "delete-certificate": "Delete certificate",
       "revoke-certificate": "Revoke certificate",
       "reinstate-certificate": "Reinstate certificate",
+      "revoke-certificate-authority": "Revoke certification authority",
       "create-south": "Create south connector",
       "update-south": "Update south connector",
       "delete-south": "Delete south connector",

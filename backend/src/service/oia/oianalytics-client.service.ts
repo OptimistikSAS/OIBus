@@ -585,6 +585,27 @@ export default class OIAnalyticsClient {
   }
 
   /**
+   * Retrieves the configuration file a request of an interactive session previews the import of, and returns its content.
+   */
+  async retrieveSessionRequestConfigurationFile(
+    registrationSettings: OIAnalyticsRegistration,
+    sessionId: string,
+    requestId: string
+  ): Promise<string> {
+    const url = getUrl(`${SESSION_REQUEST_OIANALYTICS_ENDPOINT(sessionId, requestId)}/configuration-file`, registrationSettings.host, {
+      useApiGateway: registrationSettings.useApiGateway,
+      apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
+    });
+    const httpOptions = await buildHttpOptions('GET', true, registrationSettings, null, OIANALYTICS_DOWNLOAD_TIMEOUT, this.store);
+
+    const response = await this.request(registrationSettings, url, httpOptions);
+    if (!response.ok) {
+      throw new Error(`${response.statusCode} - ${await readErrorBody(response)}`);
+    }
+    return response.body.text();
+  }
+
+  /**
    * Closes an interactive session from OIBus (when it stops).
    */
   async closeSession(registrationSettings: OIAnalyticsRegistration, sessionId: string): Promise<void> {
