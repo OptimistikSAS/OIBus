@@ -16,6 +16,12 @@ import type { OIBusModbusValue } from '../../transformers/connector-types.model'
 import NorthConnector from '../north-connector';
 
 /**
+ * The exceptions of a device which may accept the same write later: acknowledge (still processing a long command), device
+ * busy, gateway path unavailable and gateway target device failed to respond (a device behind a gateway cannot be reached)
+ */
+const TEMPORARY_EXCEPTION_CODES = [0x05, 0x06, 0x0a, 0x0b];
+
+/**
  * Class NorthModbus - Write values in a Modbus server
  */
 export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
@@ -127,10 +133,10 @@ export default class NorthModbus extends NorthConnector<NorthModbusSettings> {
         await this.modbusFunction(modbusClient, value);
       }
     } catch (error: unknown) {
-      // The device answered: the connection is fine. A refused value would most often be refused again, so its attempts are
-      // counted, for it not to hold back the next contents forever
+      // The device (or its gateway) answered: the connection is fine. A refused value would most often be refused again, so its
+      // attempts are counted, for it not to hold back the next contents forever, unless the device only cannot write it yet
       if (isModbusExceptionRejection(error)) {
-        throw new OIBusError(`${error.err} - ${error.message}`, false);
+        throw new OIBusError(`${error.err} - ${error.message}`, TEMPORARY_EXCEPTION_CODES.includes(error.response?.body?.code ?? 0));
       }
       // Otherwise the connection has already ended: the connector is stopping, or the reconnection is scheduled
       if (!signal.aborted) {

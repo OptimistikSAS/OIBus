@@ -277,7 +277,7 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **ADS**: an unknown variable no longer prevents the values of the other items from being sent.
 - **Modbus**: the 64-bit integers keep all their digits. In the North, **Endianness** and **Swap Bytes** apply to the
   written registers, and a write the device refuses is retried as many times as the **Number of retries**, instead of
-  forever.
+  forever (a device which is busy, or not reached by its gateway, is still retried until it succeeds).
 - **MQTT South**: each message is sent with the topic it was received on, for the items subscribed with a wildcard.
 - **OPC Classic**: the current values are read once per scan in DA mode, instead of once per interval to catch up.
 - **InfluxDB South**: the request timeout applies to InfluxDB 2, and the connection test checks its bucket.
