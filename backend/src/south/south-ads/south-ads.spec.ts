@@ -719,6 +719,22 @@ describe('South ADS', () => {
       );
     });
 
+    it('should not retrieve the symbol table again for an address it does not have, until the next connection', async () => {
+      adsClient.getSymbols.mock.mockImplementation(async () => ({ 'gvl_test.testint1': symbol1 }));
+      adsClient.readRawMulti.mock.mockImplementation(async () => [rawSuccess(0x01, 0x00)]);
+
+      await south.directQuery(configuration.items);
+      await south.directQuery(configuration.items);
+      assert.strictEqual(adsClient.getSymbols.mock.calls.length, 1);
+      // Still looked up on its own: the PLC may have it later
+      assert.strictEqual(adsClient.getSymbol.mock.calls.length, 2 * (configuration.items.length - 1));
+
+      await south.disconnect();
+      await south.connect();
+      await south.directQuery(configuration.items);
+      assert.strictEqual(adsClient.getSymbols.mock.calls.length, 2);
+    });
+
     it('should reconnect when the connection is lost while reading an item whose symbol is unknown', async () => {
       adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1 }));
       adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00)]);

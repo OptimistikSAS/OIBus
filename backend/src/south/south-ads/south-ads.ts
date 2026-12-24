@@ -37,6 +37,9 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private disconnecting = false;
   private symbolCache = new Map<string, { symbol: AdsSymbol; dataType: AdsDataType }>();
+  // Addresses the symbol table of the PLC does not have (an unknown variable, an array element...): the whole table, which can
+  // be large, is not retrieved again for them as long as the connection lasts
+  private addressesNotInSymbolTable = new Set<string>();
 
   constructor(
     connector: SouthConnectorEntity<SouthADSSettings, SouthADSItemSettings>,
@@ -182,7 +185,9 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
     if (missing.length === 0) return;
 
     // Bulk lookup covers most items in one request
-    const allSymbols = await this.client!.getSymbols();
+    const allSymbols = missing.some(item => !this.addressesNotInSymbolTable.has(item.settings.address))
+      ? await this.client!.getSymbols()
+      : {};
     const foundInBulk: Array<{ item: SouthConnectorItemEntity<SouthADSItemSettings>; symbol: AdsSymbol }> = [];
     const notInBulk: Array<SouthConnectorItemEntity<SouthADSItemSettings>> = [];
     for (const item of missing) {
@@ -191,6 +196,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         foundInBulk.push({ item, symbol });
       } else {
         notInBulk.push(item);
+        this.addressesNotInSymbolTable.add(item.settings.address);
       }
     }
 
@@ -496,6 +502,7 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
    */
   async disconnect(): Promise<void> {
     this.symbolCache.clear();
+    this.addressesNotInSymbolTable.clear();
     this.disconnecting = true;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
