@@ -24,6 +24,7 @@ import type ConfigurationWorkflowRunService from '../configuration-workflow-run.
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
 import type OIBusService from '../oibus.service';
+import type ScanModeService from '../scan-mode.service';
 import type SouthService from '../south.service';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
@@ -55,6 +56,7 @@ let historyQueryService: Mocked<HistoryQueryService>;
 let workflowRunService: Mocked<ConfigurationWorkflowRunService>;
 let oIBusService: Mocked<OIBusService>;
 let certificateService: Mocked<CertificateService>;
+let scanModeService: Mocked<ScanModeService>;
 let configImportService: Mocked<ConfigImportService>;
 let configTransferService: Mocked<ConfigTransferService>;
 let registration: OIAnalyticsRegistration;
@@ -116,6 +118,7 @@ describe('OIAnalytics Session Service', () => {
     workflowRunService = createMock<ConfigurationWorkflowRunService>();
     oIBusService = createMock<OIBusService>();
     certificateService = createMock<CertificateService>();
+    scanModeService = createMock<ScanModeService>();
     configImportService = createMock<ConfigImportService>();
     configTransferService = createMock<ConfigTransferService>();
     service = new OIAnalyticsSessionService(
@@ -127,6 +130,7 @@ describe('OIAnalytics Session Service', () => {
       workflowRunService,
       oIBusService,
       certificateService,
+      scanModeService,
       configImportService,
       configTransferService,
       logger,
@@ -626,6 +630,19 @@ describe('OIAnalytics Session Service', () => {
       await openSession();
 
       assert.deepStrictEqual(completions(), [[registration, 'session1', 'request1', { status: 'COMPLETED', result: authorities }]]);
+    });
+
+    it('should list the next executions of the scan modes', async () => {
+      const nextExecutions = [{ scanModeId: 'scanModeId1', nextExecutions: ['2024-01-01T00:00:00.000Z'] }];
+      scanModeService.findAllNextExecutions.mock.mockImplementationOnce(() => nextExecutions);
+      respondWith(request('LIST_SCAN_MODE_NEXT_EXECUTIONS', null));
+
+      await openSession();
+
+      assert.deepStrictEqual(scanModeService.findAllNextExecutions.mock.calls[0].arguments, [
+        sessionModule.SCAN_MODE_NEXT_EXECUTIONS_COUNT
+      ]);
+      assert.deepStrictEqual(completions(), [[registration, 'session1', 'request1', { status: 'COMPLETED', result: nextExecutions }]]);
     });
 
     it('should test the export of the logs, with the password of Loki decrypted, and the upstream proxy', async () => {
