@@ -89,3 +89,16 @@ Use the tester below to see which topics a given subscription filter matches:
 
 Each message is sent with the topic it was received on (`topic`), and the topic of the item, wildcards included
 (`item.topic`).
+
+### Sending Only the Changes {#on-change}
+
+With the **On change** [caching strategy](./common-settings.md#caching-strategy), a message is sent only when it differs
+from the last one sent. The whole messages are compared, as text: `10` and `10.0` are different, and a message containing
+its own timestamp is always sent.
+
+An item with a wildcard compares the messages of each topic separately, and its **Max caching interval** applies to each
+topic. The last message of each topic is only kept in memory:
+
+- After a restart of OIBus, the first message of each topic is sent, even if it did not change.
+- An item keeps up to 10,000 topics. Beyond that, OIBus logs a warning and forgets the topics it received least recently:
+  their next message is sent, even if it did not change.

@@ -758,6 +758,16 @@ describe('Service utils MQTT', () => {
     });
   });
 
+  it('hasWildcard should tell the items receiving several topics', () => {
+    const withTopic = (topic: string) => ({ ...items[0], settings: { ...items[0].settings, topic } });
+    assert.strictEqual(utils.hasWildcard(withTopic('sensors/#')), true);
+    assert.strictEqual(utils.hasWildcard(withTopic('sensors/+/temperature')), true);
+    assert.strictEqual(utils.hasWildcard(withTopic('#')), true);
+    assert.strictEqual(utils.hasWildcard(withTopic('sensors/a')), false);
+    // Not a wildcard inside a level
+    assert.strictEqual(utils.hasWildcard(withTopic('sensors/a+b')), false);
+  });
+
   describe('wildcardTopic', () => {
     it('should check wildcard', () => {
       assert.deepStrictEqual(utils.wildcardTopic('/my/topic', '/my/topic'), []);

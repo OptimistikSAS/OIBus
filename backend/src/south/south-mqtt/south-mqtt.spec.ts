@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { PeerCertificate } from 'node:tls';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
+import type { Instant } from '../../../shared/model/common/types';
 import type { SouthMQTTItemSettings, SouthMQTTSettings } from '../../../shared/model/connector/south-settings.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
@@ -134,6 +135,7 @@ const logged = (logMock: Mock<(...args: Array<unknown>) => unknown>, message: st
 
 describe('SouthMQTT', () => {
   let SouthMQTT: typeof SouthMQTTClass;
+  let MAX_TOPICS_PER_ITEM: number;
   let south: SouthMQTTClass;
   let configuration: SouthConnectorEntity<SouthMQTTSettings, SouthMQTTItemSettings>;
 
@@ -163,7 +165,10 @@ describe('SouthMQTT', () => {
       default: class {}
     });
 
-    SouthMQTT = reloadModule<{ default: typeof SouthMQTTClass }>(nodeRequire, './south-mqtt').default;
+    ({ default: SouthMQTT, MAX_TOPICS_PER_ITEM } = reloadModule<{ default: typeof SouthMQTTClass; MAX_TOPICS_PER_ITEM: number }>(
+      nodeRequire,
+      './south-mqtt'
+    ));
   });
 
   beforeEach(() => {
@@ -501,6 +506,143 @@ describe('SouthMQTT', () => {
         'southId',
         [{ itemId: 'id2', value: '7', instant: testData.constants.dates.FAKE_NOW }]
       ]);
+    });
+
+    describe('with several topics received by one wildcard item', () => {
+      const item = buildItem('id1', 'sensors/#', { cachingStrategy: 'onChange' });
+
+      /** Flushes the messages of an item, given as [topic, message], and returns the messages sent */
+      const flush = async (
+        messages: Array<[string, string]>,
+        { from = item, timestamp = testData.constants.dates.FAKE_NOW }: { from?: typeof item; timestamp?: Instant } = {}
+      ): Promise<Array<string>> => {
+        addContent.mock.resetCalls();
+        south['bufferedMessages'] = messages.map(([topic, message]) => ({ topic, message, item: from, timestamp }));
+        await south.flushMessages();
+        return addContent.mock.calls.flatMap(call =>
+          (JSON.parse((call.arguments[0] as { content: string }).content) as Array<{ message: string }>).map(({ message }) => message)
+        );
+      };
+
+      beforeEach(() => {
+        south.connectorConfiguration = { ...configuration, items: [item] };
+      });
+
+      it('should send a change of a topic to the last value of another topic', async () => {
+        assert.deepStrictEqual(
+          await flush([
+            ['sensors/a', '10'],
+            ['sensors/b', '20']
+          ]),
+          ['10', '20']
+        );
+        assert.deepStrictEqual(await flush([['sensors/a', '20']]), ['20']);
+      });
+
+      it('should not send the unchanged values of interleaved topics', async () => {
+        const messages: Array<[string, string]> = [
+          ['sensors/a', '10'],
+          ['sensors/b', '20']
+        ];
+        assert.deepStrictEqual(await flush([...messages, ...messages]), ['10', '20']);
+        assert.deepStrictEqual(await flush(messages), []);
+      });
+
+      it('should compare the topics of an item using the caching settings of its group', async () => {
+        // The settings of a group are named as the ones of an item
+        const { group: _group, settings: _settings, ...groupSettings } = item;
+        const group = { ...groupSettings, scanMode: item.scanMode! };
+        const from = buildItem('id1', 'sensors/+', { cachingStrategy: null, group });
+        assert.deepStrictEqual(
+          await flush(
+            [
+              ['sensors/a', '10'],
+              ['sensors/b', '20'],
+              ['sensors/a', '10']
+            ],
+            { from }
+          ),
+          ['10', '20']
+        );
+      });
+
+      it('should apply the max caching interval to each topic', async () => {
+        const from = buildItem('id1', 'sensors/#', { cachingStrategy: 'onChange', maxCachingInterval: 60_000 });
+        await flush([['sensors/a', '10']], { from, timestamp: '2021-01-01T00:00:00.000Z' });
+        await flush([['sensors/b', '20']], { from, timestamp: '2021-01-01T00:00:50.000Z' });
+
+        const messages: Array<[string, string]> = [
+          ['sensors/a', '10'],
+          ['sensors/b', '20']
+        ];
+        assert.deepStrictEqual(await flush(messages, { from, timestamp: '2021-01-01T00:01:00.000Z' }), ['10']);
+      });
+
+      it('should save the last value sent for the item, to show it', async () => {
+        await flush([
+          ['sensors/a', '10'],
+          ['sensors/b', '20'],
+          ['sensors/a', '10']
+        ]);
+        assert.deepStrictEqual(southCacheRepository.saveItemsLastValues.mock.calls.at(-1)!.arguments, [
+          'southId',
+          [{ itemId: 'id1', value: '20', instant: testData.constants.dates.FAKE_NOW }]
+        ]);
+      });
+
+      it('should forget the least recently received topic beyond the limit', async () => {
+        const topics = Array.from({ length: MAX_TOPICS_PER_ITEM }, (_, i): [string, string] => [`sensors/${i}`, '10']);
+        await flush(topics);
+        // Unchanged, but received again: the topic 1 becomes the oldest one
+        assert.deepStrictEqual(await flush([['sensors/0', '10']]), []);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+
+        await flush([['sensors/new', '10']]);
+        assert.deepStrictEqual(await flush([['sensors/0', '10']]), []);
+        assert.deepStrictEqual(await flush([['sensors/1', '10']]), ['10']);
+        assert.strictEqual(south['topicsByItem'].get('id1')!.lastSent.size, MAX_TOPICS_PER_ITEM);
+        assert.strictEqual(logger.warn.mock.calls.length, 1);
+      });
+
+      it('should keep the topics of an item which does not change when the items are reloaded', async () => {
+        await flush([['sensors/a', '10']]);
+        south.connectorConfiguration = { ...south.connectorConfiguration, items: [{ ...item, name: 'renamed' }] };
+        assert.deepStrictEqual(await flush([['sensors/a', '10']]), []);
+      });
+
+      for (const [change, items] of [
+        ['deleted', []],
+        ['subscribed to another topic', [buildItem('id1', 'sensors/+', { cachingStrategy: 'onChange' })]],
+        ['sending all its values', [buildItem('id1', 'sensors/#', { cachingStrategy: 'allValues' })]]
+      ] as Array<[string, Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>]>) {
+        it(`should forget the topics of an item ${change}`, async () => {
+          await flush([['sensors/a', '10']]);
+          south.connectorConfiguration = { ...south.connectorConfiguration, items };
+          assert.strictEqual(south['topicsByItem'].size, 0);
+        });
+      }
+
+      it('should forget the topics when the cache is reset', async () => {
+        await flush([['sensors/a', '10']]);
+        await south.resetCache();
+        assert.strictEqual(southCacheRepository.deleteItemsBySouth.mock.calls.length, 1);
+        assert.deepStrictEqual(await flush([['sensors/a', '10']]), ['10']);
+      });
+
+      it('should not keep the topics of an item sending all its values', async () => {
+        const from = buildItem('id1', 'sensors/#', { cachingStrategy: 'allValues' });
+        assert.deepStrictEqual(
+          await flush(
+            [
+              ['sensors/a', '10'],
+              ['sensors/a', '10']
+            ],
+            { from }
+          ),
+          ['10', '10']
+        );
+        assert.strictEqual(south['topicsByItem'].size, 0);
+      });
     });
   });
 

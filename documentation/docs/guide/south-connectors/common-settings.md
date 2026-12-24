@@ -361,7 +361,8 @@ numeric. **On change** compares values for deep equality instead, so it works fo
 The first value collected for an item — or the first one collected again after its cached comparison
 state is gone (e.g. the item was deleted and re-created) — is always cached, since there is nothing yet
 to compare it against. This comparison state is persisted, so it survives OIBus restarts rather than
-resetting on every reconnect.
+resetting on every reconnect, except for the [MQTT items with a wildcard](./mqtt.mdx#on-change), which compare the
+messages of each topic.
 :::
 
 Groups have the same caching settings, which all the items of the group use. An item of a group can override the
