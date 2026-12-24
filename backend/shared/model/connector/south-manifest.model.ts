@@ -299,6 +299,7 @@ export const SOUTH_SINGLE_ITEMS: Array<OIBusSouthType> = [
   'folder-scanner',
   'ftp',
   'influxdb',
+  'mongodb',
   'mssql',
   'mysql',
   'odbc',
