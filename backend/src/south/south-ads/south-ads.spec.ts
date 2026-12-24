@@ -684,6 +684,67 @@ describe('South ADS', () => {
       );
     });
 
+    it('should still send the values of the other items when the symbol of an item is unknown', async () => {
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1 }));
+      adsClient.getSymbol.mock.mockImplementation(async () => {
+        throw new Error('Symbol not found');
+      });
+      adsClient.readValue.mock.mockImplementation(async () => {
+        throw new Error('Getting symbol failed');
+      });
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00)]);
+      adsClient.convertFromRaw.mock.mockImplementationOnce(async () => 1);
+
+      await south.directQuery(configuration.items);
+
+      const timestamp = testData.constants.dates.FAKE_NOW;
+      assert.deepStrictEqual(addContent.mock.calls[0].arguments[0], {
+        type: 'record-list',
+        content: [{ pointId: `PLC_TEST.${configuration.items[0].name}`, timestamp, value: '1' }]
+      });
+      assert.deepStrictEqual(addContent.mock.calls[0].arguments[2], [configuration.items[0]]);
+      assert.ok(
+        logged(logger.error, message => message.includes(configuration.items[1].name) && message.includes('Getting symbol failed'), 1)
+      );
+    });
+
+    it('should reconnect when the connection is lost while reading an item whose symbol is unknown', async () => {
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1 }));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00)]);
+      adsClient.readValue.mock.mockImplementation(async () => {
+        throw new Error('readValue(): Client is not connected. Use connect() to connect to the target first.');
+      });
+
+      await south.directQuery(configuration.items);
+
+      assert.strictEqual(addContent.mock.calls.length, 0);
+      assert.ok(logged(logger.error, message => message.includes('ADS client disconnected while reading 2 item(s). Reconnecting'), 1));
+    });
+
+    it('should not prefix the references without a PLC name', async () => {
+      south = new SouthADS(
+        { ...configuration, settings: { ...configuration.settings, plcName: null } },
+        mock.fn(async () => undefined),
+        southCacheRepository,
+        'cacheFolder'
+      );
+      await south.connect();
+      addContent = mock.method(south, 'addContent', async () => undefined);
+      adsClient.getSymbols.mock.mockImplementationOnce(async () => ({ 'gvl_test.testint1': symbol1 }));
+      adsClient.readRawMulti.mock.mockImplementationOnce(async () => [rawSuccess(0x01, 0x00)]);
+      adsClient.convertFromRaw.mock.mockImplementationOnce(async () => 1);
+      adsClient.readValue.mock.mockImplementation(async () => ({ symbol: { type: 'INT' }, value: 2 }));
+
+      await south.directQuery(configuration.items);
+
+      const content = addContent.mock.calls[0].arguments[0];
+      assert.ok(content.type === 'record-list');
+      assert.deepStrictEqual(
+        content.content.map(record => record.pointId),
+        configuration.items.slice(0, 2).map(item => item.name)
+      );
+    });
+
     it('should rebuild the symbol cache after a disconnect', async () => {
       mock.method(south, 'parseValues', () => []);
       adsClient.getSymbols.mock.mockImplementation(async () => ({ 'gvl_test.testint1': symbol1, 'gvl_test.testint2': symbol2 }));
