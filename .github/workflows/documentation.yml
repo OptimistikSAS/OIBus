@@ -1,0 +1,85 @@
+name: Documentation site
+
+# Builds the public documentation site from the tag the workflow runs from, and publishes it. Called by the release build,
+# and started by a 3.9 release on the tag of the latest release: the site then links to the new 3.9 version, and shows
+# nothing of the next one.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy the documentation
+    # A branch documents a version not released yet
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: documentation/package.json
+
+      - name: Use Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: documentation/package.json
+
+      # The version the installation pages of OIBus 3.9 link to
+      - name: Set the latest 3.9 version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName \
+            --jq '[.[].tagName | select(test("^v3[.]9[.][0-9]+$")) | ltrimstr("v3.9.") | tonumber] | "3.9.\(max)"')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "{ \"version\": \"$version\" }" > documentation/src/data/version-3.9.json
+
+      - name: Build documentation
+        shell: bash
+        run: |
+          cd documentation
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Deploy documentation
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./documentation/build
+          user_name: Optimistik SAS
+          user_email: optimistiksas@users.noreply.github.com
+
+  slack:
+    name: 'Slack notification'
+    needs: deploy
+    # The release build sends its own notification when it calls this workflow
+    if: ${{ always() && needs.deploy.result != 'skipped' && contains(github.workflow_ref, '/documentation.yml@') }}
+    runs-on: ubuntu-26.04
+    # Leaves time for the retries of the Slack action (5 retries over about 5 minutes)
+    timeout-minutes: 7
+    steps:
+      - name: Slack notification
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
+          payload: |
+            channel: oibus-ci
+            attachments:
+              - title: "${{ needs.deploy.result == 'success' && 'SUCCESS' || needs.deploy.result == 'cancelled' && 'CANCELLED' || 'FAILURE' }} [ ${{ github.event.repository.name }} ] : [ ${{ github.workflow }} ] : [ ${{ github.ref_name }}, linking to OIBus ${{ needs.deploy.outputs.version || '3.9' }} ]"
+                text: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                color: "${{ needs.deploy.result == 'success' && '#00FF00' || needs.deploy.result == 'cancelled' && '#EE6F47' || '#FF0000' }}"

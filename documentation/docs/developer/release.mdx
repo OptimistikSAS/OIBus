@@ -172,7 +172,7 @@ Increase the number of the suffix at each pre-release (`rc.1`, `rc.2`). The vers
 | A platform failed                         | Run the failed jobs again from the page of the run. Nothing is published until all the platforms are built.                                                                                            |
 | `integration` failed                      | The artifact `integration-tests-logs` of the run contains the logs and the files of OIBus. Run the failed jobs again if a server did not start. Otherwise, correct the code and release a new version. |
 | The Docker image is not tagged `latest`   | The release is a pre-release: its tag is `beta`.                                                                                                                                                       |
-| This site is not updated                  | It is only published for a stable release, after the job `docker`.                                                                                                                                     |
+| This site is not updated                  | It is only published for a stable release, after the job `docker`. To publish it again, run `documentation.yml` from the tag of the release.                                                           |
 
 **Build a release again.** Run the failed jobs again, or start the workflow by hand from the tag: **Actions → Build OIBus binaries → Run workflow**, with the tag both in **Use workflow from** and in the field for the tag. The workflow refuses to start from another branch, because the attestation of the archives must name the tag of their version.
 

@@ -490,40 +490,9 @@ jobs:
     name: 'Deploy documentation'
     needs: [ prepare, docker ]
     if: ${{ needs.prepare.outputs.prerelease == 'false' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: documentation/package.json
-
-      - name: Use Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: documentation/package.json
-
-      - name: Build documentation
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cd documentation
-          pnpm install --frozen-lockfile
-          pnpm run build
-
-      - name: Deploy documentation
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./documentation/build
-          user_name: Optimistik SAS
-          user_email: optimistiksas@users.noreply.github.com
+    permissions:
+      contents: write
+    uses: ./.github/workflows/documentation.yml
 
   slack:
     name: 'Slack notification'
