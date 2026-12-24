@@ -583,14 +583,16 @@ export async function* runTransformerOnContent(
       break;
     }
     case 'file': {
-      const randomId = generateRandomId(10);
       // Use the logical filename when provided, otherwise fall back to the basename of the disk path.
       const logicalName = data.filename ?? (data.filePath ? path.basename(data.filePath) : null);
-      const cacheFilename = logicalName ? `${path.parse(logicalName).name}-${randomId}${path.parse(logicalName).ext}` : null;
+      const { name, ext, base } = path.parse(logicalName ?? '');
+      // A custom transformer may name its output after its input: it gets a unique name. A standard one names it with the
+      // filename variables of its settings, `@SourceFilename` being the name of the source file.
+      const sourceFilename = logicalName ? (transformer.isCustom ? `${name}-${generateRandomId(10)}${ext}` : base) : null;
       if (data.content !== undefined) {
         // A file held in memory (MQTT messages, OIBus API payloads, south item / north transformer test runs):
         // no file on disk to stream from.
-        yield await transformer.transformInMemory(data.content, source, cacheFilename);
+        yield await transformer.transformInMemory(data.content, source, sourceFilename);
       } else {
         // True file-on-disk path stays on the stream API.
         const release =
@@ -598,7 +600,7 @@ export async function* runTransformerOnContent(
             ? await largeFileTransformations.acquire(signal)
             : null;
         try {
-          yield await transformer.transform(createReadStream(data.filePath!), source, cacheFilename);
+          yield await transformer.transform(createReadStream(data.filePath!), source, sourceFilename);
         } finally {
           release?.();
         }
