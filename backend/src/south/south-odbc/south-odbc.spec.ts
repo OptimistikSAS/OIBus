@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
+import type { OIBusCodeAttribute, OIBusObjectAttribute } from '../../../shared/model/connector/form.model';
 import type { SouthItemSettings, SouthODBCItemSettings, SouthODBCSettings } from '../../../shared/model/connector/south-settings.model';
 
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
@@ -11,6 +12,7 @@ import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-serv
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import manifest from './manifest';
 import type SouthODBCClass from './south-odbc';
 
 const nodeRequire = require;
@@ -148,6 +150,12 @@ describe('SouthODBC', () => {
 
   const createSouth = (configuration: SouthConnectorEntity<SouthODBCSettings, SouthODBCItemSettings>) =>
     new SouthODBC(configuration, addContentCallback, createMock<SouthCacheRepository>(), 'cacheFolder');
+
+  it('should quote the time variables in the default query, since they are written in the query as text', () => {
+    const settings = manifest.items.rootAttribute.attributes.find(attribute => attribute.key === 'settings') as OIBusObjectAttribute;
+    const query = settings.attributes.find(attribute => attribute.key === 'query') as OIBusCodeAttribute;
+    assert.ok(query.defaultValue!.endsWith("timestamp > '@StartTime' AND timestamp <= '@EndTime'"), query.defaultValue!);
+  });
 
   describe('SouthODBC odbc driver with authentication', () => {
     const configuration = buildConfiguration({});
