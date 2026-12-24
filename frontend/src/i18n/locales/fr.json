@@ -4233,7 +4233,7 @@
           },
           "diagnostics": {
             "label": "Diagnostic",
-            "description": "Récupérer un dump mémoire, qui peut contenir des secrets en clair, ou la base des journaux"
+            "description": "Récupérer un dump mémoire, dont les textes sont retirés mais où certains noms peuvent rester, ou la base des journaux"
           },
           "setpoint": {
             "label": "Consignes",

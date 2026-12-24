@@ -4233,7 +4233,7 @@
           },
           "diagnostics": {
             "label": "诊断",
-            "description": "获取内存转储（可能包含明文密钥）或日志数据库"
+            "description": "获取内存转储（其中的文本已移除，但可能仍保留部分名称）或日志数据库"
           },
           "setpoint": {
             "label": "设定值",
