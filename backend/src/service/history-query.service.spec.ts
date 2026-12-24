@@ -1356,6 +1356,28 @@ describe('History Query service', () => {
     });
   });
 
+  it('should reject only the row having a JSON column which is not valid', async () => {
+    southService.getManifest.mock.mockImplementationOnce(() => manifest);
+    const row = (name: string, trackingInstant: string) => ({
+      name,
+      enabled: 'true',
+      settings_query: 'query',
+      settings_trackingInstant: trackingInstant
+    });
+    const invalidRow = row('invalid', '{trackInstant: false}');
+    utilsExports.parseCsvImport.mock.mockImplementationOnce(() => [invalidRow, row('valid', '{"trackInstant":false}')]);
+
+    const result = await service.checkImportItems(testData.historyQueries.command.southType, 'file content', ',', []);
+
+    assert.deepStrictEqual(
+      result.items.map(item => item.name),
+      ['valid']
+    );
+    assert.deepStrictEqual(result.errors, [
+      { item: invalidRow, error: 'Settings "trackingInstant" of item "invalid" is not valid JSON: "{trackInstant: false}"' }
+    ]);
+  });
+
   it('should throw error if delimiter does not match', async () => {
     utilsExports.parseCsvImport.mock.mockImplementationOnce(() => {
       throw new OIBusValidationError(`The entered delimiter "," does not correspond to the file delimiter ";"`);

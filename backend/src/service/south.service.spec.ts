@@ -2450,6 +2450,25 @@ describe('South Service', () => {
     });
   });
 
+  it('should reject only the row having a JSON column which is not valid', async () => {
+    const row = (name: string, trackingInstant: string) => ({
+      name,
+      enabled: 'true',
+      settings_query: 'query',
+      settings_trackingInstant: trackingInstant,
+      scanMode: testData.scanMode.list[0].name
+    });
+    const invalidRow = row('invalid', '{trackInstant: false}');
+    utilsExports.parseCsvImport.mock.mockImplementation(() => [invalidRow, row('valid', '{"trackInstant":false}')]);
+
+    const result = await service.checkImportItems(testData.south.list[1].type, 'file content', ',', existingItemsOf(1));
+
+    assert.deepStrictEqual(result, {
+      items: [buildImportedItem('valid', { query: 'query', trackingInstant: { trackInstant: false } })],
+      errors: [{ item: invalidRow, error: 'Settings "trackingInstant" of item "invalid" is not valid JSON: "{trackInstant: false}"' }]
+    });
+  });
+
   it('should properly check items with group name from CSV', async () => {
     utilsExports.parseCsvImport.mock.mockImplementation(() => [folderScannerRow('itemWithGroup', { group: 'Test Group' })]);
 

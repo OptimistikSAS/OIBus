@@ -1297,7 +1297,16 @@ export default class SouthService {
             break;
           }
           if ((manifestSettings.type === 'array' || manifestSettings.type === 'object') && value) {
-            settings[settingsKey] = JSON.parse(value);
+            try {
+              settings[settingsKey] = JSON.parse(value);
+            } catch {
+              hasSettingsError = true;
+              errors.push({
+                item: data,
+                error: `Settings "${settingsKey}" of item "${data.name}" is not valid JSON: "${value}"`
+              });
+              break;
+            }
           } else if (manifestSettings.type === 'boolean') {
             settings[settingsKey] = stringToBoolean(value);
           } else if (manifestSettings.type === 'number') {
