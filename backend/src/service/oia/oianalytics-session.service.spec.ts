@@ -16,9 +16,15 @@ import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
 import testData from '../../tests/utils/test-data';
 import type { Mocked } from '../../tests/utils/test-utils';
 import { createMock, flushPromises, mockModule, reloadModule } from '../../tests/utils/test-utils';
+import type CertificateService from '../certificate.service';
+import type ConfigImportService from '../config-transfer/config-import.service';
+import { ConfigImportError } from '../config-transfer/config-import.service';
+import type ConfigTransferService from '../config-transfer/config-transfer.service';
 import type ConfigurationWorkflowRunService from '../configuration-workflow-run.service';
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
+import type OIBusService from '../oibus.service';
+import type ScanModeService from '../scan-mode.service';
 import type SouthService from '../south.service';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import type OIAnalyticsRegistrationService from './oianalytics-registration.service';
@@ -48,6 +54,11 @@ let southService: Mocked<SouthService>;
 let northService: Mocked<NorthService>;
 let historyQueryService: Mocked<HistoryQueryService>;
 let workflowRunService: Mocked<ConfigurationWorkflowRunService>;
+let oIBusService: Mocked<OIBusService>;
+let certificateService: Mocked<CertificateService>;
+let scanModeService: Mocked<ScanModeService>;
+let configImportService: Mocked<ConfigImportService>;
+let configTransferService: Mocked<ConfigTransferService>;
 let registration: OIAnalyticsRegistration;
 let now: number;
 let service: OIAnalyticsSessionServiceType;
@@ -105,6 +116,11 @@ describe('OIAnalytics Session Service', () => {
     northService = createMock<NorthService>();
     historyQueryService = createMock<HistoryQueryService>();
     workflowRunService = createMock<ConfigurationWorkflowRunService>();
+    oIBusService = createMock<OIBusService>();
+    certificateService = createMock<CertificateService>();
+    scanModeService = createMock<ScanModeService>();
+    configImportService = createMock<ConfigImportService>();
+    configTransferService = createMock<ConfigTransferService>();
     service = new OIAnalyticsSessionService(
       registrationService,
       client,
@@ -112,6 +128,11 @@ describe('OIAnalytics Session Service', () => {
       northService,
       historyQueryService,
       workflowRunService,
+      oIBusService,
+      certificateService,
+      scanModeService,
+      configImportService,
+      configTransferService,
       logger,
       TMP_FOLDER
     );
@@ -599,6 +620,182 @@ describe('OIAnalytics Session Service', () => {
           ['connection', { status: 'COMPLETED', result: { items: [] } }]
         ]
       );
+    });
+
+    it('should list the certification authorities', async () => {
+      const authorities = [{ fingerprint: 'SHA256:authority', subject: 'CN=Authority' }] as never;
+      certificateService.listAuthorities.mock.mockImplementationOnce(() => authorities);
+      respondWith(request('LIST_CERTIFICATE_AUTHORITIES', null));
+
+      await openSession();
+
+      assert.deepStrictEqual(completions(), [[registration, 'session1', 'request1', { status: 'COMPLETED', result: authorities }]]);
+    });
+
+    it('should list the next executions of the scan modes', async () => {
+      const nextExecutions = [{ scanModeId: 'scanModeId1', nextExecutions: ['2024-01-01T00:00:00.000Z'] }];
+      scanModeService.findAllNextExecutions.mock.mockImplementationOnce(() => nextExecutions);
+      respondWith(request('LIST_SCAN_MODE_NEXT_EXECUTIONS', null));
+
+      await openSession();
+
+      assert.deepStrictEqual(scanModeService.findAllNextExecutions.mock.calls[0].arguments, [
+        sessionModule.SCAN_MODE_NEXT_EXECUTIONS_COUNT
+      ]);
+      assert.deepStrictEqual(completions(), [[registration, 'session1', 'request1', { status: 'COMPLETED', result: nextExecutions }]]);
+    });
+
+    it('should test the export of the logs, with the password of Loki decrypted, and the upstream proxy', async () => {
+      const result = { items: [] };
+      oIBusService.testLoki.mock.mockImplementation(async () => result);
+      oIBusService.testSyslog.mock.mockImplementation(async () => result);
+      oIBusService.testUpstreamProxy.mock.mockImplementation(async () => result);
+      encryptionService.decryptTextWithPrivateKey.mock.mockImplementation(() => 'clear password');
+      respondWith(
+        request('TEST_LOKI', { loki: { address: 'https://loki', password: 'encrypted' } }, 'loki'),
+        request('TEST_SYSLOG', { loki: { address: '', password: null }, syslog: { host: 'syslog' } }, 'syslog'),
+        request('TEST_UPSTREAM_PROXY', { forward: { url: 'https://proxy' } }, 'proxy')
+      );
+
+      await openSession();
+
+      // with the identity of a server not trusted, which OIAnalytics shows for the user to review it
+      assert.deepStrictEqual(oIBusService.testLoki.mock.calls[0].arguments, [
+        { loki: { address: 'https://loki', password: 'clear password' } },
+        true
+      ]);
+      assert.deepStrictEqual(oIBusService.testSyslog.mock.calls[0].arguments, [
+        { loki: { address: '', password: '' }, syslog: { host: 'syslog' } },
+        true
+      ]);
+      assert.deepStrictEqual(oIBusService.testUpstreamProxy.mock.calls[0].arguments, [{ forward: { url: 'https://proxy' } }, true]);
+      assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 1);
+      assert.deepStrictEqual(
+        completions().map(([, , id, completion]) => [id, completion]),
+        ['loki', 'syslog', 'proxy'].map(id => [id, { status: 'COMPLETED', result }])
+      );
+    });
+
+    it('should not test the engine settings nor preview an import when OIAnalytics is not allowed to change them', async () => {
+      registration = { ...REGISTRATION, allowedCommands: allowedCommandsWithout('configureEngine') };
+      respondWith(
+        request('TEST_LOKI', {}, 'loki'),
+        request('TEST_SYSLOG', {}, 'syslog'),
+        request('TEST_UPSTREAM_PROXY', {}, 'proxy'),
+        request('PREVIEW_CONFIGURATION_IMPORT', null, 'preview')
+      );
+
+      await openSession();
+
+      assert.deepStrictEqual(
+        completions().map(([, , id, { status }]) => [id, status]),
+        ['loki', 'syslog', 'proxy', 'preview'].map(id => [id, 'ERRORED'])
+      );
+      assert.strictEqual(client.retrieveSessionRequestConfigurationFile.mock.calls.length, 0);
+    });
+
+    describe('preview of a configuration import', () => {
+      const engine = structuredClone(testData.engine.settings);
+      engine.webServer.https.enabled = false;
+      engine.proxyServer.enabled = false;
+      const { general, webServer, proxyServer, transformation, logger, auditRetentionDuration, metricsRetentionDuration } = engine;
+      const configuration = (port: number) =>
+        ({
+          engine: {
+            settings: {
+              general,
+              webServer: { ...webServer, port },
+              proxyServer,
+              logger: { ...logger, auditRetentionDuration, metricsRetentionDuration },
+              transformation
+            }
+          },
+          southConnectors: [],
+          northConnectors: [],
+          historyQueries: [],
+          transformers: [],
+          scanModes: [],
+          certificates: [],
+          users: [{}]
+        }) as never;
+
+      it('should send what the import would change, without importing the file', async () => {
+        client.retrieveSessionRequestConfigurationFile.mock.mockImplementationOnce(async () => '{"oibusVersion":"3.9.0"}');
+        configImportService.previewConfiguration.mock.mockImplementationOnce(async () => ({
+          fromVersion: '3.9.0',
+          toVersion: '4.0.0',
+          appliedUpgrades: [{ version: '4.0.0', description: 'upgrade' }],
+          config: configuration(1234)
+        }));
+        configTransferService.exportConfiguration.mock.mockImplementationOnce(() => ({ config: configuration(2223) }) as never);
+        oIBusService.getEngineSettings.mock.mockImplementationOnce(() => engine);
+        respondWith(request('PREVIEW_CONFIGURATION_IMPORT', null));
+
+        await openSession();
+
+        assert.deepStrictEqual(client.retrieveSessionRequestConfigurationFile.mock.calls[0].arguments, [
+          registration,
+          'session1',
+          'request1'
+        ]);
+        assert.deepStrictEqual(configImportService.previewConfiguration.mock.calls[0].arguments, [{ oibusVersion: '3.9.0' }]);
+        assert.strictEqual(configImportService.importConfigurationFromOIAnalytics.mock.calls.length, 0);
+        const [[, , , { status, result }]] = completions();
+        assert.strictEqual(status, 'COMPLETED');
+        assert.deepStrictEqual(result, {
+          fromVersion: '3.9.0',
+          toVersion: '4.0.0',
+          appliedUpgrades: [{ version: '4.0.0', description: 'upgrade' }],
+          engine: ['webServer'],
+          sections: ['southConnectors', 'northConnectors', 'historyQueries', 'transformers', 'scanModes', 'certificates'].map(section => ({
+            section,
+            added: [],
+            changed: [],
+            removed: []
+          })),
+          consequences: {
+            disabledConnectors: 0,
+            disabledWorkflows: 0,
+            resetHistoryQueries: 0,
+            certificatesWithoutPrivateKey: 0,
+            ignoredUsers: 1,
+            webServerHttpsDisabled: false,
+            proxyServerDisabled: false,
+            proxyServerHttpsDisabled: false,
+            passwordsToEnter: []
+          }
+        });
+      });
+
+      it('should send every error of a file which cannot be imported', async () => {
+        client.retrieveSessionRequestConfigurationFile.mock.mockImplementation(async (_registration, _session, id) =>
+          id === 'invalid-json' ? 'not json' : '{}'
+        );
+        configImportService.previewConfiguration.mock.mockImplementationOnce(async () => {
+          throw new ConfigImportError('Not valid', [{ scope: 'south:opcua', entityName: 'PLC', message: '"url" is required' }]);
+        });
+        configImportService.previewConfiguration.mock.mockImplementationOnce(async () => {
+          throw new Error('unexpected');
+        }, 1);
+        respondWith(
+          request('PREVIEW_CONFIGURATION_IMPORT', null, 'invalid-json'),
+          request('PREVIEW_CONFIGURATION_IMPORT', null, 'invalid'),
+          request('PREVIEW_CONFIGURATION_IMPORT', null, 'failing')
+        );
+
+        await openSession();
+
+        assert.deepStrictEqual(
+          completions()
+            .map(([, , id, { result }]) => [id, result])
+            .sort(),
+          [
+            ['failing', 'unexpected'],
+            ['invalid', 'Not valid\n- south:opcua "PLC": "url" is required'],
+            ['invalid-json', 'The configuration file is not valid JSON']
+          ]
+        );
+      });
     });
 
     it('should not execute an unsupported request', async () => {

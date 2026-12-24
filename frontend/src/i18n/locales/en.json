@@ -381,6 +381,7 @@
       "delete-certificate": "Delete certificate",
       "revoke-certificate": "Revoke certificate",
       "reinstate-certificate": "Reinstate certificate",
+      "revoke-certificate-authority": "Revoke certification authority",
       "create-south": "Create south connector",
       "update-south": "Update south connector",
       "delete-south": "Delete south connector",
@@ -943,6 +944,7 @@
           "title": "Command content",
           "retrieved-date": "Retrieved date: {{ retrievedDate }}",
           "json": "JSON content",
+          "content-sha256": "Content downloaded from OIAnalytics (SHA-256 digest): {{ contentSha256 }}",
           "update-version": {
             "version": "Update to version: {{ version }}",
             "asset-id": "Asset to download: {{ assetId }}",
@@ -963,7 +965,6 @@
             "south-id": "South connector ID: {{ southConnectorId }}",
             "delete-items-not-present": "Delete items not present: {{ deleteItemsNotPresent }}",
             "delimiter": "Delimiter: {{ delimiter }}",
-            "csv-content": "CSV content: {{ csvContent }}",
             "item-id": "Item ID: {{ itemId }}",
             "enabled": "Enabled: {{ enabled }}"
           },

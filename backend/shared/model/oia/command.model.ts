@@ -50,6 +50,7 @@ export const OIBUS_COMMAND_TYPES = [
   'delete-certificate',
   'revoke-certificate',
   'reinstate-certificate',
+  'revoke-certificate-authority',
   'create-south',
   'update-south',
   'delete-south',
@@ -113,6 +114,7 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
   'delete-certificate': ['manageCertificates'],
   'revoke-certificate': ['manageCertificates'],
   'reinstate-certificate': ['manageCertificates'],
+  'revoke-certificate-authority': ['manageCertificates'],
   'create-south': ['configureDataFlow'],
   'update-south': ['configureDataFlow'],
   'delete-south': ['configureDataFlow'],
@@ -160,6 +162,18 @@ export const OIBUS_COMMAND_STATUS = ['RETRIEVED', 'RUNNING', 'ERRORED', 'CANCELL
  * @example 'COMPLETED'
  */
 export type OIBusCommandStatus = (typeof OIBUS_COMMAND_STATUS)[number];
+
+/**
+ * The content of a command which can be large (a connector, a history query or a CSV of items): OIBus does not store it, but
+ * downloads it from OIAnalytics when it executes the command.
+ */
+export interface OIBusCommandContentFile {
+  /**
+   * The SHA-256 digest of the content, in hexadecimal. `null` when the command was created for an older version of OIBus.
+   * @example "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+   */
+  contentSha256: string | null;
+}
 
 /**
  * Base Data Transfer Object for an OIBus command.
@@ -719,6 +733,34 @@ export interface OIBusReinstateCertificateCommandDTO extends BaseOIBusCommandDTO
 }
 
 /**
+ * Command DTO for revoking a certification authority of Node.js or of the operating system: an entry of the certificate
+ * store revokes it, so that OIBus refuses the servers it issued. Reinstating this entry (`reinstate-certificate`, with the
+ * `revokedCertificateId` of the authority) trusts it again.
+ */
+export interface OIBusRevokeCertificateAuthorityCommandDTO extends BaseOIBusCommandDTO {
+  /**
+   * The type of the command.
+   */
+  type: 'revoke-certificate-authority';
+
+  /**
+   * The certification authority to revoke, and why.
+   */
+  commandContent: OIBusRevokeCertificateAuthorityCommandContent;
+}
+
+/**
+ * The certification authority a `revoke-certificate-authority` command revokes, and why.
+ */
+export interface OIBusRevokeCertificateAuthorityCommandContent extends CertificateRevokeCommandDTO {
+  /**
+   * The SHA-256 fingerprint of the certification authority, as the interactive sessions list it.
+   * @example "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s"
+   */
+  fingerprint: string;
+}
+
+/**
  * Command DTO for creating a south connector.
  */
 export interface OIBusCreateSouthConnectorCommandDTO extends BaseOIBusCommandDTO {
@@ -734,9 +776,9 @@ export interface OIBusCreateSouthConnectorCommandDTO extends BaseOIBusCommandDTO
   southConnectorId: string | null;
 
   /**
-   * The content of the command, including south connector details.
+   * The file holding the south connector.
    */
-  commandContent: SouthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -755,9 +797,9 @@ export interface OIBusUpdateSouthConnectorCommandDTO extends BaseOIBusCommandDTO
   southConnectorId: string;
 
   /**
-   * The content of the command, including updated south connector details.
+   * The file holding the updated south connector.
    */
-  commandContent: SouthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -882,9 +924,9 @@ export interface OIBusCreateNorthConnectorCommandDTO extends BaseOIBusCommandDTO
   northConnectorId: string | null;
 
   /**
-   * The content of the command, including north connector details.
+   * The file holding the north connector.
    */
-  commandContent: NorthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -903,9 +945,9 @@ export interface OIBusUpdateNorthConnectorCommandDTO extends BaseOIBusCommandDTO
   northConnectorId: string;
 
   /**
-   * The content of the command, including updated north connector details.
+   * The file holding the updated north connector.
    */
-  commandContent: NorthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -988,20 +1030,14 @@ export interface OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommandDTO extends
   southConnectorId: string;
 
   /**
-   * The content of the command, including CSV content and options.
+   * The file holding the CSV, and its options.
    */
-  commandContent: {
+  commandContent: OIBusCommandContentFile & {
     /**
      * Whether to delete items not present in the CSV.
      * @example false
      */
     deleteItemsNotPresent: boolean;
-
-    /**
-     * The CSV content to import.
-     * @example "id,name,address\n1,Item 1,Address 1"
-     */
-    csvContent: string;
 
     /**
      * The delimiter used in the CSV.
@@ -1039,9 +1075,9 @@ export interface OIBusCreateHistoryQueryCommandDTO extends BaseOIBusCommandDTO {
   historyQueryId: string | undefined;
 
   /**
-   * The content of the command, including history query details.
+   * The file holding the history query.
    */
-  commandContent: HistoryQueryCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -1060,20 +1096,9 @@ export interface OIBusUpdateHistoryQueryCommandDTO extends BaseOIBusCommandDTO {
   historyQueryId: string;
 
   /**
-   * The content of the command, including history query update details.
+   * The file holding the updated history query, and whether to reset its cache.
    */
-  commandContent: {
-    /**
-     * Whether to reset the cache.
-     * @example false
-     */
-    resetCache: boolean;
-
-    /**
-     * The updated history query details.
-     */
-    historyQuery: HistoryQueryCommandDTO;
-  };
+  commandContent: OIBusCommandContentFile;
 }
 
 /**
@@ -1210,20 +1235,14 @@ export interface OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommandDTO exte
   historyQueryId: string;
 
   /**
-   * The content of the command, including CSV content and options.
+   * The file holding the CSV, and its options.
    */
-  commandContent: {
+  commandContent: OIBusCommandContentFile & {
     /**
      * Whether to delete items not present in the CSV.
      * @example false
      */
     deleteItemsNotPresent: boolean;
-
-    /**
-     * The CSV content to import.
-     * @example "id,name,address\r\n1,Item 1,Address 1"
-     */
-    csvContent: string;
 
     /**
      * The delimiter used in the CSV.
@@ -1498,6 +1517,7 @@ export type OIBusCommandDTO =
   | OIBusDeleteCertificateCommandDTO
   | OIBusRevokeCertificateCommandDTO
   | OIBusReinstateCertificateCommandDTO
+  | OIBusRevokeCertificateAuthorityCommandDTO
   | OIBusCreateSouthConnectorCommandDTO
   | OIBusUpdateSouthConnectorCommandDTO
   | OIBusDeleteSouthConnectorCommandDTO

@@ -21,8 +21,10 @@ import type { HistoryQueryStatus } from '../../shared/model/domain/history-query
 import type { SouthConnectorItemTestingSettings } from '../../shared/model/domain/south-connector.model';
 import type {
   CertificateImportCommandContentDTO,
+  OIBusCommandContentFile,
   OIBusCommandStatus,
   OIBusCommandType,
+  OIBusRevokeCertificateAuthorityCommandContent,
   OIBusTestTransformerItemCommandContent
 } from '../../shared/model/oia/command.model';
 
@@ -155,16 +157,21 @@ export interface OIBusReinstateCertificateCommand extends BaseOIBusCommand {
   certificateId: string;
 }
 
+export interface OIBusRevokeCertificateAuthorityCommand extends BaseOIBusCommand {
+  type: 'revoke-certificate-authority';
+  commandContent: OIBusRevokeCertificateAuthorityCommandContent;
+}
+
 export interface OIBusCreateSouthConnectorCommand extends BaseOIBusCommand {
   type: 'create-south';
   southConnectorId: string | null; // used to retrieve passwords in case of duplicate
-  commandContent: SouthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusUpdateSouthConnectorCommand extends BaseOIBusCommand {
   type: 'update-south';
   southConnectorId: string;
-  commandContent: SouthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusDeleteSouthConnectorCommand extends BaseOIBusCommand {
@@ -202,13 +209,13 @@ export interface OIBusUpdateSouthConnectorStatusCommand extends BaseOIBusCommand
 export interface OIBusCreateNorthConnectorCommand extends BaseOIBusCommand {
   type: 'create-north';
   northConnectorId: string | null; // used to retrieve passwords in case of duplicate
-  commandContent: NorthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusUpdateNorthConnectorCommand extends BaseOIBusCommand {
   type: 'update-north';
   northConnectorId: string;
-  commandContent: NorthConnectorCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusDeleteNorthConnectorCommand extends BaseOIBusCommand {
@@ -234,9 +241,8 @@ export interface OIBusUpdateNorthConnectorStatusCommand extends BaseOIBusCommand
 export interface OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand extends BaseOIBusCommand {
   type: 'create-or-update-south-items-from-csv';
   southConnectorId: string;
-  commandContent: {
+  commandContent: OIBusCommandContentFile & {
     deleteItemsNotPresent: boolean;
-    csvContent: string;
     delimiter: string;
   };
 }
@@ -246,16 +252,13 @@ export interface OIBusCreateHistoryQueryCommand extends BaseOIBusCommand {
   northConnectorId: string | undefined; // used to retrieve passwords in case it is created from a north connector
   southConnectorId: string | undefined; // used to retrieve passwords in case it is created from a south connector
   historyQueryId: string | undefined; // used to retrieve passwords in case of duplicate
-  commandContent: HistoryQueryCommandDTO;
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusUpdateHistoryQueryCommand extends BaseOIBusCommand {
   type: 'update-history-query';
   historyQueryId: string;
-  commandContent: {
-    resetCache: boolean;
-    historyQuery: HistoryQueryCommandDTO;
-  };
+  commandContent: OIBusCommandContentFile;
 }
 
 export interface OIBusDeleteHistoryQueryCommand extends BaseOIBusCommand {
@@ -292,9 +295,8 @@ export interface OIBusTestHistoryQuerySouthItemCommand extends BaseOIBusCommand 
 export interface OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand extends BaseOIBusCommand {
   type: 'create-or-update-history-query-south-items-from-csv';
   historyQueryId: string;
-  commandContent: {
+  commandContent: OIBusCommandContentFile & {
     deleteItemsNotPresent: boolean;
-    csvContent: string;
     delimiter: string;
   };
 }
@@ -410,6 +412,7 @@ export type OIBusCommand =
   | OIBusDeleteCertificateCommand
   | OIBusRevokeCertificateCommand
   | OIBusReinstateCertificateCommand
+  | OIBusRevokeCertificateAuthorityCommand
   | OIBusCreateSouthConnectorCommand
   | OIBusUpdateSouthConnectorCommand
   | OIBusDeleteSouthConnectorCommand

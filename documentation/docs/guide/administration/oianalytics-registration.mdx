@@ -90,6 +90,8 @@ Some commands need several permissions:
 - **Import configuration** needs every **Configuration** permission, **Manage access** and **Manage certificates**.
 - Trusting the [identity of the server](../security/overview.md#server-identity) of a connector needs **Data flow**, **Manage
   certificates** and **Connect to data sources**.
+- Previewing an import needs **Connect to data sources** and the permissions of **Import configuration**.
+- Testing Loki, syslog or the upstream proxy needs **Connect to data sources** and **Engine settings**.
 
 After an update of OIBus, a permission may cover other commands than before. If only some of them were allowed, the permission is shown
 revoked with a warning: save the registration to apply your choice to all its commands. A new command is allowed when the permissions it
@@ -119,25 +121,25 @@ The registration page lists the commands received, with their status and their r
 
 ### Supported commands {#supported-commands}
 
-| Command               | Description                                                                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Update version        | Download and [install](#version-upgrade-process) another version of OIBus.                                                                                                  |
-| Restart               | Restart OIBus.                                                                                                                                                              |
-| Engine settings       | Change the general settings, the web server, the proxy server, the logging or the run limits of the transformers.                                                           |
-| Import configuration  | Replace the whole configuration, except the registration and the users, then restart. See [Import from OIAnalytics](./config-export-import.mdx#import-from-oianalytics).    |
-| Registration settings | Change the intervals of the registration, or revoke permissions.                                                                                                            |
-| Scan modes            | Create, change or delete scan modes.                                                                                                                                        |
-| Certificates          | Create, import, change, delete, revoke or reinstate certificates.                                                                                                           |
-| South connectors      | Create, change, delete, test, start or stop South connectors. Import their items from a CSV file, and test them.                                                            |
-| North connectors      | Create, change, delete, test, start or stop North connectors.                                                                                                               |
-| History queries       | Create, change, delete, test, start or stop history queries. Import their items from a CSV file, and test them.                                                             |
-| Cache                 | Search, download, move or delete the content of the cache of a North connector or of a history query, for instance to send a content in error again.                        |
-| Custom transformers   | Create, change, delete or test custom transformers.                                                                                                                         |
-| Test a transformer    | Test a standard or custom transformer with the data of a South item or with your own data.                                                                                  |
-| Interactive session   | Explore a data source from OIAnalytics, to choose the items to collect.                                                                                                     |
-| Setpoint              | Send values to the North connectors which accept them, to write them to the equipment.                                                                                      |
-| Memory dump           | Write a [memory dump](../security/overview.md#memory-dumps), without the secrets and the data it contains, and send it to OIAnalytics. The data flows are paused meanwhile. |
-| Logs database         | Send a copy of the database of the logs to OIAnalytics.                                                                                                                     |
+| Command               | Description                                                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update version        | Download and [install](#version-upgrade-process) another version of OIBus.                                                                                                               |
+| Restart               | Restart OIBus.                                                                                                                                                                           |
+| Engine settings       | Change the general settings, the web server, the proxy server, the logging or the run limits of the transformers.                                                                        |
+| Import configuration  | Replace the whole configuration, except the registration and the users, then restart. See [Import from OIAnalytics](./config-export-import.mdx#import-from-oianalytics).                 |
+| Registration settings | Change the intervals of the registration, or revoke permissions.                                                                                                                         |
+| Scan modes            | Create, change or delete scan modes.                                                                                                                                                     |
+| Certificates          | Create, import, change, delete, revoke or reinstate certificates. Revoke a [certification authority](../security/certificates.md#certification-authorities).                             |
+| South connectors      | Create, change, delete, test, start or stop South connectors. Import their items from a CSV file, and test them.                                                                         |
+| North connectors      | Create, change, delete, test, start or stop North connectors.                                                                                                                            |
+| History queries       | Create, change, delete, test, start or stop history queries. Import their items from a CSV file, and test them.                                                                          |
+| Cache                 | Search, download, move or delete the content of the cache of a North connector or of a history query, for instance to send a content in error again.                                     |
+| Custom transformers   | Create, change, delete or test custom transformers.                                                                                                                                      |
+| Test a transformer    | Test a standard or custom transformer with the data of a South item or with your own data.                                                                                               |
+| Interactive session   | Explore a data source to choose the items to collect, list the certification authorities and the next runs of the scan modes, preview an import, or test the logging and proxy settings. |
+| Setpoint              | Send values to the North connectors which accept them, to write them to the equipment.                                                                                                   |
+| Memory dump           | Write a [memory dump](../security/overview.md#memory-dumps), without the secrets and the data it contains, and send it to OIAnalytics. The data flows are paused meanwhile.              |
+| Logs database         | Send a copy of the database of the logs to OIAnalytics.                                                                                                                                  |
 
 ### Update from OIAnalytics {#version-upgrade-process}
 

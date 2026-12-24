@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -51,6 +52,7 @@ import type {
   OIBusOpenInteractiveSessionCommand,
   OIBusReinstateCertificateCommand,
   OIBusRetrieveLogsDatabaseCommand,
+  OIBusRevokeCertificateAuthorityCommand,
   OIBusRevokeCertificateCommand,
   OIBusSearchHistoryCacheContentCommand,
   OIBusSearchNorthCacheContentCommand,
@@ -82,7 +84,7 @@ import type {
   OIBusUpdateSouthConnectorStatusCommand,
   OIBusUpdateVersionCommand
 } from '../../model/oianalytics-command.model';
-import { NotFoundError } from '../../model/types';
+import { NotFoundError, OIAnalyticsResponseError } from '../../model/types';
 import type OIAnalyticsCommandRepository from '../../repository/config/oianalytics-command.repository';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import LoggerMock from '../../tests/__mocks__/service/logger/logger.mock';
@@ -226,6 +228,25 @@ function makeService(ignoreRemoteUpdate = false, launcherVersion = testData.engi
 }
 
 // --- commands ---
+type ContentFileCommand =
+  | OIBusCreateSouthConnectorCommand
+  | OIBusUpdateSouthConnectorCommand
+  | OIBusCreateOrUpdateSouthConnectorItemsFromCSVCommand
+  | OIBusCreateNorthConnectorCommand
+  | OIBusUpdateNorthConnectorCommand
+  | OIBusCreateHistoryQueryCommand
+  | OIBusUpdateHistoryQueryCommand
+  | OIBusCreateOrUpdateHistoryQuerySouthItemsFromCSVCommand;
+
+/** The digest OIAnalytics sends of the file holding the content of a command */
+const digestOf = (content: string) => createHash('sha256').update(content).digest('hex');
+
+/** A command whose content is downloaded, from the content of its file */
+const withContent = <T extends ContentFileCommand>(command: T, content: string): T => ({
+  ...command,
+  commandContent: { ...command.commandContent, contentSha256: digestOf(content) }
+});
+
 type CommandFields<T extends OIBusCommand> = Omit<T, keyof BaseOIBusCommand> & Pick<T, 'id' | 'type'>;
 /** A retrieved command targeting the current OIBus version */
 const buildCommand = <T extends OIBusCommand>(fields: CommandFields<T>): T =>
@@ -312,7 +333,7 @@ const historyItemsFromCsvCommand = buildCommand<OIBusCreateOrUpdateHistoryQueryS
   id: 'createOrUpdateHistoryQuerySouthItemsId',
   type: 'create-or-update-history-query-south-items-from-csv',
   historyQueryId: 'h1',
-  commandContent: { deleteItemsNotPresent: false, csvContent: '', delimiter: ',' }
+  commandContent: { deleteItemsNotPresent: false, delimiter: ',', contentSha256: digestOf('') }
 });
 
 const cacheSearch = { start: undefined, end: undefined, nameContains: 'test', maxNumberOfFilesReturned: 1000 };
@@ -411,11 +432,17 @@ const completedItemTestWithoutTransformer = JSON.stringify({
 });
 
 // --- helpers ---
+const northContent = JSON.stringify(testData.north.command);
 const getUserInfo = (id: string) => ({ id, friendlyName: id });
 const logged = (log: LoggerMock['trace']): Array<string> => log.mock.calls.map(call => call.arguments[0]);
 
-async function executeCommand(command: OIBusCommand) {
+/**
+ * @param content the content of the file of the command served by OIAnalytics, when it has one
+ */
+async function executeCommand(command: OIBusCommand, content = '') {
   oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => command);
+  oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+  oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => Buffer.from(content));
   await service.processNextCommand();
 }
 
@@ -446,6 +473,8 @@ function withoutPermission(permission: CommandPermission) {
 interface ExecutionCase {
   title?: string;
   command: OIBusCommand;
+  /** The content of the file of the command */
+  content?: string;
   setup?: () => void;
   /** Calls of the service method executing the command */
   calls: () => ReadonlyArray<{ arguments: ReadonlyArray<unknown> }>;
@@ -496,6 +525,11 @@ const executionCases = (): Array<ExecutionCase> => {
     certificateId: 'certificateId',
     commandContent: { reason: 'leaked' }
   });
+  const revokeCertificateAuthorityCommand = buildCommand<OIBusRevokeCertificateAuthorityCommand>({
+    id: 'revokeCertificateAuthorityId',
+    type: 'revoke-certificate-authority',
+    commandContent: { fingerprint: 'SHA256:authority', reason: 'distrusted' }
+  });
   const reinstateCertificateCommand = buildCommand<OIBusReinstateCertificateCommand>({
     id: 'reinstateCertificateId',
     type: 'reinstate-certificate',
@@ -543,19 +577,23 @@ const executionCases = (): Array<ExecutionCase> => {
     northConnectorId: 'northConnectorId',
     commandContent: testData.north.command
   });
+  const contentCase = <T extends ContentFileCommand>(command: T, content: object) => ({
+    command: withContent(command, JSON.stringify(content)),
+    content: JSON.stringify(content)
+  });
   const createHistoryQueryCommand = buildCommand<OIBusCreateHistoryQueryCommand>({
     id: 'createHistoryQueryId',
     type: 'create-history-query',
     northConnectorId: undefined,
     southConnectorId: undefined,
     historyQueryId: undefined,
-    commandContent: testData.historyQueries.command
+    commandContent: { contentSha256: null }
   });
   const updateHistoryQueryCommand = buildCommand<OIBusUpdateHistoryQueryCommand>({
     id: 'updateHistoryQueryId',
     type: 'update-history-query',
     historyQueryId: 'h1',
-    commandContent: { resetCache: false, historyQuery: testData.historyQueries.command }
+    commandContent: { contentSha256: null }
   });
   const deleteHistoryQueryCommand = buildCommand<OIBusDeleteHistoryQueryCommand>({
     id: 'deleteHistoryQueryId',
@@ -717,6 +755,12 @@ const executionCases = (): Array<ExecutionCase> => {
       result: 'Certificate revoked successfully'
     },
     {
+      command: revokeCertificateAuthorityCommand,
+      calls: () => certificateService.revokeAuthority.mock.calls,
+      args: ['SHA256:authority', 'distrusted', 'oianalytics'],
+      result: 'Certification authority revoked successfully'
+    },
+    {
       command: reinstateCertificateCommand,
       calls: () => certificateService.reinstate.mock.calls,
       args: ['certificateId', 'oianalytics'],
@@ -796,32 +840,29 @@ const executionCases = (): Array<ExecutionCase> => {
     },
     // south connectors
     {
-      command: createSouthCommand,
+      ...contentCase(createSouthCommand, testData.south.command),
       calls: () => southService.create.mock.calls,
-      args: [createSouthCommand.commandContent, null, 'oianalytics'],
+      args: [testData.south.command, null, 'oianalytics'],
       result: 'South connector created successfully'
     },
     {
-      command: updateSouthCommand,
+      ...contentCase(updateSouthCommand, testData.south.command),
       calls: () => southService.update.mock.calls,
-      args: [updateSouthCommand.southConnectorId, updateSouthCommand.commandContent, 'oianalytics'],
+      args: [updateSouthCommand.southConnectorId, testData.south.command, 'oianalytics'],
       result: 'South connector updated successfully'
     },
     {
       title: 'should execute update-south command without the identity of its server echoed by OIAnalytics',
-      command: {
-        ...updateSouthCommand,
-        commandContent: { ...updateSouthCommand.commandContent, serverTrust: { identity: echoedIdentity } }
-      },
+      ...contentCase(updateSouthCommand, { ...testData.south.command, serverTrust: { identity: echoedIdentity } }),
       calls: () => southService.update.mock.calls,
-      args: [updateSouthCommand.southConnectorId, { ...updateSouthCommand.commandContent, serverTrust: undefined }, 'oianalytics'],
+      args: [updateSouthCommand.southConnectorId, { ...testData.south.command, serverTrust: undefined }, 'oianalytics'],
       result: 'South connector updated successfully'
     },
     {
       title: 'should execute create-south command with the identity of its server trusted in its form in OIAnalytics',
-      command: { ...createSouthCommand, commandContent: { ...createSouthCommand.commandContent, serverTrust: { identity: formIdentity } } },
+      ...contentCase(createSouthCommand, { ...testData.south.command, serverTrust: { identity: formIdentity } }),
       calls: () => southService.create.mock.calls,
-      args: [{ ...createSouthCommand.commandContent, serverTrust: { identity: formIdentity } }, null, 'oianalytics'],
+      args: [{ ...testData.south.command, serverTrust: { identity: formIdentity } }, null, 'oianalytics'],
       result: 'South connector created successfully'
     },
     {
@@ -874,25 +915,22 @@ const executionCases = (): Array<ExecutionCase> => {
     },
     // north connectors
     {
-      command: createNorthCommand,
+      ...contentCase(createNorthCommand, testData.north.command),
       calls: () => northService.create.mock.calls,
-      args: [createNorthCommand.commandContent, null, 'oianalytics'],
+      args: [testData.north.command, null, 'oianalytics'],
       result: 'North connector created successfully'
     },
     {
-      command: updateNorthCommand,
+      ...contentCase(updateNorthCommand, testData.north.command),
       calls: () => northService.update.mock.calls,
-      args: [updateNorthCommand.northConnectorId, updateNorthCommand.commandContent, 'oianalytics'],
+      args: [updateNorthCommand.northConnectorId, testData.north.command, 'oianalytics'],
       result: 'North connector updated successfully'
     },
     {
       title: 'should execute update-north command without the identity of its server echoed by OIAnalytics',
-      command: {
-        ...updateNorthCommand,
-        commandContent: { ...updateNorthCommand.commandContent, serverTrust: { identity: echoedIdentity } }
-      },
+      ...contentCase(updateNorthCommand, { ...testData.north.command, serverTrust: { identity: echoedIdentity } }),
       calls: () => northService.update.mock.calls,
-      args: [updateNorthCommand.northConnectorId, { ...updateNorthCommand.commandContent, serverTrust: undefined }, 'oianalytics'],
+      args: [updateNorthCommand.northConnectorId, { ...testData.north.command, serverTrust: undefined }, 'oianalytics'],
       result: 'North connector updated successfully'
     },
     {
@@ -911,30 +949,27 @@ const executionCases = (): Array<ExecutionCase> => {
     },
     // history queries
     {
-      command: createHistoryQueryCommand,
+      ...contentCase(createHistoryQueryCommand, testData.historyQueries.command),
       calls: () => historyQueryService.create.mock.calls,
       args: [testData.historyQueries.command, undefined, undefined, undefined, 'oianalytics'],
       result: 'History query created successfully'
     },
     {
-      command: updateHistoryQueryCommand,
+      ...contentCase(updateHistoryQueryCommand, { resetCache: false, historyQuery: testData.historyQueries.command }),
       calls: () => historyQueryService.update.mock.calls,
       args: ['h1', testData.historyQueries.command, false, 'oianalytics'],
       result: 'History query updated successfully'
     },
     {
       title: 'should execute update-history-query command without the identities of its servers echoed by OIAnalytics',
-      command: {
-        ...updateHistoryQueryCommand,
-        commandContent: {
-          resetCache: false,
-          historyQuery: {
-            ...testData.historyQueries.command,
-            southServerTrust: { identity: echoedIdentity },
-            northServerTrust: { identity: formIdentity }
-          }
+      ...contentCase(updateHistoryQueryCommand, {
+        resetCache: false,
+        historyQuery: {
+          ...testData.historyQueries.command,
+          southServerTrust: { identity: echoedIdentity },
+          northServerTrust: { identity: formIdentity }
         }
-      },
+      }),
       calls: () => historyQueryService.update.mock.calls,
       args: [
         'h1',
@@ -1253,6 +1288,16 @@ describe('OIAnalytics Command Service', () => {
     await service.acknowledgeCommands(testData.oIAnalytics.registration.completed);
 
     assert.strictEqual(oIAnalyticsClient.updateCommandStatus.mock.calls.length, commands.length);
+    // OIAnalytics already has the type and the content of the command
+    assert.deepStrictEqual(JSON.parse(oIAnalyticsClient.updateCommandStatus.mock.calls[0].arguments[1]), [
+      {
+        id: updateVersionCommand.id,
+        status: updateVersionCommand.status,
+        result: updateVersionCommand.result,
+        retrievedDate: updateVersionCommand.retrievedDate,
+        completedDate: updateVersionCommand.completedDate
+      }
+    ]);
     assert.strictEqual(oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.length, commands.length);
     assert.ok(logged(logger.trace).includes(`Command ${updateVersionCommand.id} of type ${updateVersionCommand.type} acknowledged`));
   });
@@ -1346,6 +1391,7 @@ describe('OIAnalytics Command Service', () => {
 
   it('should retrieve commands', async () => {
     const pendingCommands = testData.oIAnalytics.commands.oIAnalyticsList;
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => null);
     oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => pendingCommands);
 
     await service.fetchNewCommands(testData.oIAnalytics.registration.completed);
@@ -1364,6 +1410,7 @@ describe('OIAnalytics Command Service', () => {
   });
 
   it('should skip the retrieved commands of an unknown type', async () => {
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => null);
     const restartCommand = testData.oIAnalytics.commands.oIAnalyticsList.find(command => command.type === 'restart-engine')!;
     oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => [
       // a command type this version doesn't know, as OIAnalytics sends it
@@ -1378,6 +1425,19 @@ describe('OIAnalytics Command Service', () => {
       [restartCommand]
     );
     assert.ok(logged(logger.warn).includes('Command removedCommandId of unknown type regenerate-cipher-keys ignored'));
+  });
+
+  it('should skip the commands already retrieved, whose acknowledgement failed', async () => {
+    const [retrievedCommand, newCommand] = testData.oIAnalytics.commands.oIAnalyticsList;
+    oIAnalyticsClient.retrievePendingCommands.mock.mockImplementationOnce(async () => [retrievedCommand, newCommand]);
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(id => (id === retrievedCommand.id ? createScanModeCommand : null));
+
+    await service.fetchNewCommands(testData.oIAnalytics.registration.completed);
+
+    assert.deepStrictEqual(
+      oIAnalyticsCommandRepository.create.mock.calls.map(call => call.arguments[0]),
+      [newCommand]
+    );
   });
 
   it('should retrieve commands and do nothing', async () => {
@@ -1669,18 +1729,18 @@ describe('OIAnalytics Command Service', () => {
     assert.ok(logged(logger.trace).includes('No command to execute'));
   });
 
-  for (const { title, command, setup, calls, args, result } of executionCases()) {
+  for (const { title, command, content, setup, calls, args, result } of executionCases()) {
     it(title ?? `should execute ${command.type} command`, async () => {
       setup?.();
 
-      await executeCommand(command);
+      await executeCommand(command, content);
 
       assert.deepStrictEqual(
         calls().map(call => call.arguments),
         [args]
       );
       assertCompleted(command, result);
-      // only the logger command with a loki password decrypts a text with the private key
+      // only the engine commands with a password decrypt a text with the private key
       assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 0);
     });
   }
@@ -1849,6 +1909,44 @@ describe('OIAnalytics Command Service', () => {
     assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments, [command.commandContent, 'oianalytics']);
     assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 1);
     assertCompleted(command, 'Engine logger settings updated successfully');
+  });
+
+  it('should execute update-engine-proxy command, decrypting the passwords of the proxy server and of the upstream proxy', async () => {
+    encryptionService.decryptTextWithPrivateKey.mock.mockImplementation((text: string) => `decrypted ${text}`);
+    const forward = { enabled: true, url: 'http://upstream:8080', username: 'forward user' };
+    const command = buildCommand<OIBusUpdateEngineProxyCommand>({
+      id: 'updateEngineProxyId',
+      type: 'update-engine-proxy',
+      commandContent: {
+        ...testData.engine.proxyCommand,
+        username: 'user',
+        password: 'server',
+        forward: { ...forward, password: 'upstream' }
+      }
+    });
+
+    await executeCommand(command);
+
+    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments, [
+      {
+        ...testData.engine.proxyCommand,
+        username: 'user',
+        password: 'decrypted server',
+        forward: { ...forward, password: 'decrypted upstream' }
+      },
+      'oianalytics'
+    ]);
+    assertCompleted(command, 'Engine proxy settings updated successfully');
+  });
+
+  it('should execute update-engine-proxy command without upstream proxy settings', async () => {
+    const { forward: _forward, ...commandContent } = testData.engine.proxyCommand;
+    const command = buildCommand<OIBusUpdateEngineProxyCommand>({ id: 'updateEngineProxyId', type: 'update-engine-proxy', commandContent });
+
+    await executeCommand(command);
+
+    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments, [commandContent, 'oianalytics']);
+    assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 0);
   });
 
   it('should execute import-certificate command with a key pair, decrypting its private key and passphrase', async () => {
@@ -2272,12 +2370,12 @@ describe('OIAnalytics Command Service', () => {
       southService.findById.mock.mockImplementationOnce(() => southConnector);
       southService.checkImportItems.mock.mockImplementationOnce(async () => ({ items: itemDTOs, errors: [] }));
 
-      await executeCommand(southItemsFromCsvCommand);
+      await executeCommand(withContent(southItemsFromCsvCommand, 'name;é'), 'name;é');
 
       assert.deepStrictEqual(southService.findById.mock.calls[0].arguments, [southItemsFromCsvCommand.southConnectorId]);
       assert.deepStrictEqual(southService.checkImportItems.mock.calls[0].arguments, [
         southConnector.type,
-        southItemsFromCsvCommand.commandContent.csvContent,
+        'name;é',
         southItemsFromCsvCommand.commandContent.delimiter,
         itemDTOs
       ]);
@@ -2418,7 +2516,7 @@ describe('OIAnalytics Command Service', () => {
 
       assert.deepStrictEqual(southService.checkImportItems.mock.calls[0].arguments, [
         southConnector.type,
-        command.commandContent.csvContent,
+        '',
         command.commandContent.delimiter,
         []
       ]);
@@ -2492,12 +2590,190 @@ describe('OIAnalytics Command Service', () => {
     });
   });
 
+  describe('downloading the content of a command', () => {
+    const content = JSON.stringify(testData.south.command);
+    const command = withContent(createSouthCommand, content);
+    const events = () => mock.method(service['commandEvent'], 'emit');
+
+    it('should download it before the command is running', async () => {
+      const markAsRunning = oIAnalyticsCommandRepository.markAsRunning;
+      oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => command);
+      oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+      oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => {
+        assert.strictEqual(markAsRunning.mock.calls.length, 0);
+        return Buffer.from(content);
+      });
+
+      await service.processNextCommand();
+
+      assert.deepStrictEqual(oIAnalyticsClient.retrieveCommandContent.mock.calls[0].arguments, [
+        testData.oIAnalytics.registration.completed,
+        command.id
+      ]);
+      assert.deepStrictEqual(markAsRunning.mock.calls[0].arguments, [command.id]);
+      assert.strictEqual(southService.create.mock.calls.length, 1);
+    });
+
+    it('should not download it for a command without content file, refused or not authorized', async () => {
+      await executeCommand(createScanModeCommand);
+      await executeCommand({ ...command, targetVersion: 'another' });
+      withoutPermission('configureDataFlow');
+      await executeCommand(command);
+
+      assert.strictEqual(oIAnalyticsClient.retrieveCommandContent.mock.calls.length, 0);
+    });
+
+    for (const { title, error } of [
+      { title: 'the network fails', error: new Error('connect ECONNREFUSED 127.0.0.1:4200') },
+      { title: 'OIAnalytics is unavailable', error: new OIAnalyticsResponseError(503, 'Service Unavailable') }
+    ]) {
+      it(`should leave the command to execute when ${title}, and try again later`, async () => {
+        const emit = events();
+        oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementation(() => command);
+        oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => {
+          throw error;
+        });
+
+        await service.processNextCommand();
+
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, 0);
+        assert.strictEqual(emit.mock.calls.length, 0);
+        assert.ok(
+          logged(logger.warn).includes(
+            `Could not download the content of command ${command.id} of type create-south, OIBus will try again: ${error.message}`
+          )
+        );
+
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => Buffer.from(content));
+        await service.processNextCommand();
+
+        assertCompleted(command, 'South connector created successfully');
+      });
+    }
+
+    for (const { title, download, sha256, error } of [
+      {
+        title: 'OIAnalytics does not have it anymore',
+        download: async () => {
+          throw new OIAnalyticsResponseError(404, 'Not Found');
+        },
+        sha256: digestOf(content),
+        error: 'The content of the command does not exist in OIAnalytics anymore'
+      },
+      {
+        title: 'its digest is not the one of the command',
+        download: async () => Buffer.from('{}'),
+        sha256: digestOf(content),
+        error: `Unexpected digest of the content of the command: ${digestOf('{}')} instead of ${digestOf(content)}`
+      },
+      {
+        title: 'the command has no content file',
+        download: async () => Buffer.from(content),
+        sha256: null,
+        error: 'The content of the command is not available as a file'
+      }
+    ]) {
+      it(`should fail the command when ${title}`, async () => {
+        const emit = events();
+        oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => ({
+          ...command,
+          commandContent: { contentSha256: sha256 }
+        }));
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(download);
+
+        await service.processNextCommand();
+
+        assertErrored(command, error);
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+        assert.deepStrictEqual(emit.mock.calls[0].arguments, ['next']);
+        assert.strictEqual(service['isExecutingCommand'], false);
+      });
+    }
+
+    it('should fail the command when its content is not valid JSON', async () => {
+      await executeCommand(withContent(createSouthCommand, 'not json'), 'not json');
+
+      assert.match(oIAnalyticsCommandRepository.markAsErrored.mock.calls[0].arguments[1] as string, /not valid JSON/);
+      assert.strictEqual(southService.create.mock.calls.length, 0);
+    });
+
+    it('should leave the command to execute at the next start when OIBus is stopped during the download', async () => {
+      oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => command);
+      oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+      oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => {
+        service.stop();
+        return Buffer.from(content);
+      });
+
+      await service.processNextCommand();
+
+      assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, 0);
+      assert.strictEqual(southService.create.mock.calls.length, 0);
+    });
+
+    for (const { title, change, errored } of [
+      { title: 'OIBus is unregistered', change: { status: 'NOT_REGISTERED' as const }, errored: 0 },
+      {
+        title: 'its permission is withdrawn',
+        change: { allowedCommands: allowedCommandsWithout('configureDataFlow') },
+        errored: 1
+      }
+    ]) {
+      it(`should not execute a command when ${title} during the download`, async () => {
+        const emit = events();
+        oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementation(() => command);
+        oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => command);
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => {
+          oIAnalyticsRegistrationService.getRegistrationSettings.mock.mockImplementation(() => ({
+            ...testData.oIAnalytics.registration.completed,
+            ...change
+          }));
+          return Buffer.from(content);
+        });
+
+        await service.processNextCommand();
+
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+        assert.deepStrictEqual(emit.mock.calls[0].arguments, ['next']);
+
+        // the next event checks the command again: it is refused only when it is not allowed anymore
+        await service.processNextCommand();
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsErrored.mock.calls.length, errored);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+      });
+    }
+
+    for (const { title, current } of [
+      { title: 'cancelled', current: { ...command, status: 'CANCELLED' as const } },
+      { title: 'deleted', current: null }
+    ]) {
+      it(`should not execute a command ${title} during the download`, async () => {
+        const emit = events();
+        oIAnalyticsCommandRepository.findFirstToExecute.mock.mockImplementationOnce(() => command);
+        oIAnalyticsCommandRepository.findById.mock.mockImplementation(() => current);
+        oIAnalyticsClient.retrieveCommandContent.mock.mockImplementationOnce(async () => Buffer.from(content));
+
+        await service.processNextCommand();
+
+        assert.strictEqual(oIAnalyticsCommandRepository.markAsRunning.mock.calls.length, 0);
+        assert.strictEqual(southService.create.mock.calls.length, 0);
+        assert.deepStrictEqual(emit.mock.calls[0].arguments, ['next']);
+        assert.strictEqual(service['isExecutingCommand'], false);
+      });
+    }
+  });
+
   it('should catch error when execution fails', async () => {
     northService.create.mock.mockImplementationOnce(async () => {
       throw new Error('command execution error');
     });
 
-    await executeCommand(createNorthCommand);
+    await executeCommand(withContent(createNorthCommand, northContent), northContent);
 
     assert.ok(
       logged(logger.error).includes(
@@ -2512,7 +2788,7 @@ describe('OIAnalytics Command Service', () => {
       throw new AggregateError([new Error('connect ECONNREFUSED 127.0.0.1:4200')], '');
     });
 
-    await executeCommand(createNorthCommand);
+    await executeCommand(withContent(createNorthCommand, northContent), northContent);
 
     assert.ok(
       logged(logger.error).includes(
@@ -2601,7 +2877,7 @@ describe('OIAnalytics Command Service', () => {
   it('should not execute command if target version is not the same', async () => {
     oIBusService.getEngineSettings.mock.mockImplementationOnce(() => ({ ...testData.engine.settings, version: 'bad version' }));
 
-    await executeCommand(createNorthCommand);
+    await executeCommand(withContent(createNorthCommand, northContent), northContent);
 
     assertErrored(createNorthCommand, `Wrong target version: ${createNorthCommand.targetVersion} for OIBus version bad version`);
   });

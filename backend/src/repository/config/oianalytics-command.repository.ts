@@ -2,10 +2,15 @@ import type { Database } from 'better-sqlite3';
 import { DateTime } from 'luxon';
 
 import type { Instant, Page } from '../../../shared/model/common/types';
-import type { CommandSearchParam, OIBusCommandStatus, OIBusCommandType } from '../../../shared/model/oia/command.model';
+import type {
+  CommandSearchParam,
+  OIBusCommandContentFile,
+  OIBusCommandStatus,
+  OIBusCommandType
+} from '../../../shared/model/oia/command.model';
 
 import type { OIBusCommand } from '../../model/oianalytics-command.model';
-import type { OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
+import type { OIAnalyticsCommandContentFileDTO, OIAnalyticsFetchCommandDTO } from '../../service/oia/oianalytics.model';
 
 const COMMANDS_TABLE = 'commands';
 
@@ -188,6 +193,10 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(command.certificateId);
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, certificate_id) VALUES (?, ?, ?, ?, ?, ?, ?);`;
         break;
+      case 'revoke-certificate-authority':
+        queryParams.push(JSON.stringify(command.commandContent));
+        insertQuery += `(id, retrieved_date, type, status, ack, target_version, command_content) VALUES (?, ?, ?, ?, ?, ?, ?);`;
+        break;
       case 'revoke-certificate':
         queryParams.push(command.certificateId);
         queryParams.push(JSON.stringify(command.commandContent));
@@ -195,12 +204,12 @@ export default class OIAnalyticsCommandRepository {
         break;
       case 'create-south':
         queryParams.push(command.retrieveSecretsFromSouth || '');
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, south_connector_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
         break;
       case 'update-south':
         queryParams.push(command.southConnectorId);
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, south_connector_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
         break;
       case 'delete-south':
@@ -217,8 +226,8 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(
           JSON.stringify({
             deleteItemsNotPresent: command.deleteItemsNotPresent,
-            csvContent: command.csvContent,
-            delimiter: command.delimiter
+            delimiter: command.delimiter,
+            ...toContentFile(command.contentFile)
           })
         );
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, south_connector_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
@@ -236,12 +245,12 @@ export default class OIAnalyticsCommandRepository {
         break;
       case 'create-north':
         queryParams.push(command.retrieveSecretsFromNorth || '');
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, north_connector_id, command_content) VALUES (?, ?, ?, ?, ?, ?,?, ?);`;
         break;
       case 'update-north':
         queryParams.push(command.northConnectorId);
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, north_connector_id, command_content) VALUES (?, ?, ?, ?, ?, ?,?, ?);`;
         break;
       case 'delete-north':
@@ -279,12 +288,12 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(command.retrieveSecretsFromNorth || '');
         queryParams.push(command.retrieveSecretsFromSouth || '');
         queryParams.push(command.retrieveSecretsFromHistoryQuery || '');
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, north_connector_id, south_connector_id, history_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`;
         break;
       case 'update-history-query':
         queryParams.push(command.historyId);
-        queryParams.push(JSON.stringify(command.commandContent));
+        queryParams.push(JSON.stringify(toContentFile(command.contentFile)));
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, history_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
         break;
       case 'delete-history-query':
@@ -296,8 +305,8 @@ export default class OIAnalyticsCommandRepository {
         queryParams.push(
           JSON.stringify({
             deleteItemsNotPresent: command.deleteItemsNotPresent,
-            csvContent: command.csvContent,
-            delimiter: command.delimiter
+            delimiter: command.delimiter,
+            ...toContentFile(command.contentFile)
           })
         );
         insertQuery += `(id, retrieved_date, type, status, ack, target_version, history_id, command_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`;
@@ -649,6 +658,12 @@ export default class OIAnalyticsCommandRepository {
           type: 'reinstate-certificate',
           certificateId: command.certificate_id as string
         };
+      case 'revoke-certificate-authority':
+        return {
+          ...baseCommandFields(command),
+          type: 'revoke-certificate-authority',
+          commandContent: JSON.parse(command.command_content as string)
+        };
       case 'revoke-certificate':
         return {
           ...baseCommandFields(command),
@@ -801,6 +816,11 @@ export default class OIAnalyticsCommandRepository {
     }
   }
 }
+
+/** The content of a command is not stored: it is downloaded when the command is executed */
+const toContentFile = (contentFile: OIAnalyticsCommandContentFileDTO | null): OIBusCommandContentFile => ({
+  contentSha256: contentFile?.sha256 ?? null
+});
 
 const baseCommandFields = (
   command: Record<string, string | number>

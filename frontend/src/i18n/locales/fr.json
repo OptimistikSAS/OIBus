@@ -3333,6 +3333,7 @@
       "delete-certificate": "Supprimer le certificat",
       "revoke-certificate": "Révoquer le certificat",
       "reinstate-certificate": "Rétablir le certificat",
+      "revoke-certificate-authority": "Révoquer l'autorité de certification",
       "create-south": "Créer un connecteur South",
       "update-south": "Mettre à jour le connecteur South",
       "delete-south": "Supprimer le connecteur South",
@@ -4286,6 +4287,7 @@
           "title": "Contenu de la commande",
           "retrieved-date": "Date de récupération : {{ retrievedDate }}",
           "json": "Contenu JSON",
+          "content-sha256": "Contenu téléchargé depuis OIAnalytics (empreinte SHA-256) : {{ contentSha256 }}",
           "update-version": {
             "version": "Mise à jour vers la version : {{ version }}",
             "asset-id": "Élément à télécharger : {{ assetId }}",
@@ -4306,7 +4308,6 @@
             "south-id": "ID du connecteur South : {{ southConnectorId }}",
             "delete-items-not-present": "Supprimer les éléments absents : {{ deleteItemsNotPresent }}",
             "delimiter": "Délimiteur : {{ delimiter }}",
-            "csv-content": "Contenu CSV : {{ csvContent }}",
             "item-id": "ID de l'élément : {{ itemId }}",
             "enabled": "Activé : {{ enabled }}"
           },
