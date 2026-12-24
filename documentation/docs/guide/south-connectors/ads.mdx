@@ -90,3 +90,6 @@ Set **Fields to Keep** to `*` to keep all fields of the structure instead of lis
 | Setting | Description                           | Example Value     |
 | ------- | ------------------------------------- | ----------------- |
 | Address | The PLC address of the data to query. | `MAIN.MyVariable` |
+
+When the PLC refuses an address (an unknown variable, for example), OIBus logs an error for this item and sends the values
+of the others.

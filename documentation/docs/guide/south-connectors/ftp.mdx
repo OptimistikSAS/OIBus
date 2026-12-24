@@ -50,7 +50,7 @@ offering no TLS, on a network you trust.
 | Preserve files           | If enabled, files are **not deleted** after retrieval. Useful if other applications need access. OIBus tracks modification time to avoid re-retrieving unchanged files. | Enabled/Disabled      |
 | Ignore modification date | (_Requires **Preserve files**_) Forces retrieval even if the file's modification time hasn't changed. Useful for ensuring files are always processed.                   | Enabled/Disabled      |
 | Max files per scan       | Maximum number of files to retrieve per scan. Set to **0** for no limit. Remaining files are retrieved in the next scan.                                                | `0` (no limit), `100` |
-| Max size per scan        | Maximum total size (in MB) of files per scan. Set to **0** for no limit. Remaining files are retrieved in the next scan.                                                | `0` (no limit), `500` |
+| Max size per scan        | Maximum total size (in MB) of files per scan. Set to **0** for no limit. The first file is always retrieved, and the remaining ones in the next scan.                   | `0` (no limit), `500` |
 | Scan sub-folders         | If enabled, recursively scans sub-folders within the remote folder.                                                                                                     | Enabled/Disabled      |
 
 <RegexTester />

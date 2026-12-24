@@ -227,7 +227,8 @@ item can't be saved, none of them is attached. On the connector's create/edit pa
   not exist yet is created from the first of its rows that has a scan mode, with the history settings and caching
   settings of that row; the import fails if none of its rows has a scan mode. An item of a group keeps the threshold,
   range low and range high of its `caching` cell that differ from the group's, as overrides. A `caching` cell that is not
-  a JSON object, has an unknown key or a value of the wrong type rejects the import.
+  a JSON object, has an unknown key or a value of the wrong type rejects the import. A row whose
+  `settings_*` cell should hold JSON and does not is rejected.
   > **Note**: The system validates for duplicates and correct formatting before applying the import.
 
 ---

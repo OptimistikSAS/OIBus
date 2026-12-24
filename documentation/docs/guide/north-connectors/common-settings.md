@@ -106,7 +106,7 @@ Manage how OIBus handles transmission failures:
 | Setting                                 | Description                                                                    | Example Value |
 | --------------------------------------- | ------------------------------------------------------------------------------ | ------------- |
 | **Delay to wait before retry**          | Time (in milliseconds) to wait before retrying after a failure.                | `5000`        |
-| **Number of retry**                     | Number of retry attempts before moving failed data to the error folder.        | `3`           |
+| **Number of retries**                   | Number of retry attempts before moving failed data to the error folder.        | `3`           |
 | **Retention duration for errored data** | Duration (in hours) to retain errored data. Set to `0` to retain indefinitely. | `72`          |
 
 The failed attempts of a content are kept in the cache, so a content that keeps failing reaches the error folder even if

@@ -19,7 +19,7 @@ The **Modbus North Connector** enables OIBus to **write data to Modbus-compatibl
 | **Host**               | IP address or hostname of the Modbus server machine.                                                                     | `192.168.1.100` |
 | **Port**               | Port to use for connection (502 by default).                                                                             | `502`           |
 | **Connection timeout** | Maximum time to wait for a connection (in milliseconds).                                                                 | `10000`         |
-| **Retry interval**     | Time to wait (in milliseconds) before reconnecting, whether after a connection failure or after a write command fails.   | `10000`         |
+| **Retry interval**     | Time to wait (in milliseconds) before reconnecting after a connection failure.                                           | `10000`         |
 | **Slave ID**           | Identifies the Modbus source machine (default is 1).                                                                     | `1`             |
 | **Address offset**     | For most PLCs, there is no offset (Modbus option). Some PLCs may start the address range at 1 instead of 0 (JBus option) | `Modbus`        |
 
@@ -35,10 +35,11 @@ Use the tester below to preview how different endianness and swap settings affec
 
 <ModbusDataFormatTester />
 
-:::caution Endianness and swap settings currently have no effect on writes
-This connector only writes single 16-bit registers or coils (`writeSingleCoil` / `writeSingleRegister`) — it has no
-multi-register write path, so **Endianness**, **Swap Bytes**, and **Swap Words** are not currently applied when
-sending data. Changing them has no effect on what gets written. The tester above illustrates the byte-layout concept
-(shared with the Modbus South connector, where these settings _are_ applied when reading), not this connector's
-actual behavior.
+:::note Single registers
+This connector writes one coil or one 16-bit register at a time. **Endianness** and **Swap Bytes** each swap the two bytes
+of the written register (enabling both leaves it as it is). **Swap Words** changes nothing, as no 32-bit value is written.
 :::
+
+When the device refuses a write (an address it does not have, a value it does not accept…), the write is tried again as
+many times as the **Number of retries** of the [error settings](./common-settings.md), then the content goes to the error
+folder. A write is retried until it succeeds when the device cannot be reached.

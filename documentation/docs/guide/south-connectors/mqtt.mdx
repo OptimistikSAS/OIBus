@@ -86,3 +86,6 @@ Each item subscribes to one MQTT topic. MQTT uses a hierarchical topic structure
 Use the tester below to see which topics a given subscription filter matches:
 
 <MqttWildcardTester />
+
+Each message is sent with the topic it was received on (`topic`), and the topic of the item, wildcards included
+(`item.topic`).
