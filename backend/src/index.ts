@@ -393,6 +393,7 @@ export async function bootstrap(): Promise<void> {
     configurationWorkflowRunService,
     oIBusService,
     certificateService,
+    scanModeService,
     configImportService,
     configTransferService,
     loggerService.createChildLogger('internal'),

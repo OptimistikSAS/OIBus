@@ -14,6 +14,7 @@ import type {
   OIBusInteractiveSessionFileResult,
   OIBusInteractiveSessionRequestDTO,
   OIBusInteractiveSessionSouthContent,
+  OIBusListScanModeNextExecutionsResult,
   OIBusPreviewWorkflowRequestContent,
   OIBusServerTrustResult,
   OIBusServerTrustTarget,
@@ -40,6 +41,7 @@ import { encryptionService } from '../encryption.service';
 import type HistoryQueryService from '../history-query.service';
 import type NorthService from '../north.service';
 import type OIBusService from '../oibus.service';
+import type ScanModeService from '../scan-mode.service';
 import type SouthService from '../south.service';
 import { generateRandomId, getErrorMessage, withTimeout } from '../utils';
 import { isCommandAllowed } from './command-permissions.utils';
@@ -55,6 +57,8 @@ export const SESSION_REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 export const SESSION_UNREACHABLE_TIMEOUT_MS = 10 * 60 * 1000;
 /** Results longer than this (OIAnalytics accepts 1 000 000 characters inline) are uploaded as a file. */
 export const MAX_INLINE_RESULT_LENGTH = 900_000;
+/** How many of the next executions of each scan mode are listed */
+export const SCAN_MODE_NEXT_EXECUTIONS_COUNT = 5;
 
 interface InteractiveSession {
   id: string;
@@ -101,6 +105,7 @@ export default class OIAnalyticsSessionService {
   private configurationWorkflowRunService: ConfigurationWorkflowRunService;
   private oIBusService: OIBusService;
   private certificateService: CertificateService;
+  private scanModeService: ScanModeService;
   private configImportService: ConfigImportService;
   private configTransferService: ConfigTransferService;
   private logger: ILogger;
@@ -115,6 +120,7 @@ export default class OIAnalyticsSessionService {
     configurationWorkflowRunService: ConfigurationWorkflowRunService,
     oIBusService: OIBusService,
     certificateService: CertificateService,
+    scanModeService: ScanModeService,
     configImportService: ConfigImportService,
     configTransferService: ConfigTransferService,
     logger: ILogger,
@@ -128,6 +134,7 @@ export default class OIAnalyticsSessionService {
     this.configurationWorkflowRunService = configurationWorkflowRunService;
     this.oIBusService = oIBusService;
     this.certificateService = certificateService;
+    this.scanModeService = scanModeService;
     this.configImportService = configImportService;
     this.configTransferService = configTransferService;
     this.logger = logger;
@@ -391,6 +398,8 @@ export default class OIAnalyticsSessionService {
       }
       case 'LIST_CERTIFICATE_AUTHORITIES':
         return this.certificateService.listAuthorities();
+      case 'LIST_SCAN_MODE_NEXT_EXECUTIONS':
+        return this.scanModeService.findAllNextExecutions(SCAN_MODE_NEXT_EXECUTIONS_COUNT) satisfies OIBusListScanModeNextExecutionsResult;
       case 'PREVIEW_CONFIGURATION_IMPORT':
         return await this.previewConfigurationImport(session, registration, request);
       case 'TEST_LOKI':

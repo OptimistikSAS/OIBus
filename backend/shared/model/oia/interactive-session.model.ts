@@ -22,6 +22,7 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_TYPES = [
   'GET_SERVER_TRUST',
   'TRUST_SERVER_IDENTITY',
   'LIST_CERTIFICATE_AUTHORITIES',
+  'LIST_SCAN_MODE_NEXT_EXECUTIONS',
   'PREVIEW_CONFIGURATION_IMPORT',
   'TEST_LOKI',
   'TEST_SYSLOG',
@@ -48,6 +49,7 @@ export const OIBUS_INTERACTIVE_SESSION_REQUEST_REQUIRED_COMMANDS: Readonly<
   GET_SERVER_TRUST: ['open-interactive-session'],
   TRUST_SERVER_IDENTITY: ['open-interactive-session', 'import-certificate'],
   LIST_CERTIFICATE_AUTHORITIES: ['open-interactive-session'],
+  LIST_SCAN_MODE_NEXT_EXECUTIONS: ['open-interactive-session'],
   PREVIEW_CONFIGURATION_IMPORT: ['open-interactive-session', 'import-configuration'],
   TEST_LOKI: ['open-interactive-session', 'update-engine-logger'],
   TEST_SYSLOG: ['open-interactive-session', 'update-engine-logger'],
@@ -263,6 +265,13 @@ export interface OIBusTrustServerIdentityRequestContent extends OIBusServerTrust
  * command, and reinstated by a `reinstate-certificate` command.
  */
 export type OIBusListCertificateAuthoritiesResult = Array<CertificateAuthorityDTO>;
+
+/**
+ * The result of a `LIST_SCAN_MODE_NEXT_EXECUTIONS` request, whose content is empty: the next executions of each scan mode, the
+ * soonest first. Only OIBus knows them: a cron runs in the time zone of its machine, and an interval from the moment it
+ * started. Fewer executions are listed (possibly none) when the schedule or the activation window lets fewer through.
+ */
+export type OIBusListScanModeNextExecutionsResult = Array<{ scanModeId: string; nextExecutions: Array<Instant> }>;
 
 /**
  * Content of a `TEST_LOKI` or `TEST_SYSLOG` request: the logging settings of an `update-engine-logger` command, the password
