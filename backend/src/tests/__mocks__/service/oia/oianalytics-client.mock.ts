@@ -17,6 +17,7 @@ export const createOIAnalyticsClientMock = (): Mocked<OIAnalyticsClient> =>
     refreshToken: async () => ({ accessToken: '', accessTokenExpiresIn: 0, refreshToken: '', refreshTokenExpiresIn: 0 }),
     exchangeToken: async () => ({ accessToken: '', accessTokenExpiresIn: 0, refreshToken: '', refreshTokenExpiresIn: 0 }),
     retrieveConfigurationFile: async () => '',
+    retrieveCommandContent: async () => Buffer.from(''),
     uploadCommandFile: async () => 'fileId',
     retrieveSessionRequests: async () => [],
     updateCommandStatus: async () => undefined,

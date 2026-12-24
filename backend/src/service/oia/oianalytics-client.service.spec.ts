@@ -6,6 +6,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import type { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import { OIAnalyticsResponseError } from '../../model/types';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
@@ -541,6 +542,34 @@ describe('OIAnalytics Client', () => {
       await assert.rejects(
         () => service.retrieveConfigurationFile(testData.oIAnalytics.registration.completed, 'file-1'),
         /404 - Not Found/
+      );
+    });
+  });
+
+  describe('retrieveCommandContent', () => {
+    it('should retrieve the content of a command', async () => {
+      respondWith(200, 'name;value é');
+
+      const result = await service.retrieveCommandContent(testData.oIAnalytics.registration.completed, 'command 1');
+
+      assert.strictEqual(result.toString('utf8'), 'name;value é');
+      assert.deepStrictEqual(utilsOIAnalyticsExports.buildHttpOptions.mock.calls[0].arguments, [
+        'GET',
+        true,
+        testData.oIAnalytics.registration.completed,
+        null,
+        900_000,
+        store
+      ]);
+      const [calledUrl] = sentRequest();
+      assert.ok(calledUrl.href.includes('/api/oianalytics/oibus/commands/command%201/file'));
+    });
+
+    it('should throw the status of an error response', async () => {
+      respondWith(404, 'Not Found');
+      await assert.rejects(
+        () => service.retrieveCommandContent(testData.oIAnalytics.registration.completed, 'command-1'),
+        (error: unknown) => error instanceof OIAnalyticsResponseError && error.statusCode === 404
       );
     });
   });

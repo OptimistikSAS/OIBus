@@ -108,6 +108,16 @@ export interface BaseOIAnalyticsFetchCommandDTO {
   targetVersion: string;
 }
 
+/**
+ * The file holding the content of a command which can be large (a connector, a history query or a CSV of items), downloaded
+ * from OIAnalytics when the command is executed. `null` for a command created for an older version of OIBus, whose content
+ * is sent inline: it is refused because of its target version.
+ */
+export interface OIAnalyticsCommandContentFileDTO {
+  /** The SHA-256 digest of the file, in hexadecimal */
+  sha256: string;
+}
+
 export interface OIAnalyticsFetchUpdateVersionCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'update-version';
   version: string;
@@ -233,13 +243,13 @@ export interface OIAnalyticsFetchRevokeCertificateAuthorityCommandDTO extends Ba
 export interface OIAnalyticsFetchCreateSouthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'create-south';
   retrieveSecretsFromSouth: string | null; // used to retrieve passwords in case of duplicate
-  commandContent: SouthConnectorCommandDTO;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchUpdateSouthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'update-south';
   southConnectorId: string;
-  commandContent: SouthConnectorCommandDTO;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchDeleteSouthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -257,8 +267,8 @@ export interface OIAnalyticsFetchCreateOrUpdateSouthConnectorItemsFromCSVCommand
   type: 'create-or-update-south-items-from-csv';
   southConnectorId: string;
   deleteItemsNotPresent: boolean;
-  csvContent: string;
   delimiter: string;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchTestSouthConnectionCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -281,13 +291,13 @@ export interface OIAnalyticsFetchTestSouthItemCommandDTO extends BaseOIAnalytics
 export interface OIAnalyticsFetchCreateNorthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'create-north';
   retrieveSecretsFromNorth: string | null; // used to retrieve passwords in case of duplicate
-  commandContent: NorthConnectorCommandDTO;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchUpdateNorthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'update-north';
   northConnectorId: string;
-  commandContent: NorthConnectorCommandDTO;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchDeleteNorthConnectorCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -312,16 +322,13 @@ export interface OIAnalyticsFetchCreateHistoryQueryCommandDTO extends BaseOIAnal
   retrieveSecretsFromSouth: string | null;
   retrieveSecretsFromNorth: string | null;
   retrieveSecretsFromHistoryQuery: string | null;
-  commandContent: HistoryQueryCommandDTO;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchUpdateHistoryQueryCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
   type: 'update-history-query';
   historyId: string;
-  commandContent: {
-    resetCache: boolean;
-    historyQuery: HistoryQueryCommandDTO;
-  };
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchDeleteHistoryQueryCommandDTO extends BaseOIAnalyticsFetchCommandDTO {
@@ -359,8 +366,8 @@ export interface OIAnalyticsFetchCreateOrUpdateHistoryQuerySouthItemsFromCSVComm
   type: 'create-or-update-history-query-south-items-from-csv';
   historyId: string;
   deleteItemsNotPresent: boolean;
-  csvContent: string;
   delimiter: string;
+  contentFile: OIAnalyticsCommandContentFileDTO | null;
 }
 
 export interface OIAnalyticsFetchUpdateHistoryQueryStatusCommandDTO extends BaseOIAnalyticsFetchCommandDTO {

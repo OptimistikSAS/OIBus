@@ -2760,53 +2760,7 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
     result: 'ok',
     southConnectorId: 'southId1',
     targetVersion: '3.4.9',
-    commandContent: {
-      name: 'South 1',
-      type: 'folder-scanner',
-      description: 'my folder scanner',
-      enabled: true,
-      settings: {
-        inputFolder: 'input',
-        username: null,
-        password: null,
-        domain: null
-      },
-      items: [
-        {
-          id: 'newSouthItemFromConnectorId',
-          name: 'my new item from south connector',
-          description: null,
-          enabled: true,
-          settings: {
-            regex: '*',
-            minAge: 100,
-            preserveFiles: true,
-            ignoreModifiedDate: false,
-            maxFiles: 0,
-            maxSize: 0,
-            recursive: false
-          },
-          scanModeId: 'scanModeId2',
-          scanModeName: null,
-          groupId: null,
-          groupName: null,
-          maxReadInterval: null,
-          readDelay: null,
-          startTimeOffset: 0,
-          endTimeOffset: 0,
-          recoveryStrategy: null,
-          emptyIntervalStrategy: null,
-          cachingStrategy: null,
-          thresholdType: null,
-          threshold: null,
-          rangeLow: null,
-          rangeHigh: null,
-          maxCachingInterval: null
-        }
-      ],
-      groups: [],
-      configurationWorkflows: []
-    }
+    commandContent: { contentSha256: 'digest' }
   },
   {
     id: 'commandId6',
@@ -2818,71 +2772,7 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
     result: 'ok',
     northConnectorId: 'northId1',
     targetVersion: '3.4.9',
-    commandContent: {
-      name: 'North 1',
-      type: 'file-writer',
-      description: 'my file writer',
-      enabled: true,
-      settings: {
-        outputFolder: 'output-folder',
-        username: null,
-        password: null,
-        domain: null
-      },
-      caching: {
-        trigger: {
-          scanModeId: 'scanModeId1',
-          scanModeName: null,
-          numberOfElements: 1000,
-          numberOfFiles: 1
-        },
-        throttling: {
-          runMinDelay: 200,
-          maxSize: 30,
-          maxNumberOfElements: 10000,
-          maxQueuedContents: 100,
-          maxQueuedContentSize: 64
-        },
-        error: {
-          retryInterval: 1000,
-          retryCount: 3,
-          retentionDuration: 24,
-          maxSize: 0
-        },
-        archive: {
-          enabled: false,
-          retentionDuration: 0,
-          maxSize: 0
-        }
-      },
-      transformers: [
-        {
-          id: 'northTransformerId4',
-          transformerId: 'transformerId1',
-          options: {},
-          source: {
-            type: 'south',
-            southId: 'southId1',
-            items: [
-              {
-                id: 'southItemId1',
-                name: 'item1',
-                enabled: true
-              }
-            ]
-          }
-        },
-        {
-          id: 'northTransformerId5',
-          transformerId: 'transformerId2',
-          options: {},
-          source: {
-            type: 'oibus-api',
-            dataSourceId: 'dataSourceId'
-          }
-        }
-      ]
-    }
+    commandContent: { contentSha256: 'digest' }
   },
   {
     id: 'commandId7',
@@ -2945,53 +2835,7 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
     result: 'ok',
     targetVersion: '3.4.9',
     southConnectorId: null,
-    commandContent: {
-      name: 'South 1',
-      type: 'folder-scanner',
-      description: 'my folder scanner',
-      enabled: true,
-      settings: {
-        inputFolder: 'input',
-        username: null,
-        password: null,
-        domain: null
-      },
-      items: [
-        {
-          id: 'newSouthItemFromConnectorId',
-          name: 'my new item from south connector',
-          description: null,
-          enabled: true,
-          settings: {
-            regex: '*',
-            minAge: 100,
-            preserveFiles: true,
-            ignoreModifiedDate: false,
-            maxFiles: 0,
-            maxSize: 0,
-            recursive: false
-          },
-          scanModeId: 'scanModeId2',
-          scanModeName: null,
-          groupId: null,
-          groupName: null,
-          maxReadInterval: null,
-          readDelay: null,
-          startTimeOffset: 0,
-          endTimeOffset: 0,
-          recoveryStrategy: null,
-          emptyIntervalStrategy: null,
-          cachingStrategy: null,
-          thresholdType: null,
-          threshold: null,
-          rangeLow: null,
-          rangeHigh: null,
-          maxCachingInterval: null
-        }
-      ],
-      groups: [],
-      configurationWorkflows: []
-    }
+    commandContent: { contentSha256: 'digest' }
   },
   {
     id: 'commandId12',
@@ -3003,71 +2847,7 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
     result: 'ok',
     targetVersion: '3.4.9',
     northConnectorId: null,
-    commandContent: {
-      name: 'North 1',
-      type: 'file-writer',
-      description: 'my file writer',
-      enabled: true,
-      settings: {
-        outputFolder: 'output-folder',
-        username: null,
-        password: null,
-        domain: null
-      },
-      caching: {
-        trigger: {
-          scanModeId: 'scanModeId1',
-          scanModeName: null,
-          numberOfElements: 1000,
-          numberOfFiles: 1
-        },
-        throttling: {
-          runMinDelay: 200,
-          maxSize: 30,
-          maxNumberOfElements: 10000,
-          maxQueuedContents: 100,
-          maxQueuedContentSize: 64
-        },
-        error: {
-          retryInterval: 1000,
-          retryCount: 3,
-          retentionDuration: 24,
-          maxSize: 0
-        },
-        archive: {
-          enabled: false,
-          retentionDuration: 0,
-          maxSize: 0
-        }
-      },
-      transformers: [
-        {
-          id: 'northTransformerId4',
-          transformerId: 'transformerId1',
-          options: {},
-          source: {
-            type: 'south',
-            southId: 'southId1',
-            items: [
-              {
-                id: 'southItemId1',
-                name: 'item1',
-                enabled: true
-              }
-            ]
-          }
-        },
-        {
-          id: 'northTransformerId5',
-          transformerId: 'transformerId2',
-          options: {},
-          source: {
-            type: 'oibus-api',
-            dataSourceId: 'dataSourceId'
-          }
-        }
-      ]
-    }
+    commandContent: { contentSha256: 'digest' }
   },
   {
     id: 'commandId13',
@@ -3101,8 +2881,8 @@ const oIBusCommandList: Array<OIBusCommandDTO> = [
     southConnectorId: 'southId1',
     commandContent: {
       deleteItemsNotPresent: false,
-      csvContent: '',
-      delimiter: ','
+      delimiter: ',',
+      contentSha256: 'digest'
     }
   },
   {
