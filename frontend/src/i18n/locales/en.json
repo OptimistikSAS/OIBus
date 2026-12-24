@@ -890,7 +890,7 @@
           },
           "diagnostics": {
             "label": "Diagnostics",
-            "description": "Retrieve a memory dump, which may contain secrets in clear text, or the logs database"
+            "description": "Retrieve a memory dump, whose texts are removed but where some names may remain, or the logs database"
           },
           "setpoint": {
             "label": "Setpoints",
@@ -4224,10 +4224,10 @@
       "error": {
         "title": "Errors",
         "retry-interval": "Delay to wait before retry after error",
-        "retry-count": "Number of retry",
+        "retry-count": "Number of retries",
         "retention-duration": "Retention duration for errored data",
         "max-size": "Maximum size of errored data (0 = no limit)",
-        "value": "Retry interval: {{ retryInterval }} ms / Number of retry: {{ retryCount }} / Retention duration: {{ retentionDuration }} hr"
+        "value": "Retry interval: {{ retryInterval }} ms / Number of retries: {{ retryCount }} / Retention duration: {{ retentionDuration }} hr"
       },
       "archive": {
         "title": "Archive",

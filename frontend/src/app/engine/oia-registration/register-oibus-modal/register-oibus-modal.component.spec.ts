@@ -479,7 +479,7 @@ describe('RegisterOibusModalComponent', () => {
       );
     await expect
       .element(tester.diagnostics)
-      .toHaveAccessibleDescription('Retrieve a memory dump, which may contain secrets in clear text, or the logs database');
+      .toHaveAccessibleDescription('Retrieve a memory dump, whose texts are removed but where some names may remain, or the logs database');
     await tester.diagnostics.click();
     await tester.saveButton.click();
 
@@ -504,7 +504,7 @@ describe('RegisterOibusModalComponent', () => {
     await expect
       .element(tester.diagnostics)
       .toHaveAccessibleDescription(
-        'Retrieve a memory dump, which may contain secrets in clear text, or the logs database ' +
+        'Retrieve a memory dump, whose texts are removed but where some names may remain, or the logs database ' +
           'Partly allowed: an OIBus update changed the commands this permission covers, so it is shown revoked. Saving applies this setting to all of them.'
       );
     await expect.element(tester.root.getByCss('#permission-partial-setpoint')).not.toBeInTheDocument();
