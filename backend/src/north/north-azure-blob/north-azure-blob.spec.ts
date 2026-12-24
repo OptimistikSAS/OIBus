@@ -396,13 +396,37 @@ describe('NorthAzureBlob', () => {
     const expected = {
       message:
         'The access key needs the name of the storage account, which the custom URL "https://storage.example.com" does not contain: ' +
-        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"'
+        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"',
+      // Every content would fail: they wait in the cache for the settings to be fixed
+      forceRetry: true
     };
 
     await assert.rejects(north.testConnection(), expected);
     await assert.rejects(north.handleContent(readStream, metadata(666)), expected);
     assert.strictEqual(BlobServiceClientMock.mock.calls.length, 0);
   });
+
+  for (const useADLS of [false, true]) {
+    it(`should not send files to the previous storage once new settings are refused (${useADLS ? 'Data Lake' : 'Blob'} Storage)`, async () => {
+      createNorth({ useADLS, authentication: 'access-key', accessKey: 'my access key' });
+      await north.start();
+      // The engine starts the same instance again with the new settings
+      north.connectorConfiguration = buildNorthEntity<NorthAzureBlobSettings>(
+        'azure-blob',
+        buildSettings({
+          useADLS,
+          useCustomUrl: true,
+          account: undefined,
+          customUrl: 'https://storage.example.com',
+          authentication: 'access-key',
+          accessKey: 'my access key'
+        })
+      );
+      await assert.rejects(north.start(), /The access key needs the name of the storage account/);
+
+      await assert.rejects(north.handleContent(readStream, metadata(666)), /The access key needs the name of the storage account/);
+    });
+  }
 
   const aadSettings: Partial<NorthAzureBlobSettings> = {
     customUrl: 'custom-url',

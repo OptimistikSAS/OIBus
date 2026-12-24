@@ -12,6 +12,7 @@ import type { NorthAzureBlobSettings } from '../../../shared/model/connector/nor
 import type { CacheMetadata, OIBusConnectionTestResult } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity, ServerIdentityTrustStatus } from '../../../shared/model/domain/server-identity.model';
 
+import { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
@@ -46,9 +47,11 @@ const getAccountName = (settings: NorthAzureBlobSettings): string => {
   // `-secondary` and the other suffixes of the Azure hosts are not part of the name, made of letters and digits only
   const account = url?.hostname.match(/^([a-z0-9]+)(?:-[a-z0-9]+)?\.(?:.+\.)?(?:blob|dfs)\./)?.[1] ?? url?.pathname.split('/')[1];
   if (!account) {
-    throw new Error(
+    // Not the fault of a content: they all wait in the cache until the settings are fixed
+    throw new OIBusError(
       `The access key needs the name of the storage account, which the custom URL "${settings.customUrl}" does not contain: ` +
-        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"'
+        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"',
+      true
     );
   }
   return account;
@@ -165,6 +168,9 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
   }
 
   prepareConnection(settings: NorthAzureBlobSettings): void {
+    // The same instance is started again with the new settings: if they are refused, nothing must be sent to the previous storage
+    this.blobClient = null;
+    this.dataLakeClient = null;
     this.logger.info(
       `Connecting to ${settings.useADLS ? 'Azure Data Lake Storage' : 'Azure Blob Storage'} for the account ${settings.account} and the container ${settings.container} using ${settings.authentication} authentication`
     );
