@@ -1692,7 +1692,7 @@ describe('OIAnalytics Command Service', () => {
         [args]
       );
       assertCompleted(command, result);
-      // only the logger command with a loki password decrypts a text with the private key
+      // only the engine commands with a password decrypt a text with the private key
       assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 0);
     });
   }
@@ -1861,6 +1861,44 @@ describe('OIAnalytics Command Service', () => {
     assert.deepStrictEqual(oIBusService.updateEngineLogger.mock.calls[0].arguments, [command.commandContent, 'oianalytics']);
     assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 1);
     assertCompleted(command, 'Engine logger settings updated successfully');
+  });
+
+  it('should execute update-engine-proxy command, decrypting the passwords of the proxy server and of the upstream proxy', async () => {
+    encryptionService.decryptTextWithPrivateKey.mock.mockImplementation((text: string) => `decrypted ${text}`);
+    const forward = { enabled: true, url: 'http://upstream:8080', username: 'forward user' };
+    const command = buildCommand<OIBusUpdateEngineProxyCommand>({
+      id: 'updateEngineProxyId',
+      type: 'update-engine-proxy',
+      commandContent: {
+        ...testData.engine.proxyCommand,
+        username: 'user',
+        password: 'server',
+        forward: { ...forward, password: 'upstream' }
+      }
+    });
+
+    await executeCommand(command);
+
+    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments, [
+      {
+        ...testData.engine.proxyCommand,
+        username: 'user',
+        password: 'decrypted server',
+        forward: { ...forward, password: 'decrypted upstream' }
+      },
+      'oianalytics'
+    ]);
+    assertCompleted(command, 'Engine proxy settings updated successfully');
+  });
+
+  it('should execute update-engine-proxy command without upstream proxy settings', async () => {
+    const { forward: _forward, ...commandContent } = testData.engine.proxyCommand;
+    const command = buildCommand<OIBusUpdateEngineProxyCommand>({ id: 'updateEngineProxyId', type: 'update-engine-proxy', commandContent });
+
+    await executeCommand(command);
+
+    assert.deepStrictEqual(oIBusService.updateEngineProxy.mock.calls[0].arguments, [commandContent, 'oianalytics']);
+    assert.strictEqual(encryptionService.decryptTextWithPrivateKey.mock.calls.length, 0);
   });
 
   it('should execute import-certificate command with a key pair, decrypting its private key and passphrase', async () => {

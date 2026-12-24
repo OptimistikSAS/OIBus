@@ -483,7 +483,10 @@ export default class OIAnalyticsCommandService {
           await this.executeUpdateEngineWebServerCommand(command);
           break;
         case 'update-engine-proxy':
-          await this.executeUpdateEngineProxyCommand(command);
+          {
+            const privateKeys = getPrivateCipherKeys(registration);
+            await this.executeUpdateEngineProxyCommand(command, privateKeys);
+          }
           break;
         case 'update-engine-logger':
           {
@@ -841,8 +844,15 @@ export default class OIAnalyticsCommandService {
     );
   }
 
-  private async executeUpdateEngineProxyCommand(command: OIBusUpdateEngineProxyCommand) {
-    await this.oIBusService.updateEngineProxy(command.commandContent, 'oianalytics');
+  private async executeUpdateEngineProxyCommand(command: OIBusUpdateEngineProxyCommand, privateKeys: Array<string>) {
+    // an empty password is left as is: the saved one is kept
+    const decrypted = <T extends { password?: string | null }>(settings: T): T =>
+      settings.password ? { ...settings, password: encryptionService.decryptTextWithPrivateKey(settings.password, privateKeys) } : settings;
+    const { forward } = command.commandContent;
+    await this.oIBusService.updateEngineProxy(
+      { ...decrypted(command.commandContent), ...(forward && { forward: decrypted(forward) }) },
+      'oianalytics'
+    );
     this.oIAnalyticsCommandRepository.markAsCompleted(
       command.id,
       DateTime.now().toUTC().toISO(),
