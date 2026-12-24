@@ -33,6 +33,27 @@ export const toStorageUrl = (settings: NorthAzureBlobSettings): string => {
   return settings.useADLS ? `https://${settings.account}.dfs.core.windows.net` : `https://${settings.account}.blob.core.windows.net`;
 };
 
+/**
+ * The name of the storage account the access key signs the requests with. The form does not ask for it with a custom URL: it
+ * is then the one of the URL, in the host of the Azure endpoints (`https://account.blob.core.windows.net`) or in the path
+ * of the other ones (`http://host:10000/account`)
+ */
+const getAccountName = (settings: NorthAzureBlobSettings): string => {
+  if (settings.account) {
+    return settings.account;
+  }
+  const url = URL.parse(`${settings.customUrl}`);
+  // `-secondary` and the other suffixes of the Azure hosts are not part of the name, made of letters and digits only
+  const account = url?.hostname.match(/^([a-z0-9]+)(?:-[a-z0-9]+)?\.(?:.+\.)?(?:blob|dfs)\./)?.[1] ?? url?.pathname.split('/')[1];
+  if (!account) {
+    throw new Error(
+      `The access key needs the name of the storage account, which the custom URL "${settings.customUrl}" does not contain: ` +
+        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"'
+    );
+  }
+  return account;
+};
+
 export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSettings> {
   private blobClient: BlobServiceClient | null = null;
   private dataLakeClient: DataLakeServiceClient | null = null;
@@ -175,10 +196,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
       case 'access-key':
         const decryptedAccessKey = encryptionService.decryptText(settings.accessKey!);
         if (settings.useADLS) {
-          const dataLakeSharedKeyCredential = new DataLakeStorageSharedKeyCredential(settings.account!, decryptedAccessKey);
+          const dataLakeSharedKeyCredential = new DataLakeStorageSharedKeyCredential(getAccountName(settings), decryptedAccessKey);
           this.dataLakeClient = new DataLakeServiceClient(url, dataLakeSharedKeyCredential, proxyOptions);
         } else {
-          const blobSharedKeyCredential = new StorageSharedKeyCredential(settings.account!, decryptedAccessKey);
+          const blobSharedKeyCredential = new StorageSharedKeyCredential(getAccountName(settings), decryptedAccessKey);
           this.blobClient = new BlobServiceClient(url, blobSharedKeyCredential, proxyOptions);
         }
         break;
@@ -223,6 +244,10 @@ export default class NorthAzureBlob extends NorthConnector<NorthAzureBlobSetting
   }
 
   private async upload(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
+    if (!this.blobClient && !this.dataLakeClient) {
+      // The settings were refused when the connector started: tell why
+      this.prepareConnection(this.connector.settings);
+    }
     const container = this.connector.settings.container;
     const blobPath = this.connector.settings.path ? `${this.connector.settings.path}/` : '';
     this.logger.info(

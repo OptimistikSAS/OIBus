@@ -357,6 +357,53 @@ describe('NorthAzureBlob', () => {
     assert.deepStrictEqual(BlobServiceClientMock.mock.calls[0].arguments[0], `https://custom-url`);
   });
 
+  // The form does not give the account with a custom url
+  for (const [customUrl, account] of [
+    ['https://myaccount.blob.core.windows.net', 'myaccount'],
+    ['https://myaccount-secondary.blob.core.windows.net/', 'myaccount'],
+    ['https://myaccount.privatelink.blob.core.windows.net', 'myaccount'],
+    ['https://myaccount.dfs.core.usgovcloudapi.net', 'myaccount'],
+    ['http://azurite:10000/devstoreaccount1', 'devstoreaccount1'],
+    ['https://storage.example.com/myaccount/', 'myaccount']
+  ]) {
+    for (const useADLS of [false, true]) {
+      it(`should sign with the account of the custom url ${customUrl} (${useADLS ? 'Data Lake' : 'Blob'} Storage)`, () => {
+        north.prepareConnection(
+          buildSettings({
+            useADLS,
+            useCustomUrl: true,
+            account: undefined,
+            customUrl,
+            authentication: 'access-key',
+            accessKey: 'my access key'
+          })
+        );
+
+        const credentialMock = useADLS ? DataLakeStorageSharedKeyCredentialMock : StorageSharedKeyCredentialMock;
+        assert.deepStrictEqual(credentialMock.mock.calls[0].arguments, [account, 'my access key']);
+      });
+    }
+  }
+
+  it('should tell that the account is missing from the custom url, when testing the connection and when sending a file', async () => {
+    createNorth({
+      useCustomUrl: true,
+      account: undefined,
+      customUrl: 'https://storage.example.com',
+      authentication: 'access-key',
+      accessKey: 'my access key'
+    });
+    const expected = {
+      message:
+        'The access key needs the name of the storage account, which the custom URL "https://storage.example.com" does not contain: ' +
+        'use a URL such as "https://account.blob.core.windows.net" or "https://host/account"'
+    };
+
+    await assert.rejects(north.testConnection(), expected);
+    await assert.rejects(north.handleContent(readStream, metadata(666)), expected);
+    assert.strictEqual(BlobServiceClientMock.mock.calls.length, 0);
+  });
+
   const aadSettings: Partial<NorthAzureBlobSettings> = {
     customUrl: 'custom-url',
     authentication: 'aad',
