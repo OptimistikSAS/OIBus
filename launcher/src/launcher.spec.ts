@@ -1075,6 +1075,42 @@ describe('Launcher', () => {
       assert.ok(fs.existsSync(backupCacheFile));
       assert.strictEqual(fs.existsSync(backupOtherFile), false);
     });
+
+    it('always backs up the databases migrated by a new version, and only them', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      const migrated = ['oibus.db', 'oibus.db-wal', 'oibus.db-shm', 'crypto.db', 'cache/cache.db', 'logs/metrics.db'];
+      for (const file of [...migrated, 'logs/logs.db', 'cache/file.txt', 'other.db']) {
+        fs.mkdirSync(path.dirname(path.join(configDir, file)), { recursive: true });
+        fs.writeFileSync(path.join(configDir, file), file);
+      }
+
+      // The default pattern of OIAnalytics, which matches nothing
+      await launcher.backupDataFolder(RegExp('cache/*,error/*'));
+
+      const dataFolderBackup = path.resolve(backupDir, 'data-folder');
+      const backedUp = fs
+        .readdirSync(dataFolderBackup, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => path.relative(dataFolderBackup, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, '/'));
+      assert.deepStrictEqual(backedUp.sort(), [...migrated].sort());
+      for (const file of migrated) {
+        assert.strictEqual(fs.readFileSync(path.join(dataFolderBackup, file), 'utf8'), file);
+      }
+    });
+
+    it('restores the databases migrated by a new version on rollback', async () => {
+      const launcher = createAndTrackLauncher(workDir, updateDir, backupDir, configDir, false, []);
+      fs.writeFileSync(path.resolve(backupDir, 'oibus'), 'backup binary');
+      fs.writeFileSync(path.join(configDir, 'oibus.db'), 'old');
+
+      await launcher.backupDataFolder(RegExp('cache/*'));
+      fs.writeFileSync(path.join(configDir, 'oibus.db'), 'migrated');
+      fs.writeFileSync(path.join(configDir, 'oibus.db-wal'), 'migrated');
+      await launcher.rollback();
+
+      assert.strictEqual(fs.readFileSync(path.join(configDir, 'oibus.db'), 'utf8'), 'old');
+      assert.strictEqual(fs.existsSync(path.join(configDir, 'oibus.db-wal')), false);
+    });
   });
 
   describe('copyFilesAndDirectoriesRecursively', () => {

@@ -39,6 +39,9 @@ OIBus/
 Only the parts of the data folder matching a configurable pattern are backed up to `data-folder/` —
 by default, everything under `cache/`. This is not a full snapshot of the data folder. The pattern can
 be overridden by a `backupFolders` entry in `update.json`, dropped alongside the staged update.
+
+The databases that a new version may migrate (`oibus.db`, `crypto.db`, `cache/cache.db` and `logs/metrics.db`)
+are always backed up, whatever the pattern: the previous version could not start without them.
 :::
 
 When an upgrade command is received from OIAnalytics, the new binary is placed in `update/binaries/`.
