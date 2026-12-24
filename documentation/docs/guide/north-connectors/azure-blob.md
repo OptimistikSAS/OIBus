@@ -32,6 +32,9 @@ South keeps), separated by `/`: a `\` in a name separates sub-folders too, on Wi
 segments, a drive letter and a leading `/` or `\` are removed from the name when the content is cached, so a file never
 ends up outside the folder.
 
+With a custom URL and an access key, OIBus takes the name of the account from the URL: its host
+(`https://mystorageaccount.blob.core.windows.net`) or the first part of its path (`https://storage.example.com/mystorageaccount`).
+
 ### Authentication {#authentication}
 
 | Setting            | Description                                                                                   | Example Value                                                               |

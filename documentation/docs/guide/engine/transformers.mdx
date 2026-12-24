@@ -1291,8 +1291,8 @@ export function transform(content, _source, _filename, _options) {
 #### Example 5 — Normalize MQTT JSON messages to records (JavaScript) {#example-5--normalize-mqtt-json-messages-to-records-javascript}
 
 An **MQTT South** connector delivers each batch of received messages as a single JSON file, held in memory:
-a JSON array of `{ message, timestamp, item: { id, name, topic } }`, where `message` is the **raw MQTT
-payload string**. That raw payload can be any shape — a bare number, a JSON string, a flat object, or
+a JSON array of `{ message, timestamp, topic, item: { id, name, topic } }`, where `message` is the **raw MQTT
+payload string**, `topic` the topic it was received on, and `item.topic` the one of the item, wildcards included. That raw payload can be any shape — a bare number, a JSON string, a flat object, or
 an array of readings (see the [JSON topics](../../developer/local-test-stack.md#json-topics) published
 by the local test stack). This transformer normalizes all of them into point records (`record-list` output),
 using the topic as the point ID.
@@ -1304,16 +1304,19 @@ using the topic as the point ID.
   {
     "message": "{\"value\":35.17,\"unit\":\"celsius\",\"timestamp\":\"2026-06-04T08:15:06.673+00:00\",\"quality\":\"good\"}",
     "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop1/json/flat",
     "item": { "id": "i1", "name": "flat", "topic": "workshop1/json/flat" }
   },
   {
     "message": "44.53",
     "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop2/json/number",
     "item": { "id": "i2", "name": "number", "topic": "workshop2/json/number" }
   },
   {
     "message": "[{\"timestamp\":\"2026-06-04T08:15:06.673+00:00\",\"value\":34.95},{\"timestamp\":\"2026-06-04T08:15:08.673+00:00\",\"value\":35.48}]",
     "timestamp": "2026-06-04T08:15:06.700Z",
+    "topic": "workshop1/json/array",
     "item": { "id": "i3", "name": "array", "topic": "workshop1/json/array" }
   }
 ]
@@ -1334,7 +1337,7 @@ using the topic as the point ID.
 
 ```javascript
 export function transform(content, _source, _filename, _options) {
-  const messages = JSON.parse(content); // [{ message, timestamp, item: { topic } }, …]
+  const messages = JSON.parse(content); // [{ message, timestamp, topic, item }, …]
   const records = [];
 
   // Extract a scalar value from one reading, whatever its shape.
@@ -1346,7 +1349,7 @@ export function transform(content, _source, _filename, _options) {
     return reading; // number, string or boolean
   };
 
-  for (const { message, timestamp, item } of messages) {
+  for (const { message, timestamp, topic } of messages) {
     // The raw MQTT payload may be JSON (object/array/number/string) or plain text.
     let parsed;
     try {
@@ -1358,7 +1361,7 @@ export function transform(content, _source, _filename, _options) {
     const readings = Array.isArray(parsed) ? parsed : [parsed];
     for (const reading of readings) {
       records.push({
-        pointId: item.topic,
+        pointId: topic,
         timestamp: (reading && reading.timestamp) || timestamp,
         value: String(toValue(reading))
       });

@@ -273,6 +273,15 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
 - **OIAnalytics**: the OIAnalytics North only accepts files and OIAnalytics values, the scope of the Azure AD client
   secret authentication can be set, and the OIAnalytics South writes the value and unit columns.
 - **OLE DB**: only the max instant is tracked, and the records are sent as the provider returns them.
+- **PostgreSQL**: a query can use `@StartTime` and `@EndTime` in any order, several times, or only one of them.
+- **ADS**: an unknown variable no longer prevents the values of the other items from being sent.
+- **Modbus**: the 64-bit integers keep all their digits. In the North, **Endianness** and **Swap Bytes** apply to the
+  written registers, and a write the device refuses is retried as many times as the **Number of retries**, instead of
+  forever.
+- **MQTT South**: each message is sent with the topic it was received on, for the items subscribed with a wildcard.
+- **OPC Classic**: the current values are read once per scan in DA mode, instead of once per interval to catch up.
+- **InfluxDB South**: the request timeout applies to InfluxDB 2, and the connection test checks its bucket.
+- **Azure Blob North**: an access key can be used with a custom URL.
 - **REST South**: untyped JSON responses are written, and the host path is kept. The response is cached as the server
   sent it, in its own charset, and a downloaded file is named after the encoded `filename*` of its `Content-Disposition`
   header (RFC 5987) when the server gives one.
@@ -324,6 +333,8 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   `oianalytics` output type must return the OIAnalytics compact format (`{ timestamps, values, references }`) instead
   of an array of values. The values waiting in the caches of the OIAnalytics North connectors are converted on
   upgrade.
+- **Check the byte order of your Modbus North connectors**: **Endianness** and **Swap Bytes** had no effect on the written
+  registers, and now apply. If the values are written correctly today, set **Big endian** and turn **Swap Bytes** off.
 - **Check the field processing of your transformers**: the JavaScript expressions are converted to the operations doing
   the same, and an expression no operation can reproduce (e.g. `value.split('/').pop()`) is removed with a warning in
   the logs.

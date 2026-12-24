@@ -38,11 +38,8 @@ disposition des octets d'une valeur écrite dans un registre Modbus :
 
 <ModbusDataFormatTester />
 
-:::caution Les paramètres de boutisme et d'inversion n'ont actuellement aucun effet sur les écritures
-Ce connecteur écrit uniquement des registres ou des bobines simples de 16 bits (`writeSingleCoil` /
-`writeSingleRegister`) — il ne dispose d'aucune voie d'écriture multi-registres, si bien que **Boutisme**,
-**Inverser les octets** et **Inverser les mots** ne sont actuellement pas appliqués lors de l'envoi de données. Les
-modifier n'a aucun effet sur ce qui est écrit. Le testeur ci-dessus illustre le concept de disposition des octets
-(partagé avec le connecteur South Modbus, où ces paramètres _sont_ appliqués lors de la lecture), et non le
-comportement réel de ce connecteur.
+:::note Registres simples
+Ce connecteur écrit une bobine ou un registre de 16 bits à la fois. **Boutisme** et **Inverser les octets** inversent
+chacun les deux octets du registre écrit (activer les deux le laisse tel quel). **Inverser les mots** ne change rien,
+aucune valeur de 32 bits n'étant écrite.
 :::

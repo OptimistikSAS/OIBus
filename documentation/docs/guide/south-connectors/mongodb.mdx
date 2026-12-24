@@ -123,6 +123,8 @@ cursor field — configure the item's **Query** to bound each execution some oth
 OIBus evaluates the JSONPath, converts every matched value to an instant according to **Type**, and keeps the
 maximum as the next `@StartTime`.
 
+A long period is split into sub-intervals only when the query uses both `@StartTime` and `@EndTime`.
+
 **Type** should match the field's actual shape as returned by the MongoDB driver — most commonly `Timestamp`
 for a native BSON `Date` field. Choose `ISO String`, `UNIX epoch (s)`, or `UNIX epoch (ms)` for fields stored as
 text or numbers; `String` additionally requires a **Format**, **Timezone**, and **Locale** for parsing a custom
