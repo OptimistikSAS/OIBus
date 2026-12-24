@@ -454,6 +454,11 @@ export default class OIAnalyticsCommandService {
             this.logger.warn(`Command ${command.id} of unknown type ${command.type} ignored`);
             continue;
           }
+          // still pending in OIAnalytics when its acknowledgement failed: it is acknowledged again after the retrieval
+          if (this.oIAnalyticsCommandRepository.findById(command.id)) {
+            this.logger.trace(`Command ${command.id} of type ${command.type} already retrieved`);
+            continue;
+          }
           this.oIAnalyticsCommandRepository.create(command);
         }
       }
@@ -518,9 +523,15 @@ export default class OIAnalyticsCommandService {
         }
         return;
       }
-      // During the download, the command may have been cancelled or deleted, or OIBus may be stopping: the command is then
-      // executed at its next start
-      if (this.stopped || this.oIAnalyticsCommandRepository.findById(command.id)?.status !== command.status) {
+      // During the download, the command may have been cancelled or deleted, OIBus may be stopping (the command is then
+      // executed at its next start), or the registration may have changed: the command is checked again from the beginning
+      const currentRegistration = this.oIAnalyticsRegistrationService.getRegistrationSettings()!;
+      if (
+        this.stopped ||
+        this.oIAnalyticsCommandRepository.findById(command.id)?.status !== command.status ||
+        currentRegistration.status !== 'REGISTERED' ||
+        !isCommandAllowed(command.type, currentRegistration.allowedCommands)
+      ) {
         this.isExecutingCommand = false;
         this.commandEvent.emit('next');
         return;
