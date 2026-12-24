@@ -388,18 +388,43 @@ jobs:
     if: ${{ needs.build.outputs.prerelease == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: write
+      # Starts the workflow documentation.yml
+      actions: write
     steps:
+      # Once OIBus 4 is released, the site is the one of its latest release, which includes the documentation of 3.9: build
+      # it again from its tag, for the installation pages of 3.9 to link to this release, instead of replacing it
+      - name: Update the site of the latest release
+        id: site
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.build.outputs.tag_name }}
+        run: |
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName \
+            --jq '[.[].tagName | select(test("^v[0-9]+[.][0-9]+[.][0-9]+$")) | ltrimstr("v")] | max_by(split(".") | map(tonumber))')
+          if [ "${TAG_NAME%%.*}" = "${latest%%.*}" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            gh workflow run documentation.yml --repo "$GITHUB_REPOSITORY" --ref "v$latest"
+            echo "::notice::Documentation site of OIBus $latest built again to link to $TAG_NAME"
+          fi
+
       - name: Checkout
+        if: ${{ steps.site.outputs.deploy == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Use Node.js
+        if: ${{ steps.site.outputs.deploy == 'true' }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: documentation/package.json
 
       - name: Build documentation
+        if: ${{ steps.site.outputs.deploy == 'true' }}
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -409,6 +434,7 @@ jobs:
           npm run build
 
       - name: Deploy documentation
+        if: ${{ steps.site.outputs.deploy == 'true' }}
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -426,6 +452,7 @@ jobs:
       - name: Slack notification
         uses: kpritam/slack-job-status-action@54eea0dd141dd572d7fbbe96416e9c5d8ba57976 # v1
         with:
-          job-status: ${{ needs.docker.result }}
+          # A documentation site not updated is a failure too
+          job-status: ${{ needs.deploy-documentation.result == 'failure' && 'failure' || needs.docker.result }}
           slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel: oibus-ci
