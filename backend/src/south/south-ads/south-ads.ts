@@ -86,11 +86,14 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
       case 'UINT':
       case 'DINT':
       case 'UDINT':
-      case 'LINT':
-      case 'ULINT':
       case 'TIME': // TIME and TIME_OF_DAY are parsed as numbers
       case 'TIME_OF_DAY':
         valueToAdd = JSON.stringify(parseInt(valueToParse as string, 10));
+        break;
+      case 'LINT':
+      case 'ULINT':
+        // ads-client returns the 64-bit integers as BigInt: a number would only keep the digits up to 2^53
+        valueToAdd = (valueToParse as bigint).toString();
         break;
       case 'REAL':
       case 'LREAL':

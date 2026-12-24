@@ -238,6 +238,17 @@ describe('South ADS', () => {
       assert.deepStrictEqual(parse('BYTE', '123'), [timeValue(pointId, '123')]);
     });
 
+    it('should keep every digit of the LINT and ULINT values, returned as BigInt by ads-client', () => {
+      assert.deepStrictEqual(parse('LINT', 9223372036854775807n), [timeValue(pointId, '9223372036854775807')]);
+      assert.deepStrictEqual(parse('LINT', -9223372036854775808n), [timeValue(pointId, '-9223372036854775808')]);
+      assert.deepStrictEqual(parse('LINT', 0n), [timeValue(pointId, '0')]);
+      assert.deepStrictEqual(parse('ULINT', 18446744073709551615n), [timeValue(pointId, '18446744073709551615')]);
+      assert.deepStrictEqual(parse('ARRAY [0..1] OF ULINT', [9007199254740993n, 1n]), [
+        timeValue(`${pointId}.0`, '9007199254740993'),
+        timeValue(`${pointId}.1`, '1')
+      ]);
+    });
+
     it('should parse BOOL value', () => {
       assert.deepStrictEqual(parse('BOOL', true), [timeValue(pointId, '1')]);
       assert.deepStrictEqual(parse('BOOL', false), [timeValue(pointId, '0')]);
