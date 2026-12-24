@@ -149,7 +149,9 @@ needed. The PI connector reads the PI Data Archive through PI AF Client, and can
 - **S7**: the connection and request timeouts are applied.
 - **Modbus**: the 64-bit integers keep all their digits. The North connector applies its byte order settings, and a write the device refuses
   no longer holds back the next ones.
-- **ADS**: an unknown variable no longer prevents the other values from being sent, and the 64-bit integers keep all their digits.
+- **ADS**: the enumerations and the arrays, alone or inside a structure, are sent with the right values. The dates are sent, `LWORD` and
+  `LTIME` are supported, and the 64-bit integers keep all their digits. An unknown variable, or a value which cannot be converted, no
+  longer prevents the other values from being sent.
 - **MQTT South**: each message carries the topic it was received on, for the items with a wildcard.
 - **MQTT, OPC UA and BACnet subscriptions**: a change of the topic, node or object of an item applies at once, instead of at the next
   connection. An OPC UA item which cannot be subscribed to no longer prevents the others from being read, and OIBus tries it again every minute.

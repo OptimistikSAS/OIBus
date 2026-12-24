@@ -60,6 +60,7 @@ To read structures, add these entries to **Structure filtering**:
 | ------------------ | --------------- |
 | `ST_Example`       | `*`             |
 | `ST_Motor`         | `Speed,Running` |
+| `ST_Machine`       | `*`             |
 | `Tc2_Standard.TON` | `ET,Q`          |
 | `ST_Bits`          | `*`             |
 | `U_RawReal`        | `*`             |
@@ -118,8 +119,21 @@ the [connector documentation](../../../documentation/docs/guide/south-connectors
 
 ## Known results that differ from the PLC
 
-Observed in December 2026 by reading these items with the ADS connector of OIBus 3.9.8. The PLC values are
-correct: these are limits or bugs of the connector. Update this list when they are fixed.
+The PLC values are correct: these are limits of the connector. Update this list when they are fixed.
+
+| Item                             | Result                                |
+| -------------------------------- | ------------------------------------- |
+| `StringEmpty`                    | No point                              |
+| `RealNaN`, `RealInfinity`        | `null`                                |
+| `WstringValue`, `Bits`           | No point, warning "not supported yet" |
+| `DoesNotExist` (unknown address) | No point, error in the logs           |
+
+The elements of an array are numbered from 0 whatever the PLC index is: `IntOneBased.0` is `IntOneBased[1]`, and
+`IntMatrix.1.2` is `IntMatrix[1,2]`.
+
+### In older versions
+
+Observed in December 2026 with the ADS connector of OIBus 3.9.8. 3.9.9, 3.9.10 and 4.0.0-beta-0 have the same bugs.
 
 **Scheduled reads give another result than the "test item" button**
 ([issue 5416](https://github.com/OptimistikSAS/OIBus/issues/5416)):
@@ -132,24 +146,18 @@ correct: these are limits or bugs of the connector. Update this list when they a
 | `MotorArray`, `TestARRAY2`                 | One point per field   | One incomplete point                           |
 | `Machines`, with `ST_Machine` in filtering | One point per field   | **Error, all items of the same read are lost** |
 
-This is why `ST_Machine` is not in the structure filtering table above.
+With these versions, remove `ST_Machine` from the structure filtering.
 
-**Not specific to scheduled reads:**
+**Not specific to scheduled reads** (the first two rows:
+[issue 5422](https://github.com/OptimistikSAS/OIBus/issues/5422)):
 
-| Item                                               | Result                                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                                                |
-| `StringEmpty`                                      | No point                                                                                                |
-| `RealNaN`, `RealInfinity`                          | `null`                                                                                                  |
-| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`. Exact in the versions after 3.9.9 and 4.0.0-beta-0 |
-| `WstringValue`, `Bits`                             | No point, warning "not supported yet"                                                                   |
-| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items.** Disabled in the CSV                              |
-| `DoesNotExist` (unknown address)                   | No point, error in the logs. In 3.9.9 and 4.0.0-beta-0, a scheduled read loses all its other items      |
-
-For arrays read with "test item", elements are numbered from 0 whatever the PLC index is: `IntOneBased.0` is
-`IntOneBased[1]`. Matrices and arrays with a negative index give no point.
-
-Enable the disabled items one at a time to reproduce the errors.
+| Item                                               | Result                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `DATE`, `DT` (`DateValue`, `DtValue`, `UtcNow`...) | No point                                                                                |
+| `LwordValue`, `LtimeValue`                         | **Error. A scheduled read loses all its other items**: disable them with these versions |
+| `LintUnsafe`, `UlintMax`                           | Rounded: `9007199254740992`, `18446744073709552000`                                     |
+| `DoesNotExist` (unknown address)                   | In 3.9.9, 3.9.10 and 4.0.0-beta-0, a scheduled read loses all its other items           |
+| `IntMatrix`, `IntNegative`                         | No point with "test item"                                                               |
 
 ## Change the project
 

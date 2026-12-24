@@ -56,7 +56,9 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
   }
 
   /**
-   * Parse received values to convert them in points before sending them to the Cache
+   * Parse received values to convert them in points before sending them to the Cache.
+   * The type is the one ads-client resolved: the type of the elements for an array, and the base type (INT...) for an enum, at
+   * every level of a structure. So arrays and enums are recognized before looking at the type.
    */
   parseValues(
     itemName: string,
@@ -66,6 +68,19 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
     subItems: Array<AdsDataType> = [],
     enumInfo: Array<AdsEnumInfoEntry> = []
   ): Array<OIBusPointRecord> {
+    if (Array.isArray(valueToParse)) {
+      // A matrix is an array of arrays
+      return valueToParse.flatMap((element: unknown, index: number) =>
+        this.parseValues(`${itemName}.${index}`, dataType, element, timestamp, subItems, enumInfo)
+      );
+    }
+
+    if (enumInfo.length > 0) {
+      const { name, value } = valueToParse as { name: string; value: number | bigint };
+      // ads-client gives an empty name to a value which is not declared in the enum: its number is sent instead
+      return [{ pointId: itemName, timestamp, value: (this.connector.settings.enumAsText === 'text' && name) || value.toString() }];
+    }
+
     let valueToAdd: string | null = null;
     /**
      * Source of the following data types:
@@ -95,6 +110,8 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         break;
       case 'LINT':
       case 'ULINT':
+      case 'LWORD':
+      case 'LTIME': // In nanoseconds, while TIME is in milliseconds
         // ads-client returns the 64-bit integers as BigInt: a number would only keep the digits up to 2^53
         valueToAdd = (valueToParse as bigint).toString();
         break;
@@ -108,27 +125,8 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         break;
       case 'DATE':
       case 'DATE_AND_TIME':
-        valueToAdd = DateTime.fromISO(valueToParse as string)
-          .toUTC()
-          .toISO()!;
+        valueToAdd = (valueToParse as Date).toISOString();
         break;
-      case dataType.match(/^ARRAY\s\[[0-9][0-9]*\.\.[0-9][0-9]*]\sOF\s.*$/)?.input: {
-        // Example: ARRAY [0..4] OF INT
-        const parsedValues = (valueToParse as Array<unknown>).map((element: unknown, index: number) =>
-          this.parseValues(
-            `${itemName}.${index}`,
-            dataType.split(/^ARRAY\s\[[0-9][0-9]*\.\.[0-9][0-9]*]\sOF\s/)[1],
-            element,
-            timestamp,
-            subItems,
-            enumInfo
-          )
-        );
-        return parsedValues.reduce(
-          (concatenatedResults: Array<OIBusPointRecord>, result: Array<OIBusPointRecord>) => [...concatenatedResults, ...result],
-          []
-        );
-      }
       default:
         if (subItems.length > 0) {
           // It is an ADS structure object (as json)
@@ -136,9 +134,9 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
             (element: { name: string; fields: string }) => element.name === dataType
           );
           if (structure) {
-            const parsedValues = subItems
+            return subItems
               .filter(item => structure.fields === '*' || structure.fields.split(',').includes(item.name))
-              .map(subItem =>
+              .flatMap(subItem =>
                 this.parseValues(
                   `${itemName}.${subItem.name}`,
                   subItem.type,
@@ -148,20 +146,14 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
                   subItem.enumInfos
                 )
               );
-            return parsedValues.reduce((concatenatedResults, result) => [...concatenatedResults, ...result], []);
           }
           this.logger.debug(
             `Data Structure ${dataType} not parsed for data ${itemName}. To parse it, please specify it in the connector settings`
           );
-        } else if (enumInfo.length > 0) {
-          // It is an ADS Enum object
-          if (this.connector.settings.enumAsText === 'text') {
-            valueToAdd = (valueToParse as { name: string }).name;
-          } else {
-            valueToAdd = JSON.stringify((valueToParse as { value: number }).value);
-          }
         } else {
-          this.logger.warn(`dataType ${dataType} not supported yet for point ${itemName}. Value was ${JSON.stringify(valueToParse)}`);
+          // JSON.stringify throws on a BigInt
+          const value = JSON.stringify(valueToParse, (_key, element) => (typeof element === 'bigint' ? element.toString() : element));
+          this.logger.warn(`dataType ${dataType} not supported yet for point ${itemName}. Value was ${value}`);
         }
         break;
     }
@@ -234,6 +226,17 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
     // (a struct/array item parses into several point records) since caching-strategy filtering below
     // treats each top-level item as a single caching unit rather than filtering sub-fields separately.
     const valuePairs: Array<{ item: SouthConnectorItemEntity<SouthADSItemSettings>; values: Array<OIBusPointRecord> }> = [];
+    // An item which cannot be read or converted (an unknown symbol...) must not prevent the values of the others from being sent
+    const failures: Array<{ item: SouthConnectorItemEntity<SouthADSItemSettings>; error: unknown }> = [];
+    const readItem = async (item: SouthConnectorItemEntity<SouthADSItemSettings>, read: () => Promise<Array<OIBusPointRecord>>) => {
+      try {
+        return { item, values: await read() };
+      } catch (error: unknown) {
+        if (isNotConnectedError(error) || this.isRunAbandoned()) throw error;
+        failures.push({ item, error });
+        return { item, values: [] };
+      }
+    };
     try {
       await this.buildSymbolCache(items, logCtx);
 
@@ -253,41 +256,24 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         const results = await this.client!.readRawMulti(commands);
 
         const converted = await Promise.all(
-          results.map(async (result, i) => {
+          results.map((result, i) => {
             const item = chunk[i];
             if (!result.success) {
               this.logger.error(logCtx, `Failed to read "${item.settings.address}" (${item.name}): ${result.errorStr}`);
               return { item, values: [] as Array<OIBusPointRecord> };
             }
-            const { dataType } = this.symbolCache.get(item.settings.address)!;
-            const value = await this.client!.convertFromRaw(result.value!, dataType);
-            const values = this.parseValues(
-              `${this.connector.settings.plcName ?? ''}${item.name}`,
-              dataType.type,
-              value,
-              timestamp,
-              dataType.subItems,
-              dataType.enumInfos
-            );
-            return { item, values };
+            const { symbol, dataType } = this.symbolCache.get(item.settings.address)!;
+            return readItem(item, async () => {
+              // The attributes of the symbol tell the encoding of a string
+              const value = await this.client!.convertFromRaw(result.value!, dataType, symbol.attributes);
+              return this.parseItemValue(item, dataType, value, timestamp);
+            });
           })
         );
         valuePairs.push(...converted);
       }
 
-      // An item which cannot be read (an unknown symbol...) must not prevent the values of the others from being sent
-      const failures: Array<{ item: SouthConnectorItemEntity<SouthADSItemSettings>; error: unknown }> = [];
-      const uncachedResults = await Promise.all(
-        uncachedItems.map(async item => {
-          try {
-            return { item, values: await this.readAdsSymbol(item, timestamp) };
-          } catch (error: unknown) {
-            if (isNotConnectedError(error) || this.isRunAbandoned()) throw error;
-            failures.push({ item, error });
-            return { item, values: [] as Array<OIBusPointRecord> };
-          }
-        })
-      );
+      const uncachedResults = await Promise.all(uncachedItems.map(item => readItem(item, () => this.readAdsSymbol(item, timestamp))));
       if (failures.length === items.length) {
         throw failures[0].error;
       }
@@ -335,13 +321,22 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
   ): Promise<Array<OIBusPointRecord>> {
     const result = await client.readValue(item.settings.address);
 
+    return this.parseItemValue(item, result.dataType, result.value, timestamp);
+  }
+
+  private parseItemValue(
+    item: SouthConnectorItemEntity<SouthADSItemSettings>,
+    dataType: AdsDataType,
+    value: unknown,
+    timestamp: Instant
+  ): Array<OIBusPointRecord> {
     return this.parseValues(
       `${this.connector.settings.plcName ?? ''}${item.name}`,
-      result.symbol?.type,
-      result.value,
+      dataType.type,
+      value,
       timestamp,
-      result.dataType?.subItems,
-      result.dataType?.enumInfos
+      dataType.subItems,
+      dataType.enumInfos
     );
   }
 
@@ -361,7 +356,11 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         const options = this.createConnectionOptions();
         client = new Client(options);
         const connectStart = DateTime.now().toMillis();
-        await client.connect();
+        try {
+          await client.connect();
+        } catch (error: unknown) {
+          throw new Error(`Unable to connect. ${getErrorMessage(error)}`);
+        }
         connectionDuration = DateTime.now().toMillis() - connectStart;
       }
       const queryStart = DateTime.now().toMillis();
@@ -375,8 +374,6 @@ export default class SouthADS extends SouthConnector<SouthADSSettings, SouthADSI
         connectionDuration,
         queryDuration
       };
-    } catch (error: unknown) {
-      throw new Error(`Unable to connect. ${getErrorMessage(error)}`);
     } finally {
       if (client && !reusingLiveClient) {
         await this.closeLocalAdsClient(client);
