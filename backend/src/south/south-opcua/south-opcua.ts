@@ -83,6 +83,8 @@ const DEVICE_ERROR_CODES = [
 const DEVICE_ERROR_MESSAGE_PATTERNS = [/Transaction has timed out/];
 
 const MAX_CONCURRENT_MONITORED_ITEM_REQUESTS = 20;
+// Beyond this number of items failing one after the other, each requested alone, the server is not requested for the next ones
+const MAX_CONSECUTIVE_MONITORED_ITEM_FAILURES = 3;
 
 function isDeviceError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
@@ -1486,9 +1488,11 @@ export default class SouthOPCUA
       .filter(parsedValue => parsedValue.value);
   }
 
-  async subscribe(items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>): Promise<void> {
+  async subscribe(
+    items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>
+  ): Promise<Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>> {
     if (!items.length) {
-      return;
+      return [];
     }
     // Hydrate the in-memory shadow from the persisted table for any of these items not already
     // known in-memory, so maxCachingInterval's clock correctly resumes across restarts instead of
@@ -1541,29 +1545,83 @@ export default class SouthOPCUA
     // One request per item, so that the failure of an item has no effect on the others, but several requests at a time: with
     // thousands of items, waiting for each answer before sending the next request takes a long time on a slow network.
     const subscription = this.subscription;
+    const { failedEntries, lastError } = await this.requestMonitoredItems(
+      items,
+      item => this.monitorItem(subscription, item),
+      () => {
+        // The caller must know that these items are not subscribed, to subscribe to them again at the next connection
+        signal.throwIfAborted();
+        if (this.disconnecting || this.subscription !== subscription) {
+          throw new Error('OPC-UA subscription closed while creating the monitored items');
+        }
+      }
+    );
+    if (failedEntries.length > 0) {
+      this.logger.error(`Could not subscribe to ${failedEntries.length} of ${items.length} items: ${getErrorMessage(lastError)}`);
+    }
+    return failedEntries;
+  }
+
+  /**
+   * Sends a request for each entry, several at a time. The ones which fail are requested again alone, and the failure of an
+   * entry has no effect on the others. Once several entries in a row fail alone, the server most likely does not answer
+   * anymore: the next ones are not requested, and fail too.
+   * @param assertOpen throws when the subscription is closed: no other request is sent then, and the failures are due to it
+   */
+  private async requestMonitoredItems<E>(
+    entries: Array<E>,
+    request: (entry: E) => Promise<void>,
+    assertOpen: () => void
+  ): Promise<{ failedEntries: Array<E>; lastError: unknown }> {
+    const failedEntries: Array<E> = [];
+    let lastError: unknown = null;
+    let consecutiveFailures = 0;
     let concurrency = MAX_CONCURRENT_MONITORED_ITEM_REQUESTS;
     let i = 0;
-    while (i < items.length) {
-      // The caller must know that these items are not subscribed, to subscribe to them again at the next connection
-      signal.throwIfAborted();
-      if (this.disconnecting || this.subscription !== subscription) {
-        throw new Error('OPC-UA subscription closed while creating the monitored items');
+    while (i < entries.length && consecutiveFailures < MAX_CONSECUTIVE_MONITORED_ITEM_FAILURES) {
+      assertOpen();
+      const batch = entries.slice(i, i + concurrency);
+      i += batch.length;
+      const results = await Promise.allSettled(batch.map(request));
+      const failures = batch.filter((_entry, index) => results[index].status === 'rejected');
+      if (failures.length === 0) {
+        consecutiveFailures = 0;
+        continue;
       }
-      const results = await Promise.allSettled(items.slice(i, i + concurrency).map(item => this.monitorItem(subscription, item)));
-      const failure = results.find(result => result.status === 'rejected');
-      if (!failure) {
-        i += concurrency;
-      } else if (concurrency > 1) {
-        // Some servers do not accept that many requests at a time: go on from the same items, those already created being
-        // skipped, with one request at a time. An item which still fails is then a real failure.
-        this.logger.debug(
-          `Could not create several monitored items at a time, creating them one by one: ${getErrorMessage(failure.reason)}`
-        );
-        concurrency = 1;
-      } else {
-        throw failure.reason;
+      lastError = results.find(result => result.status === 'rejected')!.reason;
+      if (batch.length === 1) {
+        consecutiveFailures++;
+        failedEntries.push(...failures);
+        continue;
+      }
+      this.logger.debug(`Several monitored item requests at a time failed, sending them one by one: ${getErrorMessage(lastError)}`);
+      for (const entry of failures) {
+        if (consecutiveFailures >= MAX_CONSECUTIVE_MONITORED_ITEM_FAILURES) {
+          failedEntries.push(entry);
+          continue;
+        }
+        assertOpen();
+        try {
+          await request(entry);
+          consecutiveFailures = 0;
+          // Some servers do not accept that many requests at a time
+          concurrency = 1;
+        } catch (error: unknown) {
+          consecutiveFailures++;
+          lastError = error;
+          failedEntries.push(entry);
+        }
+      }
+      // The server answered for the other entries: the next ones are requested
+      if (failures.length < batch.length) {
+        consecutiveFailures = 0;
       }
     }
+    failedEntries.push(...entries.slice(i));
+    if (failedEntries.length > 0) {
+      assertOpen();
+    }
+    return { failedEntries, lastError };
   }
 
   private async monitorItem(subscription: ClientSubscription, item: SouthConnectorItemEntity<SouthOPCUAItemSettings>): Promise<void> {
@@ -1711,13 +1769,25 @@ export default class SouthOPCUA
       });
   }
 
+  /** Never rejects: an item which could not be removed from the server is not listened to anymore, and can be subscribed again */
   async unsubscribe(items: Array<SouthConnectorItemEntity<SouthOPCUAItemSettings>>): Promise<void> {
-    for (const item of items) {
-      if (this.monitoredItems.has(item.id)) {
-        this.monitoredItems.get(item.id)!.removeAllListeners();
-        await this.monitoredItems.get(item.id)!.terminate();
-        this.monitoredItems.delete(item.id);
-      }
+    const subscription = this.subscription;
+    // Removed before any request: a reconnection in the meantime monitors the same items again, with other monitored items
+    const monitoredItems = items.flatMap(item => {
+      const monitoredItem = this.monitoredItems.get(item.id);
+      this.monitoredItems.delete(item.id);
+      monitoredItem?.removeAllListeners();
+      return monitoredItem ? [monitoredItem] : [];
+    });
+    const { failedEntries, lastError } = await this.requestMonitoredItems(
+      monitoredItems,
+      async monitoredItem => await monitoredItem.terminate(),
+      () => undefined
+    );
+    if (failedEntries.length > 0 && this.subscription === subscription) {
+      this.logger.error(
+        `Could not remove ${failedEntries.length} of ${monitoredItems.length} items from the OPC UA subscription: ${getErrorMessage(lastError)}`
+      );
     }
   }
 }

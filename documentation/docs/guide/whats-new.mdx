@@ -280,6 +280,10 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   forever (a device which is busy, or not reached by its gateway, is still retried until it succeeds).
 - **MQTT South**: each message is sent with the topic it was received on, for the items subscribed with a wildcard, and
   their **On change** caching strategy compares the messages of each topic instead of mixing the topics.
+- **MQTT, OPC UA and BACnet subscriptions**: changing the topic, node or object of a subscribed item while the connector
+  runs applies at once, instead of at the next connection. An OPC UA item which cannot be subscribed to no longer prevents
+  the others from being subscribed to, and is tried again every minute, and a BACnet device which does not answer no longer
+  delays the subscriptions of the other devices.
 - **OPC Classic**: the current values are read once per scan in DA mode, instead of once per interval to catch up.
 - **InfluxDB South**: the request timeout applies to InfluxDB 2, and the connection test checks its bucket.
 - **Azure Blob North**: an access key can be used with a custom URL.

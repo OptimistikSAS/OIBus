@@ -912,6 +912,7 @@ describe('SouthMQTT', () => {
     });
 
     await connectSouth();
+    south.connectorConfiguration = { ...configuration, items: [] };
     await south.unsubscribe(configuration.items);
     assert.ok(logged(logger.error, `Unsubscription error: unsubscription error`, 1));
     assert.strictEqual(mqttClient.unsubscribeAsync.mock.calls.length, 1);
@@ -927,9 +928,40 @@ describe('SouthMQTT', () => {
 
   it('should unsubscribe successfully without error when client is set', async () => {
     await connectSouth();
+    south.connectorConfiguration = { ...configuration, items: [] };
     await south.unsubscribe(configuration.items);
     assert.strictEqual(mqttClient.unsubscribeAsync.mock.calls.length, 1);
     assert.ok(!logger.error.mock.calls.some(c => String(c.arguments[0]).startsWith('Unsubscription error')));
+  });
+
+  describe('when the topic of an item changes', () => {
+    const reloadItems = async (items: Array<SouthConnectorItemEntity<SouthMQTTItemSettings>>) => {
+      south.connectorConfiguration = { ...configuration, items };
+      await south.updateSubscriptions();
+    };
+    const subscribedTopics = () => mqttClient.subscribeAsync.mock.calls.map(call => call.arguments[0]);
+    const unsubscribedTopics = () => mqttClient.unsubscribeAsync.mock.calls.map(call => call.arguments[0]);
+
+    beforeEach(async () => {
+      await connectSouth();
+      await reloadItems([buildItem('id1', 'topic/1'), buildItem('id2', 'topic/2')]);
+    });
+
+    it('should unsubscribe from its previous topic and subscribe to the new one', async () => {
+      await reloadItems([buildItem('id1', 'topic/new'), buildItem('id2', 'topic/2')]);
+
+      assert.deepStrictEqual(unsubscribedTopics(), [['topic/1']]);
+      assert.deepStrictEqual(subscribedTopics(), [['topic/1', 'topic/2'], ['topic/new']]);
+    });
+
+    it('should not unsubscribe from a topic another item now has', async () => {
+      // The topics of two items are swapped, one item at a time
+      await reloadItems([buildItem('id1', 'topic/2'), buildItem('id2', 'topic/2')]);
+      await reloadItems([buildItem('id1', 'topic/2'), buildItem('id2', 'topic/1')]);
+
+      assert.deepStrictEqual(unsubscribedTopics(), [['topic/1']]);
+      assert.deepStrictEqual(subscribedTopics(), [['topic/1', 'topic/2'], ['topic/2'], ['topic/1']]);
+    });
   });
 
   it('should properly test connection', async () => {

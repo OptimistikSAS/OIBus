@@ -81,6 +81,10 @@ const PROPERTY_IDENTIFIER_BY_SETTING: Record<SouthBACnetItemSettingsPropertyIden
 const SUBSCRIBE_COV_PROPERTIES = new Set<PropertyIdentifier>([PropertyIdentifier.PRESENT_VALUE, PropertyIdentifier.STATUS_FLAGS]);
 // Concurrent SubscribeCOV cancellations sent on disconnect. Kept well below the client's 256 invoke ids.
 const COV_CANCEL_BATCH_SIZE = 32;
+// Devices the COV subscriptions of the items are requested to at the same time, with one request at a time to each device
+const MAX_CONCURRENT_COV_DEVICES = 32;
+// Delay between the first requests of the items of a device which did not answer for one of them, not to send them all at once
+const COV_RETRY_SPACING_MS = 100;
 // Who-Is to this network number is a global broadcast: routers forward it to every network they reach.
 const GLOBAL_BROADCAST_NETWORK = 0xffff;
 // Upper bound of maxParallelRun, as in the manifest.
@@ -1017,6 +1021,7 @@ export default class SouthBACnet
       this.flushTimeout = setTimeout(this.flushMessages.bind(this), this.connector.settings.flushMessageTimeout);
     }
 
+    const entries: Array<CovSubscriptionEntry> = [];
     for (const item of items) {
       if (this.covSubscriptions.has(item.id)) continue;
       if (isTrendLog(item)) {
@@ -1043,12 +1048,59 @@ export default class SouthBACnet
       };
       // Registered before the request: a subscription that fails now is retried by sendCovSubscription.
       this.covSubscriptions.set(item.id, entry);
-      await this.sendCovSubscription(entry);
+      entries.push(entry);
     }
+    await this.sendToDevices(
+      entries,
+      entry => this.sendCovSubscription(entry),
+      skippedEntries =>
+        skippedEntries
+          // Unsubscribed or disconnected in the meantime
+          .filter(entry => this.covSubscriptions.get(entry.item.id) === entry)
+          .forEach((entry, index) =>
+            this.scheduleCovSubscription(entry, this.connector.settings.retryInterval + index * COV_RETRY_SPACING_MS)
+          )
+    );
+  }
+
+  /**
+   * Sends a request for each subscription, to several devices at a time but one by one to a device, as small controllers
+   * handle a single transaction. An unreachable device must not hold up the others: once a request got no answer, the next
+   * ones of its device are not sent, and are given to `skip` instead of waiting for a timeout each.
+   * @param send returns whether the device answered
+   */
+  private async sendToDevices(
+    entries: Array<CovSubscriptionEntry>,
+    send: (entry: CovSubscriptionEntry) => Promise<boolean>,
+    skip: (entries: Array<CovSubscriptionEntry>) => void
+  ): Promise<void> {
+    const entriesByDevice = new Map<string, Array<CovSubscriptionEntry>>();
+    for (const entry of entries) {
+      const deviceKey = toDeviceKey(entry.address);
+      const deviceEntries = entriesByDevice.get(deviceKey);
+      if (deviceEntries) {
+        deviceEntries.push(entry);
+      } else {
+        entriesByDevice.set(deviceKey, [entry]);
+      }
+    }
+    const devices = Array.from(entriesByDevice.values());
+    const sendToNextDevices = async () => {
+      for (let deviceEntries = devices.shift(); deviceEntries; deviceEntries = devices.shift()) {
+        for (let i = 0; i < deviceEntries.length; i++) {
+          if (!(await send(deviceEntries[i]))) {
+            skip(deviceEntries.slice(i + 1));
+            break;
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(devices.length, MAX_CONCURRENT_COV_DEVICES) }, sendToNextDevices));
   }
 
   async unsubscribe(items: Array<SouthConnectorItemEntity<SouthBACnetItemSettings>>): Promise<void> {
     const client = this.client;
+    const entries: Array<CovSubscriptionEntry> = [];
     for (const item of items) {
       const entry = this.covSubscriptions.get(item.id);
       if (!entry) continue;
@@ -1056,14 +1108,31 @@ export default class SouthBACnet
         clearTimeout(entry.renewalTimeout);
       }
       this.covSubscriptions.delete(item.id);
-      if (client) {
+      entries.push(entry);
+    }
+    if (!client) return;
+    await this.sendToDevices(
+      entries,
+      async entry => {
+        // Disconnected in the meantime
+        if (this.client !== client) return true;
         try {
           await this.sendSubscriptionRequest(client, entry, true);
+          return true;
         } catch (error: unknown) {
+          const { item } = entry;
           this.logger.error(workUnitLogCtx([item]), `Error cancelling COV subscription for item "${item.name}": ${getErrorMessage(error)}`);
+          return !isTimeout(error);
+        }
+      },
+      skippedEntries => {
+        if (skippedEntries.length > 0) {
+          this.logger.error(
+            `${skippedEntries.length} other COV subscriptions not cancelled on the device ${describeAddress(skippedEntries[0].address)}, which does not answer`
+          );
         }
       }
-    }
+    );
   }
 
   /**
@@ -1144,14 +1213,15 @@ export default class SouthBACnet
    * sending again once back: after `retryInterval`, then twice as late each time (up to 10 minutes).
    * Only the first failure is a warning - a device that refuses the subscription for good would
    * otherwise fill the logs.
+   * @returns whether the device answered
    */
-  private async sendCovSubscription(entry: CovSubscriptionEntry): Promise<void> {
+  private async sendCovSubscription(entry: CovSubscriptionEntry): Promise<boolean> {
     const client = this.client;
-    if (!client || this.covSubscriptions.get(entry.item.id) !== entry) return;
+    if (!client || this.covSubscriptions.get(entry.item.id) !== entry) return true;
     try {
       await this.sendSubscriptionRequest(client, entry, false);
     } catch (error: unknown) {
-      if (this.covSubscriptions.get(entry.item.id) !== entry) return;
+      if (this.covSubscriptions.get(entry.item.id) !== entry) return true;
       entry.failedAttempts++;
       const retryInterval = this.connector.settings.retryInterval;
       const delayMs = Math.min(retryInterval * 2 ** (entry.failedAttempts - 1), Math.max(retryInterval, MAX_COV_RETRY_DELAY_MS));
@@ -1177,7 +1247,7 @@ export default class SouthBACnet
         );
       }
       this.scheduleCovSubscription(entry, delayMs);
-      return;
+      return !isTimeout(error);
     }
     if (entry.failedAttempts > 0) {
       this.logger.info(
@@ -1194,6 +1264,7 @@ export default class SouthBACnet
       );
       this.scheduleCovSubscription(entry, renewalDelaySeconds * 1000);
     }
+    return true;
   }
 
   private handleCovNotification(payload: CovNotifyPayload): void {

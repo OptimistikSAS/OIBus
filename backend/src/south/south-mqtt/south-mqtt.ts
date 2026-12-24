@@ -557,8 +557,14 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
       this.logger.warn('MQTT client is not connected. Nothing to unsubscribe');
       return;
     }
+    // The broker knows topics, not items: a topic another item now has must stay subscribed
+    const configuredTopics = new Set(this.connector.items.filter(item => item.enabled).map(item => item.settings.topic));
+    const topics = items.map(item => item.settings.topic).filter(topic => !configuredTopics.has(topic));
+    if (!topics.length) {
+      return;
+    }
     try {
-      await this.client.unsubscribeAsync(items.map(item => item.settings.topic));
+      await this.client.unsubscribeAsync(topics);
     } catch (error: unknown) {
       this.logger.error(workUnitLogCtx(items), `Unsubscription error: ${getErrorMessage(error)}`);
     }
