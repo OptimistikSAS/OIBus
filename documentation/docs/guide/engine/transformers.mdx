@@ -809,6 +809,7 @@ transformer of the record lists, the fields being read in the rows of the file (
 
 Besides the variables of the record lists, the **Filename** supports `@SourceFilename` and `@SourceExtension`: the name
 (without extension) and the extension (with its dot) of the transformed file, e.g. `@SourceFilename_copy@SourceExtension`.
+Two files with the same name replace each other at the destination: add `@CurrentDate` to keep both.
 
 ##### Example — JSON to CSV {#example-6}
 
