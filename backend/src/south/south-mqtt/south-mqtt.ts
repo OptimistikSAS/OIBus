@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { DateTime } from 'luxon';
 import mqtt from 'mqtt';
 import type { IConnackPacket, IPublishPacket, QoS } from 'mqtt-packet';
@@ -13,8 +15,9 @@ import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import type CertificateService from '../../service/certificate.service';
 import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import { getItemCachingSettings, shouldCacheValue } from '../../service/south-caching-strategy.service';
 import { getErrorMessage, workUnitLogCtx } from '../../service/utils';
-import { createConnectionOptions, getItem, getMQTTProbeTarget } from '../../service/utils-mqtt';
+import { createConnectionOptions, getItem, getMQTTProbeTarget, hasWildcard } from '../../service/utils-mqtt';
 import { TlsServerTrust } from '../../service/utils-tls';
 import SouthConnector from '../south-connector';
 import type { SouthSubscription } from '../south-interface';
@@ -27,6 +30,28 @@ interface MQTTMessagePayload {
   topic: string;
   item: { id: string; name: string; topic: string };
 }
+
+/** A message sent, or to send, in the content of its item */
+interface MQTTItemMessage {
+  item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
+  payload: MQTTMessagePayload;
+}
+
+/** The last message sent for each topic an item with a wildcard received */
+interface ItemTopics {
+  // The topic of the item when they were received
+  itemTopic: string;
+  // By topic, the least recently received first. Only the hash of a message is kept, whatever its size
+  lastSent: Map<string, { hash: string; instant: Instant }>;
+  limitReached: boolean;
+}
+
+// Beyond this number of topics for an item, the least recently received are forgotten: their next message is sent
+export const MAX_TOPICS_PER_ITEM = 10_000;
+
+/** Whether the item receives several topics, whose messages must not be compared with each other */
+const comparesByTopic = (item: SouthConnectorItemEntity<SouthMQTTItemSettings>): boolean =>
+  hasWildcard(item) && getItemCachingSettings(item).cachingStrategy !== 'allValues';
 
 /**
  * Class SouthMQTT - Subscribe to a data topic from a MQTT broker
@@ -45,6 +70,10 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
     timestamp: Instant;
   }> = [];
+
+  // By item ID, for the items comparing the messages of each topic (see `comparesByTopic`). Only in memory: the first message
+  // of each topic is sent again once OIBus restarts
+  private readonly topicsByItem = new Map<string, ItemTopics>();
 
   private readonly certificateService: CertificateService;
 
@@ -277,24 +306,25 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
         // its own in-call shadow up to date as messages are accepted, comparing the raw message
         // string (not JSON-parsed — MQTT payloads aren't guaranteed JSON) against the item's last
         // *cached* value, not the stale pre-flush state.
-        const flatEntries: Array<{
-          item: SouthConnectorItemEntity<SouthMQTTItemSettings>;
-          payload: MQTTMessagePayload;
-        }> = [];
+        // An item with a wildcard receives several topics: their messages are compared topic by topic instead
+        // (see applyCachingStrategyByTopic).
+        const flatEntries: Array<MQTTItemMessage> = [];
+        const entriesByTopic: Array<MQTTItemMessage> = [];
         for (const { item, payload } of messagesByItem.values()) {
+          const entries = comparesByTopic(item) ? entriesByTopic : flatEntries;
           for (const entry of payload) {
-            flatEntries.push({ item, payload: entry });
+            entries.push({ item, payload: entry });
           }
         }
         const cachedFlatEntries = this.applyCachingStrategy(flatEntries, ({ item, payload }) => ({
           item,
           value: payload.message,
           timestamp: payload.timestamp
-        }));
+        })).concat(this.applyCachingStrategyByTopic(entriesByTopic));
 
         const cachedPayloadsByItem = new Map<
           string,
-          { item: SouthConnectorItemEntity<SouthMQTTItemSettings>; payloads: Array<(typeof flatEntries)[number]['payload']> }
+          { item: SouthConnectorItemEntity<SouthMQTTItemSettings>; payloads: Array<MQTTMessagePayload> }
         >();
         for (const { item, payload } of cachedFlatEntries) {
           let entry = cachedPayloadsByItem.get(item.id);
@@ -312,6 +342,87 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
       }
     }
     this.scheduleFlush(signal);
+  }
+
+  /**
+   * The messages to send among the ones of items receiving several topics: each message is compared with the last one sent
+   * for its own topic, and the max caching interval applies to each topic.
+   */
+  private applyCachingStrategyByTopic(entries: Array<MQTTItemMessage>): Array<MQTTItemMessage> {
+    // The last value of an item, whatever its topic: only shown to the user, never compared
+    const lastValues = new Map<string, { itemId: string; value: string; instant: Instant }>();
+    const accepted = entries.filter(({ item, payload: { topic, message, timestamp } }) => {
+      const topics = this.getItemTopics(item);
+      const previous = topics.lastSent.get(topic) ?? null;
+      const hash = createHash('sha256').update(message).digest('base64');
+      const shouldCache = shouldCacheValue({
+        ...getItemCachingSettings(item),
+        previousCachedValue: previous?.hash ?? null,
+        previousCachedInstant: previous?.instant ?? null,
+        newValue: hash,
+        newQueryTime: timestamp
+      });
+      // Set again even when it is not sent, to be the last of the topics to forget
+      topics.lastSent.delete(topic);
+      topics.lastSent.set(topic, previous && !shouldCache ? previous : { hash, instant: timestamp });
+      if (topics.lastSent.size > MAX_TOPICS_PER_ITEM) {
+        this.forgetOldestTopic(item, topics);
+      }
+      if (shouldCache) {
+        lastValues.set(item.id, { itemId: item.id, value: message, instant: timestamp });
+      }
+      return shouldCache;
+    });
+    if (lastValues.size > 0) {
+      this.saveLastCachedValues(Array.from(lastValues.values()));
+    }
+    return accepted;
+  }
+
+  private getItemTopics(item: SouthConnectorItemEntity<SouthMQTTItemSettings>): ItemTopics {
+    let topics = this.topicsByItem.get(item.id);
+    if (!topics) {
+      topics = { itemTopic: item.settings.topic, lastSent: new Map(), limitReached: false };
+      this.topicsByItem.set(item.id, topics);
+    }
+    return topics;
+  }
+
+  private forgetOldestTopic(item: SouthConnectorItemEntity<SouthMQTTItemSettings>, topics: ItemTopics): void {
+    const [oldestTopic] = topics.lastSent.keys();
+    topics.lastSent.delete(oldestTopic);
+    if (!topics.limitReached) {
+      topics.limitReached = true;
+      this.logger.warn(
+        `Item "${item.name}" receives more than ${MAX_TOPICS_PER_ITEM} topics: the least recently received are forgotten, ` +
+          'and their next message is sent even if it did not change'
+      );
+    }
+  }
+
+  /**
+   * Forget the topics of the items which are deleted, subscribed to another topic, or not comparing the messages of each topic
+   * anymore: the messages sent since then are not known.
+   */
+  override set connectorConfiguration(connectorConfiguration: SouthConnectorEntity<SouthMQTTSettings, SouthMQTTItemSettings>) {
+    super.connectorConfiguration = connectorConfiguration;
+    const items = new Map(connectorConfiguration.items.map(item => [item.id, item]));
+    for (const [itemId, { itemTopic }] of this.topicsByItem) {
+      const item = items.get(itemId);
+      if (!item || item.settings.topic !== itemTopic || !comparesByTopic(item)) {
+        this.topicsByItem.delete(itemId);
+      }
+    }
+  }
+
+  // An accessor overriding only the setter would hide the getter
+  override get connectorConfiguration(): SouthConnectorEntity<SouthMQTTSettings, SouthMQTTItemSettings> {
+    return super.connectorConfiguration;
+  }
+
+  override async resetCache(): Promise<void> {
+    this.topicsByItem.clear();
+    await super.resetCache();
   }
 
   override async disconnect(): Promise<void> {

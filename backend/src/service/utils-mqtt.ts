@@ -130,6 +130,9 @@ const getItemMeta = (item: SouthConnectorItemEntity<SouthMQTTItemSettings>): Ite
   return meta;
 };
 
+/** Whether an item can receive several topics */
+export const hasWildcard = (item: SouthConnectorItemEntity<SouthMQTTItemSettings>): boolean => getItemMeta(item).wildcardCount > 0;
+
 // Equivalent to wildcardTopic's match-length, computed on pre-split parts so the
 // caller can split the inbound topic once and reuse it across every item check.
 // Returns null on no-match, otherwise the number of wildcard captures (which the
