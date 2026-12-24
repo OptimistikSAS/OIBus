@@ -335,6 +335,9 @@ Archive through the PI AF Client, and can filter the values on the PI Data Archi
   upgrade.
 - **Check the byte order of your Modbus North connectors**: **Endianness** and **Swap Bytes** had no effect on the written
   registers, and now apply. If the values are written correctly today, set **Big endian** and turn **Swap Bytes** off.
+- **Check the references of your ADS South connectors without a PLC name**: they started with `null` (`nullMyVariable`), and
+  are now the name of the item (`MyVariable`). Adapt what uses these references: the mapping of your transformers, and the
+  data at the destination. To keep them as they were, set the **PLC name** to `null`.
 - **Check the field processing of your transformers**: the JavaScript expressions are converted to the operations doing
   the same, and an expression no operation can reproduce (e.g. `value.split('/').pop()`) is removed with a warning in
   the logs.
