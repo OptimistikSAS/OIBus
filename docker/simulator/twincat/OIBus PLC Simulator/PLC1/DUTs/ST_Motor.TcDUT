@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <DUT Name="ST_Motor" Id="{d122d890-a1c6-5fec-8db9-7c4e93689324}">
+    <Declaration><![CDATA[// One level of nesting: used by ST_Machine
+TYPE ST_Motor :
+STRUCT
+	Speed   : REAL := 1450.5;
+	Current : LREAL := 12.25;
+	Running : BOOL := TRUE;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

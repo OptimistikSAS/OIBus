@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <DUT Name="U_RawReal" Id="{6621ad6e-3915-548d-9f7d-542acb3c57b3}">
+    <Declaration><![CDATA[// Same 4 bytes seen as a REAL and as a DWORD
+TYPE U_RawReal :
+UNION
+	AsReal  : REAL;
+	AsDword : DWORD;
+END_UNION
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

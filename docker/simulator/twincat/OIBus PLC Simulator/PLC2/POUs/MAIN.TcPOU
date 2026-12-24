@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <POU Name="MAIN" Id="{843ae9d6-3fb3-44b0-8f0d-df86342e4c1e}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	tonIncrement : TON := (PT := T#500MS);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[P_Load();
+P_Dynamic();
+
+// IncrementingValue: +1 every 500 ms, back to 0 after 32767
+tonIncrement(IN := NOT tonIncrement.Q);
+IF tonIncrement.Q THEN
+	IF GVL_Test2.IncrementingValue = 32767 THEN
+		GVL_Test2.IncrementingValue := 0;
+	ELSE
+		GVL_Test2.IncrementingValue := GVL_Test2.IncrementingValue + 1;
+	END_IF
+END_IF
+
+// TestTimer: restarts each time it elapses, so ET is always moving
+GVL_Test2.TestTimer(IN := NOT GVL_Test2.TestTimer.Q);
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

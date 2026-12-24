@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <POU Name="MAIN" Id="{057692e8-9ca6-463d-9117-44794a0977a1}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	tonIncrement : TON := (PT := T#500MS);
+	bInitialized : BOOL;
+	pRaw         : POINTER TO DWORD;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF NOT bInitialized THEN
+	// Written as raw bits: computing 0/0 or 1/0 would stop the PLC with a floating point exception
+	pRaw := ADR(GVL_EdgeCases.RealNaN);
+	pRaw^ := 16#7FC00000;
+	pRaw := ADR(GVL_EdgeCases.RealInfinity);
+	pRaw^ := 16#7F800000;
+	GVL_EdgeCases.PointerToInt := ADR(GVL_Types.IntMax);
+	bInitialized := TRUE;
+END_IF
+
+P_Dynamic();
+
+// IncrementingValue: +1 every 500 ms, back to 0 after 32767
+tonIncrement(IN := NOT tonIncrement.Q);
+IF tonIncrement.Q THEN
+	IF GVL_Test1.IncrementingValue = 32767 THEN
+		GVL_Test1.IncrementingValue := 0;
+	ELSE
+		GVL_Test1.IncrementingValue := GVL_Test1.IncrementingValue + 1;
+	END_IF
+END_IF
+
+// TestTimer: restarts each time it elapses, so ET is always moving
+GVL_Test1.TestTimer(IN := NOT GVL_Test1.TestTimer.Q);
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

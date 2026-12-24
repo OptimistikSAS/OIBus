@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <DUT Name="E_TestEnum" Id="{692407ff-d729-41d2-851c-2b237759d423}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE E_TestEnum :
+(
+	Disabled 	:= 0,
+	Starting 	:= 50,
+	Running 	:= 100,
+	Stopping	:= 200	
+);
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

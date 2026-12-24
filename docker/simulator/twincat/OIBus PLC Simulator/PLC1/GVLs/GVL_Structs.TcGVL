@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <GVL Name="GVL_Structs" Id="{76ad1f3d-c104-5911-b9e7-5dcf24b8c6c0}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+// Structures: declare them in the "Structure filtering" setting of the connector to read them.
+VAR_GLOBAL
+	Machine      : ST_Machine;
+	Machines     : ARRAY[0..1] OF ST_Machine := [(Id := 1, Name := 'Press'), (Id := 2, Name := 'Oven')];
+	Motor        : ST_Motor;
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.6">
+  <GVL Name="GVL_Dynamic" Id="{fa1f7453-4e37-507e-be9b-4457d63ed761}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+// Live values, refreshed by P_Dynamic. Declared identically in PLC1 and PLC2 so that the same
+// item addresses can be read from two connectors (see the "PLC name" connector setting).
+VAR_GLOBAL
+	UtcNow        : DT;                // PLC clock, UTC
+	Counter       : UDINT;             // +1 every 500 ms
+	Toggle        : BOOL;              // Inverted every 500 ms
+	Sine          : LREAL;             // 0..100, one period every CyclePeriod seconds
+	Ramp          : REAL;              // 0..100 sawtooth, same period as Sine
+	Square        : BOOL;              // TRUE during the first half of the period
+	Random        : REAL;              // 0..100, new pseudo random value every 500 ms
+	Noise         : REAL;              // 100 +/- 0.5, new value every 500 ms (threshold caching)
+	State         : E_MachineState;    // Next state every 5 s: Stopped, Starting, Running, Fault
+	Message       : STRING(80);        // Text changing every 500 ms
+	MinuteOfHour  : USINT;             // Changes once per minute (caching on change)
+	Unchanging    : INT := 42;         // Never changes (caching on change)
+	CyclePeriod   : UDINT := 20;       // Period of Sine / Ramp / Square, in seconds
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>
