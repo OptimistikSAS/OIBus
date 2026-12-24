@@ -16,7 +16,8 @@ import type { SouthConnectorItemQueryResult, SouthConnectorItemTestingSettings }
 import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import { encryptionService } from '../../service/encryption.service';
-import { convertDateTimeToInstant, getErrorMessage, workUnitLogCtx } from '../../service/utils';
+import type { QueryTimeVariablesUsage } from '../../service/utils';
+import { convertDateTimeToInstant, getErrorMessage, getQueryTimeVariablesUsage, workUnitLogCtx } from '../../service/utils';
 import SouthConnector from '../south-connector';
 import type { SouthHistoryQuery } from '../south-interface';
 
@@ -134,6 +135,10 @@ export default class SouthMongoDB extends SouthConnector<SouthMongoDBSettings, S
       connectionDuration: 0,
       queryDuration
     };
+  }
+
+  protected override getHistoryQueryTimeVariablesUsage(lead: SouthConnectorItemEntity<SouthMongoDBItemSettings>): QueryTimeVariablesUsage {
+    return getQueryTimeVariablesUsage(lead.settings.query);
   }
 
   /**

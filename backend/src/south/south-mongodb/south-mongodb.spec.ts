@@ -8,7 +8,7 @@ import type {
   SouthMongoDBSettings
 } from '../../../shared/model/connector/south-settings.model';
 
-import type { SouthConnectorEntity, SouthConnectorItemEntity } from '../../model/south-connector.model';
+import type { SouthConnectorEntity, SouthConnectorItemEntity, SouthItemGroupEntityLight } from '../../model/south-connector.model';
 import type SouthCacheRepository from '../../repository/cache/south-cache.repository';
 import EncryptionServiceMock from '../../tests/__mocks__/service/encryption-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
@@ -242,6 +242,51 @@ describe('SouthMongoDB', () => {
       const foundLog = logger.info.mock.calls.find(c => typeof c.arguments[1] === 'string' && c.arguments[1].includes('Found 2 results'));
       assert.ok(foundLog);
       assert.deepStrictEqual(foundLog.arguments[0], { itemId: configuration.items[0].id, itemName: configuration.items[0].name });
+    });
+
+    it('should analyze the time variables of the item query', () => {
+      const usageOf = (query: string) =>
+        south['getHistoryQueryTimeVariablesUsage']({
+          ...configuration.items[0],
+          settings: { ...configuration.items[0].settings, query }
+        });
+      assert.deepStrictEqual(usageOf('{"timestamp": {"$gt": "@StartTime", "$lte": "@EndTime"}}'), {
+        usesStartTime: true,
+        usesEndTime: true,
+        hasInlineOffset: false
+      });
+      assert.deepStrictEqual(usageOf('{}'), { usesStartTime: false, usesEndTime: false, hasInlineOffset: false });
+    });
+
+    it('should query every item of a group', () => {
+      const group: SouthItemGroupEntityLight = {
+        id: 'groupId1',
+        name: 'group',
+        scanMode: testData.scanMode.list[0],
+        startTimeOffset: null,
+        endTimeOffset: null,
+        maxReadInterval: null,
+        readDelay: 0,
+        recoveryStrategy: null,
+        emptyIntervalStrategy: null,
+        cachingStrategy: null,
+        thresholdType: null,
+        threshold: null,
+        rangeLow: null,
+        rangeHigh: null,
+        maxCachingInterval: null,
+        createdBy: '',
+        updatedBy: '',
+        createdAt: '',
+        updatedAt: ''
+      };
+      const groupItems = configuration.items.slice(0, 2).map(item => ({ ...item, scanMode: null, group }));
+      assert.strictEqual(groupItems.length, 2);
+      const grouped = createSouth({ ...configuration, items: groupItems });
+      assert.deepStrictEqual(
+        grouped['itemGroupsByScanModeId'].get(testData.scanMode.list[0].id)!.map(workUnit => workUnit.map(item => item.id)),
+        groupItems.map(item => [item.id])
+      );
     });
 
     it('should properly run historyQuery without result', async () => {
