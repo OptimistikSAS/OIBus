@@ -340,6 +340,46 @@ describe('NorthModbus', () => {
     assert.strictEqual(modbusClient.writeSingleCoil.mock.calls.length, 0);
   });
 
+  it('modbusFunction should write the bytes of a register in the order of the settings', async () => {
+    const cases: Array<{ endianness: 'big-endian' | 'little-endian'; swapBytesInWords: boolean; expected: number }> = [
+      { endianness: 'big-endian', swapBytesInWords: false, expected: 0x1234 },
+      { endianness: 'little-endian', swapBytesInWords: false, expected: 0x3412 },
+      { endianness: 'big-endian', swapBytesInWords: true, expected: 0x3412 },
+      { endianness: 'little-endian', swapBytesInWords: true, expected: 0x1234 }
+    ];
+    for (const { endianness, swapBytesInWords, expected } of cases) {
+      const modbusClient = createMock<ModbusTCPClient>();
+      Object.assign(north.connectorConfiguration.settings, { endianness, swapBytesInWords });
+
+      await north.modbusFunction(modbusClient, { address: '1', value: 0x1234, modbusType: 'register' });
+
+      assert.deepStrictEqual(modbusClient.writeSingleRegister.mock.calls[0].arguments, [1, expected]);
+      // The South connector reads back the value written with the same settings
+      const written = Buffer.alloc(2);
+      written.writeUInt16BE(expected);
+      assert.strictEqual(
+        utilsModbusExports.getValueFromBuffer(written, 1, 'uint16', false, swapBytesInWords, endianness, undefined),
+        String(0x1234)
+      );
+    }
+  });
+
+  it('should keep the connection and count the attempt when the device refuses a value', async () => {
+    const modbusClient = prepareContent([{ address: '0x001', value: 123, modbusType: 'register' }]);
+    mock.method(north, 'modbusFunction', async () => {
+      throw { err: 'ModbusException', message: 'ModbusException: ILLEGAL DATA ADDRESS (Code 2)' };
+    });
+
+    await assert.rejects(north.handleContent(readStream, metadata), (error: OIBusError) => {
+      assert.strictEqual(error.message, 'ModbusException - ModbusException: ILLEGAL DATA ADDRESS (Code 2)');
+      assert.strictEqual(error.forceRetry, false);
+      return true;
+    });
+
+    assert.strictEqual(north['modbusClient'], modbusClient);
+    assert.strictEqual(north['reconnectTimeout'], null);
+  });
+
   it('modbusFunction should throw error if bad modbus type', async () => {
     const value = { address: '0x001', value: 123, modbusType: 'bad' } as unknown as OIBusModbusValue;
 
