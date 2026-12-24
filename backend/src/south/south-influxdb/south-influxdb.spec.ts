@@ -164,7 +164,7 @@ describe('SouthInfluxDB', () => {
       query: mock.fn(async () => [{ time: '2020-02-01T00:00:00Z', value: 1 }]),
       ping: mock.fn(async () => [{ online: true, version: '1.8.10', url: 'http://localhost:8086' }])
     };
-    influxV2 = { queryRows: mock.fn(streamRows({ _time: '2020-02-01T00:00:00Z', _value: '1' })) };
+    influxV2 = { queryRows: mock.fn(streamRows({ _time: '2020-02-01T00:00:00Z', _value: '1', name: 'b' })) };
     influxV3 = { query: mock.fn(yieldRows({ time: '2020-02-01T00:00:00Z', value: 1 })), close: mock.fn(async () => undefined) };
 
     mock.timers.enable({ apis: ['Date'], now: new Date(testData.constants.dates.FAKE_NOW) });
@@ -356,9 +356,23 @@ describe('SouthInfluxDB', () => {
     });
 
     it('should test connection and return bucket count', async () => {
-      influxV2.queryRows.mock.mockImplementation(streamRows({ name: 'bucket1' }, { name: 'bucket2' }));
+      influxV2.queryRows.mock.mockImplementation(streamRows({ name: 'my-bucket' }, { name: 'bucket2' }));
       const result = await south.testConnection();
       assert.equal(result.items.find(i => i.key === 'Buckets')?.value, '2');
+    });
+
+    it('should fail the connection test when the token cannot read the bucket of the settings', async () => {
+      influxV2.queryRows.mock.mockImplementation(streamRows({ name: 'bucket1' }, { name: 'bucket2' }));
+      await assert.rejects(
+        south.testConnection(),
+        new Error('Bucket "my-bucket" not found in organisation "my-org", or the token does not have read access to it')
+      );
+    });
+
+    it('should apply the request timeout of the item to the v2 query', async () => {
+      const item = { ...baseItem, settings: { ...baseItem.settings, requestTimeout: 45_000 } };
+      await south.queryData(item, testData.constants.dates.DATE_1, testData.constants.dates.DATE_2);
+      assert.strictEqual(clientOptions[0].timeout, 45_000);
     });
 
     it('should throw when v2 query fails on connection test', async () => {
@@ -382,7 +396,7 @@ describe('SouthInfluxDB', () => {
         ...configV2,
         settings: { ...configV2.settings, connectionSettings: { ...configV2.settings.connectionSettings, token: null } }
       });
-      influxV2.queryRows.mock.mockImplementation(streamRows({}));
+      influxV2.queryRows.mock.mockImplementation(streamRows({ name: 'my-bucket' }));
       const connResult = await southNoToken.testConnection();
       assert.equal(connResult.items.find(i => i.key === 'Buckets')?.value, '1');
 

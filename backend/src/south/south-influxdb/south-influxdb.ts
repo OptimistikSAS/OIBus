@@ -220,18 +220,18 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
   }
 
   private async testConnectionV2(): Promise<OIBusConnectionTestResult> {
-    const { url, organisation, token: encryptedToken } = this.connector.settings.connectionSettings;
+    const { url, organisation, bucket, token: encryptedToken } = this.connector.settings.connectionSettings;
     const token = encryptedToken ? encryptionService.decryptText(encryptedToken) : '';
 
     const client = this.createV2Client(token);
     const queryApi = client.getQueryApi(organisation!);
 
-    let rowCount = 0;
+    const buckets: Array<string> = [];
     try {
       await new Promise<void>((resolve, reject) => {
         queryApi.queryRows('buckets()', {
-          next: () => {
-            rowCount++;
+          next: (row, tableMeta) => {
+            buckets.push((tableMeta.toObject(row) as { name: string }).name);
           },
           error: reject,
           complete: resolve
@@ -241,7 +241,12 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
       throw new Error(`Could not connect to InfluxDB v2 at ${url}. ${getErrorMessage(await this.toConnectionError(error))}`);
     }
 
-    return { items: [{ key: 'Buckets', value: String(rowCount) }] };
+    // The server only lists the buckets the token can read
+    if (!buckets.includes(bucket!)) {
+      throw new Error(`Bucket "${bucket}" not found in organisation "${organisation}", or the token does not have read access to it`);
+    }
+
+    return { items: [{ key: 'Buckets', value: String(buckets.length) }] };
   }
 
   private async testConnectionV3(): Promise<OIBusConnectionTestResult> {
@@ -402,7 +407,7 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
 
     const query = item.settings.query.replace(/@StartTime/g, startTime).replace(/@EndTime/g, endTime);
 
-    const client = this.createV2Client(token);
+    const client = this.createV2Client(token, item.settings.requestTimeout);
     const queryApi = client.getQueryApi(organisation!);
 
     const rows: Array<Record<string, string | number>> = [];
@@ -453,13 +458,16 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
     return this.connector.settings.connectionSettings.protocol === 'https' ? { agent: toHttpsAgent(this.tlsServerTrust.tls()) } : undefined;
   }
 
-  /** The v2 client, validating the certificate of an `https://` server with the trust of the connector */
-  private createV2Client(token: string): InfluxDB {
+  /**
+   * The v2 client, validating the certificate of an `https://` server with the trust of the connector. Without a timeout, the
+   * one of the library applies.
+   */
+  private createV2Client(token: string, timeout?: number): InfluxDB {
     const { url } = this.connector.settings.connectionSettings;
     const transportOptions = getInfluxDBHttpsUrl(this.connector.settings.connectionSettings)
       ? { agent: toHttpsAgent(this.tlsServerTrust.tls()) }
       : undefined;
-    return new InfluxDB({ url: url!, token, transportOptions });
+    return new InfluxDB({ url: url!, token, ...(timeout !== undefined && { timeout }), transportOptions });
   }
 
   /** The v3 client, validating the certificate of an `https://` server with the trust of the connector */
