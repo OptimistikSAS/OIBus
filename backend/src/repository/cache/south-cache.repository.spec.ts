@@ -23,9 +23,10 @@ describe('SouthCacheRepository', () => {
     repository = new SouthCacheRepository(database);
   });
 
-  it('prepares all nine statements once at construction', () => {
-    // 9 statements: get, getByGroup, upsert, getCachedValue, upsertCachedValue, updateGroup, insertGroup, delete, deleteAllBySouth
-    assert.strictEqual(database.prepare.mock.calls.length, 9);
+  it('prepares all eleven statements once at construction', () => {
+    // 11 statements: get, getByGroup, upsert, getCachedValue, upsertCachedValue, updateGroup, insertGroup, delete, deleteAllBySouth,
+    // copyGroupToItem, deleteGroup
+    assert.strictEqual(database.prepare.mock.calls.length, 11);
   });
 
   describe('getItemLastValue', () => {
@@ -128,8 +129,8 @@ describe('SouthCacheRepository', () => {
     it('should reuse the single prepared statement for any connector', () => {
       repository.saveItemLastValue('south1', { itemId: 'item1', groupId: 'g', value: 1, trackedInstant: 't', queryTime: 't' });
       repository.saveItemLastValue('south2', { itemId: 'item2', groupId: 'g', value: 2, trackedInstant: 't', queryTime: 't' });
-      // prepare() still called only 9 times total (constructor) — no new preparations.
-      assert.strictEqual(database.prepare.mock.calls.length, 9);
+      // prepare() still called only 11 times total (constructor) — no new preparations.
+      assert.strictEqual(database.prepare.mock.calls.length, 11);
       assert.strictEqual(runMock.mock.calls.length, 2);
       assert.strictEqual(runMock.mock.calls[0].arguments[0], 'south1');
       assert.strictEqual(runMock.mock.calls[1].arguments[0], 'south2');
