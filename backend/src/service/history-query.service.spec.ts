@@ -414,22 +414,24 @@ describe('History Query service', () => {
   });
 
   it('should start history query', async () => {
-    await service.start(testData.historyQueries.list[0].id);
+    await service.start(testData.historyQueries.list[0].id, 'userTest');
 
-    assert.deepStrictEqual(historyQueryRepository.updateHistoryStatus.mock.calls[0].arguments, [
+    assert.deepStrictEqual(historyQueryRepository.updateHistoryStatusByUser.mock.calls[0].arguments, [
       testData.historyQueries.list[0].id,
-      'RUNNING'
+      'RUNNING',
+      'userTest'
     ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.reloadHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0], false]);
   });
 
   it('should pause history query', async () => {
-    await service.pause(testData.historyQueries.list[0].id);
+    await service.pause(testData.historyQueries.list[0].id, 'userTest');
 
-    assert.deepStrictEqual(historyQueryRepository.updateHistoryStatus.mock.calls[0].arguments, [
+    assert.deepStrictEqual(historyQueryRepository.updateHistoryStatusByUser.mock.calls[0].arguments, [
       testData.historyQueries.list[0].id,
-      'PAUSED'
+      'PAUSED',
+      'userTest'
     ]);
     assert.strictEqual(oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending.mock.calls.length, 1);
     assert.deepStrictEqual(engine.stopHistoryQuery.mock.calls[0].arguments, [testData.historyQueries.list[0].id]);

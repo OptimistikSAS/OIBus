@@ -512,14 +512,41 @@ describe('SouthConnectorRepository', () => {
     assert.ok(calls.find(isAudit('south_connector', 'DELETE', newSouthConnector.id)));
   });
 
-  it('should stop south connector', () => {
-    repository.stop(testData.south.list[0].id);
-    assert.strictEqual(repository.findSouthById(testData.south.list[0].id)!.enabled, false);
+  it('should stop and start south connector, and audit who does it', () => {
+    const south = newSouth('south to stop', { groups: [] });
+    south.enabled = true;
+    repository.saveSouth(south, true);
+
+    const stopCalls = auditsDuring(() => repository.stop(south.id, 'stopUser'));
+    const stopped = repository.findSouthById(south.id)!;
+    assert.strictEqual(stopped.enabled, false);
+    assert.strictEqual(stopped.updatedBy, 'stopUser');
+    assert.strictEqual(stopCalls.length, 1);
+    const [entityType, entityId, action, before, after, performedBy] = stopCalls[0];
+    assert.deepStrictEqual([entityType, entityId, action, performedBy], ['south_connector', south.id, 'UPDATE', 'stopUser']);
+    assert.strictEqual(before!.enabled, true);
+    assert.strictEqual(after!.enabled, false);
+
+    const startCalls = auditsDuring(() => repository.start(south.id, 'startUser'));
+    const started = repository.findSouthById(south.id)!;
+    assert.strictEqual(started.enabled, true);
+    assert.strictEqual(started.updatedBy, 'startUser');
+    assert.strictEqual(startCalls.length, 1);
   });
 
-  it('should start south connector', () => {
-    repository.start(testData.south.list[0].id);
-    assert.strictEqual(repository.findSouthById(testData.south.list[0].id)!.enabled, true);
+  it('should not change nor audit a south connector already started, nor an unknown one', () => {
+    const south = newSouth('south already started', { groups: [] });
+    south.enabled = true;
+    repository.saveSouth(south, true);
+    const before = repository.findSouthById(south.id)!;
+
+    const calls = auditsDuring(() => {
+      repository.start(south.id, 'startUser');
+      repository.stop('unknown-south', 'stopUser');
+    });
+
+    assert.deepStrictEqual(repository.findSouthById(south.id), before);
+    assert.strictEqual(calls.length, 0);
   });
 
   it('should select a trusted certificate in the settings of a south connector, and audit it', () => {
