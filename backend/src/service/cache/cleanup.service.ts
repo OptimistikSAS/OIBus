@@ -168,12 +168,14 @@ export default class CleanupService {
       })
       .forEach(m => this.oianalyticsMessageRepository.delete(m.id));
 
+    // A command OIAnalytics has not acknowledged is kept: its result would be lost and, if it is still pending there, it would be
+    // retrieved and executed again
     this.oianalyticsCommandRepository
       .list({
         types: [],
         status: ['ERRORED', 'COMPLETED', 'CANCELLED'],
         start: undefined,
-        ack: undefined,
+        ack: true,
         end: sevenDaysAgo
       })
       .forEach(c => this.oianalyticsCommandRepository.delete(c.id));
