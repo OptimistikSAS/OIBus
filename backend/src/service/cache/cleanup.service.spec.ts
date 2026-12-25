@@ -244,7 +244,7 @@ describe('CleanupService', () => {
   });
 
   describe('cleanOIAnalyticsData', () => {
-    it('should delete old messages and commands', () => {
+    it('should delete old messages and old acknowledged commands', () => {
       const messages = [
         { ...testData.oIAnalytics.messages.oIBusList[0], id: 'm1' },
         { ...testData.oIAnalytics.messages.oIBusList[0], id: 'm2' }
@@ -274,7 +274,7 @@ describe('CleanupService', () => {
           types: [],
           status: ['ERRORED', 'COMPLETED', 'CANCELLED'],
           start: undefined,
-          ack: undefined,
+          ack: true,
           end: expectedEnd
         }
       ]);
