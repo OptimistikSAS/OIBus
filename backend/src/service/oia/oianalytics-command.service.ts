@@ -1163,10 +1163,10 @@ export default class OIAnalyticsCommandService {
 
   private async executeUpdateSouthStatusCommand(command: OIBusUpdateSouthConnectorStatusCommand) {
     if (command.commandContent.enabled) {
-      await this.southService.start(command.southConnectorId);
+      await this.southService.start(command.southConnectorId, 'oianalytics');
       this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector started');
     } else {
-      await this.southService.stop(command.southConnectorId);
+      await this.southService.stop(command.southConnectorId, 'oianalytics');
       this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'South connector stopped');
     }
   }
@@ -1311,10 +1311,10 @@ export default class OIAnalyticsCommandService {
 
   private async executeUpdateNorthStatusCommand(command: OIBusUpdateNorthConnectorStatusCommand) {
     if (command.commandContent.enabled) {
-      await this.northService.start(command.northConnectorId);
+      await this.northService.start(command.northConnectorId, 'oianalytics');
       this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector started');
     } else {
-      await this.northService.stop(command.northConnectorId);
+      await this.northService.stop(command.northConnectorId, 'oianalytics');
       this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'North connector stopped');
     }
   }
@@ -1481,11 +1481,11 @@ export default class OIAnalyticsCommandService {
   private async executeUpdateHistoryQueryStatusCommand(command: OIBusUpdateHistoryQueryStatusCommand) {
     switch (command.commandContent.historyQueryStatus) {
       case 'RUNNING':
-        await this.historyQueryService.start(command.historyQueryId);
+        await this.historyQueryService.start(command.historyQueryId, 'oianalytics');
         this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'History query started');
         break;
       case 'PAUSED':
-        await this.historyQueryService.pause(command.historyQueryId);
+        await this.historyQueryService.pause(command.historyQueryId, 'oianalytics');
         this.oIAnalyticsCommandRepository.markAsCompleted(command.id, DateTime.now().toUTC().toISO(), 'History query paused');
         break;
       case 'ERRORED':

@@ -2682,14 +2682,14 @@ describe('OIAnalytics Command Service', () => {
 
     await executeCommand(command);
 
-    assert.deepStrictEqual(southService.start.mock.calls[0].arguments, [command.southConnectorId]);
+    assert.deepStrictEqual(southService.start.mock.calls[0].arguments, [command.southConnectorId, 'oianalytics']);
     assert.strictEqual(southService.stop.mock.callCount(), 0);
     assertCompleted(command, 'South connector started');
 
     command.commandContent.enabled = false;
     await executeCommand(command);
 
-    assert.deepStrictEqual(southService.stop.mock.calls[0].arguments, [command.southConnectorId]);
+    assert.deepStrictEqual(southService.stop.mock.calls[0].arguments, [command.southConnectorId, 'oianalytics']);
     assert.ok(oIAnalyticsCommandRepository.markAsCompleted.mock.calls.some(c => c.arguments[2] === 'South connector stopped'));
   });
 
@@ -2717,14 +2717,14 @@ describe('OIAnalytics Command Service', () => {
 
     await executeCommand(command);
 
-    assert.deepStrictEqual(northService.start.mock.calls[0].arguments, [command.northConnectorId]);
+    assert.deepStrictEqual(northService.start.mock.calls[0].arguments, [command.northConnectorId, 'oianalytics']);
     assert.strictEqual(northService.stop.mock.callCount(), 0);
     assertCompleted(command, 'North connector started');
 
     command.commandContent.enabled = false;
     await executeCommand(command);
 
-    assert.deepStrictEqual(northService.stop.mock.calls[0].arguments, [command.northConnectorId]);
+    assert.deepStrictEqual(northService.stop.mock.calls[0].arguments, [command.northConnectorId, 'oianalytics']);
     assert.ok(oIAnalyticsCommandRepository.markAsCompleted.mock.calls.some(c => c.arguments[2] === 'North connector stopped'));
   });
 
@@ -2752,13 +2752,13 @@ describe('OIAnalytics Command Service', () => {
 
     await executeCommand(command);
 
-    assert.deepStrictEqual(historyQueryService.start.mock.calls[0].arguments, [command.historyQueryId]);
+    assert.deepStrictEqual(historyQueryService.start.mock.calls[0].arguments, [command.historyQueryId, 'oianalytics']);
     assertCompleted(command, 'History query started');
 
     command.commandContent.historyQueryStatus = 'PAUSED';
     await executeCommand(command);
 
-    assert.deepStrictEqual(historyQueryService.pause.mock.calls[0].arguments, [command.historyQueryId]);
+    assert.deepStrictEqual(historyQueryService.pause.mock.calls[0].arguments, [command.historyQueryId, 'oianalytics']);
     assert.ok(oIAnalyticsCommandRepository.markAsCompleted.mock.calls.some(c => c.arguments[2] === 'History query paused'));
 
     command.commandContent.historyQueryStatus = 'ERRORED';

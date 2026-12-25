@@ -541,14 +541,41 @@ describe('NorthConnectorRepository', () => {
     assert.strictEqual((updatedConnector.transformers[0].source as SourceOriginSouth).group?.id, group.id);
   });
 
-  it('should stop north connector', () => {
-    repository.stopNorth(testData.north.list[0].id);
-    assert.strictEqual(repository.findNorthById(testData.north.list[0].id)!.enabled, false);
+  it('should stop and start north connector, and audit who does it', () => {
+    const north = newNorth('north to stop');
+    north.enabled = true;
+    repository.saveNorth(north, true);
+
+    const stopCalls = auditsDuring(() => repository.stopNorth(north.id, 'stopUser'));
+    const stopped = repository.findNorthById(north.id)!;
+    assert.strictEqual(stopped.enabled, false);
+    assert.strictEqual(stopped.updatedBy, 'stopUser');
+    assert.strictEqual(stopCalls.length, 1);
+    const [entityType, entityId, action, before, after, performedBy] = stopCalls[0];
+    assert.deepStrictEqual([entityType, entityId, action, performedBy], ['north_connector', north.id, 'UPDATE', 'stopUser']);
+    assert.strictEqual(before!.enabled, true);
+    assert.strictEqual(after!.enabled, false);
+
+    const startCalls = auditsDuring(() => repository.startNorth(north.id, 'startUser'));
+    const started = repository.findNorthById(north.id)!;
+    assert.strictEqual(started.enabled, true);
+    assert.strictEqual(started.updatedBy, 'startUser');
+    assert.strictEqual(startCalls.length, 1);
   });
 
-  it('should start north connector', () => {
-    repository.startNorth(testData.north.list[0].id);
-    assert.strictEqual(repository.findNorthById(testData.north.list[0].id)!.enabled, true);
+  it('should not change nor audit a north connector already started, nor an unknown one', () => {
+    const north = newNorth('north already started');
+    north.enabled = true;
+    repository.saveNorth(north, true);
+    const before = repository.findNorthById(north.id)!;
+
+    const calls = auditsDuring(() => {
+      repository.startNorth(north.id, 'startUser');
+      repository.stopNorth('unknown-north', 'stopUser');
+    });
+
+    assert.deepStrictEqual(repository.findNorthById(north.id), before);
+    assert.strictEqual(calls.length, 0);
   });
 
   it('should select a trusted certificate in the settings of a north connector, and audit it', () => {

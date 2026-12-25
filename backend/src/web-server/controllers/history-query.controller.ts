@@ -162,7 +162,7 @@ export class HistoryQueryController extends Controller {
   @SuccessResponse(204, 'No Content')
   async start(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.start(historyId);
+    await historyQueryService.start(historyId, request.user.id);
   }
 
   /**
@@ -174,7 +174,7 @@ export class HistoryQueryController extends Controller {
   @SuccessResponse(204, 'No Content')
   async pause(@Path() historyId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const historyQueryService = request.services.historyQueryService as HistoryQueryService;
-    await historyQueryService.pause(historyId);
+    await historyQueryService.pause(historyId, request.user.id);
   }
 
   /**

@@ -143,7 +143,7 @@ describe('HistoryQueryController', () => {
     await controller.start(historyId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.start.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.start.mock.calls[0].arguments[0], historyId);
+    assert.deepStrictEqual(historyQueryService.start.mock.calls[0].arguments, [historyId, 'test']);
   });
 
   it('should pause a history query', async () => {
@@ -153,7 +153,7 @@ describe('HistoryQueryController', () => {
     await controller.pause(historyId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(historyQueryService.pause.mock.calls.length, 1);
-    assert.deepStrictEqual(historyQueryService.pause.mock.calls[0].arguments[0], historyId);
+    assert.deepStrictEqual(historyQueryService.pause.mock.calls[0].arguments, [historyId, 'test']);
   });
 
   it('should get history query metrics', async () => {

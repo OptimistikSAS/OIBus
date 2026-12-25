@@ -573,9 +573,33 @@ describe('HistoryQueryRepository', () => {
     assert.strictEqual(after, null);
   });
 
-  it('should update status', () => {
-    repository.updateHistoryStatus(testData.historyQueries.list[0].id, 'FINISHED');
-    assert.strictEqual(repository.findHistoryById(testData.historyQueries.list[0].id)!.status, 'FINISHED');
+  it('should update the status of a finished history query without any author', () => {
+    const before = repository.findHistoryById(testData.historyQueries.list[0].id)!;
+    const calls = auditsDuring(() => repository.updateHistoryStatus(testData.historyQueries.list[0].id, 'FINISHED'));
+    assert.deepStrictEqual(repository.findHistoryById(testData.historyQueries.list[0].id)!, { ...before, status: 'FINISHED' });
+    assert.strictEqual(calls.length, 0);
+  });
+
+  it('should update the status of a history query started or paused by a user, and audit it', () => {
+    const history: HistoryQuery = newHistory('history to start');
+    repository.saveHistory(history, true);
+    repository.updateHistoryStatus(history.id, 'PAUSED');
+
+    const calls = auditsDuring(() => {
+      repository.updateHistoryStatusByUser(history.id, 'RUNNING', 'startUser');
+      // already running
+      repository.updateHistoryStatusByUser(history.id, 'RUNNING', 'otherUser');
+      repository.updateHistoryStatusByUser('unknown-history', 'RUNNING', 'otherUser');
+    });
+
+    const started = repository.findHistoryById(history.id)!;
+    assert.strictEqual(started.status, 'RUNNING');
+    assert.strictEqual(started.updatedBy, 'startUser');
+    assert.strictEqual(calls.length, 1);
+    const [entityType, entityId, action, before, after, performedBy] = calls[0];
+    assert.deepStrictEqual([entityType, entityId, action, performedBy], ['history_query', history.id, 'UPDATE', 'startUser']);
+    assert.strictEqual(before!.status, 'PAUSED');
+    assert.strictEqual(after!.status, 'RUNNING');
   });
 
   it('should select a trusted certificate in the settings of a side of a history query, and audit it', () => {

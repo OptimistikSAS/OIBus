@@ -371,16 +371,16 @@ export default class SouthService {
     this.engine.logger.info(`Deleted South connector "${southConnector.name}" (${southConnector.id})`);
   }
 
-  async start(southId: string): Promise<void> {
+  async start(southId: string, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId);
-    this.southConnectorRepository.start(southConnector.id);
+    this.southConnectorRepository.start(southConnector.id, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.startSouth(southConnector.id);
   }
 
-  async stop(southId: string): Promise<void> {
+  async stop(southId: string, updatedBy: string): Promise<void> {
     const southConnector = this.findById(southId);
-    this.southConnectorRepository.stop(southConnector.id);
+    this.southConnectorRepository.stop(southConnector.id, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.stopSouth(southConnector.id);
   }

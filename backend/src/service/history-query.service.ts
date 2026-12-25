@@ -334,16 +334,16 @@ export default class HistoryQueryService {
     this.engine.logger.info(`Deleted History query "${historyQuery.name}" (${historyQuery.id})`);
   }
 
-  async start(historyId: string): Promise<void> {
+  async start(historyId: string, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
-    this.historyQueryRepository.updateHistoryStatus(historyId, 'RUNNING');
+    this.historyQueryRepository.updateHistoryStatusByUser(historyId, 'RUNNING', updatedBy);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.reloadHistoryQuery(historyQuery, historyQuery.status === 'FINISHED' || historyQuery.status === 'ERRORED');
   }
 
-  async pause(historyId: string): Promise<void> {
+  async pause(historyId: string, updatedBy: string): Promise<void> {
     const historyQuery = this.findById(historyId);
-    this.historyQueryRepository.updateHistoryStatus(historyId, 'PAUSED');
+    this.historyQueryRepository.updateHistoryStatusByUser(historyId, 'PAUSED', updatedBy);
     this.oIAnalyticsMessageService.createFullHistoryQueriesMessageIfNotPending();
     await this.engine.stopHistoryQuery(historyQuery.id);
   }

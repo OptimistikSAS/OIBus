@@ -240,16 +240,16 @@ export default class NorthService {
     this.engine.logger.info(`Deleted North connector "${northConnector.name}" (${northConnector.id})`);
   }
 
-  async start(northId: string) {
+  async start(northId: string, updatedBy: string) {
     const northConnector = this.findById(northId);
-    this.northConnectorRepository.startNorth(northId);
+    this.northConnectorRepository.startNorth(northId, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.startNorth(northConnector.id);
   }
 
-  async stop(northId: string) {
+  async stop(northId: string, updatedBy: string) {
     const northConnector = this.findById(northId);
-    this.northConnectorRepository.stopNorth(northId);
+    this.northConnectorRepository.stopNorth(northId, updatedBy);
     this.oIAnalyticsMessageService.createFullConfigMessageIfNotPending();
     await this.engine.stopNorth(northConnector.id);
   }
