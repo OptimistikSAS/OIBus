@@ -434,9 +434,37 @@ export default class HistoryQueryRepository {
     transaction();
   }
 
-  updateHistoryStatus(id: string, status: HistoryQueryStatus) {
+  /**
+   * Updates the status of a history query on its own, when it finishes for example: it is not a change made by a user (see
+   * `updateHistoryStatusByUser`)
+   */
+  updateHistoryStatus(id: string, status: HistoryQueryStatus): void {
     const query = `UPDATE ${HISTORY_QUERIES_TABLE} SET status = ? WHERE id = ?;`;
     this.database.prepare(query).run(status, id);
+  }
+
+  /** Updates the status of a history query started or paused by a user */
+  updateHistoryStatusByUser(id: string, status: HistoryQueryStatus, updatedBy: string): void {
+    const before = this.findHistoryById(id);
+    if (!before || before.status === status) {
+      return;
+    }
+    const transaction = this.database.transaction(() => {
+      this.database
+        .prepare(
+          `UPDATE ${HISTORY_QUERIES_TABLE} SET status = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(status, updatedBy, id);
+
+      this.auditService.record(
+        'history_query',
+        id,
+        'UPDATE',
+        ...redactAuditSnapshots(before, this.findHistoryById(id), entity => this.redactHistory(entity)),
+        updatedBy
+      );
+    });
+    transaction();
   }
 
   deleteHistory(id: string, deletedBy: string): void {

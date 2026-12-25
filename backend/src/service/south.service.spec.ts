@@ -733,17 +733,17 @@ describe('South Service', () => {
   });
 
   it('should start south', async () => {
-    await service.start(testData.south.list[0].id);
+    await service.start(testData.south.list[0].id, 'userTest');
 
-    assert.deepStrictEqual(southConnectorRepository.start.mock.calls[0].arguments, [testData.south.list[0].id]);
+    assert.deepStrictEqual(southConnectorRepository.start.mock.calls[0].arguments, [testData.south.list[0].id, 'userTest']);
     assert.deepStrictEqual(engine.startSouth.mock.calls[0].arguments, [testData.south.list[0].id]);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
   });
 
   it('should stop south', async () => {
-    await service.stop(testData.south.list[0].id);
+    await service.stop(testData.south.list[0].id, 'userTest');
 
-    assert.deepStrictEqual(southConnectorRepository.stop.mock.calls[0].arguments, [testData.south.list[0].id]);
+    assert.deepStrictEqual(southConnectorRepository.stop.mock.calls[0].arguments, [testData.south.list[0].id, 'userTest']);
     assert.deepStrictEqual(engine.stopSouth.mock.calls[0].arguments, [testData.south.list[0].id]);
     assert.strictEqual(oIAnalyticsMessageService.createFullConfigMessageIfNotPending.mock.calls.length, 1);
   });

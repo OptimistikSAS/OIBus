@@ -482,14 +482,35 @@ export default class SouthConnectorRepository {
     transaction();
   }
 
-  start(id: string): void {
-    const query = `UPDATE ${SOUTH_CONNECTORS_TABLE} SET enabled = ? WHERE id = ?;`;
-    this.database.prepare(query).run(1, id);
+  start(id: string, updatedBy: string): void {
+    this.updateEnabled(id, true, updatedBy);
   }
 
-  stop(id: string): void {
-    const query = `UPDATE ${SOUTH_CONNECTORS_TABLE} SET enabled = ? WHERE id = ?;`;
-    this.database.prepare(query).run(0, id);
+  stop(id: string, updatedBy: string): void {
+    this.updateEnabled(id, false, updatedBy);
+  }
+
+  private updateEnabled(id: string, enabled: boolean, updatedBy: string): void {
+    const before = this.findSouthById(id);
+    if (!before || before.enabled === enabled) {
+      return;
+    }
+    const transaction = this.database.transaction(() => {
+      this.database
+        .prepare(
+          `UPDATE ${SOUTH_CONNECTORS_TABLE} SET enabled = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(+enabled, updatedBy, id);
+
+      this.auditService.record(
+        'south_connector',
+        id,
+        'UPDATE',
+        ...redactAuditSnapshots(before, this.findSouthById(id), connector => this.redactConnector(connector)),
+        updatedBy
+      );
+    });
+    transaction();
   }
 
   deleteSouth(id: string, deletedBy: string): void {

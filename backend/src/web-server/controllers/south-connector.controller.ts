@@ -145,7 +145,7 @@ export class SouthConnectorController extends Controller {
   @SuccessResponse(204, 'No Content')
   async start(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.start(southId);
+    await southService.start(southId, request.user.id);
   }
 
   /**
@@ -157,7 +157,7 @@ export class SouthConnectorController extends Controller {
   @SuccessResponse(204, 'No Content')
   async stop(@Path() southId: string, @Request() request: CustomExpressRequest): Promise<void> {
     const southService = request.services.southService as SouthService;
-    await southService.stop(southId);
+    await southService.stop(southId, request.user.id);
   }
 
   /**
