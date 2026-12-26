@@ -272,7 +272,7 @@ describe('CleanupService', () => {
       assert.deepStrictEqual(oianalyticsCommandRepository.list.mock.calls[0].arguments, [
         {
           types: [],
-          status: ['ERRORED', 'COMPLETED', 'CANCELLED'],
+          status: ['ERRORED', 'COMPLETED', 'CANCELLED', 'DELETED'],
           start: undefined,
           ack: true,
           end: expectedEnd
