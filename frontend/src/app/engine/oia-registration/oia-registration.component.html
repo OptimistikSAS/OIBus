@@ -299,7 +299,7 @@
                       </td>
                       <td class="oi-actions">
                         <!-- Details button -->
-                        @if (['COMPLETED', 'ERRORED'].includes(command.status)) {
+                        @if (['COMPLETED', 'ERRORED'].includes(command.status) || (command.status === 'DELETED' && command.result)) {
                           <button
                             type="button"
                             class="btn btn-link details-button"

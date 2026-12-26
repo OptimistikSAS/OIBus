@@ -126,7 +126,7 @@ describe('NorthConnectorController', () => {
     await controller.start(northId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(northService.start.mock.calls.length, 1);
-    assert.deepStrictEqual(northService.start.mock.calls[0].arguments[0], northId);
+    assert.deepStrictEqual(northService.start.mock.calls[0].arguments, [northId, 'test']);
   });
 
   it('should stop a north connector', async () => {
@@ -136,7 +136,7 @@ describe('NorthConnectorController', () => {
     await controller.stop(northId, mockRequest as CustomExpressRequest);
 
     assert.strictEqual(northService.stop.mock.calls.length, 1);
-    assert.deepStrictEqual(northService.stop.mock.calls[0].arguments[0], northId);
+    assert.deepStrictEqual(northService.stop.mock.calls[0].arguments, [northId, 'test']);
   });
 
   it('should get north connector metrics', async () => {

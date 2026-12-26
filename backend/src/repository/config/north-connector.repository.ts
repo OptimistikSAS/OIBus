@@ -265,14 +265,35 @@ export default class NorthConnectorRepository {
     transaction();
   }
 
-  startNorth(id: string) {
-    const query = `UPDATE ${NORTH_CONNECTORS_TABLE} SET enabled = ? WHERE id = ?;`;
-    this.database.prepare(query).run(1, id);
+  startNorth(id: string, updatedBy: string): void {
+    this.updateEnabled(id, true, updatedBy);
   }
 
-  stopNorth(id: string) {
-    const query = `UPDATE ${NORTH_CONNECTORS_TABLE} SET enabled = ? WHERE id = ?;`;
-    this.database.prepare(query).run(0, id);
+  stopNorth(id: string, updatedBy: string): void {
+    this.updateEnabled(id, false, updatedBy);
+  }
+
+  private updateEnabled(id: string, enabled: boolean, updatedBy: string): void {
+    const before = this.findNorthById(id);
+    if (!before || before.enabled === enabled) {
+      return;
+    }
+    const transaction = this.database.transaction(() => {
+      this.database
+        .prepare(
+          `UPDATE ${NORTH_CONNECTORS_TABLE} SET enabled = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;`
+        )
+        .run(+enabled, updatedBy, id);
+
+      this.auditService.record(
+        'north_connector',
+        id,
+        'UPDATE',
+        ...redactAuditSnapshots(before, this.findNorthById(id), connector => this.redactConnector(connector)),
+        updatedBy
+      );
+    });
+    transaction();
   }
 
   deleteNorth(id: string, deletedBy: string): void {

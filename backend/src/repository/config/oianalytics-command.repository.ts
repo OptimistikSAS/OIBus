@@ -437,6 +437,19 @@ export default class OIAnalyticsCommandRepository {
     this.database.prepare(query).run(id);
   }
 
+  /**
+   * Marks a command which does not exist anymore on OIAnalytics as deleted: there is nothing left to acknowledge, and it is not
+   * executed if it was not yet. A running command keeps its status until its end: it is used to know what to do with it once
+   * OIBus is restarted.
+   */
+  markAsDeleted(id: string): void {
+    const query = `UPDATE ${COMMANDS_TABLE}
+                   SET status = CASE WHEN status = 'RUNNING' THEN status ELSE 'DELETED' END,
+                       ack    = 1
+                   WHERE id = ?;`;
+    this.database.prepare(query).run(id);
+  }
+
   delete(id: string): void {
     const query = `DELETE
                    FROM ${COMMANDS_TABLE}

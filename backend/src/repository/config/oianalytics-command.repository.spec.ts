@@ -747,6 +747,24 @@ describe('OIAnalyticsCommandRepository', () => {
     );
   });
 
+  it('should mark a command as DELETED, except while it is running', () => {
+    const id = testData.oIAnalytics.commands.oIBusList[3].id;
+    const before = repository.findById(id)!;
+
+    repository.markAsRunning(id);
+    repository.markAsDeleted(id);
+    assert.deepStrictEqual(stripAuditFields(repository.findById(id)), stripAuditFields({ ...before, status: 'RUNNING', ack: true }));
+
+    repository.markAsCompleted(id, testData.constants.dates.FAKE_NOW, 'ok');
+    repository.markAsDeleted(id);
+    assert.deepStrictEqual(
+      stripAuditFields(repository.findById(id)),
+      stripAuditFields({ ...before, status: 'DELETED', ack: true, completedDate: testData.constants.dates.FAKE_NOW, result: 'ok' })
+    );
+    assert.ok(repository.list({ types: [], status: ['DELETED'], ack: true, start: undefined, end: undefined }).some(c => c.id === id));
+    assert.notStrictEqual(repository.findFirstToExecute()?.id, id);
+  });
+
   it('should mark a command as CANCELLED', () => {
     repository.cancel(testData.oIAnalytics.commands.oIBusList[4].id);
 

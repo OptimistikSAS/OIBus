@@ -244,7 +244,7 @@ describe('CleanupService', () => {
   });
 
   describe('cleanOIAnalyticsData', () => {
-    it('should delete old messages and commands', () => {
+    it('should delete old messages and old acknowledged commands', () => {
       const messages = [
         { ...testData.oIAnalytics.messages.oIBusList[0], id: 'm1' },
         { ...testData.oIAnalytics.messages.oIBusList[0], id: 'm2' }
@@ -272,9 +272,9 @@ describe('CleanupService', () => {
       assert.deepStrictEqual(oianalyticsCommandRepository.list.mock.calls[0].arguments, [
         {
           types: [],
-          status: ['ERRORED', 'COMPLETED', 'CANCELLED'],
+          status: ['ERRORED', 'COMPLETED', 'CANCELLED', 'DELETED'],
           start: undefined,
-          ack: undefined,
+          ack: true,
           end: expectedEnd
         }
       ]);
