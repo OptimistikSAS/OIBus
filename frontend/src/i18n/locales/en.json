@@ -356,6 +356,7 @@
       "RETRIEVED": "Pending",
       "ERRORED": "Errored",
       "CANCELLED": "Cancelled",
+      "DELETED": "Deleted",
       "COMPLETED": "Completed",
       "RUNNING": "Running"
     },
