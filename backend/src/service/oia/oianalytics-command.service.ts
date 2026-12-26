@@ -364,18 +364,41 @@ export default class OIAnalyticsCommandService {
     }
 
     for (const command of commandsToAck) {
-      try {
-        await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify([command]));
-        this.oIAnalyticsCommandRepository.markAsAcknowledged(command.id);
-        this.logger.trace(`Command ${command.id} of type ${command.type} acknowledged`);
-      } catch (error: unknown) {
-        const errorMessage = getErrorMessage(error);
+      const errorMessage = await this.acknowledgeCommand(registration, command);
+      if (errorMessage !== null) {
         this.logger.error(`Error while acknowledging command ${command.id} of type ${command.type}: ${errorMessage}`);
-        if (errorMessage.startsWith('404 - ')) {
-          this.oIAnalyticsCommandRepository.markAsAcknowledged(command.id);
-        }
       }
     }
+  }
+
+  /**
+   * Acknowledge a single command, or mark it as deleted if it does not exist anymore on OIAnalytics
+   * @returns the error if the command must be acknowledged again later, null otherwise
+   */
+  private async acknowledgeCommand(registration: OIAnalyticsRegistration, command: OIBusCommand): Promise<string | null> {
+    try {
+      await this.oIAnalyticsClient.updateCommandStatus(registration, JSON.stringify([command]));
+      this.oIAnalyticsCommandRepository.markAsAcknowledged(command.id);
+      this.logger.trace(`Command ${command.id} of type ${command.type} acknowledged`);
+      return null;
+    } catch (error: unknown) {
+      const errorMessage = getErrorMessage(error);
+      if (isNotFound(errorMessage)) {
+        this.markAsDeleted(command);
+        return null;
+      }
+      return errorMessage;
+    }
+  }
+
+  /**
+   * Mark a command which does not exist anymore on OIAnalytics as deleted. The cleanup removes it later.
+   */
+  private markAsDeleted(command: OIBusCommand): void {
+    this.oIAnalyticsCommandRepository.markAsDeleted(command.id);
+    this.removeSecretOptions(command.id);
+    this.ackQueue.delete(command.id);
+    this.logger.info(`Command ${command.id} of type ${command.type} does not exist anymore on OIAnalytics`);
   }
 
   /**
@@ -1674,7 +1697,8 @@ export default class OIAnalyticsCommandService {
    * Send all queued commands to OIAnalytics in a single request.
    *
    * On success: marks each command as acknowledged and removes it from the queue.
-   * On 404: treats all as acknowledged (server has already dropped them).
+   * On 404: at least one command does not exist anymore on OIAnalytics, which has then ignored the whole request. The
+   *   commands are sent one by one: the missing ones are marked as deleted, the others are acknowledged.
    * On network failure: leaves commands in the queue and schedules a background retry
    *   via setTimeout — the function returns immediately so the process can exit freely.
    *   Commands added to the queue while a retry is pending are sent together on the next flush.
@@ -1721,20 +1745,32 @@ export default class OIAnalyticsCommandService {
       this.logger.trace(`${freshCommands.length} command(s) acknowledged`);
       this.isAckFlushInProgress = false;
     } catch (error: unknown) {
-      this.isAckFlushInProgress = false;
-      const message = getErrorMessage(error);
-      if (message.startsWith('404 - ')) {
-        for (const cmd of freshCommands) {
-          this.oIAnalyticsCommandRepository.markAsAcknowledged(cmd.id);
-          this.ackQueue.delete(cmd.id);
+      let message = getErrorMessage(error);
+      let commandsToRetry = freshCommands;
+      if (isNotFound(message)) {
+        commandsToRetry = [];
+        if (freshCommands.length === 1) {
+          this.markAsDeleted(freshCommands[0]);
+        } else {
+          for (const cmd of freshCommands) {
+            const errorMessage = await this.acknowledgeCommand(registration, cmd);
+            if (errorMessage !== null) {
+              message = errorMessage;
+              commandsToRetry.push(cmd);
+            } else {
+              this.ackQueue.delete(cmd.id);
+            }
+          }
         }
-        this.logger.trace(`${freshCommands.length} command(s) acknowledged (404 - already removed on server)`);
+      }
+      this.isAckFlushInProgress = false;
+      if (commandsToRetry.length === 0) {
         return;
       }
       // Network failure: do not mark as acknowledged; keep commands in queue for the retry
       const freshRegistration = this.oIAnalyticsRegistrationService.getRegistrationSettings()!;
       this.logger.error(
-        `Error while acknowledging ${freshCommands.length} command(s): ${message}. ` +
+        `Error while acknowledging ${commandsToRetry.length} command(s): ${message}. ` +
           `Retrying in ${freshRegistration.commandRetryInterval}s`
       );
       this.ackRetryTimeout = setTimeout(
@@ -1744,6 +1780,9 @@ export default class OIAnalyticsCommandService {
     }
   }
 }
+
+/** Whether OIAnalytics does not know what it is asked for, from the error of its client */
+const isNotFound = (errorMessage: string): boolean => errorMessage.startsWith('404 - ');
 
 const toBaseOIBusCommandDTO = (command: OIBusCommand): Omit<BaseOIBusCommandDTO, 'type'> => ({
   id: command.id,

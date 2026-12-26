@@ -55,7 +55,8 @@ const COMMAND_STATUS_ICONS: Record<OIBusCommandStatus, string> = {
   RUNNING: 'fa-solid fa-spinner status-blue',
   COMPLETED: 'fa-solid fa-check-circle status-green',
   ERRORED: 'fa-solid fa-times-circle status-red',
-  CANCELLED: 'fa-solid fa-ban status-grey'
+  CANCELLED: 'fa-solid fa-ban status-grey',
+  DELETED: 'fa-solid fa-trash-can status-grey'
 };
 
 @Component({

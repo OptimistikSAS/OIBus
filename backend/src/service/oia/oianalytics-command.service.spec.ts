@@ -1284,10 +1284,16 @@ describe('OIAnalytics Command Service', () => {
         `Error while acknowledging command ${updateVersionCommand.id} of type ${updateVersionCommand.type}: error`
       )
     );
-    assert.strictEqual(logger.error.mock.calls.length, 2);
+    assert.strictEqual(logger.error.mock.calls.length, 1);
+    assert.strictEqual(oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.length, 0);
     assert.deepStrictEqual(
-      oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.map(call => call.arguments),
+      oIAnalyticsCommandRepository.markAsDeleted.mock.calls.map(call => call.arguments),
       [[updateEngineGeneralCommand.id]]
+    );
+    assert.ok(
+      logged(logger.info).includes(
+        `Command ${updateEngineGeneralCommand.id} of type ${updateEngineGeneralCommand.type} does not exist anymore on OIAnalytics`
+      )
     );
   });
 
@@ -2583,7 +2589,7 @@ describe('OIAnalytics Command Service', () => {
     assert.strictEqual(oIAnalyticsClient.updateCommandStatus.mock.calls.length, 1);
   });
 
-  it('sendPendingAcks should treat a 404 as already acknowledged and clear the queue', async () => {
+  it('sendPendingAcks should mark a command which does not exist anymore as deleted and clear the queue', async () => {
     service['ackQueue'].set(updateVersionCommand.id, updateVersionCommand);
     oIAnalyticsClient.updateCommandStatus.mock.mockImplementationOnce(async () => {
       throw new Error('404 - not found');
@@ -2592,10 +2598,53 @@ describe('OIAnalytics Command Service', () => {
     await service['sendPendingAcks']();
 
     assert.deepStrictEqual(
-      oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.map(call => call.arguments),
+      oIAnalyticsCommandRepository.markAsDeleted.mock.calls.map(call => call.arguments),
       [[updateVersionCommand.id]]
     );
+    assert.strictEqual(oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.length, 0);
+    assert.strictEqual(oIAnalyticsClient.updateCommandStatus.mock.calls.length, 1);
     assert.strictEqual(service['ackQueue'].size, 0);
+    assert.strictEqual(service['isAckFlushInProgress'], false);
+  });
+
+  it('sendPendingAcks should send the commands one by one when one of them does not exist anymore', async () => {
+    const queued: Array<OIBusCommand> = [updateVersionCommand, updateEngineGeneralCommand, createNorthCommand];
+    queued.forEach(command => service['ackQueue'].set(command.id, command));
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(id => queued.find(command => command.id === id) ?? null);
+    const notFound = () => {
+      throw new Error('404 - not found');
+    };
+    oIAnalyticsClient.updateCommandStatus.mock.mockImplementation(
+      seq(
+        notFound,
+        notFound,
+        async () => undefined,
+        () => {
+          throw new Error('connection lost');
+        }
+      )
+    );
+
+    await service['sendPendingAcks']();
+
+    assert.deepStrictEqual(
+      oIAnalyticsClient.updateCommandStatus.mock.calls.map(call => (JSON.parse(call.arguments[1]) as Array<OIBusCommand>).map(c => c.id)),
+      [queued.map(command => command.id), [updateVersionCommand.id], [updateEngineGeneralCommand.id], [createNorthCommand.id]]
+    );
+    assert.deepStrictEqual(
+      oIAnalyticsCommandRepository.markAsDeleted.mock.calls.map(call => call.arguments),
+      [[updateVersionCommand.id]]
+    );
+    assert.deepStrictEqual(
+      oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.map(call => call.arguments),
+      [[updateEngineGeneralCommand.id]]
+    );
+    // only the command whose acknowledgement failed is sent again
+    assert.deepStrictEqual([...service['ackQueue'].keys()], [createNorthCommand.id]);
+    assert.ok(logged(logger.error).some(message => message.includes('Error while acknowledging 1 command(s): connection lost')));
+    assert.notStrictEqual(service['ackRetryTimeout'], null);
+    // Cancel the scheduled retry to prevent async activity after the test ends
+    await service.stop();
   });
 
   it('should not execute command if target version is not the same', async () => {

@@ -3308,6 +3308,7 @@
       "RETRIEVED": "待处理",
       "ERRORED": "出错",
       "CANCELLED": "已取消",
+      "DELETED": "已删除",
       "COMPLETED": "已完成",
       "RUNNING": "运行中"
     },

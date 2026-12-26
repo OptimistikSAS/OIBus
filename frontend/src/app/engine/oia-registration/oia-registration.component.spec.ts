@@ -327,6 +327,23 @@ describe('OIARegistrationComponent', () => {
       });
     });
 
+    test('should display the commands which do not exist anymore on OIAnalytics', async () => {
+      oibusCommandService.search.mockReturnValue(
+        of(
+          toPage<OIBusCommandDTO>([
+            { ...commands[0], status: 'DELETED', result: 'South connector created' },
+            { ...commands[1], status: 'DELETED', result: null }
+          ])
+        )
+      );
+      const tester = new OIARegistrationComponentTester();
+
+      await expect.element(tester.commandCell(0, 2)).toHaveTextContent('Deleted');
+      // details only when the command has been executed
+      await expect.element(tester.commandRows.nth(0).getByRole('button', { name: 'Command details' })).toBeInTheDocument();
+      await expect.element(tester.commandRows.nth(1).getByRole('button', { name: 'Command details' })).not.toBeInTheDocument();
+    });
+
     test('should open the details of a command', async () => {
       const fakeModal = createMock(OiaCommandDetailsModalComponent);
       modalService.mockClosedModal(fakeModal);

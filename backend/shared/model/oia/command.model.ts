@@ -151,9 +151,10 @@ export const COMMAND_REQUIRED_PERMISSIONS: Readonly<Record<OIBusCommandType, Rea
 };
 
 /**
- * List of possible OIBus command statuses.
+ * List of possible OIBus command statuses. A command is DELETED when it does not exist anymore on OIAnalytics: this status is
+ * only known by OIBus, and never sent to OIAnalytics.
  */
-export const OIBUS_COMMAND_STATUS = ['RETRIEVED', 'RUNNING', 'ERRORED', 'CANCELLED', 'COMPLETED'] as const;
+export const OIBUS_COMMAND_STATUS = ['RETRIEVED', 'RUNNING', 'ERRORED', 'CANCELLED', 'COMPLETED', 'DELETED'] as const;
 
 /**
  * Type representing an OIBus command status.

@@ -173,7 +173,7 @@ export default class CleanupService {
     this.oianalyticsCommandRepository
       .list({
         types: [],
-        status: ['ERRORED', 'COMPLETED', 'CANCELLED'],
+        status: ['ERRORED', 'COMPLETED', 'CANCELLED', 'DELETED'],
         start: undefined,
         ack: true,
         end: sevenDaysAgo
