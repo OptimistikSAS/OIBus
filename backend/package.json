@@ -80,7 +80,7 @@
     "jsonwebtoken": "9.0.3",
     "knex": "3.3.0",
     "luxon": "3.7.2",
-    "mongodb": "7.10.1",
+    "mongodb": "8.0.0",
     "mqtt": "5.18.0",
     "mssql": "12.8.5",
     "multer": "2.5.0",
