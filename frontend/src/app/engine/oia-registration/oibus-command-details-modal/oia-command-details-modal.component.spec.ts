@@ -74,6 +74,15 @@ describe('OiaCommandDetailsModalComponent', () => {
     await expect.element(tester.result).toHaveTextContent('failure');
   });
 
+  test.each<[string, string | null, string]>([
+    ['completed', '2020-03-16T00:00:00.000Z', 'Command completed successfully'],
+    ['errored', null, 'Command failed']
+  ])('should display a command %s then deleted on OIAnalytics', async (_result, completedDate, expected) => {
+    const tester = new OiaCommandDetailsModalComponentTester({ ...commandOfType('restart-engine'), status: 'DELETED', completedDate });
+
+    await expect.element(tester.info).toHaveTextContent(expected);
+  });
+
   test('should display a version update', async () => {
     const tester = new OiaCommandDetailsModalComponentTester(commandOfType('update-version'));
 
