@@ -6,7 +6,7 @@ name: oibus-integration
 
 services:
   postgres:
-    image: postgres:18.7-trixie
+    image: postgres:19.0-trixie
     ports:
       - '127.0.0.1:25432:5432'
     environment:
