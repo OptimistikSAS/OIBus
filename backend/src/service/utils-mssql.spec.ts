@@ -116,26 +116,28 @@ describe('utils-mssql', () => {
     assert.strictEqual(pool.close.mock.callCount(), 0);
   });
 
-  it('should never use again a connection whose transaction failed', async () => {
+  it('should roll back a transaction which failed, keeping the pool', async () => {
     connection.open();
     const fail = () => connection.withTransaction(2000, () => Promise.reject(new Error('refused')));
     await assert.rejects(fail(), /refused/);
     assert.strictEqual(transaction.commit.mock.callCount(), 0);
     assert.strictEqual(transaction.rollback.mock.callCount(), 1);
-    assert.strictEqual(pool.close.mock.callCount(), 1);
 
     // The error of the statement is kept when the transaction can't be ended
     transaction.rollback.mock.mockImplementation(() => Promise.reject(new Error('already ended')));
-    pool.close.mock.mockImplementationOnce(() => Promise.reject(new Error('still open')));
     await assert.rejects(fail(), /refused/);
-    assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['Error while closing the MSSQL connections: still open']);
+    assert.strictEqual(transaction.rollback.mock.callCount(), 2);
 
     transaction.commit.mock.mockImplementation(() => Promise.reject(new Error('Timeout')));
     await assert.rejects(
       connection.withTransaction(2000, async () => undefined),
       /Timeout/
     );
-    assert.strictEqual(ConnectionPool.mock.callCount(), 3);
+    assert.strictEqual(transaction.rollback.mock.callCount(), 3);
+
+    // mssql closes the connections whose transaction could not be ended: the pool stays the same
+    assert.strictEqual(ConnectionPool.mock.callCount(), 1);
+    assert.strictEqual(pool.close.mock.callCount(), 0);
   });
 
   it('should tell the errors which may not happen again from the statements refused', () => {

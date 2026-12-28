@@ -253,9 +253,9 @@ export class MSSQLConnection {
   }
 
   /**
-   * Runs `fn` in a transaction, committed once it is done, on a connection of the pool (see `withPool`). When it fails, the
-   * transaction is rolled back and the pool is closed, the next query connecting another one: a connection whose transaction
-   * could not be ended (timeout...) must never be used again, what is written in it afterwards would not be committed.
+   * Runs `fn` in a transaction, committed once it is done, on a connection of the pool (see `withPool`), and rolled back when
+   * it fails. A connection whose transaction could not be ended (timeout...) must never be used again, what is written in it
+   * afterwards would not be committed: mssql (from 12.8.6) closes it instead of giving it back to the pool.
    */
   async withTransaction<T>(requestTimeout: number, fn: (transaction: Transaction) => Promise<T>): Promise<T> {
     return await this.withPool(async pool => {
@@ -267,12 +267,11 @@ export class MSSQLConnection {
         return result;
       } catch (error: unknown) {
         try {
-          // Gives the connection back to the pool, which would wait for it to close
+          // Gives the connection back to the pool
           await transaction.rollback();
         } catch {
-          // Not begun, or already ended by the server: closing the connection cancels what is left
+          // Not begun, already ended by the server, or its connection closed by mssql, which cancels what is left
         }
-        await this.discardPool(pool);
         throw error;
       }
     });
@@ -349,15 +348,6 @@ export class MSSQLConnection {
    */
   private async toConnectionError(error: unknown): Promise<unknown> {
     return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this.connector, error) : error;
-  }
-
-  private async discardPool(pool: ConnectionPool): Promise<void> {
-    this.pool = null;
-    try {
-      await pool.close();
-    } catch (error: unknown) {
-      this.getLogger().warn(`Error while closing the MSSQL connections: ${getErrorMessage(error)}`);
-    }
   }
 
   private connectPool(): Promise<ConnectionPool> {
