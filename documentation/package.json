@@ -28,7 +28,7 @@
     "@fontsource-variable/roboto-mono": "5.3.1",
     "@mdx-js/react": "3.1.1",
     "clsx": "2.1.1",
-    "cronstrue": "3.69.0",
+    "cronstrue": "3.71.0",
     "prism-react-renderer": "2.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -43,7 +43,7 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "prettier": "3.10.3"
   },
   "browserslist": {
