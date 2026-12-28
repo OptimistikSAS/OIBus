@@ -12,7 +12,9 @@
   @if (command(); as cmd) {
     <h5
       [translate]="
-        cmd.status === 'COMPLETED' ? 'oia-module.commands.details-modal.success-info' : 'oia-module.commands.details-modal.error-info'
+        cmd.status === 'COMPLETED' || (cmd.status === 'DELETED' && cmd.completedDate)
+          ? 'oia-module.commands.details-modal.success-info'
+          : 'oia-module.commands.details-modal.error-info'
       "
     ></h5>
     <div>

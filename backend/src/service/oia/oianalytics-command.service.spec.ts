@@ -1091,6 +1091,10 @@ const executionCases = (): Array<ExecutionCase> => {
   ];
 };
 
+/** The error of the client when OIAnalytics does not know a command: the body is the one of the errors of Spring */
+const COMMAND_NOT_FOUND =
+  '404 - {"timestamp":"2020-01-01T00:00:00.000Z","status":404,"error":"Not Found","path":"/api/oianalytics/oibus/commands/status"}';
+
 describe('OIAnalytics Command Service', () => {
   beforeEach(() => {
     service = makeService();
@@ -1317,7 +1321,7 @@ describe('OIAnalytics Command Service', () => {
           throw new Error('error');
         },
         () => {
-          throw new Error('404 - not found');
+          throw new Error(COMMAND_NOT_FOUND);
         }
       )
     );
@@ -1341,6 +1345,21 @@ describe('OIAnalytics Command Service', () => {
       )
     );
   });
+
+  for (const error of ['404 - Not Found', '404 - <html>404</html>', '404 - {"message":"no Route matched"}']) {
+    it(`should keep a command to acknowledge when the 404 does not come from OIAnalytics (${error})`, async () => {
+      oIAnalyticsCommandRepository.list.mock.mockImplementationOnce(() => [updateVersionCommand]);
+      oIAnalyticsClient.updateCommandStatus.mock.mockImplementationOnce(async () => {
+        throw new Error(error);
+      });
+
+      await service.acknowledgeCommands(testData.oIAnalytics.registration.completed);
+
+      assert.strictEqual(oIAnalyticsCommandRepository.markAsDeleted.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsCommandRepository.markAsAcknowledged.mock.calls.length, 0);
+      assert.strictEqual(logger.error.mock.calls.length, 1);
+    });
+  }
 
   it('should display proper error message on AggregateError in acknowledgeCommands', async () => {
     oIAnalyticsCommandRepository.list.mock.mockImplementationOnce(() => [updateVersionCommand]);
@@ -2855,6 +2874,21 @@ describe('OIAnalytics Command Service', () => {
     assert.strictEqual(service['isAckFlushInProgress'], false);
   });
 
+  it('sendPendingAcks should not send the commands already marked as deleted', async () => {
+    const deletedCommand: OIBusCommand = { ...updateEngineGeneralCommand, status: 'DELETED' };
+    const queued: Array<OIBusCommand> = [deletedCommand, updateVersionCommand];
+    queued.forEach(command => service['ackQueue'].set(command.id, command));
+    oIAnalyticsCommandRepository.findById.mock.mockImplementation(id => queued.find(command => command.id === id) ?? null);
+
+    await service['sendPendingAcks']();
+
+    assert.deepStrictEqual(
+      oIAnalyticsClient.updateCommandStatus.mock.calls.map(call => (JSON.parse(call.arguments[1]) as Array<OIBusCommand>).map(c => c.id)),
+      [[updateVersionCommand.id]]
+    );
+    assert.strictEqual(service['ackQueue'].size, 0);
+  });
+
   it('sendPendingAcks should clear a pending retry timeout before flushing', async () => {
     service['ackQueue'].set(updateVersionCommand.id, updateVersionCommand);
     service['ackRetryTimeout'] = setTimeout(() => undefined, 100_000);
@@ -2868,7 +2902,7 @@ describe('OIAnalytics Command Service', () => {
   it('sendPendingAcks should mark a command which does not exist anymore as deleted and clear the queue', async () => {
     service['ackQueue'].set(updateVersionCommand.id, updateVersionCommand);
     oIAnalyticsClient.updateCommandStatus.mock.mockImplementationOnce(async () => {
-      throw new Error('404 - not found');
+      throw new Error(COMMAND_NOT_FOUND);
     });
 
     await service['sendPendingAcks']();
@@ -2883,12 +2917,24 @@ describe('OIAnalytics Command Service', () => {
     assert.strictEqual(service['isAckFlushInProgress'], false);
   });
 
+  it('sendPendingAcks should recognise the 404 of OIAnalytics when its body is truncated', async () => {
+    service['ackQueue'].set(updateVersionCommand.id, updateVersionCommand);
+    oIAnalyticsClient.updateCommandStatus.mock.mockImplementationOnce(async () => {
+      throw new Error(`${COMMAND_NOT_FOUND.slice(0, -10)}... (truncated)`);
+    });
+
+    await service['sendPendingAcks']();
+
+    assert.strictEqual(oIAnalyticsCommandRepository.markAsDeleted.mock.calls.length, 1);
+    assert.strictEqual(service['ackQueue'].size, 0);
+  });
+
   it('sendPendingAcks should send the commands one by one when one of them does not exist anymore', async () => {
     const queued: Array<OIBusCommand> = [updateVersionCommand, updateEngineGeneralCommand, createNorthCommand];
     queued.forEach(command => service['ackQueue'].set(command.id, command));
     oIAnalyticsCommandRepository.findById.mock.mockImplementation(id => queued.find(command => command.id === id) ?? null);
     const notFound = () => {
-      throw new Error('404 - not found');
+      throw new Error(COMMAND_NOT_FOUND);
     };
     oIAnalyticsClient.updateCommandStatus.mock.mockImplementation(
       seq(

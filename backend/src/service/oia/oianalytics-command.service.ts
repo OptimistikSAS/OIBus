@@ -418,7 +418,7 @@ export default class OIAnalyticsCommandService {
       return null;
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
-      if (isNotFound(errorMessage)) {
+      if (isCommandNotFound(errorMessage)) {
         this.markAsDeleted(command);
         return null;
       }
@@ -1847,9 +1847,11 @@ export default class OIAnalyticsCommandService {
 
     // Snapshot the current queue and fetch up-to-date statuses from the repository
     const commandIds = [...this.ackQueue.keys()];
-    const freshCommands = commandIds.map(id => this.oIAnalyticsCommandRepository.findById(id)).filter((c): c is OIBusCommand => c != null);
+    const freshCommands = commandIds
+      .map(id => this.oIAnalyticsCommandRepository.findById(id))
+      .filter((c): c is OIBusCommand => c != null && c.status !== 'DELETED');
 
-    // Drop IDs that no longer exist locally
+    // Drop IDs that no longer exist locally, or on OIAnalytics (which does not know the DELETED status)
     for (const id of commandIds) {
       if (!freshCommands.some(c => c.id === id)) {
         this.ackQueue.delete(id);
@@ -1872,7 +1874,7 @@ export default class OIAnalyticsCommandService {
     } catch (error: unknown) {
       let message = getErrorMessage(error);
       let commandsToRetry = freshCommands;
-      if (isNotFound(message)) {
+      if (isCommandNotFound(message)) {
         commandsToRetry = [];
         if (freshCommands.length === 1) {
           this.markAsDeleted(freshCommands[0]);
@@ -1906,8 +1908,13 @@ export default class OIAnalyticsCommandService {
   }
 }
 
-/** Whether OIAnalytics does not know what it is asked for, from the error of its client */
-const isNotFound = (errorMessage: string): boolean => errorMessage.startsWith('404 - ');
+/**
+ * Whether OIAnalytics does not know a command it is sent the status of, from the error of its client. The 404 must have the body
+ * of the errors of OIAnalytics: a gateway or a proxy can also answer 404, during a deployment for example, and the command still
+ * exists. The body is not parsed: it can be truncated (see `readErrorBody`).
+ */
+const isCommandNotFound = (errorMessage: string): boolean =>
+  errorMessage.startsWith('404 - {') && errorMessage.includes('"status":404') && errorMessage.includes('"error":"Not Found"');
 
 const toBaseOIBusCommandDTO = (command: OIBusCommand): Omit<BaseOIBusCommandDTO, 'type'> => ({
   id: command.id,
