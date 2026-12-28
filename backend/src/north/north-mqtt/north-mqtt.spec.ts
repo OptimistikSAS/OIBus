@@ -489,6 +489,21 @@ describe('NorthMQTT', () => {
     assert.deepStrictEqual(mqttClient.end.mock.calls[0].arguments, [true]);
   });
 
+  it('should reject test connection when the broker closes the connection before accepting it, without an error', async () => {
+    emitOnConnection('close', undefined);
+
+    await assert.rejects(north.testConnection(), new Error('Connection closed by the broker'));
+  });
+
+  it('should ignore the close of the client ended by a successful test connection', async () => {
+    mqttClient.end.mock.mockImplementation(() => {
+      mqttClient.close();
+    });
+
+    assert.deepStrictEqual(await north.testConnection(), { items: [{ key: 'SessionPresent', value: 'false' }] });
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+  });
+
   describe('certificate of the broker', () => {
     const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
     const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });

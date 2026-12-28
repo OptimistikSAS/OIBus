@@ -988,6 +988,24 @@ describe('SouthMQTT', () => {
     assert.deepStrictEqual(mqttClient.end.mock.calls[0].arguments, [true]);
   });
 
+  it('should reject test connection when the broker closes the connection before accepting it, without an error', async () => {
+    connect.mock.mockImplementation(() => {
+      setImmediate(() => mqttClient.close());
+      return mqttClient;
+    });
+
+    await assert.rejects(south.testConnection(), new Error('Connection closed by the broker'));
+  });
+
+  it('should ignore the close of the client ended by a successful test connection', async () => {
+    mqttClient.end.mock.mockImplementation(() => {
+      mqttClient.close();
+    });
+
+    assert.deepStrictEqual(await south.testConnection(), { items: [{ key: 'SessionPresent', value: 'false' }] });
+    assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+  });
+
   describe('certificate of the broker', () => {
     const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
     const certificateError = () => Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
@@ -1185,6 +1203,67 @@ describe('SouthMQTT', () => {
       // No client was ever created, so there is nothing to close and disconnect() must not be called.
       assert.strictEqual(mqttClient.end.mock.calls.length, 0);
       assert.strictEqual(disconnect.mock.calls.length, 0);
+    });
+
+    it('should fail when the broker closes the connection before accepting it', async () => {
+      // As mqtt.js does: without its third argument set to false, the close is ignored and the promise never settles
+      connectAsync.mock.mockImplementation(
+        (_url: unknown, _options: unknown, allowRetries: unknown) =>
+          new Promise((_resolve, reject) => {
+            if (allowRetries === false) {
+              reject(new Error("Couldn't connect to server"));
+            }
+          })
+      );
+      const onRejected = mock.fn((_error: unknown) => undefined);
+
+      south.testItem(configuration.items[0], { history: undefined }).catch(onRejected);
+      await flushPromises();
+
+      assert.deepStrictEqual(
+        onRejected.mock.calls.map(call => call.arguments),
+        [[`Error when testing item ${configuration.items[0].settings.topic}: Couldn't connect to server`]]
+      );
+    });
+
+    for (const { event, lose, message } of [
+      { event: 'closed', lose: () => mqttClient.close(), message: 'Connection closed by the broker' },
+      {
+        event: 'lost with an error',
+        lose: () => {
+          mqttClient.emit('error', new Error('Keepalive timeout'));
+          mqttClient.close();
+        },
+        message: 'Keepalive timeout'
+      }
+    ]) {
+      it(`should fail when the connection is ${event} while waiting for a message`, async () => {
+        const onRejected = mock.fn((_error: unknown) => undefined);
+        south.testItem(configuration.items[0], { history: undefined }).catch(onRejected);
+        await flushPromises();
+        assert.strictEqual(mqttClient.subscribeAsync.mock.calls.length, 1);
+
+        lose();
+        await flushPromises();
+
+        assert.deepStrictEqual(
+          onRejected.mock.calls.map(call => call.arguments),
+          [[`Error when testing item ${configuration.items[0].settings.topic}: ${message}`]]
+        );
+        assert.strictEqual(mqttClient.end.mock.calls.length, 1);
+        assert.deepStrictEqual(mqttClient.end.mock.calls[0].arguments, [true]);
+      });
+    }
+
+    it('should ignore the close of the client ended by a successful test', async () => {
+      mqttClient.end.mock.mockImplementation(() => {
+        mqttClient.close();
+      });
+
+      const result = await testFirstItem('myMessage');
+
+      assert.strictEqual(result.result.type, 'file');
+      assert.strictEqual(mqttClient.end.mock.calls.length, 1);
     });
 
     it('should not touch or disconnect the connector own live client when testing item', async () => {

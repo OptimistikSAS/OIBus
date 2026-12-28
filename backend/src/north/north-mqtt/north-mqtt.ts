@@ -93,13 +93,15 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
       connack = await new Promise<IConnackPacket>((resolve, reject) => {
         const client = mqtt.connect(this.connector.settings.url, options);
         client.once('connect', (packet: IConnackPacket) => {
-          client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
           resolve(packet);
+          client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
         });
         client.once('error', (error: Error) => {
-          client.end(true);
           reject(error);
+          client.end(true);
         });
+        // The broker may close the connection without an error. Ignored once the test has succeeded or failed
+        client.once('close', () => reject(new Error('Connection closed by the broker')));
       });
     } catch (error: unknown) {
       throw await this.toConnectionError(error);

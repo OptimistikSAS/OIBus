@@ -446,13 +446,15 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
       connack = await new Promise<IConnackPacket>((resolve, reject) => {
         const client = mqtt.connect(this.connector.settings.url, options);
         client.once('connect', (packet: IConnackPacket) => {
-          client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
           resolve(packet);
+          client.end(true, { cmd: 'disconnect', properties: { sessionExpiryInterval: 60 } });
         });
         client.once('error', (error: Error) => {
-          client.end(true);
           reject(error);
+          client.end(true);
         });
+        // The broker may close the connection without an error. Ignored once the test has succeeded or failed
+        client.once('close', () => reject(new Error('Connection closed by the broker')));
       });
     } catch (error: unknown) {
       throw await this.toConnectionError(error);
@@ -488,11 +490,17 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
     let client: mqtt.MqttClient | undefined;
     try {
       return await new Promise<SouthConnectorItemQueryResult>((resolve, reject) => {
+        const fail = async (error: unknown) =>
+          reject(`Error when testing item ${item.settings.topic}: ${getErrorMessage(await this.toConnectionError(error))}`);
         (async () => {
           try {
             this.logger.debug(`Connecting to "${this.connector.settings.url}"`);
             const connectStart = DateTime.now().toMillis();
-            client = await mqtt.connectAsync(this.connector.settings.url, options);
+            // Without retries (OIBus never lets the client reconnect), it fails when the broker closes the connection before accepting it
+            client = await mqtt.connectAsync(this.connector.settings.url, options, false);
+            // The connection may be lost before a message is received. Ignored once the test has succeeded or failed
+            client.once('error', fail);
+            client.once('close', () => fail(new Error('Connection closed by the broker')));
             const connectionDuration = DateTime.now().toMillis() - connectStart;
             this.logger.info(`Connected to "${this.connector.settings.url}" in ${connectionDuration} ms`);
             const queryStart = DateTime.now().toMillis();
@@ -524,7 +532,7 @@ export default class SouthMQTT extends SouthConnector<SouthMQTTSettings, SouthMQ
             });
             await client.subscribeAsync(item.settings.topic);
           } catch (error: unknown) {
-            reject(`Error when testing item ${item.settings.topic}: ${getErrorMessage(await this.toConnectionError(error))}`);
+            await fail(error);
           }
         })().catch(reject); // Immediately invoke the async IIFE and catch any errors
       });
