@@ -512,13 +512,10 @@ describe('OIAnalytics Registration Service', () => {
       completed
     ]) {
       current = pending;
-      oIAnalyticsClient.checkRegistration.mock.mockImplementationOnce(
-        async () => {
-          current = meanwhile;
-          return { status: 'COMPLETED', expired: false, accessToken: 'access_token', accessTokenExpiresIn: 3600 };
-        },
-        oIAnalyticsClient.checkRegistration.mock.calls.length
-      );
+      oIAnalyticsClient.checkRegistration.mock.mockImplementationOnce(async () => {
+        current = meanwhile;
+        return { status: 'COMPLETED', expired: false, accessToken: 'access_token', accessTokenExpiresIn: 3600 };
+      }, oIAnalyticsClient.checkRegistration.mock.calls.length);
       await service.checkRegistration();
     }
 
@@ -727,9 +724,7 @@ describe('OIAnalytics Registration Service', () => {
     });
 
     it('should keep the long-lived token when OIAnalytics cannot exchange it yet', async () => {
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() =>
-        expiringRegistration({ tokenExpirationDate: null })
-      );
+      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => expiringRegistration({ tokenExpirationDate: null }));
       oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => {
         throw new OIAnalyticsSigningKeyUnsupportedError('404 - Not Found');
       });

@@ -238,7 +238,12 @@ describe('OIAnalytics Client', () => {
       const mockResponse = { redirectUrl: 'url', expirationDate: 'date', activationCode: '123ABC' };
       respondWith(200, mockResponse);
 
-      const result = await service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key', 'public signing key');
+      const result = await service.register(
+        testData.oIAnalytics.registration.command,
+        testData.engine.oIBusInfo,
+        'public key',
+        'public signing key'
+      );
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
       const [calledUrl, calledOptions] = sentRequest();
@@ -394,10 +399,7 @@ describe('OIAnalytics Client', () => {
 
     it('should throw an unsupported error when OIAnalytics does not know the endpoint yet', async () => {
       respondWith(404, 'Not Found');
-      await assert.rejects(
-        () => service.exchangeToken(testData.oIAnalytics.registration.completed),
-        OIAnalyticsSigningKeyUnsupportedError
-      );
+      await assert.rejects(() => service.exchangeToken(testData.oIAnalytics.registration.completed), OIAnalyticsSigningKeyUnsupportedError);
     });
 
     it('should throw a transient error otherwise', async () => {

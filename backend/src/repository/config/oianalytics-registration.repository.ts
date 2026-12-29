@@ -158,9 +158,7 @@ export default class OIAnalyticsRegistrationRepository {
       `UPDATE ${REGISTRATIONS_TABLE} SET status = 'REGISTERED', activation_expiration_date = '', activation_code = '', check_url = '', activation_date = ?, ` +
       `token = ?, token_expiration_date = ?, cipher_key_rotation_date = ? ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
-    this.database
-      .prepare(query)
-      .run(activationDate, token.token, token.tokenExpirationDate, cipherKeyRotationDate);
+    this.database.prepare(query).run(activationDate, token.token, token.tokenExpirationDate, cipherKeyRotationDate);
   }
 
   /**
