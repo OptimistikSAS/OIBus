@@ -174,18 +174,21 @@ the replacement.
 
 ### Authentication tokens {#authentication-tokens}
 
-OIBus authenticates on OIAnalytics with two tokens, received at the end of the registration and stored encrypted:
+OIBus authenticates on OIAnalytics with a signing key and an access token, both stored encrypted:
 
-| Token             | Use                                                         | Validity                                               |
-| ----------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
-| **Access token**  | Sent with each request to OIAnalytics                       | One hour. OIBus renews it by itself before it expires. |
-| **Refresh token** | Only used to renew the access token, and replaced each time | 90 days without use                                    |
+| Credential       | Use                                                                | Validity                                               |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| **Signing key**  | Signs the requests for an access token, and is never sent          | Until OIBus registers again, or the key is revoked     |
+| **Access token** | Sent with each request to OIAnalytics (data, logs, commands, etc.) | One hour. OIBus renews it by itself before it expires. |
 
-In OIAnalytics, the page of each OIBus lists its tokens, with the IP addresses they were issued to and last used from. Revoke a token
-there to refuse at once the requests using it. A new registration of OIBus revokes its previous tokens.
+OIBus creates the signing key (ECDSA, P-256 curve) at its registration, and OIAnalytics only receives its public key. To renew its access
+token, OIBus signs a challenge that OIAnalytics has just created: the renewal does not depend on the clock of the machine, and an OIBus
+which was offline for months reconnects by itself.
 
-When its refresh token is revoked or expired, for instance after more than 90 days offline, OIBus logs an error and goes back to **Not
-registered**. It keeps its settings: register it again.
+In OIAnalytics, the page of each OIBus lists its credentials, with the IP addresses they were issued to and last used from. Revoke the
+credentials there to refuse at once the requests using them. A new registration of OIBus revokes its previous credentials.
+
+When its signing key is revoked, OIBus logs an error and goes back to **Not registered**. It keeps its settings: register it again.
 
 ## Troubleshooting {#troubleshooting}
 
@@ -196,4 +199,4 @@ registered**. It keeps its settings: register it again.
 | The activation code is refused       | The code, and its expiration date. Register again to get a new one.                                                                         |
 | A command fails                      | The [permissions](#command-permissions), and the result of the command on the registration page.                                            |
 | The update fails                     | The logs, the free disk space, and the rights of the [service account](../security/overview.md#service-account) on the installation folder. |
-| OIBus is **Not registered** any more | Its [tokens](#authentication-tokens) were revoked or have expired: register it again.                                                       |
+| OIBus is **Not registered** any more | Its [credentials](#authentication-tokens) were revoked: register it again.                                                                  |

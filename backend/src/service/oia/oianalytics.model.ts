@@ -27,19 +27,18 @@ import type {
 // DTO fetch from OIAnalytics
 //
 /**
- * Tokens issued by OIAnalytics. The lifetimes are in seconds, from the reception of the answer.
+ * Access token issued by OIAnalytics. Its lifetime is in seconds, from the reception of the answer.
  */
-export interface OIAnalyticsTokensDTO {
+export interface OIAnalyticsAccessTokenDTO {
   accessToken: string;
   accessTokenExpiresIn: number;
-  refreshToken: string;
-  refreshTokenExpiresIn: number;
 }
 
 /**
- * Answer of OIAnalytics when checking a registration: the tokens are only set once it has been approved
+ * Answer of OIAnalytics when checking a registration: the access token is only set once it has been approved, without
+ * lifetime when it is a long-lived one
  */
-export interface OIAnalyticsCheckRegistrationDTO extends Partial<OIAnalyticsTokensDTO> {
+export interface OIAnalyticsCheckRegistrationDTO extends Partial<OIAnalyticsAccessTokenDTO> {
   status: string;
   expired: boolean;
 }

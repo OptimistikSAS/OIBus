@@ -6,6 +6,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import type { RegistrationSettingsCommandDTO } from '../../../shared/model/api/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { OIAnalyticsResponseError } from '../../model/types';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
 import { createTestCertificate } from '../../tests/utils/certificate-utils';
@@ -17,7 +18,7 @@ import type * as UtilsTls from '../utils-tls';
 import type OIAnalyticsClientType from './oianalytics-client.service';
 import type {
   OIAnalyticsInvalidGrantError as OIAnalyticsInvalidGrantErrorType,
-  OIAnalyticsTokenRefreshUnsupportedError as OIAnalyticsTokenRefreshUnsupportedErrorType
+  OIAnalyticsSigningKeyUnsupportedError as OIAnalyticsSigningKeyUnsupportedErrorType
 } from './oianalytics-client.service';
 
 const nodeRequire = require;
@@ -34,6 +35,9 @@ const createHttpRequestMocks = () => ({
   HTTPRequest: mock.fn(async (_url: URL, _options: ReqOptions): Promise<ReqResponse> => createMockResponse(200))
 });
 const createUtilsMocks = () => ({ generateRandomId: mock.fn(() => '123ABC') });
+const createSigningKeyMocks = () => ({
+  createTokenAssertion: mock.fn((_registration: OIAnalyticsRegistration, challenge: string) => `signed ${challenge}`)
+});
 const createUtilsOIAnalyticsMocks = () => ({
   ...nodeRequire('../utils-oianalytics'),
   buildHttpOptions: mock.fn(async (method: string) => ({ ...mockHttpOptions, method })),
@@ -61,16 +65,18 @@ const realHttpRequest: typeof HttpRequestUtils = nodeRequire('../http-request.ut
 const httpRequestExports = { ...realHttpRequest, ...createHttpRequestMocks() };
 const utilsTlsExports = createUtilsTlsMocks();
 const encryptionExports = createEncryptionMocks();
+const signingKeyExports = createSigningKeyMocks();
 const utilsExports = createUtilsMocks();
 const utilsOIAnalyticsExports = createUtilsOIAnalyticsMocks();
 
 let OIAnalyticsClient: typeof OIAnalyticsClientType;
 let OIAnalyticsInvalidGrantError: typeof OIAnalyticsInvalidGrantErrorType;
-let OIAnalyticsTokenRefreshUnsupportedError: typeof OIAnalyticsTokenRefreshUnsupportedErrorType;
+let OIAnalyticsSigningKeyUnsupportedError: typeof OIAnalyticsSigningKeyUnsupportedErrorType;
 
 before(() => {
   mockModule(nodeRequire, '../encryption.service', encryptionExports);
   mockModule(nodeRequire, '../http-request.utils', httpRequestExports);
+  mockModule(nodeRequire, './oianalytics-signing-key.utils', signingKeyExports);
   mockModule(nodeRequire, '../utils', utilsExports);
   mockModule(nodeRequire, '../utils-oianalytics', utilsOIAnalyticsExports);
   mockModule(nodeRequire, '../utils-tls', utilsTlsExports);
@@ -78,11 +84,11 @@ before(() => {
   const clientModule = reloadModule<{
     default: typeof OIAnalyticsClientType;
     OIAnalyticsInvalidGrantError: typeof OIAnalyticsInvalidGrantErrorType;
-    OIAnalyticsTokenRefreshUnsupportedError: typeof OIAnalyticsTokenRefreshUnsupportedErrorType;
+    OIAnalyticsSigningKeyUnsupportedError: typeof OIAnalyticsSigningKeyUnsupportedErrorType;
   }>(nodeRequire, './oianalytics-client.service');
   OIAnalyticsClient = clientModule.default;
   OIAnalyticsInvalidGrantError = clientModule.OIAnalyticsInvalidGrantError;
-  OIAnalyticsTokenRefreshUnsupportedError = clientModule.OIAnalyticsTokenRefreshUnsupportedError;
+  OIAnalyticsSigningKeyUnsupportedError = clientModule.OIAnalyticsSigningKeyUnsupportedError;
 });
 
 describe('OIAnalytics Client', () => {
@@ -103,6 +109,7 @@ describe('OIAnalytics Client', () => {
   beforeEach(() => {
     Object.assign(httpRequestExports, createHttpRequestMocks());
     Object.assign(encryptionExports, createEncryptionMocks());
+    Object.assign(signingKeyExports, createSigningKeyMocks());
     Object.assign(utilsExports, createUtilsMocks());
     Object.assign(utilsOIAnalyticsExports, createUtilsOIAnalyticsMocks());
 
@@ -231,7 +238,7 @@ describe('OIAnalytics Client', () => {
       const mockResponse = { redirectUrl: 'url', expirationDate: 'date', activationCode: '123ABC' };
       respondWith(200, mockResponse);
 
-      const result = await service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key');
+      const result = await service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key', 'public signing key');
 
       assert.strictEqual(httpRequestExports.HTTPRequest.mock.calls.length, 1);
       const [calledUrl, calledOptions] = sentRequest();
@@ -246,7 +253,7 @@ describe('OIAnalytics Client', () => {
           oibusOs: testData.engine.oIBusInfo.operatingSystem,
           oibusArch: testData.engine.oIBusInfo.architecture,
           publicKey: 'public key',
-          tokenRefresh: true
+          signingPublicKey: 'public signing key'
         })
       );
       assert.deepStrictEqual(result, mockResponse);
@@ -255,7 +262,7 @@ describe('OIAnalytics Client', () => {
     it('should throw on error response', async () => {
       respondWith(400, 'Bad Request');
       await assert.rejects(
-        () => service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key'),
+        () => service.register(testData.oIAnalytics.registration.command, testData.engine.oIBusInfo, 'public key', 'public signing key'),
         /400 - Bad Request/
       );
     });
@@ -267,9 +274,7 @@ describe('OIAnalytics Client', () => {
         status: 'COMPLETED',
         expired: false,
         accessToken: 'token',
-        accessTokenExpiresIn: 3600,
-        refreshToken: 'refresh',
-        refreshTokenExpiresIn: 7_776_000
+        accessTokenExpiresIn: 3600
       };
       respondWith(200, mockResponse);
 
@@ -301,41 +306,57 @@ describe('OIAnalytics Client', () => {
     });
   });
 
-  describe('refreshToken', () => {
-    const tokens = { accessToken: 'access', accessTokenExpiresIn: 3600, refreshToken: 'refresh', refreshTokenExpiresIn: 7_776_000 };
+  describe('requestAccessToken', () => {
+    const token = { accessToken: 'access', accessTokenExpiresIn: 3600 };
 
-    it('should post the decrypted refresh token and the public key without bearer authentication', async () => {
-      respondWith(200, tokens);
+    it('should sign the challenge of OIAnalytics, without bearer authentication', async () => {
+      httpRequestExports.HTTPRequest.mock.mockImplementation(async url =>
+        createMockResponse(200, url.pathname.endsWith('/challenge') ? { challenge: 'challenge' } : token)
+      );
 
-      const result = await service.refreshToken(testData.oIAnalytics.registration.completed);
+      const result = await service.requestAccessToken(testData.oIAnalytics.registration.completed);
 
-      const [calledUrl, calledOptions] = sentRequest();
-      assert.ok(calledUrl.href.endsWith('/api/oianalytics/oibus/registration/token'));
-      assert.deepStrictEqual(calledOptions, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: 'decrypted refresh token', publicKey: 'public key' }),
-        proxy: undefined,
-        timeout: 30000,
-        tls: standardTls()
-      });
-      assert.deepStrictEqual(result, tokens);
+      assert.deepStrictEqual(signingKeyExports.createTokenAssertion.mock.calls[0].arguments, [
+        testData.oIAnalytics.registration.completed,
+        'challenge'
+      ]);
+      const requests = httpRequestExports.HTTPRequest.mock.calls.map(call => call.arguments);
+      assert.deepStrictEqual(
+        requests.map(([url, { tls: _tls, ...options }]) => ({ path: url.pathname, ...options })),
+        [
+          { path: '/api/oianalytics/oibus/registration/challenge', body: '{}' },
+          { path: '/api/oianalytics/oibus/registration/token', body: JSON.stringify({ assertion: 'signed challenge' }) }
+        ].map(request => ({
+          ...request,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          proxy: undefined,
+          timeout: 30000
+        }))
+      );
+      standardTls();
+      assert.deepStrictEqual(result, token);
     });
 
-    it('should throw an invalid grant error when OIAnalytics refuses the refresh token', async () => {
-      respondWith(401, { error: 'invalid_grant' });
-      await assert.rejects(() => service.refreshToken(testData.oIAnalytics.registration.completed), OIAnalyticsInvalidGrantError);
+    it('should throw an invalid grant error when OIAnalytics refuses the signing key', async () => {
+      httpRequestExports.HTTPRequest.mock.mockImplementation(async url =>
+        url.pathname.endsWith('/challenge')
+          ? createMockResponse(200, { challenge: 'challenge' })
+          : createMockResponse(401, { error: 'invalid_grant' })
+      );
+      await assert.rejects(() => service.requestAccessToken(testData.oIAnalytics.registration.completed), OIAnalyticsInvalidGrantError);
     });
 
     for (const [statusCode, body] of [
       [401, 'Unauthorized'],
       [401, { error: 'invalid_token' }],
-      [400, { error: 'invalid_grant' }],
+      [400, { error: 'invalid_assertion' }],
+      [404, 'Not Found'],
       [502, 'Bad Gateway']
     ] as const) {
       it(`should throw a transient error on ${statusCode} - ${JSON.stringify(body)}`, async () => {
         respondWith(statusCode, body);
-        const error = await service.refreshToken(testData.oIAnalytics.registration.completed).catch((e: unknown) => e);
+        const error = await service.requestAccessToken(testData.oIAnalytics.registration.completed).catch((e: unknown) => e);
         assert.ok(error instanceof Error);
         assert.ok(!(error instanceof OIAnalyticsInvalidGrantError));
         assert.ok(error.message.startsWith(`${statusCode} - `));
@@ -344,10 +365,10 @@ describe('OIAnalytics Client', () => {
   });
 
   describe('exchangeToken', () => {
-    const tokens = { accessToken: 'access', accessTokenExpiresIn: 3600, refreshToken: 'refresh', refreshTokenExpiresIn: 7_776_000 };
+    const token = { accessToken: 'access', accessTokenExpiresIn: 3600 };
 
-    it('should post with the long-lived token as bearer', async () => {
-      respondWith(200, tokens);
+    it('should post the public signing key with the long-lived token as bearer', async () => {
+      respondWith(200, token);
 
       const result = await service.exchangeToken(testData.oIAnalytics.registration.completed);
 
@@ -362,7 +383,8 @@ describe('OIAnalytics Client', () => {
       const [calledUrl, calledOptions] = sentRequest();
       assert.ok(calledUrl.href.endsWith('/api/oianalytics/oibus/token/exchange'));
       assert.strictEqual(calledOptions.method, 'POST');
-      assert.deepStrictEqual(result, tokens);
+      assert.strictEqual(calledOptions.body, JSON.stringify({ signingPublicKey: 'public signing key' }));
+      assert.deepStrictEqual(result, token);
     });
 
     it('should throw an invalid grant error when OIAnalytics refuses the long-lived token', async () => {
@@ -374,7 +396,7 @@ describe('OIAnalytics Client', () => {
       respondWith(404, 'Not Found');
       await assert.rejects(
         () => service.exchangeToken(testData.oIAnalytics.registration.completed),
-        OIAnalyticsTokenRefreshUnsupportedError
+        OIAnalyticsSigningKeyUnsupportedError
       );
     });
 

@@ -23,7 +23,7 @@ import type { ILogger } from '../../model/logger.model';
 import type {
   OIAnalyticsRegistration,
   OIAnalyticsRegistrationEditCommand,
-  OIAnalyticsRegistrationTokens
+  OIAnalyticsRegistrationToken
 } from '../../model/oianalytics-registration.model';
 import { NotFoundError, OIBusValidationError } from '../../model/types';
 import type CertificateRepository from '../../repository/config/certificate.repository';
@@ -50,14 +50,15 @@ import {
   toAllowedCommands,
   toCommandPermissions
 } from './command-permissions.utils';
-import type { OIAnalyticsTokensDTO } from './oianalytics.model';
+import type { OIAnalyticsAccessTokenDTO } from './oianalytics.model';
 import type OIAnalyticsClient from './oianalytics-client.service';
 import {
   formServerIdentity,
   OIAnalyticsInvalidGrantError,
-  OIAnalyticsTokenRefreshUnsupportedError,
+  OIAnalyticsSigningKeyUnsupportedError,
   toFormRegistration
 } from './oianalytics-client.service';
+import { generateSigningKeys } from './oianalytics-signing-key.utils';
 
 const CHECK_REGISTRATION_INTERVAL = 10_000;
 
@@ -85,34 +86,26 @@ const trustFormCertificate = (command: RegistrationSettingsCommandDTO, trustCert
   trustFormIdentityInStore(toRegistrationTrustSettings(command), command.serverTrust, trustCertificate);
   delete command.serverTrust;
 };
-const TOKEN_REFRESH_INTERVAL = 60_000;
+const TOKEN_RENEWAL_INTERVAL = 60_000;
 // The access token is renewed when it expires in less than this delay
-const TOKEN_REFRESH_MARGIN_MS = 10 * 60_000;
+const TOKEN_RENEWAL_MARGIN_MS = 10 * 60_000;
+// The key pair with which OIAnalytics encrypts the secrets it sends is replaced after this delay
+const CIPHER_KEY_VALIDITY_DAYS = 90;
 
 /**
- * Encrypt the tokens issued by OIAnalytics, and compute their expiration dates from their lifetimes: OIAnalytics
- * gives lifetimes rather than dates so that the clock of OIBus doesn't need to match its own.
- * An OIAnalytics which can't refresh tokens yet only gives a long-lived access token: it is then the only one stored.
+ * Encrypt the access token issued by OIAnalytics, and compute its expiration date from its lifetime: OIAnalytics gives a
+ * lifetime rather than a date so that the clock of OIBus doesn't need to match its own.
+ * An OIAnalytics which does not know the signing key of OIBus yet gives a long-lived access token, without lifetime.
  */
-export const toRegistrationTokens = (
-  tokens: Pick<OIAnalyticsTokensDTO, 'accessToken'> & Partial<OIAnalyticsTokensDTO>
-): OIAnalyticsRegistrationTokens => {
-  const now = DateTime.now().toUTC();
-  if (!tokens.refreshToken) {
-    return {
-      token: encryptionService.encryptText(tokens.accessToken),
-      refreshToken: null,
-      tokenExpirationDate: null,
-      refreshTokenExpirationDate: null
-    };
-  }
-  return {
-    token: encryptionService.encryptText(tokens.accessToken),
-    refreshToken: encryptionService.encryptText(tokens.refreshToken),
-    tokenExpirationDate: now.plus({ seconds: tokens.accessTokenExpiresIn! }).toISO()!,
-    refreshTokenExpirationDate: now.plus({ seconds: tokens.refreshTokenExpiresIn! }).toISO()!
-  };
-};
+export const toRegistrationToken = ({
+  accessToken,
+  accessTokenExpiresIn
+}: Pick<OIAnalyticsAccessTokenDTO, 'accessToken'> & Partial<OIAnalyticsAccessTokenDTO>): OIAnalyticsRegistrationToken => ({
+  token: encryptionService.encryptText(accessToken),
+  tokenExpirationDate: accessTokenExpiresIn ? DateTime.now().toUTC().plus({ seconds: accessTokenExpiresIn }).toISO()! : null
+});
+
+const getNextCipherKeyRotationDate = (): string => DateTime.now().toUTC().plus({ days: CIPHER_KEY_VALIDITY_DAYS }).toISO()!;
 
 /**
  * The private keys to decrypt the secrets OIAnalytics sends: the current one, then the one replaced by the last key
@@ -152,8 +145,8 @@ const generateCipherKeys = (): Promise<{ publicKey: string; privateKey: string }
 export default class OIAnalyticsRegistrationService {
   private intervalCheckRegistration: NodeJS.Timeout | null = null;
   private ongoingCheckRegistration = false;
-  private intervalTokenRefresh: NodeJS.Timeout | null = null;
-  private ongoingTokenRefresh: Promise<void> | null = null;
+  private intervalTokenRenewal: NodeJS.Timeout | null = null;
+  private ongoingTokenRenewal: Promise<void> | null = null;
   public registrationEvent: EventEmitter = new EventEmitter(); // Used to trigger logger on (un)registration
 
   protected readonly validator: JoiValidator;
@@ -187,12 +180,12 @@ export default class OIAnalyticsRegistrationService {
     if (registrationSettings.checkUrl && registrationSettings.status === 'PENDING') {
       this.intervalCheckRegistration = setInterval(this.checkRegistration.bind(this), CHECK_REGISTRATION_INTERVAL);
     }
-    // The tokens are only refreshed when registered: the interval runs whatever the status, to keep them up to date
-    // whenever OIBus gets registered
-    if (!this.intervalTokenRefresh) {
-      this.intervalTokenRefresh = setInterval(this.refreshTokenIfNeeded.bind(this), TOKEN_REFRESH_INTERVAL);
+    // The token is only renewed when registered: the interval runs whatever the status, to keep it up to date whenever OIBus
+    // gets registered
+    if (!this.intervalTokenRenewal) {
+      this.intervalTokenRenewal = setInterval(this.renewTokenIfNeeded.bind(this), TOKEN_RENEWAL_INTERVAL);
     }
-    this.refreshTokenIfNeeded();
+    this.renewTokenIfNeeded();
   }
 
   /**
@@ -233,8 +226,9 @@ export default class OIAnalyticsRegistrationService {
 
     const oibusInfo = getOIBusInfo(engineSettings);
     const { publicKey, privateKey } = await generateCipherKeys();
+    const signingKeys = await generateSigningKeys();
 
-    const result = await this.oIAnalyticsClient.register(command, oibusInfo, publicKey);
+    const result = await this.oIAnalyticsClient.register(command, oibusInfo, publicKey, signingKeys.publicKey);
     trustFormCertificate(command, trustCertificate);
     this.oIAnalyticsRegistrationRepository.register(
       toRegistrationEditCommand(command, proxy),
@@ -243,6 +237,7 @@ export default class OIAnalyticsRegistrationService {
       result.expirationDate,
       publicKey,
       encryptionService.encryptText(privateKey),
+      signingKeys,
       updatedBy
     );
     if (talksToOIAnalyticsInClear({ status: 'PENDING', host: command.host })) {
@@ -266,12 +261,17 @@ export default class OIAnalyticsRegistrationService {
     this.ongoingCheckRegistration = true;
     try {
       const result = await this.oIAnalyticsClient.checkRegistration(registrationSettings);
-      if (result.status !== 'COMPLETED') {
+      if (!this.isSamePendingRegistration(registrationSettings)) {
+        this.logger.debug('Registration check ignored: OIBus was unregistered or registered again meanwhile');
+      } else if (result.status !== 'COMPLETED') {
         this.logger.warn(`Registration not completed. Status: ${result.status}`);
       } else {
+        const token = toRegistrationToken({ ...result, accessToken: result.accessToken! });
         this.oIAnalyticsRegistrationRepository.activate(
           DateTime.now().toUTC().toISO()!,
-          toRegistrationTokens({ ...result, accessToken: result.accessToken! })
+          token,
+          // an OIAnalytics which does not know the signing key can't receive another public key: the rotation starts once it does
+          token.tokenExpirationDate ? getNextCipherKeyRotationDate() : null
         );
         if (this.intervalCheckRegistration) {
           clearInterval(this.intervalCheckRegistration);
@@ -287,35 +287,33 @@ export default class OIAnalyticsRegistrationService {
   }
 
   /**
-   * Renew the access token when it is about to expire, with the refresh token. A registration made before the tokens
-   * could be refreshed has a long-lived token and no refresh token: its token is exchanged for a refreshable pair.
-   * The cipher key pair is replaced when the refresh token issued with it would have expired, right before a refresh,
-   * which sends the new public key to OIAnalytics (each refresh sends the current one).
+   * Renew the access token when it is about to expire, with a request signed with the signing key of OIBus. A registration
+   * made by an OIBus 3.x has a long-lived token and no signing key: OIBus first exchanges its token, registering its key.
+   * The cipher key pair is replaced when it is due, right before a renewal, which sends the new public key to OIAnalytics
+   * (each renewal sends the current one).
    * Only one renewal runs at a time: a call during a renewal waits for it.
    */
-  refreshTokenIfNeeded(): Promise<void> {
-    if (!this.ongoingTokenRefresh) {
-      this.ongoingTokenRefresh = this.refreshToken().finally(() => {
-        this.ongoingTokenRefresh = null;
+  renewTokenIfNeeded(): Promise<void> {
+    if (!this.ongoingTokenRenewal) {
+      this.ongoingTokenRenewal = this.renewToken().finally(() => {
+        this.ongoingTokenRenewal = null;
       });
     }
-    return this.ongoingTokenRefresh;
+    return this.ongoingTokenRenewal;
   }
 
-  private async refreshToken(): Promise<void> {
+  private async renewToken(): Promise<void> {
     let registration = this.oIAnalyticsRegistrationRepository.get()!;
     if (registration.status !== 'REGISTERED') return;
-    const exchange = !registration.refreshToken;
-    // an OIAnalytics which can't refresh tokens can't receive a new public key either: the keys are only replaced along
-    // with refreshable tokens
+    const exchange = !registration.tokenExpirationDate || !registration.privateSigningKey;
+    const tokenValidityMs = exchange ? 0 : DateTime.fromISO(registration.tokenExpirationDate!).toMillis() - DateTime.now().toMillis();
+    // OIAnalytics only receives a new public cipher key with a signed request, and only one previous private key is kept: the
+    // keys are replaced while the access token is valid, which proves that OIAnalytics received the current public key. An
+    // OIBus offline for months would otherwise lose the private key of the public one OIAnalytics still uses.
     const rotateKeys =
-      !exchange && (!registration.cipherKeyRotationDate || DateTime.fromISO(registration.cipherKeyRotationDate) <= DateTime.now());
-    if (
-      !exchange &&
-      !rotateKeys &&
-      registration.tokenExpirationDate &&
-      DateTime.fromISO(registration.tokenExpirationDate).toMillis() - DateTime.now().toMillis() > TOKEN_REFRESH_MARGIN_MS
-    ) {
+      tokenValidityMs > 0 &&
+      (!registration.cipherKeyRotationDate || DateTime.fromISO(registration.cipherKeyRotationDate) <= DateTime.now());
+    if (!exchange && !rotateKeys && tokenValidityMs > TOKEN_RENEWAL_MARGIN_MS) {
       return;
     }
 
@@ -323,28 +321,30 @@ export default class OIAnalyticsRegistrationService {
       try {
         registration = await this.rotateCipherKeys(registration);
       } catch (error: unknown) {
-        // the token must be refreshed anyway: the rotation is retried at the next renewal
+        // the token must be renewed anyway: the rotation is retried at the next renewal
         this.logger.warn(`Could not replace the OIAnalytics cipher keys, retrying later: ${getErrorMessage(error)}`);
       }
     }
     try {
-      const tokens = exchange
-        ? await this.oIAnalyticsClient.exchangeToken(registration)
-        : await this.oIAnalyticsClient.refreshToken(registration);
-      const registrationTokens = toRegistrationTokens(tokens);
+      if (!registration.privateSigningKey) {
+        registration = await this.createSigningKeys(registration);
+      }
+      const token = toRegistrationToken(
+        exchange ? await this.oIAnalyticsClient.exchangeToken(registration) : await this.oIAnalyticsClient.requestAccessToken(registration)
+      );
       if (!this.isSameRegistration(registration)) return;
-      this.oIAnalyticsRegistrationRepository.updateTokens(registrationTokens);
-      this.logger.debug(exchange ? 'OIAnalytics long-lived token exchanged for a refreshable one' : 'OIAnalytics access token refreshed');
+      this.oIAnalyticsRegistrationRepository.updateToken(token);
+      this.logger.debug(exchange ? 'OIAnalytics long-lived token exchanged for a short-lived one' : 'OIAnalytics access token renewed');
     } catch (error: unknown) {
       if (!this.isSameRegistration(registration)) return;
       if (error instanceof OIAnalyticsInvalidGrantError) {
         this.logger.error(
-          `OIAnalytics refused to renew the access token of OIBus: its tokens were revoked or expired. OIBus must be registered again. ${getErrorMessage(error)}`
+          `OIAnalytics refused to renew the access token of OIBus: its credentials were revoked. OIBus must be registered again. ${getErrorMessage(error)}`
         );
         this.unregister();
-      } else if (error instanceof OIAnalyticsTokenRefreshUnsupportedError) {
+      } else if (error instanceof OIAnalyticsSigningKeyUnsupportedError) {
         // the OIAnalytics instance has not been upgraded yet: the long-lived token keeps working
-        this.logger.trace(`OIAnalytics cannot refresh tokens yet, keeping the long-lived token: ${getErrorMessage(error)}`);
+        this.logger.trace(`OIAnalytics does not know the signing keys yet, keeping the long-lived token: ${getErrorMessage(error)}`);
       } else {
         this.logger.warn(`Could not renew the OIAnalytics access token, retrying later: ${getErrorMessage(error)}`);
       }
@@ -352,29 +352,51 @@ export default class OIAnalyticsRegistrationService {
   }
 
   /**
-   * Replace the cipher key pair, before the refresh which sends the new public key to OIAnalytics. If the refresh fails,
+   * Create the signing keys of a registration made by an OIBus 3.x. They are saved before OIAnalytics receives the public
+   * one: if its answer is lost, OIBus registers the same key again.
+   */
+  private async createSigningKeys(registration: OIAnalyticsRegistration): Promise<OIAnalyticsRegistration> {
+    const signingKeys = await generateSigningKeys();
+    if (!this.isSameRegistration(registration)) {
+      throw new Error('The registration changed');
+    }
+    this.oIAnalyticsRegistrationRepository.updateSigningKeys(signingKeys);
+    return this.oIAnalyticsRegistrationRepository.get()!;
+  }
+
+  /**
+   * Replace the cipher key pair, before the renewal which sends the new public key to OIAnalytics. If the renewal fails,
    * the next one sends it: meanwhile, the secrets encrypted with the former public key are decrypted with the previous
-   * private key. The next rotation is due when the refresh token would have expired.
+   * private key.
    */
   private async rotateCipherKeys(registration: OIAnalyticsRegistration): Promise<OIAnalyticsRegistration> {
     const { publicKey, privateKey } = await generateCipherKeys();
     if (!this.isSameRegistration(registration)) return registration;
-    this.oIAnalyticsRegistrationRepository.rotateKeys(
-      publicKey,
-      encryptionService.encryptText(privateKey),
-      registration.refreshTokenExpirationDate
-    );
+    this.oIAnalyticsRegistrationRepository.rotateKeys(publicKey, encryptionService.encryptText(privateKey), getNextCipherKeyRotationDate());
     this.logger.info('OIAnalytics cipher keys replaced');
     return this.oIAnalyticsRegistrationRepository.get()!;
   }
 
   /**
-   * Whether the registration is still the one whose tokens were being renewed: OIBus may have been unregistered or
+   * Whether the registration being checked is still the one waiting for an approval: OIBus may have been unregistered or
+   * registered again meanwhile. The token OIAnalytics issued would then not match the signing key of the new registration.
+   */
+  private isSamePendingRegistration(registration: OIAnalyticsRegistration): boolean {
+    const current = this.oIAnalyticsRegistrationRepository.get()!;
+    return current.status === 'PENDING' && current.checkUrl === registration.checkUrl;
+  }
+
+  /**
+   * Whether the registration is still the one whose token was being renewed: OIBus may have been unregistered or
    * registered again meanwhile, in which case the renewal outcome is ignored
    */
   private isSameRegistration(registration: OIAnalyticsRegistration): boolean {
     const current = this.oIAnalyticsRegistrationRepository.get()!;
-    return current.status === 'REGISTERED' && current.token === registration.token && current.refreshToken === registration.refreshToken;
+    return (
+      current.status === 'REGISTERED' &&
+      current.token === registration.token &&
+      current.privateSigningKey === registration.privateSigningKey
+    );
   }
 
   async editRegistrationSettings(
@@ -532,9 +554,9 @@ export default class OIAnalyticsRegistrationService {
       clearInterval(this.intervalCheckRegistration);
       this.intervalCheckRegistration = null;
     }
-    if (this.intervalTokenRefresh) {
-      clearInterval(this.intervalTokenRefresh);
-      this.intervalTokenRefresh = null;
+    if (this.intervalTokenRenewal) {
+      clearInterval(this.intervalTokenRenewal);
+      this.intervalTokenRenewal = null;
     }
 
     this.registrationEvent.removeAllListeners();

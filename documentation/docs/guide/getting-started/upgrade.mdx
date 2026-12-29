@@ -188,8 +188,8 @@ Some old algorithms are no longer accepted:
 
 ### OIAnalytics {#oianalytics}
 
-- **Tokens**: OIBus exchanges its former token for a short-lived one and a refresh token on its first start, then replaces its key pair. There
-  is nothing to do.
+- **Tokens**: on its first start, OIBus registers a [signing key](../administration/oianalytics-registration.mdx#authentication-tokens) with
+  its former token and gets a short-lived one, then replaces its key pair. OIAnalytics then refuses the former token. There is nothing to do.
 - **Permissions**: they are [grouped by risk](../administration/oianalytics-registration.mdx#command-permissions). A permission is granted only
   if all the former ones it gathers were, and **Diagnostics** is revoked. Review them.
 - **IP filters**: OIAnalytics edits the allowed addresses with the web server and proxy server settings. The former commands no longer exist.

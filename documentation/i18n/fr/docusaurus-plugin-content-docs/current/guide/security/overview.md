@@ -319,7 +319,7 @@ d'être transmis, en utilisant la clé publique RSA d'OIBus (RSA-OAEP, 4096 bits
   la transmission.
 
 La paire de clés RSA est générée lors de l'enregistrement OIAnalytics, et OIBus la remplace lui-même tous
-les 90 jours, en même temps que ses jetons (voir [Jetons d'authentification](../administration/oianalytics-registration.mdx#authentication-tokens)).
+les 90 jours.
 OIBus conserve la clé privée précédente, afin de pouvoir encore déchiffrer les secrets saisis via OIAnalytics
 juste avant un remplacement.
 

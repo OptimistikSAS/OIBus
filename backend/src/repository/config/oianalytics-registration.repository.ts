@@ -11,7 +11,8 @@ import { OIBUS_COMMAND_TYPES } from '../../../shared/model/oia/command.model';
 import type {
   OIAnalyticsRegistration,
   OIAnalyticsRegistrationEditCommand,
-  OIAnalyticsRegistrationTokens
+  OIAnalyticsRegistrationToken,
+  OIAnalyticsSigningKeys
 } from '../../model/oianalytics-registration.model';
 import type AuditService from '../../service/audit.service';
 import { redactAuditSnapshots } from '../../service/audit.service';
@@ -80,7 +81,7 @@ export default class OIAnalyticsRegistrationRepository {
 
   get(): OIAnalyticsRegistration | null {
     const query =
-      `SELECT id, host, token, refresh_token, token_expiration_date, refresh_token_expiration_date, public_key, private_key, previous_private_key, cipher_key_rotation_date, activation_code, status, activation_date, check_url, ` +
+      `SELECT id, host, token, token_expiration_date, signing_public_key, signing_private_key, public_key, private_key, previous_private_key, cipher_key_rotation_date, activation_code, status, activation_date, check_url, ` +
       `activation_expiration_date, use_proxy, proxy_url, proxy_username, proxy_password, proxy_certificate_validation, proxy_trusted_certificate_id, certificate_validation, trusted_certificate_id, use_api_gateway, api_gateway_header_key, api_gateway_header_value, api_gateway_base_endpoint, ` +
       `command_refresh_interval, command_retry_interval, message_retry_interval, ` +
       `created_by, updated_by, created_at, updated_at ` +
@@ -108,13 +109,14 @@ export default class OIAnalyticsRegistrationRepository {
     expirationDate: Instant,
     publicKey: string,
     privateKey: string,
+    signingKeys: OIAnalyticsSigningKeys,
     updatedBy: string
   ): void {
     const query =
-      `UPDATE ${REGISTRATIONS_TABLE} SET host = ?, status = 'PENDING', token = '', refresh_token = NULL, token_expiration_date = NULL, refresh_token_expiration_date = NULL, activation_code = ?, ` +
+      `UPDATE ${REGISTRATIONS_TABLE} SET host = ?, status = 'PENDING', token = '', token_expiration_date = NULL, activation_code = ?, ` +
       `check_url = ?, activation_expiration_date = ?, ${PROXY_COLUMNS.map(column => `${column} = ?`).join(', ')}, ` +
       `use_api_gateway = ?, api_gateway_header_key = ?, api_gateway_header_value = ?, api_gateway_base_endpoint = ?,` +
-      `certificate_validation = ?, trusted_certificate_id = ?, public_key = ?, private_key = ?, previous_private_key = NULL, cipher_key_rotation_date = NULL, command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
+      `certificate_validation = ?, trusted_certificate_id = ?, public_key = ?, private_key = ?, previous_private_key = NULL, cipher_key_rotation_date = NULL, signing_public_key = ?, signing_private_key = ?, command_refresh_interval = ?, command_retry_interval = ?, message_retry_interval = ?, ` +
       `updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
     const registrationId = this.get()!.id;
@@ -135,6 +137,8 @@ export default class OIAnalyticsRegistrationRepository {
           command.trustedCertificateId,
           publicKey,
           privateKey,
+          signingKeys.publicKey,
+          signingKeys.privateKey,
           command.commandRefreshInterval,
           command.commandRetryInterval,
           command.messageRetryInterval,
@@ -146,40 +150,41 @@ export default class OIAnalyticsRegistrationRepository {
 
   /**
    * When OIBus has an answer from OIAnalytics saying that the user correctly entered the activation code,
-   * OIAnalytics also answer with the tokens that can be used to authenticate to OIAnalytics to send data, logs, settings etc.
-   * The key pair generated for the registration is replaced when the refresh token would have expired.
+   * OIAnalytics also answer with the access token that can be used to authenticate to OIAnalytics to send data, logs, settings etc.
+   * @param cipherKeyRotationDate when the cipher key pair generated for the registration must be replaced
    */
-  activate(activationDate: Instant, tokens: OIAnalyticsRegistrationTokens) {
+  activate(activationDate: Instant, token: OIAnalyticsRegistrationToken, cipherKeyRotationDate: Instant | null) {
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET status = 'REGISTERED', activation_expiration_date = '', activation_code = '', check_url = '', activation_date = ?, ` +
-      `token = ?, refresh_token = ?, token_expiration_date = ?, refresh_token_expiration_date = ?, cipher_key_rotation_date = ? ` +
+      `token = ?, token_expiration_date = ?, cipher_key_rotation_date = ? ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
     this.database
       .prepare(query)
-      .run(
-        activationDate,
-        tokens.token,
-        tokens.refreshToken,
-        tokens.tokenExpirationDate,
-        tokens.refreshTokenExpirationDate,
-        tokens.refreshTokenExpirationDate
-      );
+      .run(activationDate, token.token, token.tokenExpirationDate, cipherKeyRotationDate);
   }
 
   /**
-   * Store the tokens OIAnalytics issued when refreshing the access token (or exchanging a long-lived one)
+   * Store the access token OIAnalytics issued to replace the current one
    */
-  updateTokens(tokens: OIAnalyticsRegistrationTokens) {
+  updateToken(token: OIAnalyticsRegistrationToken): void {
+    const query = `UPDATE ${REGISTRATIONS_TABLE} SET token = ?, token_expiration_date = ? WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
+    this.database.prepare(query).run(token.token, token.tokenExpirationDate);
+  }
+
+  /**
+   * Store the signing keys of a registration made by an OIBus 3.x, which has none. Like for the token, no user is involved.
+   */
+  updateSigningKeys(signingKeys: OIAnalyticsSigningKeys): void {
     const query =
-      `UPDATE ${REGISTRATIONS_TABLE} SET token = ?, refresh_token = ?, token_expiration_date = ?, refresh_token_expiration_date = ? ` +
+      `UPDATE ${REGISTRATIONS_TABLE} SET signing_public_key = ?, signing_private_key = ? ` +
       `WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
-    this.database.prepare(query).run(tokens.token, tokens.refreshToken, tokens.tokenExpirationDate, tokens.refreshTokenExpirationDate);
+    this.database.prepare(query).run(signingKeys.publicKey, signingKeys.privateKey);
   }
 
   unregister() {
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET status = 'NOT_REGISTERED', activation_expiration_date = '', check_url = '', activation_date = '', activation_code = '', ` +
-      `token = '', refresh_token = NULL, token_expiration_date = NULL, refresh_token_expiration_date = NULL WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
+      `token = '', token_expiration_date = NULL, signing_public_key = NULL, signing_private_key = NULL WHERE rowid=(SELECT MIN(rowid) FROM ${REGISTRATIONS_TABLE});`;
     this.database.prepare(query).run();
   }
 
@@ -242,12 +247,6 @@ export default class OIAnalyticsRegistrationRepository {
   }
 
   /**
-   * Replace the key pair, keeping the current private key as the previous one. OIBus rotates its keys by itself, like it
-   * renews its tokens: no user is involved, so neither the audit fields nor the audit trail are updated.
-   * @param privateKey the new private key, encrypted
-   * @param rotationDate when the new key pair must be replaced
-   */
-  /**
    * The host name of OIAnalytics and the fingerprints (and the ones of their keys) of the certification authorities of the
    * chain it presented at the last connection of the registration, kept across restarts (see `setReachedAuthorities`)
    */
@@ -264,6 +263,12 @@ export default class OIAnalyticsRegistrationRepository {
       .run(JSON.stringify(reached));
   }
 
+  /**
+   * Replace the key pair, keeping the current private key as the previous one. OIBus rotates its keys by itself, like it
+   * renews its tokens: no user is involved, so neither the audit fields nor the audit trail are updated.
+   * @param privateKey the new private key, encrypted
+   * @param rotationDate when the new key pair must be replaced
+   */
   rotateKeys(publicKey: string, privateKey: string, rotationDate: Instant | null): void {
     const query =
       `UPDATE ${REGISTRATIONS_TABLE} SET previous_private_key = private_key, private_key = ?, public_key = ?, cipher_key_rotation_date = ? ` +
@@ -363,7 +368,8 @@ export default class OIAnalyticsRegistrationRepository {
       privateCipherKey: '',
       previousPrivateCipherKey: '',
       token: '',
-      refreshToken: '',
+      publicSigningKey: '',
+      privateSigningKey: '',
       proxy: { ...registration.proxy, password: '' },
       apiGatewayHeaderValue: ''
     };
@@ -379,9 +385,9 @@ export default class OIAnalyticsRegistrationRepository {
       host: result.host as string,
       activationCode: result.activation_code as string,
       token: result.token as string,
-      refreshToken: (result.refresh_token as string | null) ?? null,
       tokenExpirationDate: (result.token_expiration_date as string | null) ?? null,
-      refreshTokenExpirationDate: (result.refresh_token_expiration_date as string | null) ?? null,
+      publicSigningKey: (result.signing_public_key as string | null) ?? null,
+      privateSigningKey: (result.signing_private_key as string | null) ?? null,
       publicCipherKey: result.public_key as string,
       privateCipherKey: result.private_key as string,
       previousPrivateCipherKey: (result.previous_private_key as string | null) ?? null,

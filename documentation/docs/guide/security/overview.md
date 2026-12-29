@@ -259,9 +259,9 @@ A secret entered in OIAnalytics is encrypted **in the browser**, with the public
 - Only this OIBus holds the private key that decrypts it.
 - OIBus removes the secrets from the configuration it sends to OIAnalytics.
 
-OIBus generates the key pair when it registers, and replaces it every 90 days along with its [tokens](../administration/oianalytics-registration.mdx#authentication-tokens). It keeps the previous private key, to decrypt the secrets entered just before a replacement.
+OIBus generates the key pair when it registers, and replaces it every 90 days. It keeps the previous private key, to decrypt the secrets entered just before a replacement.
 
-This key pair is only used for this exchange. The certificate OIBus presents to OPC UA servers comes from the [certificate store](./certificates.md).
+This key pair is only used for this exchange: OIBus authenticates on OIAnalytics with [another key](../administration/oianalytics-registration.mdx#authentication-tokens). The certificate OIBus presents to OPC UA servers comes from the [certificate store](./certificates.md).
 
 ## Network security {#network-security}
 

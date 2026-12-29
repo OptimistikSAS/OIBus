@@ -24,7 +24,7 @@ import { getErrorMessage } from '../utils';
 import { OIANALYTICS_IN_CLEAR_WARNING } from '../utils-clear-text';
 import { toAllowedCommands, toCommandPermissions } from './command-permissions.utils';
 import type OIAnalyticsClient from './oianalytics-client.service';
-import { OIAnalyticsInvalidGrantError, OIAnalyticsTokenRefreshUnsupportedError } from './oianalytics-client.service';
+import { OIAnalyticsInvalidGrantError, OIAnalyticsSigningKeyUnsupportedError } from './oianalytics-client.service';
 import type OIAnalyticsRegistrationServiceType from './oianalytics-registration.service';
 import type {
   getPrivateCipherKeys as getPrivateCipherKeysType,
@@ -68,6 +68,8 @@ before(() => {
 
   mockModule(nodeRequire, '../utils', mockUtils);
   mockModule(nodeRequire, '../encryption.service', mockEncryptionService);
+  // already loaded, with the real encryption service, by the client imported above
+  reloadModule(nodeRequire, './oianalytics-signing-key.utils');
 
   const mod = reloadModule<{
     default: new (
@@ -130,7 +132,7 @@ describe('OIAnalytics Registration Service', () => {
     mock.timers.tick(10_000);
 
     assert.strictEqual(checkRegistrationMock.mock.calls.length, 1);
-    assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
+    assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 0);
     assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 0);
     // the test data register on an http:// host
     assert.deepStrictEqual(
@@ -140,7 +142,7 @@ describe('OIAnalytics Registration Service', () => {
   });
 
   it('should only warn at start while it talks to OIAnalytics on an http:// host', () => {
-    mock.method(service, 'refreshTokenIfNeeded', async () => undefined);
+    mock.method(service, 'renewTokenIfNeeded', async () => undefined);
     for (const registration of [
       { ...testData.oIAnalytics.registration.completed, host: 'https://oianalytics' },
       { ...testData.oIAnalytics.registration.completed, status: 'NOT_REGISTERED' as const }
@@ -155,18 +157,18 @@ describe('OIAnalytics Registration Service', () => {
 
   it('should start with completed registration, renewing the tokens right away and then regularly', async () => {
     oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
-    const refreshTokenIfNeeded = mock.method(service, 'refreshTokenIfNeeded', async () => undefined);
+    const renewTokenIfNeeded = mock.method(service, 'renewTokenIfNeeded', async () => undefined);
 
     service.start();
     service.start();
 
-    assert.strictEqual(refreshTokenIfNeeded.mock.calls.length, 2);
+    assert.strictEqual(renewTokenIfNeeded.mock.calls.length, 2);
     mock.timers.tick(60_000);
     // a second start does not run a second interval
-    assert.strictEqual(refreshTokenIfNeeded.mock.calls.length, 3);
+    assert.strictEqual(renewTokenIfNeeded.mock.calls.length, 3);
     service.stop();
     mock.timers.tick(60_000);
-    assert.strictEqual(refreshTokenIfNeeded.mock.calls.length, 3);
+    assert.strictEqual(renewTokenIfNeeded.mock.calls.length, 3);
   });
 
   it('should get registration settings', () => {
@@ -204,15 +206,16 @@ describe('OIAnalytics Registration Service', () => {
     oIAnalyticsClient.register.mock.mockImplementationOnce(async () => result);
     oIAnalyticsClient.register.mock.mockImplementationOnce(async () => result);
 
-    mock.method(crypto, 'generateKeyPair', (_type: unknown, _options: unknown, cb: (err: null, pub: string, priv: string) => void) => {
-      cb(null, 'public key', 'private key');
+    mock.method(crypto, 'generateKeyPair', (type: string, _options: unknown, cb: (err: null, pub: string, priv: string) => void) => {
+      if (type === 'ec') cb(null, 'public signing key', 'private signing key');
+      else cb(null, 'public key', 'private key');
     });
     const checkRegistrationMock = mock.fn(async () => undefined);
     service.checkRegistration = checkRegistrationMock;
 
     await service.register(testData.oIAnalytics.registration.command, testData.users.list[0].id, trustCertificate);
 
-    assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 1);
+    assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 2);
     assert.strictEqual(engineRepository.get.mock.calls.length, 1);
     assert.strictEqual(oIAnalyticsClient.register.mock.calls.length, 1);
     assert.strictEqual((mockUtils.getOIBusInfo as ReturnType<typeof mock.fn>).mock.calls.length, 1);
@@ -223,6 +226,7 @@ describe('OIAnalytics Registration Service', () => {
       testData.constants.dates.FAKE_NOW,
       'public key',
       'private key',
+      { publicKey: 'public signing key', privateKey: 'private signing key' },
       testData.users.list[0].id
     ]);
 
@@ -291,14 +295,15 @@ describe('OIAnalytics Registration Service', () => {
       expirationDate: testData.constants.dates.FAKE_NOW,
       activationCode: '123ABC'
     };
-    mock.method(crypto, 'generateKeyPair', (_type: unknown, _options: unknown, cb: (err: null, pub: string, priv: string) => void) => {
-      cb(null, 'public key', 'private key');
+    mock.method(crypto, 'generateKeyPair', (type: string, _options: unknown, cb: (err: null, pub: string, priv: string) => void) => {
+      if (type === 'ec') cb(null, 'public signing key', 'private signing key');
+      else cb(null, 'public key', 'private key');
     });
     oIAnalyticsClient.register.mock.mockImplementationOnce(async () => result);
     oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.completed);
 
     await service.register(command, testData.users.list[0].id, trustCertificate);
-    assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 3);
+    assert.strictEqual(mockEncryptionService.encryptionService.encryptText.mock.calls.length, 4);
     assert.strictEqual(oIAnalyticsClient.register.mock.calls.length, 1);
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.register.mock.calls[0].arguments, [
       toEditCommand(command),
@@ -307,6 +312,7 @@ describe('OIAnalytics Registration Service', () => {
       testData.constants.dates.FAKE_NOW,
       'public key',
       'private key',
+      { publicKey: 'public signing key', privateKey: 'private signing key' },
       testData.users.list[0].id
     ]);
   });
@@ -456,9 +462,7 @@ describe('OIAnalytics Registration Service', () => {
       status: 'COMPLETED',
       expired: true,
       accessToken: 'access_token',
-      accessTokenExpiresIn: 3600,
-      refreshToken: 'refresh_token',
-      refreshTokenExpiresIn: 7_776_000
+      accessTokenExpiresIn: 3600
     };
     oIAnalyticsClient.checkRegistration.mock.mockImplementationOnce(async () => result);
     const updatedListener = mock.fn();
@@ -470,21 +474,17 @@ describe('OIAnalytics Registration Service', () => {
     assert.strictEqual(oIAnalyticsClient.checkRegistration.mock.calls.length, 1);
     assert.deepStrictEqual(
       mockEncryptionService.encryptionService.encryptText.mock.calls.map(call => call.arguments),
-      [['access_token'], ['refresh_token']]
+      [['access_token']]
     );
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.activate.mock.calls[0].arguments, [
       testData.constants.dates.FAKE_NOW,
-      {
-        token: 'access_token',
-        refreshToken: 'refresh_token',
-        tokenExpirationDate: '2021-01-02T01:00:00.000Z',
-        refreshTokenExpirationDate: '2021-04-02T00:00:00.000Z'
-      }
+      { token: 'access_token', tokenExpirationDate: '2021-01-02T01:00:00.000Z' },
+      '2021-04-02T00:00:00.000Z' // the cipher keys are replaced after 90 days
     ]);
     assert.strictEqual(updatedListener.mock.calls.length, 1);
   });
 
-  it('should check registration and keep the long-lived token of an OIAnalytics which cannot refresh tokens', async () => {
+  it('should check registration and keep the long-lived token of an OIAnalytics which does not know the signing keys', async () => {
     oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.pending);
     oIAnalyticsClient.checkRegistration.mock.mockImplementationOnce(async () => ({
       status: 'COMPLETED',
@@ -496,8 +496,34 @@ describe('OIAnalytics Registration Service', () => {
 
     assert.deepStrictEqual(oIAnalyticsRegistrationRepository.activate.mock.calls[0].arguments, [
       testData.constants.dates.FAKE_NOW,
-      { token: 'long_lived_token', refreshToken: null, tokenExpirationDate: null, refreshTokenExpirationDate: null }
+      { token: 'long_lived_token', tokenExpirationDate: null },
+      null
     ]);
+  });
+
+  it('should ignore the check of a registration which is not the pending one anymore', async () => {
+    const { pending, completed } = testData.oIAnalytics.registration;
+    let current: OIAnalyticsRegistration = pending;
+    oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => current);
+    // while OIAnalytics answers, OIBus is registered again, unregistered, or registered already
+    for (const meanwhile of [
+      { ...pending, checkUrl: 'http://localhost:4200/another-check-url' },
+      { ...pending, status: 'NOT_REGISTERED' as const, checkUrl: '' },
+      completed
+    ]) {
+      current = pending;
+      oIAnalyticsClient.checkRegistration.mock.mockImplementationOnce(
+        async () => {
+          current = meanwhile;
+          return { status: 'COMPLETED', expired: false, accessToken: 'access_token', accessTokenExpiresIn: 3600 };
+        },
+        oIAnalyticsClient.checkRegistration.mock.calls.length
+      );
+      await service.checkRegistration();
+    }
+
+    assert.strictEqual(oIAnalyticsClient.checkRegistration.mock.calls.length, 3);
+    assert.strictEqual(oIAnalyticsRegistrationRepository.activate.mock.calls.length, 0);
   });
 
   it('should check registration and return because already checking', async () => {
@@ -559,25 +585,18 @@ describe('OIAnalytics Registration Service', () => {
       tokenExpirationDate: '2021-01-02T00:09:59.000Z', // FAKE_NOW + 9min59s
       ...overrides
     });
-    const tokens = {
-      accessToken: 'new_access_token',
-      accessTokenExpiresIn: 3600,
-      refreshToken: 'new_refresh_token',
-      refreshTokenExpiresIn: 7_776_000
-    };
-    const expectedTokens = {
-      token: 'new_access_token',
-      refreshToken: 'new_refresh_token',
-      tokenExpirationDate: '2021-01-02T01:00:00.000Z',
-      refreshTokenExpirationDate: '2021-04-02T00:00:00.000Z'
-    };
+    // a registration made by an OIBus 3.x
+    const longLivedRegistration = (): OIAnalyticsRegistration =>
+      expiringRegistration({ tokenExpirationDate: null, publicSigningKey: null, privateSigningKey: null, cipherKeyRotationDate: null });
+    const token = { accessToken: 'new_access_token', accessTokenExpiresIn: 3600 };
+    const expectedToken = { token: 'new_access_token', tokenExpirationDate: '2021-01-02T01:00:00.000Z' };
 
     it('should not renew the tokens when not registered', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => testData.oIAnalytics.registration.pending);
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 0);
     });
 
@@ -586,86 +605,117 @@ describe('OIAnalytics Registration Service', () => {
         expiringRegistration({ tokenExpirationDate: '2021-01-02T00:10:01.000Z' })
       );
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
-      assert.strictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 0);
     });
 
     it('should renew the access token when it expires within 10 minutes', async () => {
       const registration = expiringRegistration();
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => registration);
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => tokens);
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => token);
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.deepStrictEqual(oIAnalyticsClient.refreshToken.mock.calls[0].arguments, [registration]);
+      assert.deepStrictEqual(oIAnalyticsClient.requestAccessToken.mock.calls[0].arguments, [registration]);
       assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 0);
-      assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls[0].arguments, [expectedTokens]);
-      assert.ok(logger.debug.mock.calls.some((c: { arguments: Array<string> }) => c.arguments[0] === 'OIAnalytics access token refreshed'));
+      assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls[0].arguments, [expectedToken]);
+      assert.ok(logger.debug.mock.calls.some((c: { arguments: Array<string> }) => c.arguments[0] === 'OIAnalytics access token renewed'));
     });
 
-    it('should renew the access token when its expiration date is unknown', async () => {
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => expiringRegistration({ tokenExpirationDate: null }));
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => tokens);
+    describe('of a registration made by an OIBus 3.x', () => {
+      let current: OIAnalyticsRegistration;
 
-      await service.refreshTokenIfNeeded();
+      beforeEach(() => {
+        current = longLivedRegistration();
+        oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => current);
+        oIAnalyticsRegistrationRepository.updateSigningKeys.mock.mockImplementation(({ publicKey, privateKey }) => {
+          current = { ...current, publicSigningKey: publicKey, privateSigningKey: privateKey };
+        });
+      });
 
-      assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls[0].arguments, [expectedTokens]);
-    });
+      it('should register a signing key with the long-lived token, saving it first', async () => {
+        oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async registration => {
+          assert.strictEqual(oIAnalyticsRegistrationRepository.updateSigningKeys.mock.calls.length, 1);
+          assert.strictEqual(registration, current);
+          return token;
+        });
 
-    it('should exchange the long-lived token of a registration without refresh token', async () => {
-      const registration = expiringRegistration({ refreshToken: null, tokenExpirationDate: null, refreshTokenExpirationDate: null });
-      oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => registration);
-      oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => tokens);
+        await service.renewTokenIfNeeded();
 
-      await service.refreshTokenIfNeeded();
+        assert.match(current.publicSigningKey!, /^-----BEGIN PUBLIC KEY-----/);
+        assert.match(current.privateSigningKey!, /^-----BEGIN PRIVATE KEY-----/);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 0);
+        assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls[0].arguments, [expectedToken]);
+      });
 
-      assert.deepStrictEqual(oIAnalyticsClient.exchangeToken.mock.calls[0].arguments, [registration]);
-      assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
-      assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls[0].arguments, [expectedTokens]);
+      it('should register the same signing key again when the answer of OIAnalytics is lost', async () => {
+        oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => {
+          throw new Error('timeout');
+        });
+        oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => token, 1);
+
+        await service.renewTokenIfNeeded();
+        await service.renewTokenIfNeeded();
+
+        const [first, second] = oIAnalyticsClient.exchangeToken.mock.calls.map(call => call.arguments[0].publicSigningKey);
+        assert.strictEqual(first, second);
+        assert.strictEqual(oIAnalyticsRegistrationRepository.updateSigningKeys.mock.calls.length, 1);
+        assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 1);
+      });
+
+      it('should not register a signing key when the registration changed during its generation', async () => {
+        const renewal = service.renewTokenIfNeeded();
+        current = testData.oIAnalytics.registration.pending;
+        await renewal;
+
+        assert.strictEqual(oIAnalyticsRegistrationRepository.updateSigningKeys.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 0);
+        assert.strictEqual(logger.warn.mock.calls.length, 0);
+      });
     });
 
     it('should run a single renewal at a time', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => expiringRegistration());
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => tokens);
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => token);
 
-      const first = service.refreshTokenIfNeeded();
-      const second = service.refreshTokenIfNeeded();
+      const first = service.renewTokenIfNeeded();
+      const second = service.renewTokenIfNeeded();
       assert.strictEqual(first, second);
       await first;
-      await service.refreshTokenIfNeeded(); // a later call runs a new renewal
+      await service.renewTokenIfNeeded(); // a later call runs a new renewal
 
-      assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 2);
+      assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 2);
     });
 
-    it('should unregister when OIAnalytics refuses the refresh token', async () => {
+    it('should unregister when OIAnalytics refuses the signing key', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => expiringRegistration());
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => {
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => {
         throw new OIAnalyticsInvalidGrantError('401 - {"error":"invalid_grant"}');
       });
       const updatedListener = mock.fn();
       service.registrationEvent.on('updated', updatedListener);
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.strictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsRegistrationRepository.unregister.mock.calls.length, 1);
       assert.strictEqual(updatedListener.mock.calls.length, 1);
       assert.ok(
         logger.error.mock.calls.some((c: { arguments: Array<string> }) =>
-          c.arguments[0].startsWith('OIAnalytics refused to renew the access token of OIBus: its tokens were revoked or expired.')
+          c.arguments[0].startsWith('OIAnalytics refused to renew the access token of OIBus: its credentials were revoked.')
         )
       );
     });
 
     it('should retry later when the renewal fails for another reason', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() => expiringRegistration());
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => {
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => {
         throw new Error('502 - Bad Gateway');
       });
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
       assert.strictEqual(oIAnalyticsRegistrationRepository.unregister.mock.calls.length, 0);
       assert.ok(
@@ -678,26 +728,25 @@ describe('OIAnalytics Registration Service', () => {
 
     it('should keep the long-lived token when OIAnalytics cannot exchange it yet', async () => {
       oIAnalyticsRegistrationRepository.get.mock.mockImplementation(() =>
-        expiringRegistration({ refreshToken: null, tokenExpirationDate: null, refreshTokenExpirationDate: null })
+        expiringRegistration({ tokenExpirationDate: null })
       );
       oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => {
-        throw new OIAnalyticsTokenRefreshUnsupportedError('404 - Not Found');
+        throw new OIAnalyticsSigningKeyUnsupportedError('404 - Not Found');
       });
 
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.strictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsRegistrationRepository.unregister.mock.calls.length, 0);
       assert.strictEqual(logger.warn.mock.calls.length, 0);
       assert.strictEqual(logger.error.mock.calls.length, 0);
     });
 
     describe('cipher key rotation', () => {
-      // a registration whose access token doesn't need to be refreshed yet
+      // a registration whose access token doesn't need to be renewed yet
       const validRegistration = (overrides: Partial<OIAnalyticsRegistration> = {}): OIAnalyticsRegistration =>
         expiringRegistration({
           tokenExpirationDate: '2021-01-02T01:00:00.000Z',
-          refreshTokenExpirationDate: '2021-04-01T23:00:00.000Z',
           ...overrides
         });
       let current: OIAnalyticsRegistration;
@@ -713,7 +762,7 @@ describe('OIAnalytics Registration Service', () => {
             cipherKeyRotationDate: rotationDate
           };
         });
-        oIAnalyticsClient.refreshToken.mock.mockImplementation(async () => tokens);
+        oIAnalyticsClient.requestAccessToken.mock.mockImplementation(async () => token);
       });
 
       const mockKeyPairGeneration = (error: Error | null = null) =>
@@ -726,63 +775,92 @@ describe('OIAnalytics Registration Service', () => {
           }
         );
 
-      it('should replace the keys when their rotation date has passed, and send the new public key with a refresh', async () => {
+      it('should replace the keys when their rotation date has passed, and send the new public key with a renewal', async () => {
         current = validRegistration({ cipherKeyRotationDate: testData.constants.dates.FAKE_NOW });
         mockKeyPairGeneration();
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
-        // the next rotation is due when the refresh token would have expired
         assert.deepStrictEqual(oIAnalyticsRegistrationRepository.rotateKeys.mock.calls[0].arguments, [
           'new public key',
           'new private key',
-          '2021-04-01T23:00:00.000Z'
+          '2021-04-02T00:00:00.000Z' // 90 days later
         ]);
-        assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 1);
-        assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls[0].arguments[0].publicCipherKey, 'new public key');
-        assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls[0].arguments, [expectedTokens]);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 1);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls[0].arguments[0].publicCipherKey, 'new public key');
+        assert.deepStrictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls[0].arguments, [expectedToken]);
         assert.ok(logger.info.mock.calls.some((c: { arguments: Array<string> }) => c.arguments[0] === 'OIAnalytics cipher keys replaced'));
       });
 
-      it('should replace at the first refresh the keys of a registration without rotation date', async () => {
+      it('should replace at the first renewal the keys of a registration without rotation date', async () => {
         current = validRegistration({ cipherKeyRotationDate: null });
         mockKeyPairGeneration();
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
         assert.strictEqual(oIAnalyticsRegistrationRepository.rotateKeys.mock.calls.length, 1);
-        assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 1);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 1);
       });
 
       it('should not replace the keys before their rotation date', async () => {
         current = validRegistration({ cipherKeyRotationDate: '2021-01-02T00:00:01.000Z' });
         const generateKeyPair = mockKeyPairGeneration();
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
         assert.strictEqual(generateKeyPair.mock.calls.length, 0);
-        assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 0);
       });
 
-      it('should not replace the keys of a registration without refresh token', async () => {
-        current = validRegistration({ refreshToken: null, refreshTokenExpirationDate: null, cipherKeyRotationDate: null });
-        oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => tokens);
+      it('should keep the keys OIAnalytics knows while OIBus is offline, and replace them once it is back', async () => {
+        const rotationDate = '2021-01-02T02:00:00.000Z';
+        current = validRegistration({ cipherKeyRotationDate: rotationDate });
+        const generateKeyPair = mockKeyPairGeneration();
+        oIAnalyticsRegistrationRepository.updateToken.mock.mockImplementation(newToken => {
+          current = { ...current, ...newToken };
+        });
+        oIAnalyticsClient.requestAccessToken.mock.mockImplementation(async () => {
+          throw new Error('offline');
+        });
+
+        // the access token expired, and the rotation is due since then
+        for (const date of ['2021-01-02T03:00:00.000Z', '2021-04-02T03:00:00.000Z', '2021-08-02T03:00:00.000Z']) {
+          mock.timers.setTime(new Date(date).getTime());
+          await service.renewTokenIfNeeded();
+        }
+        assert.strictEqual(generateKeyPair.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 3);
+
+        oIAnalyticsClient.requestAccessToken.mock.mockImplementation(async () => token);
+        await service.renewTokenIfNeeded();
+        assert.strictEqual(generateKeyPair.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls[3].arguments[0].publicCipherKey, 'public key');
+
+        await service.renewTokenIfNeeded();
+        assert.strictEqual(generateKeyPair.mock.calls.length, 1);
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls[4].arguments[0].publicCipherKey, 'new public key');
+        assert.strictEqual(current.previousPrivateCipherKey, 'private key');
+      });
+
+      it('should not replace the keys of a registration with a long-lived token', async () => {
+        current = validRegistration({ tokenExpirationDate: null, cipherKeyRotationDate: null });
+        oIAnalyticsClient.exchangeToken.mock.mockImplementationOnce(async () => token);
         const generateKeyPair = mockKeyPairGeneration();
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
         assert.strictEqual(generateKeyPair.mock.calls.length, 0);
         assert.strictEqual(oIAnalyticsClient.exchangeToken.mock.calls.length, 1);
       });
 
-      it('should refresh the token even when the keys cannot be replaced', async () => {
+      it('should renew the token even when the keys cannot be replaced', async () => {
         current = validRegistration({ cipherKeyRotationDate: null });
         mockKeyPairGeneration(new Error('key pair generation failed'));
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
         assert.strictEqual(oIAnalyticsRegistrationRepository.rotateKeys.mock.calls.length, 0);
-        assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls[0].arguments[0].publicCipherKey, 'public key');
+        assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls[0].arguments[0].publicCipherKey, 'public key');
         assert.ok(
           logger.warn.mock.calls.some(
             (c: { arguments: Array<string> }) =>
@@ -802,10 +880,10 @@ describe('OIAnalytics Registration Service', () => {
           }
         );
 
-        await service.refreshTokenIfNeeded();
+        await service.renewTokenIfNeeded();
 
         assert.strictEqual(oIAnalyticsRegistrationRepository.rotateKeys.mock.calls.length, 0);
-        assert.strictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls.length, 0);
+        assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 0);
       });
     });
 
@@ -815,19 +893,19 @@ describe('OIAnalytics Registration Service', () => {
           () => expiringRegistration(),
           () => testData.oIAnalytics.registration.pending,
           () => expiringRegistration(),
-          () => expiringRegistration({ refreshToken: 'another refresh token' })
+          () => expiringRegistration({ privateSigningKey: 'another private signing key' })
         )
       );
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => tokens);
-      oIAnalyticsClient.refreshToken.mock.mockImplementationOnce(async () => {
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => token);
+      oIAnalyticsClient.requestAccessToken.mock.mockImplementationOnce(async () => {
         throw new OIAnalyticsInvalidGrantError('401 - {"error":"invalid_grant"}');
       }, 1);
 
-      await service.refreshTokenIfNeeded();
-      await service.refreshTokenIfNeeded();
+      await service.renewTokenIfNeeded();
+      await service.renewTokenIfNeeded();
 
-      assert.strictEqual(oIAnalyticsClient.refreshToken.mock.calls.length, 2);
-      assert.strictEqual(oIAnalyticsRegistrationRepository.updateTokens.mock.calls.length, 0);
+      assert.strictEqual(oIAnalyticsClient.requestAccessToken.mock.calls.length, 2);
+      assert.strictEqual(oIAnalyticsRegistrationRepository.updateToken.mock.calls.length, 0);
       assert.strictEqual(oIAnalyticsRegistrationRepository.unregister.mock.calls.length, 0);
     });
   });
