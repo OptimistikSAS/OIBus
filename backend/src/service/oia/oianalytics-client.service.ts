@@ -15,7 +15,6 @@ import type {
 import type { OIBusCommand } from '../../model/oianalytics-command.model';
 import type { OIAnalyticsRegistration } from '../../model/oianalytics-registration.model';
 import { OIAnalyticsResponseError } from '../../model/types';
-import { encryptionService } from '../encryption.service';
 import type { ReqOptions, ReqResponse } from '../http-request.utils';
 import { HTTPRequest, readErrorBody } from '../http-request.utils';
 import { toStoredProxySettings } from '../proxy.utils';
@@ -33,7 +32,8 @@ import {
 } from '../utils-oianalytics';
 import type { TrustStore } from '../utils-tls';
 import { TlsServerTrust } from '../utils-tls';
-import type { OIAnalyticsCheckRegistrationDTO, OIAnalyticsFetchCommandDTO, OIAnalyticsTokensDTO } from './oianalytics.model';
+import type { OIAnalyticsAccessTokenDTO, OIAnalyticsCheckRegistrationDTO, OIAnalyticsFetchCommandDTO } from './oianalytics.model';
+import { createTokenAssertion } from './oianalytics-signing-key.utils';
 
 const OIANALYTICS_TIMEOUT = 30_000;
 const OIANALYTICS_DOWNLOAD_TIMEOUT = 900_000; // 15 minutes
@@ -41,7 +41,8 @@ const COMMAND_STATUS_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/commands/sta
 const RETRIEVE_CANCELLED_COMMANDS_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/commands/list-by-ids`;
 const RETRIEVE_PENDING_COMMANDS_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/commands/pending`;
 const REGISTRATION_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/registration`;
-const REFRESH_TOKEN_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/registration/token`;
+const TOKEN_CHALLENGE_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/registration/challenge`;
+const REQUEST_TOKEN_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/registration/token`;
 const EXCHANGE_TOKEN_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/token/exchange`;
 const SEND_CONFIGURATION_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/configuration`;
 const HISTORY_QUERY_OIANALYTICS_ENDPOINT = `/api/oianalytics/oibus/configuration/history-query`;
@@ -54,25 +55,22 @@ const SESSION_REQUEST_OIANALYTICS_ENDPOINT = (sessionId: string, requestId: stri
   `${SESSION_OIANALYTICS_ENDPOINT(sessionId)}/requests/${encodeURIComponent(requestId)}`;
 
 /**
- * Thrown when OIAnalytics refuses to issue new tokens (refresh token unknown, expired or revoked): OIBus must be
- * registered again.
+ * Thrown when OIAnalytics refuses to issue an access token (signing key or long-lived token unknown or revoked): OIBus must
+ * be registered again.
  */
 export class OIAnalyticsInvalidGrantError extends Error {}
 
 /**
- * Thrown when the OIAnalytics instance doesn't know the token endpoints yet (it has not been upgraded): OIBus keeps
- * using its long-lived token.
+ * Thrown when the OIAnalytics instance doesn't know the signing keys yet (it has not been upgraded): OIBus keeps using its
+ * long-lived token.
  */
-export class OIAnalyticsTokenRefreshUnsupportedError extends Error {}
+export class OIAnalyticsSigningKeyUnsupportedError extends Error {}
 
 /**
  * Turn a failed token request into an error, telling apart the refusal of the grant from a transient failure
  */
 async function tokenRequestError(response: ReqResponse): Promise<Error> {
   const text = await readErrorBody(response);
-  if (response.statusCode === 404) {
-    return new OIAnalyticsTokenRefreshUnsupportedError(`${response.statusCode} - ${text}`);
-  }
   if (response.statusCode === 401) {
     try {
       if ((JSON.parse(text) as { error?: string }).error === 'invalid_grant') {
@@ -269,7 +267,8 @@ export default class OIAnalyticsClient {
   async register(
     command: RegistrationSettingsCommandDTO,
     oibusInfo: OIBusInfo,
-    publicKey: string
+    publicKey: string,
+    signingPublicKey: string
   ): Promise<{ redirectUrl: string; expirationDate: Instant; activationCode: string }> {
     const registration = toFormRegistration(command);
     const activationCode = generateRandomId(6);
@@ -292,7 +291,7 @@ export default class OIAnalyticsClient {
         oibusOs: oibusInfo.operatingSystem,
         oibusArch: oibusInfo.architecture,
         publicKey,
-        tokenRefresh: true
+        signingPublicKey
       }),
       proxy,
       timeout: OIANALYTICS_TIMEOUT
@@ -337,26 +336,37 @@ export default class OIAnalyticsClient {
   }
 
   /**
-   * Get a new access token (and a new refresh token, the current one becoming invalid) with the refresh token
-   * @throws OIAnalyticsInvalidGrantError when OIAnalytics refuses the refresh token
+   * Get a new access token, signing with the signing key of OIBus a challenge created by OIAnalytics
+   * @throws OIAnalyticsInvalidGrantError when OIAnalytics refuses the signing key
    */
-  async refreshToken(registrationSettings: OIAnalyticsRegistration): Promise<OIAnalyticsTokensDTO> {
-    const url = getUrl(REFRESH_TOKEN_OIANALYTICS_ENDPOINT, registrationSettings.host, {
+  async requestAccessToken(registrationSettings: OIAnalyticsRegistration): Promise<OIAnalyticsAccessTokenDTO> {
+    const { challenge } = (await this.postTokenRequest(registrationSettings, TOKEN_CHALLENGE_OIANALYTICS_ENDPOINT)) as {
+      challenge: string;
+    };
+    return (await this.postTokenRequest(registrationSettings, REQUEST_TOKEN_OIANALYTICS_ENDPOINT, {
+      assertion: createTokenAssertion(registrationSettings, challenge)
+    })) as OIAnalyticsAccessTokenDTO;
+  }
+
+  /**
+   * Send a request which is not authenticated by the access token
+   */
+  private async postTokenRequest(
+    registrationSettings: OIAnalyticsRegistration,
+    endpoint: string,
+    body: Record<string, unknown> = {}
+  ): Promise<unknown> {
+    const url = getUrl(endpoint, registrationSettings.host, {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
     const headers = getHeaders(true, registrationSettings);
     headers['Content-Type'] = 'application/json';
-    const proxy = getProxyOptions(true, registrationSettings, null, this.store);
     const httpOptions: ReqOptions = {
       method: 'POST',
       headers,
-      // the current public key is sent with each refresh, so that OIAnalytics gets the new one after a key rotation
-      body: JSON.stringify({
-        refreshToken: encryptionService.decryptText(registrationSettings.refreshToken!),
-        publicKey: registrationSettings.publicCipherKey
-      }),
-      proxy,
+      body: JSON.stringify(body),
+      proxy: getProxyOptions(true, registrationSettings, null, this.store),
       timeout: OIANALYTICS_TIMEOUT
     };
 
@@ -364,26 +374,33 @@ export default class OIAnalyticsClient {
     if (!response.ok) {
       throw await tokenRequestError(response);
     }
-    return (await response.body.json()) as OIAnalyticsTokensDTO;
+    return await response.body.json();
   }
 
   /**
-   * Exchange the long-lived token of a registration made before the tokens could be refreshed for an access token and
-   * a refresh token. OIAnalytics refuses the long-lived token afterward.
+   * Register the signing key of OIBus with the long-lived token of a registration made by an OIBus 3.x, and get a first
+   * short-lived access token. OIAnalytics keeps accepting the long-lived token until OIBus uses its signing key: the same
+   * request can be sent again when its answer is lost.
    * @throws OIAnalyticsInvalidGrantError when OIAnalytics refuses the long-lived token
+   * @throws OIAnalyticsSigningKeyUnsupportedError when OIAnalytics does not know the signing keys yet
    */
-  async exchangeToken(registrationSettings: OIAnalyticsRegistration): Promise<OIAnalyticsTokensDTO> {
+  async exchangeToken(registrationSettings: OIAnalyticsRegistration): Promise<OIAnalyticsAccessTokenDTO> {
     const url = getUrl(EXCHANGE_TOKEN_OIANALYTICS_ENDPOINT, registrationSettings.host, {
       useApiGateway: registrationSettings.useApiGateway,
       apiGatewayBaseEndpoint: registrationSettings.apiGatewayBaseEndpoint
     });
     const httpOptions = await buildHttpOptions('POST', true, registrationSettings, null, OIANALYTICS_TIMEOUT, this.store);
+    (httpOptions.headers! as Record<string, string>)['Content-Type'] = 'application/json';
+    httpOptions.body = JSON.stringify({ signingPublicKey: registrationSettings.publicSigningKey });
 
     const response = await this.request(registrationSettings, url, httpOptions);
+    if (response.statusCode === 404) {
+      throw new OIAnalyticsSigningKeyUnsupportedError(`${response.statusCode} - ${await readErrorBody(response)}`);
+    }
     if (!response.ok) {
       throw await tokenRequestError(response);
     }
-    return (await response.body.json()) as OIAnalyticsTokensDTO;
+    return (await response.body.json()) as OIAnalyticsAccessTokenDTO;
   }
 
   async sendConfiguration(registrationSettings: OIAnalyticsRegistration, payload: string): Promise<void> {

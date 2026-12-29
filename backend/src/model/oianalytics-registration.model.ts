@@ -10,10 +10,12 @@ export interface OIAnalyticsRegistration extends BaseEntity {
   activationCode: string | null;
   /** Encrypted access token */
   token: string | null;
-  /** Encrypted refresh token, null for a registration made before the tokens could be refreshed */
-  refreshToken: string | null;
+  /** Null for a long-lived token, issued by an OIAnalytics which does not know the signing key of OIBus */
   tokenExpirationDate: Instant | null;
-  refreshTokenExpirationDate: Instant | null;
+  /** The key pair with which OIBus signs its requests for access tokens. Null for a registration made by an OIBus 3.x */
+  publicSigningKey: string | null;
+  /** Encrypted private signing key, never sent to OIAnalytics */
+  privateSigningKey: string | null;
   publicCipherKey: string | null;
   /** Encrypted private key */
   privateCipherKey: string | null;
@@ -23,8 +25,8 @@ export interface OIAnalyticsRegistration extends BaseEntity {
    */
   previousPrivateCipherKey: string | null;
   /**
-   * When the key pair must be replaced: when the refresh token issued with it would have expired. Null when it must be
-   * replaced at the next refresh (key pair of a registration made before the tokens could be refreshed).
+   * When the cipher key pair must be replaced. Null when it must be replaced as soon as OIAnalytics knows the signing key of
+   * OIBus (key pair of a registration made by an OIBus 3.x).
    */
   cipherKeyRotationDate: Instant | null;
   status: RegistrationStatus;
@@ -78,13 +80,18 @@ export interface OIAnalyticsRegistrationEditCommand {
 }
 
 /**
- * The tokens OIAnalytics issues on registration, refresh or exchange, with their expiration dates computed by OIBus when
- * it receives them. The tokens are encrypted. An OIAnalytics which can't refresh tokens yet only issues a long-lived
- * access token: the other fields are then null.
+ * The key pair with which OIBus signs its requests for access tokens, its private key encrypted
  */
-export interface OIAnalyticsRegistrationTokens {
+export interface OIAnalyticsSigningKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+/**
+ * The access token OIAnalytics issues, encrypted, with its expiration date computed by OIBus when it receives it. An
+ * OIAnalytics which does not know the signing key of OIBus issues a long-lived access token: the expiration date is then null.
+ */
+export interface OIAnalyticsRegistrationToken {
   token: string;
-  refreshToken: string | null;
   tokenExpirationDate: Instant | null;
-  refreshTokenExpirationDate: Instant | null;
 }

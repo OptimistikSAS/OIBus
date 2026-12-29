@@ -217,8 +217,8 @@ jamais la machine OIBus en clair :
 - Sur la machine OIBus, les secrets sont stockés avec un chiffrement local. La clé privée ne quitte jamais l'instance
   OIBus.
 
-OIBus remplace lui-même sa paire de clés RSA tous les 90 jours, en même temps que ses jetons (voir
-[Jetons d'authentification](#authentication-tokens)).
+OIBus remplace lui-même sa paire de clés RSA tous les 90 jours. Il conserve la clé privée précédente, afin de pouvoir
+encore déchiffrer les secrets saisis dans OIAnalytics juste avant le remplacement.
 
 :::info Détails cryptographiques
 **Algorithme** : RSA-OAEP — une paire de clés unique est générée par instance OIBus lors de l'enregistrement.
@@ -229,33 +229,23 @@ Une fois sur la machine OIBus, les secrets sont stockés selon le
 
 ### Jetons d'authentification {#authentication-tokens}
 
-Quand l'enregistrement aboutit, OIAnalytics délivre deux jetons à OIBus, tous deux stockés chiffrés sur la machine
-OIBus :
+OIBus s'authentifie auprès d'OIAnalytics avec une clé de signature et un jeton d'accès, tous deux stockés chiffrés :
 
-- un **jeton d'accès**, envoyé avec chaque requête vers OIAnalytics (données, logs, commandes, configuration). Il expire
-  au bout d'une heure ;
-- un **jeton de rafraîchissement**, utilisé uniquement pour obtenir un nouveau jeton d'accès avant que le jeton courant
-  n'expire. Chaque utilisation le remplace par un nouveau, et il expire après 90 jours sans utilisation.
+| Identifiant          | Utilisation                                                                           | Validité                                                      |
+| -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **Clé de signature** | Signe les demandes de jeton d'accès, et n'est jamais envoyée                          | Jusqu'au prochain enregistrement d'OIBus, ou à sa révocation  |
+| **Jeton d'accès**    | Envoyé avec chaque requête vers OIAnalytics (données, logs, commandes, configuration) | Une heure. OIBus le renouvelle lui-même avant qu'il n'expire. |
 
-OIBus renouvelle son jeton d'accès automatiquement. Dans OIAnalytics, les jetons de chaque OIBus sont listés sur sa page
-de configuration, avec l'adresse IP à laquelle ils ont été délivrés et celle depuis laquelle ils ont été utilisés en
-dernier. Y révoquer un jeton rejette immédiatement les requêtes de l'OIBus qui l'utilise. Enregistrer à nouveau OIBus
-révoque ses jetons précédents.
+OIBus crée la clé de signature (ECDSA, courbe P-256) lors de son enregistrement, et OIAnalytics n'en reçoit que la clé
+publique. Pour renouveler son jeton d'accès, OIBus signe un défi qu'OIAnalytics vient de créer : le renouvellement ne
+dépend pas de l'horloge de la machine, et un OIBus resté hors ligne pendant des mois se reconnecte de lui-même.
 
-Chaque fois que son jeton de rafraîchissement aurait expiré, soit tous les 90 jours, OIBus remplace aussi la paire de
-clés RSA avec laquelle OIAnalytics chiffre les [secrets](#secret-management) qu'il lui envoie, et envoie la nouvelle clé
-publique lors du renouvellement suivant de ses jetons. Il conserve la clé privée précédente, afin de pouvoir encore
-déchiffrer les secrets saisis dans OIAnalytics juste avant le remplacement. Un OIBus mis à niveau depuis la version 3.x
-remplace sa paire de clés juste après l'échange de son jeton longue durée.
+Dans OIAnalytics, la page de chaque OIBus liste ses identifiants, avec l'adresse IP à laquelle ils ont été délivrés et
+celle depuis laquelle ils ont été utilisés en dernier. Les y révoquer rejette immédiatement les requêtes qui les
+utilisent. Enregistrer à nouveau OIBus révoque ses identifiants précédents.
 
-Si le jeton de rafraîchissement est révoqué ou expiré (OIBus hors ligne plus de 90 jours, par exemple), OIAnalytics
-refuse de renouveler le jeton d'accès : OIBus journalise une erreur et repasse au statut **Non enregistré**, en
+Quand sa clé de signature est révoquée, OIBus journalise une erreur et repasse au statut **Non enregistré**, en
 conservant ses paramètres d'enregistrement. Enregistrez-le à nouveau pour rétablir la connexion.
-
-:::info Mise à niveau depuis OIBus 3.x
-Un OIBus mis à niveau depuis la version 3.x détient un unique jeton longue durée. À son premier démarrage, OIBus 4.0
-l'échange contre un jeton d'accès et un jeton de rafraîchissement, et OIAnalytics refuse ensuite le jeton longue durée.
-:::
 
 ## Dépannage {#troubleshooting}
 
@@ -266,4 +256,4 @@ l'échange contre un jeton d'accès et un jeton de rafraîchissement, et OIAnaly
 | Les commandes ne s'exécutent pas | [Permissions des commandes](#command-permissions) accordées dans OIBus.                               |
 | La mise à niveau échoue          | Espace disque disponible et permissions d'écriture sur le dossier de données.                         |
 | Erreurs de connexion             | Paramètres de proxy, confiance du certificat, et règles de pare-feu.                                  |
-| OIBus n'est plus enregistré      | Ses jetons ont été révoqués ou ont expiré : voir [Jetons d'authentification](#authentication-tokens). |
+| OIBus n'est plus enregistré      | Ses identifiants ont été révoqués : voir [Jetons d'authentification](#authentication-tokens).         |

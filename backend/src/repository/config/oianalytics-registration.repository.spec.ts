@@ -74,10 +74,10 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
       checkUrl: 'http://localhost:4200/api/oianalytics/oibus/registration?id=id',
       activationExpirationDate: testData.constants.dates.FAKE_NOW,
       token: '',
-      refreshToken: null,
       tokenExpirationDate: null,
-      refreshTokenExpirationDate: null,
-      // new keys, replaced when the tokens of the registration would expire (set on activation)
+      publicSigningKey: 'public signing key',
+      privateSigningKey: 'private signing key',
+      // new keys, whose rotation date is set on activation
       previousPrivateCipherKey: null,
       cipherKeyRotationDate: null
     });
@@ -89,6 +89,7 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
       testData.constants.dates.FAKE_NOW,
       'public key',
       'private key',
+      { publicKey: 'public signing key', privateKey: 'private signing key' },
       testData.users.list[0].id
     );
 
@@ -103,37 +104,35 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
       activationDate: testData.constants.dates.FAKE_NOW,
       activationCode: '',
       token: 'token',
-      refreshToken: 'refresh token',
       tokenExpirationDate: testData.constants.dates.DATE_1,
-      refreshTokenExpirationDate: testData.constants.dates.DATE_2,
-      // the key pair is replaced when the refresh token would have expired
       cipherKeyRotationDate: testData.constants.dates.DATE_2
     });
 
-    repository.activate(testData.constants.dates.FAKE_NOW, {
-      token: 'token',
-      refreshToken: 'refresh token',
-      tokenExpirationDate: testData.constants.dates.DATE_1,
-      refreshTokenExpirationDate: testData.constants.dates.DATE_2
-    });
+    repository.activate(
+      testData.constants.dates.FAKE_NOW,
+      { token: 'token', tokenExpirationDate: testData.constants.dates.DATE_1 },
+      testData.constants.dates.DATE_2
+    );
 
     assert.deepStrictEqual(stripAuditFields(repository.get()), stripAuditFields(expectedResult));
   });
 
-  it('should update the tokens', () => {
-    repository.updateTokens({
-      token: 'new token',
-      refreshToken: 'new refresh token',
-      tokenExpirationDate: testData.constants.dates.DATE_3,
-      refreshTokenExpirationDate: testData.constants.dates.FAKE_NOW
-    });
+  it('should update the token', () => {
+    repository.updateToken({ token: 'new token', tokenExpirationDate: testData.constants.dates.DATE_3 });
 
     const result = repository.get()!;
     assert.strictEqual(result.token, 'new token');
-    assert.strictEqual(result.refreshToken, 'new refresh token');
     assert.strictEqual(result.tokenExpirationDate, testData.constants.dates.DATE_3);
-    assert.strictEqual(result.refreshTokenExpirationDate, testData.constants.dates.FAKE_NOW);
     assert.strictEqual(result.status, 'REGISTERED');
+  });
+
+  it('should update the signing keys, without auditing it', () => {
+    repository.updateSigningKeys({ publicKey: 'new public signing key', privateKey: 'new private signing key' });
+
+    const result = repository.get()!;
+    assert.strictEqual(result.publicSigningKey, 'new public signing key');
+    assert.strictEqual(result.privateSigningKey, 'new private signing key');
+    assert.strictEqual(auditService.record.mock.callCount(), 0);
   });
 
   it('should unregister', () => {
@@ -144,10 +143,10 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
       activationDate: '',
       activationCode: '',
       token: '',
-      refreshToken: null,
       tokenExpirationDate: null,
-      refreshTokenExpirationDate: null,
-      // the keys are kept (a new registration replaces them), with the rotation date set by the activation
+      publicSigningKey: null,
+      privateSigningKey: null,
+      // the cipher keys are kept (a new registration replaces them), with the rotation date set by the activation
       cipherKeyRotationDate: testData.constants.dates.DATE_2
     });
 
@@ -191,11 +190,11 @@ describe('OianalyticsRegistrationRepository with populated database', () => {
     // The token, proxy password and api gateway header value must never be persisted in the audit trail:
     // only a change of the proxy password is recorded
     assert.strictEqual(previousState.token, '');
-    assert.strictEqual(previousState.refreshToken, '');
+    assert.strictEqual(previousState.privateSigningKey, '');
     assert.strictEqual((previousState.proxy as ProxySettings).password, '');
     assert.strictEqual(previousState.apiGatewayHeaderValue, '');
     assert.strictEqual(newState.token, '');
-    assert.strictEqual(newState.refreshToken, '');
+    assert.strictEqual(newState.privateSigningKey, '');
     assert.strictEqual((newState.proxy as ProxySettings).password, '<changed>');
     assert.strictEqual(newState.apiGatewayHeaderValue, '');
     // Unrelated fields pass through unchanged

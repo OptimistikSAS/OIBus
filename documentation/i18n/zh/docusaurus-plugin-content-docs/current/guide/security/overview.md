@@ -268,8 +268,7 @@ OIBus 的[代理服务器](../administration/engine-settings.mdx#proxy-server)�
 - 当 OIBus 将其配置发送给 OIAnalytics 时，所有机密信息字段都会在
   传输之前被剥离。
 
-RSA 密钥对在 OIAnalytics 注册期间生成，OIBus 每 90 天会随其令牌一起自行更换该密钥对
-（参见[身份验证令牌](../administration/oianalytics-registration.mdx#authentication-tokens)）。
+RSA 密钥对在 OIAnalytics 注册期间生成，OIBus 每 90 天会自行更换该密钥对。
 OIBus 会保留之前的私钥，以便仍能解密在更换前不久通过 OIAnalytics 输入的机密信息。
 
 OIBus 向 OPC UA® 服务器出示的证书，在每个 OPC UA 连接器中从[证书存储](./certificates.md)中选择，
