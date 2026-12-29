@@ -26,6 +26,8 @@ export type SyslogTrustSettings = Pick<
 export interface SyslogClientCertificate {
   cert: string;
   key: string;
+  /** That it has expired, for the errors of the connections: the syslog server may just close them */
+  expired?: string | null;
 }
 
 /**
@@ -100,7 +102,15 @@ export const connectSyslogTls = (
   port: number,
   trust: TlsTrust,
   clientCertificate: SyslogClientCertificate | null
-): tls.TLSSocket => tls.connect({ host, port, ...trust, ...(clientCertificate ?? {}), session: undefined, rejectUnauthorized: true });
+): tls.TLSSocket =>
+  tls.connect({
+    host,
+    port,
+    ...trust,
+    ...(clientCertificate ? { cert: clientCertificate.cert, key: clientCertificate.key } : {}),
+    session: undefined,
+    rejectUnauthorized: true
+  });
 
 /**
  * Why the connection to a syslog server failed, telling what to do when its certificate does not validate (as the export to
@@ -372,10 +382,11 @@ export class SyslogTlsSender {
           this.queue.push(frame);
         }
       }
+      const expired = tlsOptions.clientCertificate?.expired ? `. ${tlsOptions.clientCertificate.expired}` : '';
       if (failure) {
-        this.reportOnce(toSyslogConnectionError(failure, this.address).message);
+        this.reportOnce(`${toSyslogConnectionError(failure, this.address).message}${expired}`);
       } else if (!accepted) {
-        this.reportOnce(toClosedBySyslogServerError(this.address).message);
+        this.reportOnce(`${toClosedBySyslogServerError(this.address).message}${expired}`);
       }
       this.scheduleReconnect();
     });

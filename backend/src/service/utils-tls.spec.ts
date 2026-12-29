@@ -799,6 +799,74 @@ describe('Service utils TLS', () => {
       }
     });
 
+    it('should tell which certificate is out of its validity period from the identity too, keeping the content of the norths', async () => {
+      const expiredServer = await startServer(await createCertificate('expired', null, { validTo: new Date(Date.now() - 86_400_000) }));
+      try {
+        const { trust } = create(`https://localhost:${expiredServer.port}`, null);
+
+        const validityError = getValidityError(await trust.retrieveServerIdentity())!;
+        assert.match(validityError.message, /^The certificate of the server \(CN=expired\) expired on /);
+        assert.strictEqual(validityError.forceRetry, true);
+      } finally {
+        expiredServer.server.close();
+      }
+      // a certificate not trusted, but within its validity period
+      const { trust } = create(`https://localhost:${selfSignedServer.port}`, null);
+      assert.strictEqual(getValidityError(await trust.retrieveServerIdentity()), null);
+    });
+
+    it('should tell with the standard validation that an authority presented by the server expired', async () => {
+      const root = await createTestCertificate('Root CA', { ca: true });
+      const intermediate = await createTestCertificate('Intermediate CA', {
+        ca: true,
+        issuer: root,
+        notBefore: new Date(Date.now() - 2 * 86_400_000),
+        notAfter: new Date(Date.now() - 86_400_000)
+      });
+      const leaf = await createCertificate('localhost', intermediate, { dnsNames: ['localhost'] });
+      const { server, port } = await startServer({ ...leaf, certificate: `${leaf.certificate}\n${intermediate.certificate}` });
+      const defaultAuthorities = tls.getCACertificates('default');
+      tls.setDefaultCACertificates([...defaultAuthorities, root.certificate]);
+      try {
+        const { trust, refuse } = create(`https://localhost:${port}`, null);
+        const error = Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' });
+
+        assert.strictEqual(await trust.refuseIfNotTrusted(error), true);
+
+        assert.strictEqual(refuse.mock.calls.length, 0);
+        assert.match(
+          getValidityError(error)!.message,
+          /^The certification authority presented by the server \(CN=Intermediate CA\) expired on /
+        );
+      } finally {
+        tls.setDefaultCACertificates(defaultAuthorities);
+        server.close();
+      }
+    });
+
+    it('should find the certificate out of its validity period of a server reviewed elsewhere, without refusing it', async () => {
+      const expiredServer = await startServer(await createCertificate('expired', null, { validTo: new Date(Date.now() - 86_400_000) }));
+      const targetOf = (port: number) => ({ url: `https://localhost:${port}`, defaultPort: 443, proxy: null, timeoutMs: 5000 });
+      const certificateError = () => Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' });
+      try {
+        const { trust, refuse } = create(null, null);
+        const validityErrorOf = async (error: Error, port: number | null) => {
+          await trust.findValidityError(error, port === null ? null : targetOf(port));
+          return getValidityError(error)?.message ?? null;
+        };
+
+        assert.match((await validityErrorOf(certificateError(), expiredServer.port))!, /^The certificate of the server \(CN=expired\)/);
+        // not trusted for another reason, not a certificate error, no TLS, not reachable
+        assert.strictEqual(await validityErrorOf(certificateError(), selfSignedServer.port), null);
+        assert.strictEqual(await validityErrorOf(new Error('x'), expiredServer.port), null);
+        assert.strictEqual(await validityErrorOf(certificateError(), null), null);
+        assert.strictEqual(await validityErrorOf(certificateError(), 1), null);
+        assert.strictEqual(refuse.mock.calls.length, 0);
+      } finally {
+        expiredServer.server.close();
+      }
+    });
+
     it('should tell no certificate to renew for the other errors', () => {
       assert.strictEqual(getValidityError(new Error('x')), null);
       assert.strictEqual(getValidityError('x'), null);

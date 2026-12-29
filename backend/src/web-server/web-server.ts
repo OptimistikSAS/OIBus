@@ -11,7 +11,7 @@ import { rateLimit } from 'express-rate-limit';
 import type { Express } from 'express-serve-static-core';
 import helmet from 'helmet';
 import Joi from 'joi';
-import type { DateTime } from 'luxon';
+import { DateTime } from 'luxon';
 import multer from 'multer';
 
 import type { SouthExploreErrorResponse } from '../../shared/model/internal/south-connector.model';
@@ -40,7 +40,7 @@ import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
 import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
-import { getFirstExpiry, isSelfSignedCertificate } from '../service/utils-certificate';
+import { isSelfSignedCertificate, readTrustedCertificate } from '../service/utils-certificate';
 import { MissingScopeError, NotAuthenticatedError } from './authentication';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware, { AUTHENTICATION_REALM } from './middlewares/auth.middleware';
@@ -106,7 +106,7 @@ export default class WebServer {
   private serverGeneration = 0;
   /** Whether the web server serves HTTPS with a certificate which is not self-signed, since it started */
   private servesTrustedHttps = false;
-  /** When the certificate the web server serves HTTPS with expires (or one of its chain, before), since it started */
+  /** When the certificate the web server serves HTTPS with expires, since it started */
   private servedCertificateExpiry: DateTime | null = null;
   /** Whether the web server serves HTTPS with a self-signed certificate, since it started */
   private servesSelfSignedHttps = false;
@@ -563,7 +563,8 @@ export default class WebServer {
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
       this.servesTrustedHttps = credentials !== null && !selfSigned;
       this.servesSelfSignedHttps = selfSigned;
-      this.servedCertificateExpiry = credentials && getFirstExpiry(credentials.cert);
+      // the certificate of the web server only, not its chain: browsers may not use the authorities it holds
+      this.servedCertificateExpiry = credentials && DateTime.fromISO(readTrustedCertificate(credentials.cert).expiry);
       this.oIBusService.recordWebServerServed(
         credentials ? { protocol: 'https', certificateId: this._settings.https.certificateId!, selfSigned } : { protocol: 'http' }
       );

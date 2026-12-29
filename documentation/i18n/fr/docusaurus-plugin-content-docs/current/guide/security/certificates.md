@@ -156,9 +156,11 @@ d'accueil affiche un bandeau listant ces certificats, avec un lien vers le magas
 échouent : OIBus refuse un serveur dont le certificat, ou l'autorité qui l'a émis, a expiré, et un serveur n'accepte pas un
 certificat expiré de la part d'OIBus. Seule exception : un connecteur OPC UA qui approuve le certificat du serveur lui-même
 l'accepte encore une fois expiré, et journalise un avertissement à chaque connexion. OIBus journalise aussi un avertissement
-pour chacun de ces certificats à son démarrage, puis chaque jour. Les connexions déjà ouvertes continuent : le premier échec
+à son démarrage, puis chaque jour, pour chacun de ces certificats utilisé par un composant actif (pas par un connecteur
+désactivé, par exemple). Les connexions déjà ouvertes continuent : le premier échec
 peut survenir bien après l'expiration. Le connecteur indique alors dans ses journaux le certificat à renouveler et continue
-d'essayer : il se connecte de lui-même une fois que le serveur présente un certificat valide. Ce qui présente un certificat régénéré redémarre pour présenter aussitôt le nouveau : les
+d'essayer : il se connecte de lui-même une fois que le serveur présente un certificat valide. Le test de connexion donne la
+même raison. Si le certificat présenté par OIBus a expiré, l'erreur de connexion le nomme aussi. Ce qui présente un certificat régénéré redémarre pour présenter aussitôt le nouveau : les
 connecteurs et requêtes d'historique, l'export des journaux vers syslog, le serveur web et le serveur proxy.
 
 ## Utilisations {#usages}

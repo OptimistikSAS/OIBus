@@ -1749,6 +1749,20 @@ describe('OIBus Service', () => {
       ]);
     });
 
+    it('should tell when the client certificate has expired, as the syslog server may not', async () => {
+      certificateService.list.mock.mockImplementation(() => [
+        { ...testData.certificates.list[0], id: 'client-id', name: 'Syslog client', expiry: '2020-01-01T00:00:00.000Z' }
+      ]);
+      syslogConnectionExports.testSyslogConnection = mock.fn(async () => {
+        throw new Error('The syslog server closed the connection');
+      });
+
+      await assert.rejects(service.testSyslog(loggerCommand({ clientCertificateId: 'client-id' }), true), {
+        message:
+          'The syslog server closed the connection. The certificate "Syslog client" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it'
+      });
+    });
+
     it('should test the export to syslog over TCP, without TLS', async () => {
       syslogTrust.retrieveServerIdentity.mock.mockImplementation(async () => null);
 

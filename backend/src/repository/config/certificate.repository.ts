@@ -64,21 +64,26 @@ export default class CertificateRepository {
     return this.findAllUsages().get(certificateId) ?? [];
   }
 
-  /** What uses each certificate of the store (see `findUsages`), by certificate id: the certificates unused are absent */
-  findAllUsages(): Map<string, Array<CertificateUsage>> {
+  /**
+   * What uses each certificate of the store (see `findUsages`), by certificate id: the certificates unused are absent.
+   * With `activeOnly`, only what uses them now: not the connectors disabled, the history queries which are not running, nor the
+   * web server without HTTPS.
+   */
+  findAllUsages(activeOnly = false): Map<string, Array<CertificateUsage>> {
     // a `certificateId` is the certificate a connector presents, a `trustedCertificateId` (or `trustedHostKeyId`) the one it trusts
-    const referring = (type: string, table: string, column: string) =>
+    const referring = (type: string, table: string, column: string, active: string) =>
       `SELECT '${type}' AS type, t.id AS id, t.name AS name, ` +
       `CASE j.key WHEN 'certificateId' THEN 'client-authentication' ELSE 'trust' END AS purpose, j.atom AS certificate_id ` +
-      `FROM ${table} t, json_tree(t.${column}) j WHERE j.key IN ('certificateId', 'trustedCertificateId', 'trustedHostKeyId') AND j.type = 'text'`;
+      `FROM ${table} t, json_tree(t.${column}) j WHERE j.key IN ('certificateId', 'trustedCertificateId', 'trustedHostKeyId') AND j.type = 'text'` +
+      (activeOnly ? ` AND ${active}` : '');
     // UNION (not UNION ALL) counts a history query once when both of its sides use the certificate
     const query =
-      `${referring('south', 'south_connectors', 'settings')} ` +
-      `UNION ${referring('north', 'north_connectors', 'settings')} ` +
-      `UNION ${referring('history-query', 'history_queries', 'south_settings')} ` +
-      `UNION ${referring('history-query', 'history_queries', 'north_settings')} ` +
+      `${referring('south', 'south_connectors', 'settings', 't.enabled = 1')} ` +
+      `UNION ${referring('north', 'north_connectors', 'settings', 't.enabled = 1')} ` +
+      `UNION ${referring('history-query', 'history_queries', 'south_settings', `t.status = 'RUNNING'`)} ` +
+      `UNION ${referring('history-query', 'history_queries', 'north_settings', `t.status = 'RUNNING'`)} ` +
       `UNION SELECT 'web-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, https_certificate_id AS certificate_id FROM engines ` +
-      `WHERE https_certificate_id IS NOT NULL ` +
+      `WHERE https_certificate_id IS NOT NULL ${activeOnly ? 'AND https_enabled = 1 ' : ''}` +
       `UNION SELECT 'proxy-server' AS type, NULL AS id, name, 'server-authentication' AS purpose, proxy_https_certificate_id AS certificate_id ` +
       `FROM engines WHERE proxy_enabled = 1 AND proxy_https_enabled = 1 AND proxy_https_certificate_id IS NOT NULL ` +
       // without TLS (an http:// upstream proxy), the forward proxy validates no certificate

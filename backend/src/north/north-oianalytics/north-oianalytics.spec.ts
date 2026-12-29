@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import type { ReadStream } from 'node:fs';
+import https from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { PassThrough, Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -15,6 +17,7 @@ import type * as UtilsOIAnalytics from '../../service/utils-oianalytics';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
 import { createMockResponse } from '../../tests/__mocks__/undici.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { assertContains, buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthOIAnalyticsClass from './north-oianalytics';
@@ -183,6 +186,40 @@ describe('NorthOIAnalytics', () => {
 
       await assert.rejects(north.handleContent(fileStreamOf('{}'), metadata), /review the identity of OIAnalytics from the registration/);
       assert.strictEqual(await north.retrieveServerIdentity(), null);
+    });
+
+    it('should tell which certificate to renew rather than to review OIAnalytics, when it uses the registration', async () => {
+      certificateService.getRevocationList.mock.mockImplementation(() => ({ findRevoked: () => null }));
+      const expired = await createTestCertificate('localhost', {
+        notBefore: new Date(Date.now() - 2 * 86_400_000),
+        notAfter: new Date(Date.now() - 86_400_000)
+      });
+      const server = https.createServer({ cert: expired.certificate, key: expired.privateKey });
+      await new Promise<void>(resolve => server.listen(0, resolve));
+      const registration = {
+        ...testData.oIAnalytics.registration.completed,
+        host: `https://localhost:${(server.address() as AddressInfo).port}`,
+        proxy: { ...testData.oIAnalytics.registration.completed.proxy, enabled: false }
+      };
+      HTTPRequest.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      try {
+        north = new NorthOIAnalytics(
+          { ...configuration, settings: { ...configuration.settings, useOiaModule: true } },
+          createCacheServiceMock(),
+          certificateService,
+          createMock<OIAnalyticsRegistrationRepository>({ get: () => registration })
+        );
+
+        await assert.rejects(north.handleContent(fileStreamOf('{}'), metadata), (error: OIBusError) => {
+          assert.match(error.message, /The certificate of the server \(CN=localhost\) expired on /);
+          return error.forceRetry;
+        });
+        assert.strictEqual(north.getPendingServerIdentity(), null);
+      } finally {
+        server.close();
+      }
     });
   });
 

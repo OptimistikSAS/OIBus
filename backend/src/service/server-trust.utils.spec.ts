@@ -12,10 +12,15 @@ import type {
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../model/engine.model';
 import { OIBusValidationError } from '../model/types';
 import { createTestCertificate } from '../tests/utils/certificate-utils';
+import testData from '../tests/utils/test-data';
+import { createMock } from '../tests/utils/test-utils';
+import type CertificateService from './certificate.service';
 import type { StoreTrustSettings } from './server-trust.utils';
 import {
+  explainExpiredCertificates,
   getStoreTrustSettings,
   getTrustedEntryId,
   resolveFormServerIdentity,
@@ -31,6 +36,7 @@ import {
   trustFormIdentityInStore
 } from './server-trust.utils';
 import type { TrustedStoreEntry } from './utils-server-identity';
+import { setValidityError } from './utils-tls';
 
 const identity: ServerIdentity = { type: 'x509', fingerprint: 'AB:CD', details: { keyType: 'rsa' } };
 const trusted: TrustedServerIdentity = {
@@ -451,6 +457,90 @@ describe('Server trust utils', () => {
         await retrievePresentedServerIdentity({ retrieveServerIdentity: async () => null, getServerIdentityTrustStatus: () => 'trusted' }),
         null
       );
+    });
+  });
+
+  describe('with a certificate out of its validity period', () => {
+    const expiredIdentity = async (): Promise<ServerIdentity> => {
+      const { certificate } = await createTestCertificate('server', {
+        notBefore: new Date(Date.now() - 2 * 86_400_000),
+        notAfter: new Date(Date.now() - 86_400_000)
+      });
+      const presented = { ...identity };
+      setValidityError(presented, { role: 'server', certificate: new crypto.X509Certificate(certificate) });
+      return presented;
+    };
+    const message = /^The certificate of the server \(CN=server\) expired on .*: renew it on the server$/;
+
+    it('should tell which one to renew, rather than propose to trust the server', async () => {
+      const presented = await expiredIdentity();
+      const testConnection = mock.fn(async (): Promise<OIBusConnectionTestResult> => ({ items: [] }));
+      for (const status of ['unknown', 'changed'] as const) {
+        const connector = {
+          retrieveServerIdentity: async () => presented,
+          getServerIdentityTrustStatus: (): ServerIdentityTrustStatus => status,
+          testConnection
+        };
+
+        await assert.rejects(testConnectionWithServerIdentity(connector, true), { message });
+        await assert.rejects(testConnectionWithServerIdentity(connector, false), { message });
+        await assert.rejects(retrievePresentedServerIdentity(connector), { message });
+      }
+      assert.strictEqual(testConnection.mock.calls.length, 0);
+    });
+
+    it('should go on when the server is trusted nevertheless', async () => {
+      const presented = await expiredIdentity();
+      const connector = {
+        retrieveServerIdentity: async () => presented,
+        getServerIdentityTrustStatus: (): ServerIdentityTrustStatus => 'trusted',
+        testConnection: async (): Promise<OIBusConnectionTestResult> => ({ items: [] })
+      };
+
+      assert.deepStrictEqual(await testConnectionWithServerIdentity(connector, true), {
+        items: [],
+        serverIdentity: { identity: presented, status: 'trusted' }
+      });
+      assert.deepStrictEqual(await retrievePresentedServerIdentity(connector), { identity: presented, status: 'trusted' });
+    });
+
+    it('should tell which one to renew once the connection is refused', async () => {
+      const presented = await expiredIdentity();
+
+      const error = toServerNotTrustedError(
+        { isServerNotTrusted: () => false, getPendingServerIdentity: () => null },
+        presented
+      ) as OIBusError;
+
+      assert.match(error.message, message);
+      assert.strictEqual(error.forceRetry, true);
+    });
+  });
+
+  describe('explainExpiredCertificates', () => {
+    const certificateService = createMock<CertificateService>({
+      list: () => [
+        { ...testData.certificates.list[0], id: 'expired', name: 'Expired', expiry: '2020-01-01T00:00:00.000Z' },
+        { ...testData.certificates.list[0], id: 'valid', name: 'Valid', expiry: new Date(Date.now() + 400 * 86_400_000).toISOString() }
+      ]
+    });
+    const error = new Error('Connection closed by the broker.');
+
+    it('should add the certificates OIBus presents which have expired to the error, keeping the content of the norths', () => {
+      const explained = explainExpiredCertificates(error, ['valid', 'expired', null], certificateService) as OIBusError;
+
+      assert.strictEqual(
+        explained.message,
+        'Connection closed by the broker. The certificate "Expired" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it'
+      );
+      assert.strictEqual(explained.forceRetry, true);
+    });
+
+    it('should keep the error when none has expired, or none is presented', () => {
+      assert.strictEqual(explainExpiredCertificates(error, ['valid', 'deleted'], certificateService), error);
+      certificateService.list.mock.resetCalls();
+      assert.strictEqual(explainExpiredCertificates(error, [null, undefined], certificateService), error);
+      assert.strictEqual(certificateService.list.mock.calls.length, 0);
     });
   });
 

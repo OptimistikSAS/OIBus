@@ -49,7 +49,9 @@ import type { ILogger } from '../model/logger.model';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import type ServerIdentityVerifier from './server-identity-verifier';
-import { checkServerNotRevoked, describeOutOfValidity, isChainTrusted, toX509ServerIdentity, validateChain } from './utils-server-identity';
+import { explainExpiredCertificates } from './server-trust.utils';
+import { checkServerNotRevoked, describeOutOfValidity, toX509ServerIdentity, validateChain } from './utils-server-identity';
+import { setValidityError } from './utils-tls';
 
 const NUM_VALUES_PER_NODE = 1000;
 export const MAX_NUMBER_OF_NODE_TO_LOG = 10;
@@ -371,7 +373,11 @@ export class OPCUAServerTrust {
     if (!trustedCertificate) {
       return 'unknown';
     }
-    return isChainTrusted(this.lastProbe.chain, trustedCertificate) ? 'trusted' : 'changed';
+    const { trusted, outOfValidity } = validateChain(this.lastProbe.chain, trustedCertificate);
+    if (!trusted && outOfValidity) {
+      setValidityError(presented, outOfValidity);
+    }
+    return trusted ? 'trusted' : 'changed';
   }
 
   /**
@@ -609,6 +615,21 @@ export const createOPCUASession = async (
   }) as ClientSession['close'];
   return session;
 };
+
+/**
+ * The error of a session which could not be opened, telling when a certificate OIBus presents (the one securing the
+ * connection, or the one identifying the user) has expired: the servers answer with various codes
+ */
+export const toOPCUASessionError = (
+  error: unknown,
+  { certificateId, authentication }: SouthOPCUASettings | NorthOPCUASettings,
+  certificateService: CertificateService
+): unknown =>
+  explainExpiredCertificates(
+    error,
+    [certificateId, authentication.type === 'cert' ? authentication.certificateId : null],
+    certificateService
+  );
 
 export const getHistoryReadRequest = (
   startTime: Instant,

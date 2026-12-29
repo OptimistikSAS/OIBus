@@ -19,6 +19,7 @@ import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { createProxyAgent } from '../../service/proxy.utils';
+import { explainExpiredCertificates } from '../../service/server-trust.utils';
 import { getErrorMessage } from '../../service/utils';
 import NorthConnector from '../north-connector';
 
@@ -156,7 +157,7 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
       // has already rejected `'`, `[`, `]` and whitespace.
       await this.kustoClient!.executeMgmt(this.connector.settings.database, `.show table ['${table}'] cslschema`);
     } catch (error: unknown) {
-      throw new Error(`Error testing Azure Data Explorer connection: ${(error as Error).message}`);
+      throw new Error(`Error testing Azure Data Explorer connection: ${getErrorMessage(this.toConnectionError(error))}`);
     } finally {
       // Client.close()/IngestClient.close() only cancel in-flight requests via an axios CancelToken; they do not
       // destroy the underlying keep-alive HTTP agents. Closing here is still the convention followed by the other
@@ -191,11 +192,17 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     try {
       await this.ingestClient!.ingestFromFile(filePath, this.buildIngestionProperties());
     } catch (error: unknown) {
-      throw new OIBusError(getErrorMessage(error), await this.isSendable(filePath));
+      throw new OIBusError(getErrorMessage(this.toConnectionError(error)), await this.isSendable(filePath));
     }
     // Queued ingestion is asynchronous: Azure Data Explorer has accepted the batch, but the rows
     // only become queryable after its own batching latency.
     this.logger.info(`File "${cacheMetadata.contentFile}" queued for ingestion into ${database}.${table}`);
+  }
+
+  /** The error of a request, telling when the certificate OIBus authenticates with has expired: the Kusto client may not */
+  private toConnectionError(error: unknown): unknown {
+    const { authentication, certificateId } = this.connector.settings;
+    return explainExpiredCertificates(error, [authentication === 'aad-app-certificate' ? certificateId : null], this.certificateService);
   }
 
   private async isSendable(filePath: string): Promise<boolean> {

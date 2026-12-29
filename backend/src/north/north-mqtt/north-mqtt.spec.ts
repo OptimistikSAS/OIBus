@@ -527,6 +527,19 @@ describe('NorthMQTT', () => {
       assert.deepStrictEqual(north.getPendingServerIdentity(), { identity, status: 'unknown' });
     });
 
+    it('should tell when the certificate OIBus presents has expired, as the broker does not', async () => {
+      configuration.settings.authentication = { type: 'cert', certificateId: 'clientId' };
+      certificateService.list.mock.mockImplementation(() => [
+        { ...testData.certificates.list[0], id: 'clientId', name: 'MQTT client', expiry: '2020-01-01T00:00:00.000Z' }
+      ]);
+      emitOnConnection('close', undefined);
+
+      await assert.rejects(north.testConnection(), {
+        message:
+          'Connection closed by the broker. The certificate "MQTT client" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it'
+      });
+    });
+
     it('should read the certificate of a broker over TLS only', async () => {
       assert.strictEqual(await north.retrieveServerIdentity(), null);
     });

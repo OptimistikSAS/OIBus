@@ -51,7 +51,8 @@ import {
   logMessages,
   logOPCUASecurityWarnings,
   OPCUAServerTrust,
-  parseOPCUAValue
+  parseOPCUAValue,
+  toOPCUASessionError
 } from '../../service/utils-opcua';
 import SouthConnector from '../south-connector';
 import type { SouthConfigurationDiscovery, SouthDirectQuery, SouthExplore, SouthHistoryQuery, SouthSubscription } from '../south-interface';
@@ -615,7 +616,12 @@ export default class SouthOPCUA
     );
     this.logger.debug(`Connecting to OPC UA on ${this.connector.settings.url}`);
     const connectStart = DateTime.now().toMillis();
-    const session = await createOPCUASession(this.connector.settings.url, userIdentity, options, this.connector.settings.connectionTimeout);
+    let session: ClientSession;
+    try {
+      session = await createOPCUASession(this.connector.settings.url, userIdentity, options, this.connector.settings.connectionTimeout);
+    } catch (error: unknown) {
+      throw toOPCUASessionError(error, this.connector.settings, this.certificateService);
+    }
     this.logger.info(`Connected to OPC UA server ${this.connector.settings.url} in ${DateTime.now().toMillis() - connectStart} ms`);
     return session;
   }

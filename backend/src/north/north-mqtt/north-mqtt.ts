@@ -11,7 +11,7 @@ import { OIBusError } from '../../model/engine.model';
 import type { NorthConnectorEntity } from '../../model/north-connector.model';
 import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
-import { toServerNotTrustedError } from '../../service/server-trust.utils';
+import { explainExpiredCertificates, toServerNotTrustedError } from '../../service/server-trust.utils';
 import { getErrorMessage, streamToString } from '../../service/utils';
 import { createConnectionOptions, getMQTTProbeTarget } from '../../service/utils-mqtt';
 import { TlsServerTrust } from '../../service/utils-tls';
@@ -76,10 +76,15 @@ export default class NorthMQTT extends NorthConnector<NorthMQTTSettings> {
 
   /**
    * The error of a connection: when the certificate of the broker does not validate, the certificate it presents is kept
-   * as pending, for a user to review and trust it, and the error tells how to
+   * as pending, for a user to review and trust it, and the error tells how to. When the certificate OIBus presents has
+   * expired, the error tells it too: most brokers just close the connection.
    */
   private async toConnectionError(error: unknown): Promise<unknown> {
-    return (await this.tlsServerTrust.refuseIfNotTrusted(error)) ? toServerNotTrustedError(this, error) : error;
+    if (await this.tlsServerTrust.refuseIfNotTrusted(error)) {
+      return toServerNotTrustedError(this, error);
+    }
+    const { type, certificateId } = this.connector.settings.authentication;
+    return explainExpiredCertificates(error, [type === 'cert' ? certificateId : null], this.certificateService);
   }
 
   supportedTypes(): Array<string> {

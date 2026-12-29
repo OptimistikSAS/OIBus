@@ -179,6 +179,11 @@ export const validateChain = (chain: Array<Buffer>, trustedCertificate: string, 
   if (!trusted.ca) {
     return notTrusted;
   }
+  // a server which renewed its self-signed certificate with the same key seems issued by the previous one: it is another
+  // certificate for the user to review, not an authority to renew
+  if (!isWithinValidity(trusted, now) && isSelfSigned(certificates[0])) {
+    return notTrusted;
+  }
   const isIssuedBy = (certificate: crypto.X509Certificate, issuer: crypto.X509Certificate) => {
     try {
       return certificate.checkIssued(issuer) && certificate.verify(issuer.publicKey);
@@ -206,10 +211,6 @@ export const validateChain = (chain: Array<Buffer>, trustedCertificate: string, 
   }
   return notTrusted;
 };
-
-/** Whether a server presenting this certificate chain is trusted by this certificate (see `validateChain`) */
-export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string, now: Date = new Date()): boolean =>
-  validateChain(chain, trustedCertificate, now).trusted;
 
 /** Which certificate is out of its validity period, since when, and where to renew it, for the logs and the errors */
 export const describeOutOfValidity = ({ role, certificate }: OutOfValidity, now: Date = new Date()): string => {

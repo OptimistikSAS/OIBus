@@ -1,4 +1,4 @@
-import { ClientCertificateCredential, ClientSecretCredential, type TokenCredential } from '@azure/identity';
+import { type AccessToken, ClientCertificateCredential, ClientSecretCredential, type TokenCredential } from '@azure/identity';
 
 import type { NorthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/north-settings.model';
 import type { SouthOIAnalyticsSettingsSpecificSettings } from '../../shared/model/connector/south-settings.model';
@@ -26,6 +26,7 @@ import type { Instant } from '../model/types';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import { toReqProxyOptions, toTlsProbeProxy } from './proxy.utils';
+import { explainExpiredCertificates } from './server-trust.utils';
 import { getErrorMessage } from './utils';
 import type { TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
 import { getValidityError, isCertificateError } from './utils-tls';
@@ -108,7 +109,14 @@ export const getAuthorizationOptions = async (
         });
         credentialCache.set(cacheKey, credential);
       }
-      const result = await credential.getToken(specificSettings!.scope!);
+      let result: AccessToken | null;
+      try {
+        result = await credential.getToken(specificSettings!.scope!);
+      } catch (error: unknown) {
+        throw certificateService && 'list' in certificateService
+          ? explainExpiredCertificates(error, [specificSettings!.certificateId], certificateService)
+          : error;
+      }
       const token = encryptionService.encryptText(`Bearer ${result!.token}`);
       return { type: 'bearer', token };
     }

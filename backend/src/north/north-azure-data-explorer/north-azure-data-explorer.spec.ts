@@ -386,6 +386,31 @@ describe('NorthAzureDataExplorer', () => {
     assertContains(ingestClient.ingestFromFile.mock.calls[0].arguments[1], { database: 'mydatabase', table: 'mytable', format: 'csv' });
   });
 
+  it('should tell when the certificate OIBus authenticates with has expired, whatever the error of the client', async () => {
+    const explanation = 'The certificate "Azure" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it';
+    north['connector'].settings = {
+      ...north['connector'].settings,
+      authentication: 'aad-app-certificate',
+      certificateId: 'azureId'
+    };
+    certificateService.getKeyPair.mock.mockImplementation(() => toKeyPair(testData.certificates.list[0]));
+    certificateService.list.mock.mockImplementation(() => [
+      { ...testData.certificates.list[0], id: 'azureId', name: 'Azure', expiry: '2020-01-01T00:00:00.000Z' }
+    ]);
+    ingestClient.ingestFromFile.mock.mockImplementation(async () => {
+      throw new Error('Failed to upload to blob.');
+    });
+    north['ingestClient'] = ingestClient;
+    await assert.rejects(north.handleContent(fileStream, cacheMetadata), { message: `Failed to upload to blob. ${explanation}` });
+
+    kustoClient.executeMgmt.mock.mockImplementation(async () => {
+      throw new Error('Failed to get cloud info');
+    });
+    await assert.rejects(north.testConnection(), {
+      message: `Error testing Azure Data Explorer connection: Failed to get cloud info. ${explanation}`
+    });
+  });
+
   it('should keep a content which could not be queued, unless its file can never be sent', async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-adx-'));
     try {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { X509Certificate } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
 import https from 'node:https';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
@@ -11,12 +12,14 @@ import type { NorthAzureBlobSettings } from '../../../shared/model/connector/nor
 import type { CacheMetadata } from '../../../shared/model/domain/engine.model';
 import type { ServerIdentity } from '../../../shared/model/domain/server-identity.model';
 
+import type { OIBusError } from '../../model/engine.model';
 import type CertificateService from '../../service/certificate.service';
 import type * as ProxyUtils from '../../service/proxy.utils';
 import type * as Utils from '../../service/utils';
-import type { TlsTrust } from '../../service/utils-tls';
+import { setValidityError, type TlsTrust } from '../../service/utils-tls';
 import { createCacheServiceMock } from '../../tests/__mocks__/service/cache/cache-service.mock';
 import PinoLogger from '../../tests/__mocks__/service/logger/logger.mock';
+import { createTestCertificate } from '../../tests/utils/certificate-utils';
 import testData from '../../tests/utils/test-data';
 import { buildNorthEntity, createMock, type Mocked, mockModule, reloadModule } from '../../tests/utils/test-utils';
 import type NorthAzureBlobClass from './north-azure-blob';
@@ -577,6 +580,31 @@ describe('NorthAzureBlob', () => {
       refuseIfNotTrusted.mock.calls.map(call => call.arguments[0]),
       [certificateError, certificateError]
     );
+  });
+
+  it('should keep the content when the authority trusted has expired, until it is renewed', async () => {
+    const certificateError = Object.assign(new Error('certificate has expired'), { code: 'CERT_HAS_EXPIRED' });
+    const { certificate } = await createTestCertificate('Test CA', {
+      ca: true,
+      notBefore: new Date(Date.now() - 2 * 86_400_000),
+      notAfter: new Date(Date.now() - 86_400_000)
+    });
+    mock.method(north['tlsServerTrust'], 'refuseIfNotTrusted', async (error: unknown) => {
+      setValidityError(error, { role: 'trusted', certificate: new X509Certificate(certificate) });
+      return true;
+    });
+    setBlobClient(
+      createMock<BlockBlobClient>({
+        upload: async () => {
+          throw certificateError;
+        }
+      })
+    );
+
+    await assert.rejects(north.handleContent(readStream, metadata(1)), (error: OIBusError) => {
+      assert.match(error.message, /^The trusted certification authority \(CN=Test CA\) expired on /);
+      return error.forceRetry;
+    });
   });
 
   it('should keep the errors not due to the certificate of the storage endpoint', async () => {

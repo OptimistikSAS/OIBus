@@ -12,7 +12,6 @@ import {
   describeOutOfValidity,
   describeServerIdentity,
   getServerIdentityTrustStatus,
-  isChainTrusted,
   NO_SERVER_TRUST,
   sameFingerprint,
   SERVER_REVOKED_ERROR_CODE,
@@ -210,7 +209,8 @@ describe('Service utils server identity', () => {
     });
   });
 
-  describe('isChainTrusted', () => {
+  describe('validateChain', () => {
+    const isChainTrusted = (...args: Parameters<typeof validateChain>) => validateChain(...args).trusted;
     const day = 24 * 3600_000;
     let root: TestCertificate;
     let intermediate: TestCertificate;
@@ -287,6 +287,10 @@ describe('Service utils server identity', () => {
       assert.deepStrictEqual(roleOf([expiredLeaf, intermediate], expiredRoot), [false, 'trusted']);
       // trusted as is
       assert.deepStrictEqual(roleOf([expiredLeaf], expiredLeaf), [true, 'server']);
+      // the server renewed its self-signed certificate with the same key: another certificate to review, nothing to renew
+      const selfSigned = await createTestCertificate('server', { ca: true, ...past });
+      const renewed = await createTestCertificate('server', { ca: true, keys: selfSigned.keys });
+      assert.deepStrictEqual(roleOf([renewed], selfSigned), [false, null]);
       // another server: its validity is not the reason
       assert.deepStrictEqual(roleOf([other], expiredRoot), [false, null]);
       assert.deepStrictEqual(roleOf([expiredLeaf], other), [false, null]);
