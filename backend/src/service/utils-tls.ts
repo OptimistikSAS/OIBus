@@ -12,8 +12,15 @@ import type {
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
-import type { RevocationSource } from './utils-server-identity';
-import { checkServerNotRevoked, toCertificateKeyFingerprint, toX509ServerIdentity } from './utils-server-identity';
+import type { OutOfValidity, RevocationSource } from './utils-server-identity';
+import {
+  checkServerNotRevoked,
+  describeOutOfValidity,
+  isWithinValidity,
+  toCertificateKeyFingerprint,
+  toX509ServerIdentity,
+  validateChain
+} from './utils-server-identity';
 
 /** The settings of a TLS connector telling how it validates the certificate of its server */
 export interface TlsTrustSettings {
@@ -77,6 +84,17 @@ const toChainFingerprints = (presented: tls.PeerCertificate): Array<string> => {
     current = (current as tls.DetailedPeerCertificate).issuerCertificate;
   }
   return fingerprints;
+};
+
+/** The certificates a server presents (DER), in the order of `toChainFingerprints` */
+const toChain = (presented: tls.PeerCertificate): Array<Buffer> => {
+  const chain = new Map<string, Buffer>();
+  let current: tls.PeerCertificate | undefined = presented;
+  while (current?.fingerprint256 && !chain.has(current.fingerprint256)) {
+    chain.set(current.fingerprint256, current.raw);
+    current = (current as tls.DetailedPeerCertificate).issuerCertificate;
+  }
+  return Array.from(chain.values());
 };
 
 /**
@@ -330,7 +348,7 @@ export const probeTlsServer = async (
   proxy: TlsProbeProxy | null,
   timeoutMs: number,
   startTls: TlsStartProtocol | null = null
-): Promise<{ identity: ServerIdentity; authorized: boolean; chainFingerprints: Array<string> }> => {
+): Promise<{ identity: ServerIdentity; authorized: boolean; chain: Array<Buffer>; chainFingerprints: Array<string> }> => {
   const target = new URL(url);
   const host = target.hostname.replace(/^\[(.*)\]$/, '$1');
   const port = target.port ? Number(target.port) : defaultPort;
@@ -370,7 +388,12 @@ export const probeTlsServer = async (
         reject(new Error(`The server ${host}:${port} presented no certificate`));
         return;
       }
-      resolve({ identity: toX509ServerIdentity(presented.raw), authorized, chainFingerprints: toChainFingerprints(presented) });
+      resolve({
+        identity: toX509ServerIdentity(presented.raw),
+        authorized,
+        chain: toChain(presented),
+        chainFingerprints: toChainFingerprints(presented)
+      });
     });
     secureSocket.once('error', error => {
       clearTimeout(timeout);
@@ -761,15 +784,28 @@ const CERTIFICATE_ERROR_CODES = new Set([
   CERTIFICATE_NOT_TRUSTED_ERROR_CODE
 ]);
 
-/** Whether a certificate is out of its validity period now: trusting it again would not make it validate */
-const isOutOfValidity = (identity: ServerIdentity): boolean => {
-  if (identity.type !== 'x509') {
-    return false;
+/**
+ * The certificate out of its validity period which makes the validation of a server fail, `null` when it fails for another
+ * reason: trusting the server again would not make it validate, or would hide that the authority trusted is to renew
+ */
+const findOutOfValidity = (chain: Array<Buffer>, trustedCertificate: string | null | undefined): OutOfValidity | null => {
+  const validation = trustedCertificate ? validateChain(chain, trustedCertificate) : null;
+  if (validation?.outOfValidity) {
+    return validation.outOfValidity;
   }
-  const { validFrom, validTo } = identity.details as X509ServerIdentityDetails;
-  const now = Date.now();
-  return now < new Date(validFrom).getTime() || now > new Date(validTo).getTime();
+  const certificate = new crypto.X509Certificate(chain[0]);
+  return isWithinValidity(certificate) ? null : { role: 'server', certificate };
 };
+
+/** Why the connections failed because of a certificate out of its validity period, by their error (see `getValidityError`) */
+const validityErrors = new WeakMap<object, Error>();
+
+/**
+ * The error telling which certificate is out of its validity period, for the error of a connection `refuseIfNotTrusted`
+ * found to fail because of it (Node.js only tells that a certificate has expired, not which one), `null` otherwise
+ */
+export const getValidityError = (error: unknown): Error | null =>
+  typeof error === 'object' && error !== null ? (validityErrors.get(error) ?? null) : null;
 
 /**
  * Whether a connection failed because the certificate of the server does not validate (the error or one of its causes, or
@@ -803,7 +839,12 @@ export interface TlsProbeTarget {
  * certificate does not validate, kept as pending until a user trusts it.
  */
 export class TlsServerTrust {
-  private lastProbe: { identity: ServerIdentity; status: ServerIdentityTrustStatus; isTrustedCertificate: boolean } | null = null;
+  private lastProbe: {
+    identity: ServerIdentity;
+    status: ServerIdentityTrustStatus;
+    isTrustedCertificate: boolean;
+    outOfValidity: OutOfValidity | null;
+  } | null = null;
 
   private readonly getSettings: () => TlsTrustSettings;
   private readonly getFormIdentity: () => ServerIdentity | null;
@@ -850,7 +891,7 @@ export class TlsServerTrust {
       return null;
     }
     const trustedCertificate = this.trustedCertificate();
-    const { identity, authorized, chainFingerprints } = await probeTlsServer(
+    const { identity, authorized, chain, chainFingerprints } = await probeTlsServer(
       target.url,
       target.defaultPort,
       resolveTlsTrust(trustedCertificate, this.store),
@@ -870,7 +911,8 @@ export class TlsServerTrust {
     this.lastProbe = {
       identity,
       status: isTrustedCertificate ? 'trusted' : toTlsTrustStatus(authorized, trustedCertificate),
-      isTrustedCertificate
+      isTrustedCertificate,
+      outOfValidity: authorized ? null : findOutOfValidity(chain, trustedCertificate)
     };
     return identity;
   }
@@ -882,7 +924,9 @@ export class TlsServerTrust {
 
   /**
    * After a connection failing because the certificate of the server does not validate, reads the certificate the server
-   * presents and keeps it as pending, for a user to review and trust it. Other errors are left to the caller.
+   * presents and keeps it as pending, for a user to review and trust it. Not when a certificate is out of its validity
+   * period (the one of the server, or an authority): there is no new identity to review, the connector goes on retrying and
+   * `getValidityError` tells which one to renew. Other errors are left to the caller.
    */
   async refuseIfNotTrusted(error: unknown): Promise<boolean> {
     if (!isCertificateError(error)) {
@@ -890,9 +934,12 @@ export class TlsServerTrust {
     }
     try {
       const presented = await this.retrieveServerIdentity();
-      // trusting the trusted certificate itself, or a certificate out of its validity period, would not make it validate: the
-      // error of the connection tells why it is refused (e.g. the certificate of the server expired, to renew)
-      if (presented && !this.lastProbe?.isTrustedCertificate && !isOutOfValidity(presented)) {
+      if (this.explainOutOfValidity(error)) {
+        return true;
+      }
+      // trusting the trusted certificate itself again would not make it validate: the error of the connection tells why it is
+      // refused
+      if (presented && !this.lastProbe?.isTrustedCertificate) {
         const status = this.status(presented);
         // trusted when probing, but refused when connecting: the server changed meanwhile
         this.refuse(presented, status === 'trusted' ? 'changed' : status);
@@ -903,25 +950,38 @@ export class TlsServerTrust {
     return true;
   }
 
+  /** Whether the server last probed is refused because of a certificate out of its validity period, then told by `error` */
+  private explainOutOfValidity(error: unknown): boolean {
+    const outOfValidity = this.lastProbe?.outOfValidity;
+    if (!outOfValidity) {
+      return false;
+    }
+    if (typeof error === 'object' && error !== null) {
+      validityErrors.set(error, new Error(describeOutOfValidity(outOfValidity)));
+    }
+    return true;
+  }
+
   /**
    * For the clients reporting a connection failure without its cause (gRPC reports a certificate refused as an unavailable
    * server): reads the certificate the server presents and, when it does not validate, keeps it as pending, for a user to
    * review and trust it (unless trusting it would not make it validate, see `refuseIfNotTrusted`). Whether the server
    * presents a certificate which does not validate: `false` when it validates, or when it cannot be read.
    */
-  async refuseIfServerNotTrusted(): Promise<boolean> {
+  async refuseIfServerNotTrusted(error: unknown = null): Promise<boolean> {
     try {
       const presented = await this.retrieveServerIdentity();
       if (!presented) {
         return false;
       }
+      if (this.explainOutOfValidity(error)) {
+        return true;
+      }
       const status = this.status(presented);
       if (status === 'trusted') {
         return false;
       }
-      if (!isOutOfValidity(presented)) {
-        this.refuse(presented, status);
-      }
+      this.refuse(presented, status);
       return true;
     } catch {
       return false;

@@ -138,27 +138,47 @@ export const toTrustedServerIdentity = (entry: TrustedStoreEntry): TrustedServer
   };
 };
 
+/** Which certificate of the validation of a server is out of its validity period */
+export interface OutOfValidity {
+  /** The trusted certification authority, the certificate of the server, or an authority between them */
+  role: 'trusted' | 'server' | 'intermediate';
+  certificate: crypto.X509Certificate;
+}
+
+export interface ChainValidation {
+  trusted: boolean;
+  /**
+   * The certificate out of its validity period: the reason why the server is not trusted, as it would be otherwise. Or the
+   * certificate of the server itself, trusted as is although it expired.
+   */
+  outOfValidity: OutOfValidity | null;
+}
+
+/** Whether a certificate is within its validity period */
+export const isWithinValidity = (certificate: crypto.X509Certificate, now: Date = new Date()): boolean =>
+  now >= certificate.validFromDate && now <= certificate.validToDate;
+
 /**
- * Whether a server presenting this certificate chain (DER, the certificate of the server first) is trusted by this
- * certificate (PEM):
+ * Validates the certificate chain a server presents (DER, the certificate of the server first) against a trusted certificate
+ * (PEM):
  * - a certification authority trusts the certificates it issued, directly or through the intermediate authorities of the
  *   chain, each one within its validity period;
- * - another certificate is trusted as is: the server must present exactly this certificate.
+ * - another certificate is trusted as is, even expired: the server must present exactly this certificate.
  * No revocation list is checked: a certificate is revoked in the store (see `CertificateService.findRevoked`).
  */
-export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string, now: Date = new Date()): boolean => {
+export const validateChain = (chain: Array<Buffer>, trustedCertificate: string, now: Date = new Date()): ChainValidation => {
+  const notTrusted: ChainValidation = { trusted: false, outOfValidity: null };
   if (chain.length === 0) {
-    return false;
+    return notTrusted;
   }
   const trusted = new crypto.X509Certificate(trustedCertificate);
   const certificates = chain.map(der => new crypto.X509Certificate(der));
   if (certificates[0].fingerprint256 === trusted.fingerprint256) {
-    return true;
+    return { trusted: true, outOfValidity: isWithinValidity(trusted, now) ? null : { role: 'server', certificate: certificates[0] } };
   }
   if (!trusted.ca) {
-    return false;
+    return notTrusted;
   }
-  const isValidNow = (certificate: crypto.X509Certificate) => now >= certificate.validFromDate && now <= certificate.validToDate;
   const isIssuedBy = (certificate: crypto.X509Certificate, issuer: crypto.X509Certificate) => {
     try {
       return certificate.checkIssued(issuer) && certificate.verify(issuer.publicKey);
@@ -166,26 +186,46 @@ export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string,
       return false;
     }
   };
-  if (!isValidNow(trusted)) {
-    return false;
-  }
+  // the trusted authority first: it is renewed in OIBus, the others on the server
+  let outOfValidity: OutOfValidity | null = isWithinValidity(trusted, now) ? null : { role: 'trusted', certificate: trusted };
   let current = certificates[0];
   const intermediates = certificates.slice(1);
   // each certificate of the chain is used once at most: no loop
   for (let depth = 0; depth <= intermediates.length; depth++) {
-    if (!isValidNow(current)) {
-      return false;
+    if (!outOfValidity && !isWithinValidity(current, now)) {
+      outOfValidity = { role: depth === 0 ? 'server' : 'intermediate', certificate: current };
     }
     if (isIssuedBy(current, trusted)) {
-      return true;
+      return { trusted: outOfValidity === null, outOfValidity };
     }
     const issuer = intermediates.find(intermediate => intermediate.ca && intermediate !== current && isIssuedBy(current, intermediate));
     if (!issuer) {
-      return false;
+      return notTrusted;
     }
     current = issuer;
   }
-  return false;
+  return notTrusted;
+};
+
+/** Whether a server presenting this certificate chain is trusted by this certificate (see `validateChain`) */
+export const isChainTrusted = (chain: Array<Buffer>, trustedCertificate: string, now: Date = new Date()): boolean =>
+  validateChain(chain, trustedCertificate, now).trusted;
+
+/** Which certificate is out of its validity period, since when, and where to renew it, for the logs and the errors */
+export const describeOutOfValidity = ({ role, certificate }: OutOfValidity, now: Date = new Date()): string => {
+  const subject = certificate.subject?.split('\n').join(', ') || certificate.fingerprint256;
+  const validity =
+    now > certificate.validToDate
+      ? `expired on ${certificate.validToDate.toISOString()}`
+      : `is not valid before ${certificate.validFromDate.toISOString()}`;
+  switch (role) {
+    case 'trusted':
+      return `The trusted certification authority (${subject}) ${validity}: import its renewed certificate in the certificate store and select it`;
+    case 'server':
+      return `The certificate of the server (${subject}) ${validity}: renew it on the server`;
+    case 'intermediate':
+      return `The certification authority presented by the server (${subject}) ${validity}: renew it on the server`;
+  }
 };
 
 /** The entries of the certificate store revoked (certificates, host keys of SSH servers), refused whatever the trust */

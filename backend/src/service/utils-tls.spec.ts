@@ -14,6 +14,7 @@ import { SERVER_REVOKED_ERROR_CODE, toX509ServerIdentity } from './utils-server-
 import {
   getRevocationSourceId,
   getTrustedCertificate,
+  getValidityError,
   isCertificateError,
   probeTlsServer,
   REFUSE_EVERY_CERTIFICATE,
@@ -755,14 +756,53 @@ describe('Service utils TLS', () => {
           refuse
         );
 
-        assert.strictEqual(await trust.refuseIfNotTrusted(Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' })), true);
+        const error = Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' });
+        assert.strictEqual(getValidityError(error), null);
+        assert.strictEqual(await trust.refuseIfNotTrusted(error), true);
 
         // not kept for review
         assert.strictEqual(refuse.mock.calls.length, 0);
+        assert.match(getValidityError(error)!.message, /^The certificate of the server \(CN=expired\) expired on /);
         assert.strictEqual(trust.tls(), REFUSE_EVERY_CERTIFICATE);
       } finally {
         expiredServer.server.close();
       }
+    });
+
+    it('should tell that the authority trusted expired, rather than refuse the server as changed', async () => {
+      const expiredAuthority = await createTestCertificate('expired CA', {
+        ca: true,
+        notBefore: new Date(Date.now() - 2 * 86_400_000),
+        notAfter: new Date(Date.now() - 86_400_000)
+      });
+      const { server, port } = await startServer(await createCertificate('localhost', expiredAuthority, { dnsNames: ['localhost'] }));
+      try {
+        const refuse = mock.fn();
+        const trust = new TlsServerTrust(
+          () => ({ certificateValidation: 'trusted', trustedCertificateId: 'expired' }),
+          () => null,
+          { getTrustedCertificate: () => ({ certificate: expiredAuthority.certificate }), ...NO_REVOCATION },
+          () => ({ url: `https://localhost:${port}`, defaultPort: 443, proxy: null, timeoutMs: 5000 }),
+          refuse
+        );
+        const error = await new Promise<Error & { code?: string }>(resolve => {
+          tls.connect({ port, host: 'localhost', servername: 'localhost', ...trust.tls() }).once('error', resolve);
+        });
+        assert.strictEqual(error.code, 'CERT_HAS_EXPIRED');
+
+        assert.strictEqual(await trust.refuseIfNotTrusted(error), true);
+
+        assert.strictEqual(refuse.mock.calls.length, 0);
+        assert.match(getValidityError(error)!.message, /^The trusted certification authority \(CN=expired CA\) expired on /);
+      } finally {
+        server.close();
+      }
+    });
+
+    it('should tell no certificate to renew for the other errors', () => {
+      assert.strictEqual(getValidityError(new Error('x')), null);
+      assert.strictEqual(getValidityError('x'), null);
+      assert.strictEqual(getValidityError(null), null);
     });
 
     it('should read the certificate of a server reported failing without a cause, refusing it when it does not validate', async () => {
@@ -796,8 +836,10 @@ describe('Service utils TLS', () => {
       try {
         const { trust, refuse } = create(`https://localhost:${expiredServer.port}`, null);
 
-        assert.strictEqual(await trust.refuseIfServerNotTrusted(), true);
+        const error = new Error('unavailable');
+        assert.strictEqual(await trust.refuseIfServerNotTrusted(error), true);
         assert.strictEqual(refuse.mock.calls.length, 0);
+        assert.match(getValidityError(error)!.message, /expired on /);
       } finally {
         expiredServer.server.close();
       }

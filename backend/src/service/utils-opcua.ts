@@ -49,7 +49,7 @@ import type { ILogger } from '../model/logger.model';
 import type CertificateService from './certificate.service';
 import { encryptionService } from './encryption.service';
 import type ServerIdentityVerifier from './server-identity-verifier';
-import { checkServerNotRevoked, isChainTrusted, toX509ServerIdentity } from './utils-server-identity';
+import { checkServerNotRevoked, describeOutOfValidity, isChainTrusted, toX509ServerIdentity, validateChain } from './utils-server-identity';
 
 const NUM_VALUES_PER_NODE = 1000;
 export const MAX_NUMBER_OF_NODE_TO_LOG = 10;
@@ -300,7 +300,7 @@ export class ServerIdentityCertificateStore implements ICertificateStore {
 /**
  * The validation of the certificate of the server of an OPC UA connector (with a security mode other than None), against
  * the certificate of the store its settings select (`trustedCertificateId`): the certificate of the server trusted as is,
- * or a certification authority which issued it (see `isChainTrusted`). No revocation list (CRL) is needed: the certificates
+ * or a certification authority which issued it (see `validateChain`). No revocation list (CRL) is needed: the certificates
  * revoked in the store are refused, whatever the certificate trusted. A server refused is kept as pending (see
  * `ServerIdentityVerifier`), until a user trusts it.
  */
@@ -377,6 +377,8 @@ export class OPCUAServerTrust {
   /**
    * The check of the certificate of the server for a connection (see `ServerIdentityCertificateStore`), against the
    * certificate trusted now: a certificate selected but revoked fails the connection, before the server is reached.
+   * An expired certificate trusted as is is accepted, with a warning: many OPC UA servers keep the self-signed certificate
+   * they generated, and the user trusted this very one.
    */
   connectionCheck(): (chain: Array<Buffer>) => boolean {
     const trustedCertificate = this.trustedCertificate();
@@ -385,15 +387,27 @@ export class OPCUAServerTrust {
       trustedCertificate && !new crypto.X509Certificate(trustedCertificate).ca
         ? toX509ServerIdentity(new crypto.X509Certificate(trustedCertificate).raw)
         : null;
+    // node-opcua may check the certificate of the server several times for a connection
+    let warned = false;
     return chain => {
       const revoked = checkServerNotRevoked(toFingerprints(chain), this.certificateService.getRevocationList());
       if (revoked) {
         this.verifier.refuseRevoked(revoked);
         return false;
       }
-      if (trustedCertificate && isChainTrusted(chain, trustedCertificate)) {
-        this.verifier.accept();
+      const validation = trustedCertificate ? validateChain(chain, trustedCertificate) : null;
+      if (validation?.trusted) {
+        const warning =
+          validation.outOfValidity && !warned
+            ? `${describeOutOfValidity(validation.outOfValidity)}. OIBus still accepts it, as this very certificate is trusted`
+            : null;
+        warned ||= warning !== null;
+        this.verifier.accept(warning);
         return true;
+      }
+      if (validation?.outOfValidity) {
+        this.verifier.refuseOutOfValidity(describeOutOfValidity(validation.outOfValidity));
+        return false;
       }
       this.verifier.refuse(toX509ServerIdentity(chain[0]), trustedCertificate ? 'changed' : 'unknown', trustedIdentity);
       return false;

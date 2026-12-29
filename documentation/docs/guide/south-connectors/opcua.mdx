@@ -245,7 +245,8 @@ certificate**. Otherwise, it refuses the connection before sending any credentia
 
 - **A certification authority**: OIBus accepts the valid certificates it issued, directly or through the intermediate certificates the
   server presents. The servers can renew their certificate without any change in OIBus.
-- **The certificate of the server**: the server must present exactly this one. Trust it again when the server renews it.
+- **The certificate of the server**: the server must present exactly this one. Trust it again when the server renews it. OIBus still accepts
+  it once expired, and logs a warning at each connection.
 
 You can [import the certificate](../security/certificates.md#importing-a-trusted-certificate), or trust the one the server presents:
 

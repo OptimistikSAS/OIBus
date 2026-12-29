@@ -16,6 +16,7 @@ import { OIBusValidationError } from '../model/types';
 import type ServerIdentityVerifier from './server-identity-verifier';
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity } from './utils-server-identity';
+import { getValidityError } from './utils-tls';
 
 /**
  * The identity trusted in the form of a connector tested, explored or discovered (not saved yet): the identity the server
@@ -106,8 +107,8 @@ export interface ServerTrustConnector {
 }
 
 /**
- * The error of a connection refused because the server is not trusted, telling the user how to trust it, or the error as it
- * is.
+ * The error of a connection refused because the server is not trusted, telling the user how to trust it, or because a
+ * certificate is out of its validity period, telling which one to renew, or the error as it is.
  */
 export const toServerNotTrustedError = (
   connector: { isServerNotTrusted(): boolean; getPendingServerIdentity(): { identity: ServerIdentity } | null },
@@ -115,7 +116,7 @@ export const toServerNotTrustedError = (
 ): unknown => {
   const pending = connector.getPendingServerIdentity();
   if (!connector.isServerNotTrusted() || !pending) {
-    return error;
+    return getValidityError(error) ?? error;
   }
   return new Error(
     `The server presents the ${describeServerIdentity(pending.identity)}, which is not trusted: test the connection to review its identity and trust it`

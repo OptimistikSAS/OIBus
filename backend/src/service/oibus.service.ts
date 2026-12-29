@@ -109,6 +109,7 @@ import { getOPCUASecurityWarnings } from './utils-opcua';
 /** The connector types whose settings may have a security warning (see `toConnectorSecurityWarnings`) */
 const SECURITY_CHECKED_TYPES: ReadonlyArray<string> = ['opcua', 'mqtt', 'rest', 'influxdb', 'ftp', 'mongodb', 'odbc', 'oledb'];
 const HEALTH_SIGNAL_INTERVAL = 1_800_000; // 30 minutes
+const CERTIFICATES_CHECK_INTERVAL = 86_400_000; // 1 day
 // Finding a memory leak takes the comparison of a few dumps
 const MAX_MEMORY_DUMPS = 3;
 const MEMORY_DUMP_FILENAME = /^oibus-memory-dump-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.heapsnapshot$/;
@@ -150,6 +151,7 @@ const toUpstreamProxyTrustSettings = (forward: NonNullable<EngineProxyCommandDTO
 
 export default class OIBusService {
   private healthSignalInterval: NodeJS.Timeout | null = null;
+  private certificatesCheckInterval: NodeJS.Timeout | null = null;
   private updateEngineMetricsInterval: NodeJS.Timeout | null = null;
   /** The memory dump being written */
   private memoryDump: Promise<EngineMemoryDumpDTO> | null = null;
@@ -246,6 +248,8 @@ export default class OIBusService {
     this.updateEngineMetricsInterval = setInterval(this.updateEngineMetrics.bind(this), UPDATE_ENGINE_METRICS_INTERVAL);
     this.healthSignalInterval = setInterval(this.logHealthSignal.bind(this), HEALTH_SIGNAL_INTERVAL);
     this.logHealthSignal();
+    this.certificatesCheckInterval = setInterval(this.logCertificatesToRenew.bind(this), CERTIFICATES_CHECK_INTERVAL);
+    this.logCertificatesToRenew();
 
     if (settings.proxyServer.enabled) {
       this.proxyServer.start(settings.proxyServer);
@@ -921,6 +925,10 @@ export default class OIBusService {
       clearInterval(this.healthSignalInterval);
       this.healthSignalInterval = null;
     }
+    if (this.certificatesCheckInterval) {
+      clearInterval(this.certificatesCheckInterval);
+      this.certificatesCheckInterval = null;
+    }
     if (this.updateEngineMetricsInterval) {
       clearInterval(this.updateEngineMetricsInterval);
       this.updateEngineMetricsInterval = null;
@@ -933,6 +941,15 @@ export default class OIBusService {
 
   async addExternalContent(northId: string, dataSourceId: string, content: OIBusContent): Promise<void> {
     await this.engine.addExternalContent(northId, dataSourceId, content);
+  }
+
+  /** Logs the certificates in use to renew: a failure must not stop OIBus, which it would from the interval */
+  private logCertificatesToRenew(): void {
+    try {
+      this.certificateService.logCertificatesToRenew();
+    } catch (error: unknown) {
+      this.logger.error(`Could not check the expiry of the certificates: ${(error as Error).message}`);
+    }
   }
 
   logHealthSignal(): void {

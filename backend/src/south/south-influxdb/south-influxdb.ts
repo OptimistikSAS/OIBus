@@ -140,7 +140,7 @@ export default class SouthInfluxDB extends SouthConnector<SouthInfluxDBSettings,
       return error;
     }
     this.lastUnknownCauseProbe = Date.now();
-    if (await this.tlsServerTrust.refuseIfServerNotTrusted()) {
+    if (await this.tlsServerTrust.refuseIfServerNotTrusted(error)) {
       return toServerNotTrustedError(this, error);
     }
     return error;

@@ -1947,6 +1947,26 @@ describe('OIBus Service', () => {
     assert.strictEqual(logger.info.mock.calls.length, 5);
   });
 
+  it('should check the expiry of the certificates when it starts, then every day, until it stops', async () => {
+    northService.list.mock.mockImplementation(() => []);
+    southService.list.mock.mockImplementation(() => []);
+    historyQueryService.list.mock.mockImplementation(() => []);
+    await service.start();
+    assert.strictEqual(certificateService.logCertificatesToRenew.mock.calls.length, 1);
+
+    // a failure does not stop OIBus
+    certificateService.logCertificatesToRenew.mock.mockImplementation(() => {
+      throw new Error('database locked');
+    });
+    mock.timers.tick(86_400_000);
+    assert.strictEqual(certificateService.logCertificatesToRenew.mock.calls.length, 2);
+    assert.deepStrictEqual(logger.error.mock.calls.at(-1)!.arguments, ['Could not check the expiry of the certificates: database locked']);
+
+    await service.stop();
+    mock.timers.tick(86_400_000);
+    assert.strictEqual(certificateService.logCertificatesToRenew.mock.calls.length, 2);
+  });
+
   it('should update and reset metrics', async () => {
     let memCallCount = 0;
     mock.method(

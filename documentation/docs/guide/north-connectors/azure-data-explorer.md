@@ -105,8 +105,11 @@ table. It ingests nothing, and does not check the access to the ingestion endpoi
 
 ## Errors and retries {#errors}
 
-Every failure counts as an attempt, including a lost network connection: after the **Number of retries** of the
-[error settings](./common-settings.md#errors), the file is moved to the error folder. If the connection is not reliable, raise
-the number of retries or the delay between them. Once the cause is fixed, retry the files from the cache explorer.
+When OIBus cannot put a file in the queue, it keeps the file in its cache and sends it again until it succeeds: the network connection is
+lost, the authentication fails (an expired certificate or client secret, for example), or the service is not available. The files collected
+in the meantime wait in the cache. The logs of the connector tell why the last attempt failed.
+
+An empty file, or one OIBus cannot read, is moved to the error folder after the **Number of retries** of the
+[error settings](./common-settings.md#errors).
 
 To see why files accepted by Azure Data Explorer do not appear in the table, run `.show ingestion failures` in the cluster.

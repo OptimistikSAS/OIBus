@@ -28,7 +28,7 @@ import { encryptionService } from './encryption.service';
 import { toReqProxyOptions, toTlsProbeProxy } from './proxy.utils';
 import { getErrorMessage } from './utils';
 import type { TlsProbeTarget, TlsTrustSettings, TrustStore } from './utils-tls';
-import { isCertificateError } from './utils-tls';
+import { getValidityError, isCertificateError } from './utils-tls';
 
 export interface OIATimeValues {
   type: string;
@@ -185,14 +185,16 @@ export const getOIAnalyticsProbeTarget = (
 
 /**
  * The error of a request to OIAnalytics refused because its certificate does not validate as the registration of OIBus
- * validates it: the identity OIAnalytics presents is reviewed and trusted from the registration. Other errors as they are.
+ * validates it: the identity OIAnalytics presents is reviewed and trusted from the registration, unless a certificate is out
+ * of its validity period, which the error then tells. Other errors as they are.
  */
 export const toRegistrationNotTrustedError = (error: unknown): unknown =>
-  isCertificateError(error)
+  getValidityError(error) ??
+  (isCertificateError(error)
     ? new Error(
         `The certificate of OIAnalytics does not validate as the registration of OIBus validates it: review the identity of OIAnalytics from the registration (${getErrorMessage(error)})`
       )
-    : error;
+    : error);
 
 export const buildHttpOptions = async (
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',

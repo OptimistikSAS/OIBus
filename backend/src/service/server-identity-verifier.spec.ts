@@ -24,6 +24,24 @@ describe('ServerIdentityVerifier', () => {
     assert.strictEqual(logger.error.mock.callCount(), 0);
   });
 
+  it('should accept an identity, with a warning when there is something to do about it', () => {
+    verifier.refuse(presented, 'changed');
+    verifier.accept();
+    assert.strictEqual(verifier.pendingIdentity, null);
+    assert.strictEqual(logger.warn.mock.callCount(), 0);
+
+    verifier.accept('expired');
+    assert.deepStrictEqual(logger.warn.mock.calls[0].arguments, ['expired']);
+  });
+
+  it('should keep nothing pending when a certificate is out of its validity period, for the connector to retry', () => {
+    verifier.refuse(presented, 'changed');
+    verifier.refuseOutOfValidity('the certificate expired');
+
+    assert.strictEqual(verifier.pendingIdentity, null);
+    assert.deepStrictEqual(logger.error.mock.calls[1].arguments, ['Connection refused: the certificate expired']);
+  });
+
   it('should refuse an identity when none is trusted, and keep it as pending', () => {
     assert.strictEqual(verifier.verify(presented, null), false);
 

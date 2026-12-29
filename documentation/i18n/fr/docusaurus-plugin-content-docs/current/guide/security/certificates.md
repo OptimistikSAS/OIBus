@@ -16,7 +16,7 @@ Chaque entrée du magasin a un ou plusieurs usages, qui déterminent où elle pe
 | Usage                        | Affiché à l'ajout comme                                   | Entrées                                                                                                       | Sélectionnée par                                                                                                                                                                                                |
 | ---------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Confiance**                | **Approuver un serveur ou une autorité de certification** | Une autorité de certification, le certificat d'un serveur ou la clé d'hôte d'un serveur SSH, sans clé privée. | Le **Certificat approuvé** des connecteurs TLS et de l'enregistrement, le **Certificat serveur approuvé** des connecteurs OPC UA, la **Clé d'hôte approuvée** des connecteurs SFTP.                             |
-| **Authentification serveur** | **OIBus en tant que serveur**                             | Un certificat avec sa clé privée, présenté par OIBus aux clients qui s'y connectent.                          | Le [serveur web](../administration/engine-settings.mdx#https) (HTTPS).                                                                                                                                                          |
+| **Authentification serveur** | **OIBus en tant que serveur**                             | Un certificat avec sa clé privée, présenté par OIBus aux clients qui s'y connectent.                          | Le [serveur web](../administration/engine-settings.mdx#https) (HTTPS).                                                                                                                                          |
 | **Authentification client**  | **OIBus en tant que client**                              | Un certificat avec sa clé privée, présenté par OIBus aux serveurs auxquels il se connecte.                    | Le **Certificat** et le **Certificat utilisateur** des connecteurs OPC UA, le **Certificat client** des connecteurs MQTT, l'authentification par certificat des connecteurs OIAnalytics et Azure Data Explorer. |
 
 Un certificat avec sa clé privée peut avoir à la fois les usages authentification serveur et authentification client,
@@ -153,8 +153,12 @@ Chaque entrée est :
 Un certificat utilisé qui expire bientôt ou a expiré est signalé dans la liste avec ce qui l'utilise, et la page
 d'accueil affiche un bandeau listant ces certificats, avec un lien vers le magasin filtré sur eux. Renouvelez-les
 (régénérez un certificat généré, importez sinon le nouveau) ou sélectionnez-en d'autres avant que les connexions
-échouent : un certificat hors de sa période de validité n'est jamais approuvé, et un serveur n'accepte pas un certificat
-expiré de la part d'OIBus. Ce qui présente un certificat régénéré redémarre pour présenter aussitôt le nouveau : les
+échouent : OIBus refuse un serveur dont le certificat, ou l'autorité qui l'a émis, a expiré, et un serveur n'accepte pas un
+certificat expiré de la part d'OIBus. Seule exception : un connecteur OPC UA qui approuve le certificat du serveur lui-même
+l'accepte encore une fois expiré, et journalise un avertissement à chaque connexion. OIBus journalise aussi un avertissement
+pour chacun de ces certificats à son démarrage, puis chaque jour. Les connexions déjà ouvertes continuent : le premier échec
+peut survenir bien après l'expiration. Le connecteur indique alors dans ses journaux le certificat à renouveler et continue
+d'essayer : il se connecte de lui-même une fois que le serveur présente un certificat valide. Ce qui présente un certificat régénéré redémarre pour présenter aussitôt le nouveau : les
 connecteurs et requêtes d'historique, l'export des journaux vers syslog, le serveur web et le serveur proxy.
 
 ## Utilisations {#usages}

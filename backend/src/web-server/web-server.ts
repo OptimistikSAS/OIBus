@@ -11,6 +11,7 @@ import { rateLimit } from 'express-rate-limit';
 import type { Express } from 'express-serve-static-core';
 import helmet from 'helmet';
 import Joi from 'joi';
+import type { DateTime } from 'luxon';
 import multer from 'multer';
 
 import type { SouthExploreErrorResponse } from '../../shared/model/internal/south-connector.model';
@@ -39,7 +40,7 @@ import type TransformerService from '../service/transformer.service';
 import type UserService from '../service/user.service';
 import type UserSessionService from '../service/user-session.service';
 import { AddressAllowList } from '../service/utils';
-import { isSelfSignedCertificate } from '../service/utils-certificate';
+import { getFirstExpiry, isSelfSignedCertificate } from '../service/utils-certificate';
 import { MissingScopeError, NotAuthenticatedError } from './authentication';
 import AllowedAddressesMiddleware from './middlewares/allowed-addresses.middleware';
 import authMiddleware, { AUTHENTICATION_REALM } from './middlewares/auth.middleware';
@@ -51,7 +52,7 @@ import { SERVER_TLS_OPTIONS } from './server-tls';
 import { createUploadMiddleware, fileTooLargeMessage, MEBIBYTE, rejectOversizedUpload, uploadLimitOf } from './upload';
 
 /** Browsers reach the host name of OIBus only with HTTPS for a year (its subdomains are left out) */
-const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
+const STRICT_TRANSPORT_SECURITY_MAX_AGE = 31_536_000;
 const STRICT_TRANSPORT_SECURITY_NOT_SENT = 'Strict-Transport-Security is not sent while the web server serves a self-signed certificate';
 
 // The frontend build names its scripts, styles and fonts with a hash of their content (e.g. chunk-SWKI37E4.js): such a file
@@ -105,6 +106,8 @@ export default class WebServer {
   private serverGeneration = 0;
   /** Whether the web server serves HTTPS with a certificate which is not self-signed, since it started */
   private servesTrustedHttps = false;
+  /** When the certificate the web server serves HTTPS with expires (or one of its chain, before), since it started */
+  private servedCertificateExpiry: DateTime | null = null;
   /** Whether the web server serves HTTPS with a self-signed certificate, since it started */
   private servesSelfSignedHttps = false;
   // Kept across the restarts of the web server, so that they do not reset the failed authentications
@@ -237,10 +240,12 @@ export default class WebServer {
       })
     );
     // Strict-Transport-Security, when enabled, only with a certificate browsers can validate: they refuse to go on despite a
-    // certificate they cannot validate (which a self-signed one never is) once they have received it
+    // certificate they cannot validate (which a self-signed one never is) once they have received it. They forget it when the
+    // certificate expires, for the users to still reach OIBus and renew it
     this.app.use((_req, res, next) => {
-      if (this._settings.strictTransportSecurity && this.servesTrustedHttps) {
-        res.setHeader('Strict-Transport-Security', STRICT_TRANSPORT_SECURITY);
+      const maxAge = this.getStrictTransportSecurityMaxAge();
+      if (maxAge > 0) {
+        res.setHeader('Strict-Transport-Security', `max-age=${maxAge}`);
       }
       next();
     });
@@ -558,6 +563,7 @@ export default class WebServer {
       this.logger.info(`OIBus web server started on ${this.port} (${protocol})`);
       this.servesTrustedHttps = credentials !== null && !selfSigned;
       this.servesSelfSignedHttps = selfSigned;
+      this.servedCertificateExpiry = credentials && getFirstExpiry(credentials.cert);
       this.oIBusService.recordWebServerServed(
         credentials ? { protocol: 'https', certificateId: this._settings.https.certificateId!, selfSigned } : { protocol: 'http' }
       );
@@ -578,6 +584,14 @@ export default class WebServer {
       }
     });
     this.webServer = server;
+  }
+
+  /** How long the browsers remember Strict-Transport-Security, in seconds: 0 when it is not sent */
+  private getStrictTransportSecurityMaxAge(): number {
+    if (!this._settings.strictTransportSecurity || !this.servesTrustedHttps || !this.servedCertificateExpiry) {
+      return 0;
+    }
+    return Math.min(STRICT_TRANSPORT_SECURITY_MAX_AGE, Math.floor(this.servedCertificateExpiry.diffNow('seconds').seconds));
   }
 
   /**
@@ -601,6 +615,7 @@ export default class WebServer {
     this.oIBusService.recordWebServerServed(null);
     this.servesTrustedHttps = false;
     this.servesSelfSignedHttps = false;
+    this.servedCertificateExpiry = null;
 
     try {
       this.webServer.closeAllConnections();

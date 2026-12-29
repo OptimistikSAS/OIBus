@@ -1,4 +1,5 @@
 import { ReadStream } from 'node:fs';
+import fs from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 
 import type { TokenCredential } from '@azure/identity';
@@ -18,6 +19,7 @@ import type CacheService from '../../service/cache/cache.service';
 import type CertificateService from '../../service/certificate.service';
 import { encryptionService } from '../../service/encryption.service';
 import { createProxyAgent } from '../../service/proxy.utils';
+import { getErrorMessage } from '../../service/utils';
 import NorthConnector from '../north-connector';
 
 // Excludes `'`, `[`, `]` and whitespace, which is what makes the bracket-quoted interpolation in
@@ -172,6 +174,11 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     };
   }
 
+  /**
+   * Queue the file for ingestion. Azure Data Explorer does not check its data at this time: a failure comes from the
+   * connection, the authentication (an expired certificate or secret...) or the service, so the content is kept and sent again
+   * until it works. Not when its file cannot be sent, whatever the attempt: it can't be read, or it is empty.
+   */
   async handleContent(contentStream: Readable, cacheMetadata: CacheMetadata): Promise<void> {
     const database = this.connector.settings.database;
     const table = this.connector.settings.table;
@@ -181,10 +188,23 @@ export default class NorthAzureDataExplorer extends NorthConnector<NorthAzureDat
     }
     const filePath = contentStream.path as string;
     this.logger.info(`Ingesting file "${cacheMetadata.contentFile}" (${cacheMetadata.contentSize} bytes) into ${database}.${table}`);
-    await this.ingestClient!.ingestFromFile(filePath, this.buildIngestionProperties());
+    try {
+      await this.ingestClient!.ingestFromFile(filePath, this.buildIngestionProperties());
+    } catch (error: unknown) {
+      throw new OIBusError(getErrorMessage(error), await this.isSendable(filePath));
+    }
     // Queued ingestion is asynchronous: Azure Data Explorer has accepted the batch, but the rows
     // only become queryable after its own batching latency.
     this.logger.info(`File "${cacheMetadata.contentFile}" queued for ingestion into ${database}.${table}`);
+  }
+
+  private async isSendable(filePath: string): Promise<boolean> {
+    try {
+      await fs.access(filePath, fs.constants.R_OK);
+      return (await fs.stat(filePath)).size > 0;
+    } catch {
+      return false;
+    }
   }
 
   private closeClients(): void {

@@ -13,6 +13,7 @@ import {
   describeCertificate,
   describeCertificateSubject,
   fingerprintOfEntry,
+  getFirstExpiry,
   isSelfSignedCertificate,
   keyTypeOf,
   privateKeyContentToPem,
@@ -177,6 +178,19 @@ describe('utils-certificate', () => {
 
     it('tells a certificate it cannot read is not self-signed', () => {
       assert.strictEqual(isSelfSignedCertificate(''), false);
+    });
+  });
+
+  describe('getFirstExpiry', () => {
+    it('tells when the first certificate of a chain expires', async () => {
+      const day = 24 * 3600_000;
+      const authority = await createTestCertificate('Test CA', { ca: true, notAfter: new Date(Date.now() + 10 * day) });
+      const leaf = await createTestCertificate('oibus.example.com', { issuer: authority, notAfter: new Date(Date.now() + 20 * day) });
+      const expiryOf = (pem: string) => new crypto.X509Certificate(pem).validToDate.getTime();
+
+      assert.strictEqual(getFirstExpiry(leaf.certificate)!.toMillis(), expiryOf(leaf.certificate));
+      assert.strictEqual(getFirstExpiry(`${leaf.certificate}\n${authority.certificate}`)!.toMillis(), expiryOf(authority.certificate));
+      assert.strictEqual(getFirstExpiry(''), null);
     });
   });
 
