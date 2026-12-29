@@ -139,6 +139,33 @@ describe('utils-oianalytics', () => {
       assert.deepStrictEqual(result, { type: 'bearer', token: 'encrypted-token' });
     });
 
+    it('should tell when the certificate of the Azure authentication has expired, keeping the content of the norths', async () => {
+      const settings = {
+        authentication: 'aad-certificate',
+        certificateId: 'expired',
+        tenantId: 'tid',
+        clientId: 'cid',
+        scope: 'scope'
+      } as NorthOIAnalyticsSettingsSpecificSettings;
+      certificateService.getKeyPair.mock.mockImplementation(() => ({
+        name: 'Azure',
+        certificate: 'cert-content',
+        certificateChain: null,
+        privateKey: 'pk'
+      }));
+      certificateService.list.mock.mockImplementation(() => [
+        { ...testData.certificates.list[0], id: 'expired', name: 'Azure', expiry: '2020-01-01T00:00:00.000Z' }
+      ]);
+      mockGetTokenCCC.mock.mockImplementation(async () => {
+        throw new Error('AADSTS700027');
+      });
+
+      await assert.rejects(getAuthorizationOptions(false, mockRegistration, settings, certificateService), {
+        message: 'AADSTS700027. The certificate "Azure" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it',
+        forceRetry: true
+      });
+    });
+
     it('should reject for aad-certificate if certificate is not found', async () => {
       const settings = { authentication: 'aad-certificate', certificateId: 'missing' } as NorthOIAnalyticsSettingsSpecificSettings;
       certificateService.getKeyPair.mock.mockImplementation(() => {

@@ -319,6 +319,31 @@ describe('syslog connection', () => {
       assert.match(reports[0], /^The syslog server localhost:\d+ closed the connection as soon as it was open/);
     });
 
+    it('should tell when the client certificate has expired, as the syslog server just closes the connection', async () => {
+      server = await startServer(
+        {
+          cert: serverCertificate.certificate,
+          key: serverCertificate.privateKey,
+          ca: [serverCertificate.certificate],
+          requestCert: true,
+          rejectUnauthorized: false
+        },
+        true
+      );
+      sender = createSender(
+        server.port,
+        () => ({
+          trust: toTlsTrust(serverCertificate.certificate, revocationSource),
+          clientCertificate: { cert: clientCertificate.certificate, key: clientCertificate.privateKey, expired: 'The certificate expired' }
+        }),
+        100
+      );
+      sender.send('5 first');
+
+      await waitFor(() => reports.length > 0);
+      assert.match(reports[0], /^The syslog server localhost:\d+ closed the connection .*\. The certificate expired$/);
+    });
+
     it('should keep the messages the syslog server does not read yet, up to a size', async () => {
       server = await startServer({ cert: serverCertificate.certificate, key: serverCertificate.privateKey }, false, true);
       sender = createSender(

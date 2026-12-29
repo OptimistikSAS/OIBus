@@ -1,10 +1,11 @@
 import Database from 'better-sqlite3';
 
 import { encryptionService } from '../encryption.service';
-import { toRevocationList } from '../utils-certificate';
+import { describeExpiredCertificate, toRevocationList } from '../utils-certificate';
 import { applyStandardCertificateAuthorities } from '../utils-certificate-authorities';
 import type { RevocationList } from '../utils-server-identity';
 import type { TrustStore } from '../utils-tls';
+import type { SyslogClientCertificate } from './syslog-connection';
 
 /**
  * The certificate store of oibus.db, as the log transports read it in their own thread: the trusted certificates, refused
@@ -43,9 +44,7 @@ export const toConfigTrustStore = (configDatabase: Database.Database): TrustStor
  * once revoked, without its private key (imported from another OIBus), or not meant for authenticating OIBus as a client, as
  * `CertificateService.getKeyPair` refuses them.
  */
-export const toConfigClientCertificates = (
-  configDatabase: Database.Database
-): ((certificateId: string) => { cert: string; key: string }) => {
+export const toConfigClientCertificates = (configDatabase: Database.Database): ((certificateId: string) => SyslogClientCertificate) => {
   const selectCertificate = configDatabase.prepare<
     [string],
     {
@@ -56,9 +55,10 @@ export const toConfigClientCertificates = (
       certificate: string;
       certificateChain: string | null;
       privateKey: string;
+      expiry: string | null;
     }
   >(
-    'SELECT name, kind, status, purposes, certificate, certificate_chain AS certificateChain, private_key AS privateKey ' +
+    'SELECT name, kind, status, purposes, certificate, certificate_chain AS certificateChain, private_key AS privateKey, expiry ' +
       'FROM certificates WHERE id = ?;'
   );
   return certificateId => {
@@ -77,7 +77,8 @@ export const toConfigClientCertificates = (
     }
     return {
       cert: [row.certificate, row.certificateChain].filter(Boolean).join('\n'),
-      key: encryptionService.decryptText(row.privateKey)
+      key: encryptionService.decryptText(row.privateKey),
+      expired: describeExpiredCertificate(row)
     };
   };
 };

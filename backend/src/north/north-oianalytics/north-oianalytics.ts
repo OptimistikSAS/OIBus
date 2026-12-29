@@ -26,7 +26,7 @@ import {
   testOIAnalyticsConnection,
   toRegistrationNotTrustedError
 } from '../../service/utils-oianalytics';
-import { TlsServerTrust } from '../../service/utils-tls';
+import { type TlsProbeTarget, TlsServerTrust } from '../../service/utils-tls';
 import NorthConnector from '../north-connector';
 
 /**
@@ -72,16 +72,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
         ),
       () => (this.connector.settings.useOiaModule ? null : this.formServerIdentity),
       this.certificateService,
-      () =>
-        this.connector.settings.useOiaModule
-          ? null
-          : getOIAnalyticsProbeTarget(
-              false,
-              this.oIAnalyticsRegistrationRepository.get()!,
-              this.connector.settings.specificSettings,
-              this.connector.settings.timeout * 1000,
-              this.certificateService
-            ),
+      () => (this.connector.settings.useOiaModule ? null : this.getProbeTarget(false)),
       (presented, status) => this.serverIdentityVerifier.refuse(presented, status)
     );
   }
@@ -91,6 +82,17 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
    * the connector uses it (the identity of OIAnalytics is then reviewed from the registration), or as its specific settings do
    */
   private readonly tlsServerTrust: TlsServerTrust;
+
+  /** Where the certificate of OIAnalytics is read, for the registration of OIBus or for the specific settings */
+  private getProbeTarget(useOIAnalyticsRegistration: boolean): TlsProbeTarget | null {
+    return getOIAnalyticsProbeTarget(
+      useOIAnalyticsRegistration,
+      this.oIAnalyticsRegistrationRepository.get()!,
+      this.connector.settings.specificSettings,
+      this.connector.settings.timeout * 1000,
+      this.certificateService
+    );
+  }
 
   override async retrieveServerIdentity(): Promise<ServerIdentity | null> {
     return await this.tlsServerTrust.retrieveServerIdentity();
@@ -110,6 +112,7 @@ export default class NorthOIAnalytics extends NorthConnector<NorthOIAnalyticsSet
       return await HTTPRequest(url, { ...options, tls: this.tlsServerTrust.tls() });
     } catch (error: unknown) {
       if (this.connector.settings.useOiaModule) {
+        await this.tlsServerTrust.findValidityError(error, this.getProbeTarget(true));
         throw toRegistrationNotTrustedError(error);
       }
       if (await this.tlsServerTrust.refuseIfNotTrusted(error)) {

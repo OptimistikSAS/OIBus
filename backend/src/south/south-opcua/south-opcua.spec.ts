@@ -276,7 +276,8 @@ describe('SouthOPCUA', () => {
     getTimestamp: mock.fn(() => testData.constants.dates.FAKE_NOW),
     logMessages: mock.fn(),
     logOPCUASecurityWarnings: mock.fn(),
-    parseOPCUAValue: mock.fn((): string | null => null)
+    parseOPCUAValue: mock.fn((): string | null => null),
+    toOPCUASessionError: mock.fn((error: unknown): unknown => error)
   });
   const utilsOpcuaExports = createUtilsOpcuaMocks();
 

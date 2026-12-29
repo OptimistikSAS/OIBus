@@ -111,6 +111,10 @@ describe('NorthOPCUA', () => {
       createSessionConfigs,
       createOPCUASession,
       logOPCUASecurityWarnings,
+      toOPCUASessionError: (error: unknown, ...args: Array<unknown>) => {
+        assert.deepStrictEqual(args, [north.connectorConfiguration.settings, certificateService]);
+        return error;
+      },
       OPCUAServerTrust: function (...args: Array<unknown>) {
         opcuaServerTrustArgs = args;
         return opcuaServerTrust;

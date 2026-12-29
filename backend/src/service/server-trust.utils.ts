@@ -12,8 +12,12 @@ import type {
 } from '../../shared/model/domain/server-identity.model';
 import type { ServerTrustStateDTO } from '../../shared/model/internal/server-identity.model';
 
+import { OIBusError } from '../model/engine.model';
 import { OIBusValidationError } from '../model/types';
+import type CertificateService from './certificate.service';
 import type ServerIdentityVerifier from './server-identity-verifier';
+import { getErrorMessage } from './utils';
+import { describeExpiredCertificate } from './utils-certificate';
 import type { TrustedStoreEntry } from './utils-server-identity';
 import { describeServerIdentity, sameFingerprint, toTrustedServerIdentity } from './utils-server-identity';
 import { getValidityError } from './utils-tls';
@@ -36,11 +40,22 @@ export const resolveFormServerIdentity = async (
 };
 
 /**
+ * Fails when the server is not trusted because of a certificate out of its validity period, telling which one to renew: there
+ * is no new identity to review, and trusting the one presented would hide why it is refused
+ */
+const assertWithinValidity = (presented: ServerIdentity): void => {
+  const validityError = getValidityError(presented);
+  if (validityError) {
+    throw validityError;
+  }
+};
+
+/**
  * Test the connection to a server, after comparing the identity it presents with the trusted one: when it is not trusted,
  * the connection is not tested further, so that no credential is sent to a server the user has not trusted yet. With
  * `withServerIdentity` (a client which shows the identity for the user to review and trust it), the result then carries the
  * identity presented; otherwise the test fails, so that a client which does not know about it does not take it for a
- * success.
+ * success. It always fails when a certificate out of its validity period is why the server is not trusted.
  */
 export const testConnectionWithServerIdentity = async (
   connector: {
@@ -56,6 +71,7 @@ export const testConnectionWithServerIdentity = async (
   }
   const status = connector.getServerIdentityTrustStatus(presented);
   if (status !== 'trusted') {
+    assertWithinValidity(presented);
     if (!withServerIdentity) {
       throw new Error(
         `The server presents the ${describeServerIdentity(presented)}, which is ${status === 'changed' ? 'not the trusted one' : 'not trusted'}: the connection was not tested further. Review its identity and trust it to connect`
@@ -68,14 +84,22 @@ export const testConnectionWithServerIdentity = async (
 
 /**
  * The identity the server presents and how it compares with the trusted one, without connecting further: no credential
- * is sent. `null` when the connector does not check the identity of its server.
+ * is sent. `null` when the connector does not check the identity of its server. Fails when a certificate out of its validity
+ * period is why the server is not trusted: there is nothing to review.
  */
 export const retrievePresentedServerIdentity = async (connector: {
   retrieveServerIdentity(): Promise<ServerIdentity | null>;
   getServerIdentityTrustStatus(presented: ServerIdentity): ServerIdentityTrustStatus;
 }): Promise<PresentedServerIdentity | null> => {
   const presented = await connector.retrieveServerIdentity();
-  return presented ? { identity: presented, status: connector.getServerIdentityTrustStatus(presented) } : null;
+  if (!presented) {
+    return null;
+  }
+  const status = connector.getServerIdentityTrustStatus(presented);
+  if (status !== 'trusted') {
+    assertWithinValidity(presented);
+  }
+  return { identity: presented, status };
 };
 
 /**
@@ -121,6 +145,27 @@ export const toServerNotTrustedError = (
   return new Error(
     `The server presents the ${describeServerIdentity(pending.identity)}, which is not trusted: test the connection to review its identity and trust it`
   );
+};
+
+/**
+ * The error of a connection OIBus presents certificates of the store on, telling which ones have expired: the server refuses
+ * them with an unclear code, or just closes the connection. The error as it is when none has. The norths keep their content:
+ * the connection cannot work until the certificate is renewed.
+ */
+export const explainExpiredCertificates = (
+  error: unknown,
+  certificateIds: Array<string | null | undefined>,
+  certificateService: Pick<CertificateService, 'list'>
+): unknown => {
+  if (!certificateIds.some(Boolean)) {
+    return error;
+  }
+  const expired = certificateService
+    .list()
+    .filter(certificate => certificateIds.includes(certificate.id))
+    .map(describeExpiredCertificate)
+    .filter(description => description !== null);
+  return expired.length > 0 ? new OIBusError([getErrorMessage(error).replace(/\.$/, ''), ...expired].join('. '), true) : error;
 };
 
 export const toServerTrustDTO = (serverTrust: ServerTrust, getUserInfo: GetUserInfo): ServerTrustDTO => ({

@@ -103,10 +103,11 @@ export default class CertificateService {
 
   /**
    * Logs the certificates in use which expired or will soon, with what uses them: the connections already open go on, so that
-   * the first failure may come long after, without telling which certificate is to renew
+   * the first failure may come long after, without telling which certificate is to renew. Not the ones only used by what is
+   * disabled.
    */
   logCertificatesToRenew(): void {
-    const usages = this.findAllUsages();
+    const usages = this.certificateRepository.findAllUsages(true);
     for (const certificate of this.list()) {
       const usedBy = usages.get(certificate.id) ?? [];
       const validity = getCertificateValidity(certificate.expiry);

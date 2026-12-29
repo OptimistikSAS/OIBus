@@ -836,6 +836,8 @@ describe('Certificate Service', () => {
 
     service.logCertificatesToRenew();
 
+    // not what is disabled
+    assert.deepStrictEqual(certificateRepository.findAllUsages.mock.calls[0].arguments, [true]);
     assert.deepStrictEqual(
       logger.warn.mock.calls.map(call => call.arguments[0]),
       [

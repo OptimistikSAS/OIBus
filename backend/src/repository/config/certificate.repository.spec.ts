@@ -84,6 +84,19 @@ describe('CertificateRepository', () => {
     ]);
     assert.deepStrictEqual(repository.findUsages('unused'), []);
 
+    // only what uses it now: not the connectors disabled, the history queries which are not running, nor a web server over HTTP
+    const activeUsages = () =>
+      (repository.findAllUsages(true).get(certificateId) ?? [])
+        .filter(({ type }) => ['south', 'north', 'history-query', 'web-server'].includes(type))
+        .map(({ type }) => type);
+    database.exec(`UPDATE south_connectors SET enabled = 0; UPDATE north_connectors SET enabled = 0;`);
+    database.exec(`UPDATE history_queries SET status = 'PAUSED'; UPDATE engines SET https_enabled = 0;`);
+    assert.deepStrictEqual(activeUsages(), []);
+    assert.strictEqual(repository.findUsages(certificateId).length, 9);
+    database.exec(`UPDATE south_connectors SET enabled = 1; UPDATE north_connectors SET enabled = 1;`);
+    database.exec(`UPDATE history_queries SET status = 'RUNNING'; UPDATE engines SET https_enabled = 1;`);
+    assert.deepStrictEqual(activeUsages(), ['history-query', 'history-query', 'north', 'south', 'south', 'web-server']);
+
     // without TLS, the registration validates no certificate
     database.prepare(`UPDATE registrations SET host = 'http://oia';`).run();
     assert.ok(!repository.findUsages(certificateId).some(usage => usage.type === 'registration'));

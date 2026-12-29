@@ -12,6 +12,7 @@ import type {
   X509ServerIdentityDetails
 } from '../../shared/model/domain/server-identity.model';
 
+import { OIBusError } from '../model/engine.model';
 import type { OutOfValidity, RevocationSource } from './utils-server-identity';
 import {
   checkServerNotRevoked,
@@ -336,6 +337,16 @@ const MYSQL_SSL_REQUEST = Buffer.concat([
   Buffer.alloc(23)
 ]);
 
+/** What a TLS server presents (see `probeTlsServer`) */
+export interface TlsProbeResult {
+  identity: ServerIdentity;
+  authorized: boolean;
+  /** The code of the error of its certificate when it does not validate (`CERT_HAS_EXPIRED`...) */
+  authorizationError: string | null;
+  chain: Array<Buffer>;
+  chainFingerprints: Array<string>;
+}
+
 /**
  * Connects to a TLS server without validating its certificate, only to read it and to tell whether it validates with these
  * options: nothing is sent to the server once the handshake is done, but what the protocol negotiating TLS needs before it
@@ -348,7 +359,7 @@ export const probeTlsServer = async (
   proxy: TlsProbeProxy | null,
   timeoutMs: number,
   startTls: TlsStartProtocol | null = null
-): Promise<{ identity: ServerIdentity; authorized: boolean; chain: Array<Buffer>; chainFingerprints: Array<string> }> => {
+): Promise<TlsProbeResult> => {
   const target = new URL(url);
   const host = target.hostname.replace(/^\[(.*)\]$/, '$1');
   const port = target.port ? Number(target.port) : defaultPort;
@@ -383,6 +394,8 @@ export const probeTlsServer = async (
       clearTimeout(timeout);
       const presented = secureSocket.getPeerCertificate(true);
       const authorized = secureSocket.authorized;
+      // a string, whatever its typings tell
+      const authorizationError = authorized ? null : String(secureSocket.authorizationError);
       secureSocket.end();
       if (!presented?.raw) {
         reject(new Error(`The server ${host}:${port} presented no certificate`));
@@ -391,6 +404,7 @@ export const probeTlsServer = async (
       resolve({
         identity: toX509ServerIdentity(presented.raw),
         authorized,
+        authorizationError,
         chain: toChain(presented),
         chainFingerprints: toChainFingerprints(presented)
       });
@@ -784,28 +798,56 @@ const CERTIFICATE_ERROR_CODES = new Set([
   CERTIFICATE_NOT_TRUSTED_ERROR_CODE
 ]);
 
+/** The codes of the errors of a certificate out of its validity period, anywhere in the chain validated */
+const VALIDITY_ERROR_CODES: ReadonlyArray<string | null> = ['CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID'];
+
 /**
  * The certificate out of its validity period which makes the validation of a server fail, `null` when it fails for another
  * reason: trusting the server again would not make it validate, or would hide that the authority trusted is to renew
  */
-const findOutOfValidity = (chain: Array<Buffer>, trustedCertificate: string | null | undefined): OutOfValidity | null => {
+const findOutOfValidity = (
+  { chain, authorizationError }: Pick<TlsProbeResult, 'chain' | 'authorizationError'>,
+  trustedCertificate: string | null | undefined
+): OutOfValidity | null => {
   const validation = trustedCertificate ? validateChain(chain, trustedCertificate) : null;
   if (validation?.outOfValidity) {
     return validation.outOfValidity;
   }
-  const certificate = new crypto.X509Certificate(chain[0]);
-  return isWithinValidity(certificate) ? null : { role: 'server', certificate };
+  const [certificate, ...authorities] = chain.map(der => new crypto.X509Certificate(der));
+  if (!isWithinValidity(certificate)) {
+    return { role: 'server', certificate };
+  }
+  // the standard validation only tells that a certificate has expired: with the one of the server valid, it is an authority
+  const authority =
+    !trustedCertificate && VALIDITY_ERROR_CODES.includes(authorizationError)
+      ? authorities.find(candidate => !isWithinValidity(candidate))
+      : undefined;
+  return authority ? { role: 'intermediate', certificate: authority } : null;
 };
 
-/** Why the connections failed because of a certificate out of its validity period, by their error (see `getValidityError`) */
-const validityErrors = new WeakMap<object, Error>();
+/**
+ * Why the connections failed, or why the servers are not trusted, because of a certificate out of its validity period: by the
+ * error of the connection, or by the identity the server presented (see `getValidityError`)
+ */
+const validityErrors = new WeakMap<object, OIBusError>();
+
+/**
+ * Keeps which certificate is out of its validity period, for the error of a connection or the identity of a server (see
+ * `getValidityError`). Nothing was sent to the server: the norths keep their content until the certificate is renewed.
+ */
+export const setValidityError = (key: unknown, outOfValidity: OutOfValidity): void => {
+  if (typeof key === 'object' && key !== null) {
+    validityErrors.set(key, new OIBusError(describeOutOfValidity(outOfValidity), true));
+  }
+};
 
 /**
  * The error telling which certificate is out of its validity period, for the error of a connection `refuseIfNotTrusted`
- * found to fail because of it (Node.js only tells that a certificate has expired, not which one), `null` otherwise
+ * found to fail because of it (Node.js only tells that a certificate has expired, not which one), or for the identity a
+ * server presented (`retrieveServerIdentity`) when it is why the server is not trusted. `null` otherwise.
  */
-export const getValidityError = (error: unknown): Error | null =>
-  typeof error === 'object' && error !== null ? (validityErrors.get(error) ?? null) : null;
+export const getValidityError = (key: unknown): OIBusError | null =>
+  typeof key === 'object' && key !== null ? (validityErrors.get(key) ?? null) : null;
 
 /**
  * Whether a connection failed because the certificate of the server does not validate (the error or one of its causes, or
@@ -833,18 +875,21 @@ export interface TlsProbeTarget {
   startTls?: TlsStartProtocol;
 }
 
+/** The identity a server presented, and how it validates */
+interface ServerProbe {
+  identity: ServerIdentity;
+  status: ServerIdentityTrustStatus;
+  isTrustedCertificate: boolean;
+  outOfValidity: OutOfValidity | null;
+}
+
 /**
  * The validation of the certificate of the server of a TLS connector, shared by the TLS connectors: the TLS options of
  * their connections, the identity their server presents (and whether it validates), and the refusal of a server whose
  * certificate does not validate, kept as pending until a user trusts it.
  */
 export class TlsServerTrust {
-  private lastProbe: {
-    identity: ServerIdentity;
-    status: ServerIdentityTrustStatus;
-    isTrustedCertificate: boolean;
-    outOfValidity: OutOfValidity | null;
-  } | null = null;
+  private lastProbe: ServerProbe | null = null;
 
   private readonly getSettings: () => TlsTrustSettings;
   private readonly getFormIdentity: () => ServerIdentity | null;
@@ -890,8 +935,19 @@ export class TlsServerTrust {
       this.lastProbe = null;
       return null;
     }
+    try {
+      this.lastProbe = await this.probe(target);
+      return this.lastProbe.identity;
+    } catch (error: unknown) {
+      this.lastProbe = null;
+      throw error;
+    }
+  }
+
+  /** Reads the certificate a server presents and how it validates. Fails when it was revoked in the store. */
+  private async probe(target: TlsProbeTarget): Promise<ServerProbe> {
     const trustedCertificate = this.trustedCertificate();
-    const { identity, authorized, chain, chainFingerprints } = await probeTlsServer(
+    const result = await probeTlsServer(
       target.url,
       target.defaultPort,
       resolveTlsTrust(trustedCertificate, this.store),
@@ -899,22 +955,25 @@ export class TlsServerTrust {
       target.timeoutMs,
       target.startTls ?? null
     );
-    const revoked = checkServerNotRevoked(chainFingerprints, this.store.getRevocationList());
+    const { identity, authorized } = result;
+    const revoked = checkServerNotRevoked(result.chainFingerprints, this.store.getRevocationList());
     if (revoked) {
-      this.lastProbe = null;
       throw revoked;
     }
     // the trusted certificate itself, refused for its validity period: trusting it again would change nothing, the connection
     // reports why it is refused
     const isTrustedCertificate =
       !!trustedCertificate && new crypto.X509Certificate(trustedCertificate).fingerprint256 === identity.fingerprint;
-    this.lastProbe = {
+    const outOfValidity = authorized ? null : findOutOfValidity(result, trustedCertificate);
+    if (outOfValidity) {
+      setValidityError(identity, outOfValidity);
+    }
+    return {
       identity,
       status: isTrustedCertificate ? 'trusted' : toTlsTrustStatus(authorized, trustedCertificate),
       isTrustedCertificate,
-      outOfValidity: authorized ? null : findOutOfValidity(chain, trustedCertificate)
+      outOfValidity
     };
-    return identity;
   }
 
   /** Whether the identity the server presented at the last `retrieveServerIdentity` validates */
@@ -956,10 +1015,27 @@ export class TlsServerTrust {
     if (!outOfValidity) {
       return false;
     }
-    if (typeof error === 'object' && error !== null) {
-      validityErrors.set(error, new Error(describeOutOfValidity(outOfValidity)));
-    }
+    setValidityError(error, outOfValidity);
     return true;
+  }
+
+  /**
+   * For a connector whose server is reviewed elsewhere (OIAnalytics, from the registration of OIBus): after a connection
+   * failing because the certificate of this server does not validate, reads the certificate it presents, for
+   * `getValidityError` to tell which certificate is out of its validity period. Nothing is kept as pending.
+   */
+  async findValidityError(error: unknown, target: TlsProbeTarget | null): Promise<void> {
+    if (!target || !isCertificateError(error)) {
+      return;
+    }
+    try {
+      const { outOfValidity } = await this.probe(target);
+      if (outOfValidity) {
+        setValidityError(error, outOfValidity);
+      }
+    } catch {
+      // the error of the connection is the one worth reporting
+    }
   }
 
   /**

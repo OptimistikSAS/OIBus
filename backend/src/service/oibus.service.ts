@@ -89,7 +89,7 @@ import type OIAnalyticsMessageService from './oia/oianalytics-message.service';
 import type OIAnalyticsRegistrationService from './oia/oianalytics-registration.service';
 import type { TrustCertificate } from './oia/oianalytics-registration.service';
 import type { StoreTrustSettings } from './server-trust.utils';
-import { testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
+import { explainExpiredCertificates, testConnectionWithServerIdentity, trustFormIdentityInStore } from './server-trust.utils';
 import type SouthService from './south.service';
 import { keepSavedSecretOfUrl } from './stored-secret.utils';
 import type TransformerService from './transformer.service';
@@ -767,11 +767,15 @@ export default class OIBusService {
         testConnection: async () => {
           const clientCertificate =
             protocol === 'tls' && syslog.clientCertificateId ? this.getSyslogClientCertificate(syslog.clientCertificateId) : null;
-          await testSyslogConnection(
-            { host: command.syslog.host!, port: syslog.port, protocol, appName: settings.general.name },
-            protocol === 'tls' ? trust.tls() : {},
-            clientCertificate
-          );
+          try {
+            await testSyslogConnection(
+              { host: command.syslog.host!, port: syslog.port, protocol, appName: settings.general.name },
+              protocol === 'tls' ? trust.tls() : {},
+              clientCertificate
+            );
+          } catch (error: unknown) {
+            throw explainExpiredCertificates(error, [clientCertificate && syslog.clientCertificateId], this.certificateService);
+          }
           return { items: [] };
         }
       },

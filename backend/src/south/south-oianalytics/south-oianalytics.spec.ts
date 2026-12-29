@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import https from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
 import type { OIBusContent } from '../../../shared/model/common/content.model';
@@ -375,6 +377,35 @@ describe('SouthOIAnalytics', () => {
         /review the identity of OIAnalytics from the registration/
       );
       assert.strictEqual(south.getPendingServerIdentity(), null);
+    });
+
+    it('should tell which certificate to renew rather than to review OIAnalytics, when it uses the registration', async () => {
+      certificateService.getRevocationList.mock.mockImplementation(() => ({ findRevoked: () => null }));
+      const expired = await createTestCertificate('localhost', {
+        notBefore: new Date(Date.now() - 2 * 86_400_000),
+        notAfter: new Date(Date.now() - 86_400_000)
+      });
+      const server = https.createServer({ cert: expired.certificate, key: expired.privateKey });
+      await new Promise<void>(resolve => server.listen(0, resolve));
+      const registration = {
+        ...testData.oIAnalytics.registration.completed,
+        host: `https://localhost:${(server.address() as AddressInfo).port}`,
+        proxy: { ...testData.oIAnalytics.registration.completed.proxy, enabled: false }
+      };
+      HTTPRequest.mock.mockImplementation(async () => {
+        throw certificateError();
+      });
+      try {
+        south = build({ useOiaModule: true }, registration);
+
+        await assert.rejects(
+          south.queryData(baseConfiguration.items[0], 'start', 'end'),
+          /The certificate of the server \(CN=localhost\) expired on /
+        );
+        assert.strictEqual(south.getPendingServerIdentity(), null);
+      } finally {
+        server.close();
+      }
     });
 
     it('should keep other errors', async () => {

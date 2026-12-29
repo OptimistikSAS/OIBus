@@ -47,8 +47,10 @@ import {
   retrieveOPCUAServerCertificates,
   ServerIdentityCertificateStore,
   toOPCUASecurityMode,
-  toOPCUASecurityPolicy
+  toOPCUASecurityPolicy,
+  toOPCUASessionError
 } from './utils-opcua';
+import { getValidityError } from './utils-tls';
 
 describe('Service utils OPCUA', () => {
   const isServerTrusted = (_chain: Array<Buffer>) => true;
@@ -348,6 +350,24 @@ describe('Service utils OPCUA', () => {
       assert.strictEqual(trust.connectionCheck()([issued.der]), false);
       assert.strictEqual(verifier.pendingIdentity, null);
       assert.match(logger.error.mock.calls[0].arguments[0] as string, /The trusted certification authority \(CN=OPC UA CA\) expired on /);
+    });
+
+    it('should tell why an expired certificate is not trusted when testing the connection, unless it can be trusted as is', async () => {
+      presented = (await createTestCertificate('OPC UA server', { issuer: authority, ...expiredDates })).der;
+      const refused = (await trust.retrieveServerIdentity())!;
+      assert.strictEqual(trust.status(refused), 'changed');
+      assert.match(getValidityError(refused)!.message, /^The certificate of the server .* expired on /);
+
+      // not issued by the authority trusted: the user may trust this very certificate
+      const selfSigned = await createTestCertificate('OPC UA server', expiredDates);
+      presented = selfSigned.der;
+      const reviewable = (await trust.retrieveServerIdentity())!;
+      assert.strictEqual(trust.status(reviewable), 'changed');
+      assert.strictEqual(getValidityError(reviewable), null);
+
+      trusted = selfSigned.certificate;
+      assert.strictEqual(trust.status(reviewable), 'trusted');
+      assert.strictEqual(getValidityError(reviewable), null);
     });
 
     it('should accept an expired certificate trusted as is, with one warning by connection', async () => {
@@ -734,6 +754,23 @@ describe('Service utils OPCUA', () => {
       assert.strictEqual(sessionOptions.applicationUri, `urn:${os.hostname()}:OIBus`);
       assert.strictEqual(sessionOptions.certificateFile, undefined);
       assert.strictEqual(sessionOptions.privateKeyFile, undefined);
+    });
+
+    it('should tell which certificates OIBus presents have expired when the session cannot be opened', () => {
+      const expired = (id: string) => ({ ...testData.certificates.list[0], id, name: id, expiry: '2020-01-01T00:00:00.000Z' });
+      certificateService.list.mock.mockImplementation(() => [expired('certificate-id'), expired('user-id'), expired('other')]);
+      const error = new Error('BadCertificateTimeInvalid');
+      const messageOf = (settings: SouthOPCUASettings) => (toOPCUASessionError(error, settings, certificateService) as Error).message;
+
+      assert.strictEqual(
+        messageOf(baseSettings),
+        'BadCertificateTimeInvalid. The certificate "certificate-id" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it'
+      );
+      assert.match(
+        messageOf({ ...baseSettings, authentication: { type: 'cert', certificateId: 'user-id' } }),
+        /"certificate-id" that OIBus presents .* "user-id" that OIBus presents/
+      );
+      assert.strictEqual(messageOf({ ...baseSettings, certificateId: null }), 'BadCertificateTimeInvalid');
     });
 
     it('should not create session configs when the selected certificate no longer exists', async () => {

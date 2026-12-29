@@ -99,7 +99,7 @@ describe('toConfigClientCertificates', () => {
     encryptionExports.encryptionService.decryptText = mock.fn((text: string) => `decrypted:${text}`);
     database = new Database(':memory:');
     database.exec(
-      'CREATE TABLE certificates (id TEXT, name TEXT, kind TEXT, status TEXT, purposes TEXT, certificate TEXT, certificate_chain TEXT, private_key TEXT)'
+      'CREATE TABLE certificates (id TEXT, name TEXT, kind TEXT, status TEXT, purposes TEXT, certificate TEXT, certificate_chain TEXT, private_key TEXT, expiry TEXT)'
     );
   });
 
@@ -112,8 +112,15 @@ describe('toConfigClientCertificates', () => {
     insert('no-chain', { certificate_chain: null });
     const getClientCertificate = toConfigClientCertificates(database);
 
-    assert.deepStrictEqual(getClientCertificate('client'), { cert: 'CERT\nCHAIN', key: 'decrypted:KEY' });
-    assert.deepStrictEqual(getClientCertificate('no-chain'), { cert: 'CERT', key: 'decrypted:KEY' });
+    assert.deepStrictEqual(getClientCertificate('client'), { cert: 'CERT\nCHAIN', key: 'decrypted:KEY', expired: null });
+    assert.deepStrictEqual(getClientCertificate('no-chain'), { cert: 'CERT', key: 'decrypted:KEY', expired: null });
+
+    // expired: still presented, the syslog server decides
+    database.prepare("UPDATE certificates SET expiry = '2020-01-01T00:00:00.000Z' WHERE id = 'client'").run();
+    assert.strictEqual(
+      getClientCertificate('client').expired,
+      'The certificate "name-client" that OIBus presents expired on 2020-01-01T00:00:00.000Z: renew it'
+    );
   });
 
   it('should refuse a certificate missing, without private key, revoked or not meant for client authentication', () => {

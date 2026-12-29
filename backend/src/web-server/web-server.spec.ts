@@ -853,8 +853,8 @@ describe('WebServer', () => {
 
   describe('Strict-Transport-Security', () => {
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
-    const useAuthorityCertificate = async (notAfter = inDays(800)) => {
-      const authority = await createTestCertificate('Test CA', { ca: true, notAfter: inDays(800) });
+    const useAuthorityCertificate = async (notAfter = inDays(800), authorityNotAfter = inDays(800)) => {
+      const authority = await createTestCertificate('Test CA', { ca: true, notBefore: inDays(-10), notAfter: authorityNotAfter });
       const leaf = await createTestCertificate('localhost', { issuer: authority, notBefore: inDays(-10), notAfter });
       oIBusService.getWebServerCredentials.mock.mockImplementation(() => ({
         cert: `${leaf.certificate}\n${authority.certificate}`,
@@ -898,6 +898,19 @@ describe('WebServer', () => {
         } finally {
           await localServer.stop();
         }
+      }
+    });
+
+    it('should be sent whatever the authorities presented with the certificate, which browsers may not use', async () => {
+      const localPort = TEST_PORT + 62;
+      await useAuthorityCertificate(inDays(800), inDays(-1));
+      const localServer = buildWebServer(localPort, HTTPS_SETTINGS, true);
+      try {
+        await localServer.init();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(await getStrictTransportSecurity(`https://localhost:${localPort}/api/engine`), 'max-age=31536000');
+      } finally {
+        await localServer.stop();
       }
     });
 
