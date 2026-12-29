@@ -256,6 +256,7 @@ describe('Service utils OPCUA', () => {
     let verifier: ServerIdentityVerifier;
     let trust: OPCUAServerTrust;
     const fingerprintOf = (der: Buffer) => new crypto.X509Certificate(der).fingerprint256;
+    const expiredDates = { notBefore: new Date(Date.now() - 2 * 86_400_000), notAfter: new Date(Date.now() - 86_400_000) };
 
     before(async () => {
       authority = await createTestCertificate('OPC UA CA', { ca: true });
@@ -328,6 +329,39 @@ describe('Service utils OPCUA', () => {
       trusted = issued.certificate;
       assert.strictEqual(trust.connectionCheck()([other.der]), false);
       assert.match(logger.error.mock.calls[1].arguments[0] as string, /which is not the trusted one \(certificate /);
+    });
+
+    it('should refuse an expired certificate the authority issued, without keeping it as pending, for the connector to retry', async () => {
+      const expired = await createTestCertificate('OPC UA server', { issuer: authority, ...expiredDates });
+
+      assert.strictEqual(trust.connectionCheck()([expired.der]), false);
+      assert.strictEqual(verifier.pendingIdentity, null);
+      assert.match(logger.error.mock.calls[0].arguments[0] as string, /^Connection refused: The certificate of the server .* expired on /);
+
+      // the server renewed its certificate
+      assert.strictEqual(trust.connectionCheck()([issued.der]), true);
+    });
+
+    it('should tell that the authority trusted expired, rather than that the server changed', async () => {
+      trusted = (await createTestCertificate('OPC UA CA', { ca: true, keys: authority.keys, ...expiredDates })).certificate;
+
+      assert.strictEqual(trust.connectionCheck()([issued.der]), false);
+      assert.strictEqual(verifier.pendingIdentity, null);
+      assert.match(logger.error.mock.calls[0].arguments[0] as string, /The trusted certification authority \(CN=OPC UA CA\) expired on /);
+    });
+
+    it('should accept an expired certificate trusted as is, with one warning by connection', async () => {
+      const expired = await createTestCertificate('OPC UA server', expiredDates);
+      trusted = expired.certificate;
+
+      const check = trust.connectionCheck();
+      assert.strictEqual(check([expired.der]), true);
+      assert.strictEqual(check([expired.der]), true);
+      assert.strictEqual(logger.warn.mock.calls.length, 1);
+      assert.match(logger.warn.mock.calls[0].arguments[0] as string, /expired on .* OIBus still accepts it/);
+
+      trust.connectionCheck()([expired.der]);
+      assert.strictEqual(logger.warn.mock.calls.length, 2);
     });
 
     it('should refuse every certificate without certificate of the store selected', async () => {

@@ -9,6 +9,7 @@ import { createTestCertificate, type TestCertificate } from '../tests/utils/cert
 import { encryptionService } from './encryption.service';
 import {
   checkServerNotRevoked,
+  describeOutOfValidity,
   describeServerIdentity,
   getServerIdentityTrustStatus,
   isChainTrusted,
@@ -19,7 +20,8 @@ import {
   toKeyFingerprint,
   toSshHostKeyServerIdentity,
   toTrustedServerIdentity,
-  toX509ServerIdentity
+  toX509ServerIdentity,
+  validateChain
 } from './utils-server-identity';
 
 /** A certificate of `commonName` issued by a certificate authority, with a URI holding a comma in its subject alternative names. */
@@ -257,6 +259,56 @@ describe('Service utils server identity', () => {
         notAfter: new Date(now.getTime() - day)
       });
       assert.strictEqual(isChainTrusted([expired.der], intermediate.certificate), false);
+    });
+
+    it('should tell which certificate is out of its validity period, when it is the only reason not to trust the server', async () => {
+      const past = { notBefore: new Date(Date.now() - 3 * day), notAfter: new Date(Date.now() - day) };
+      const expiredRoot = await createTestCertificate('Root CA', { ca: true, keys: root.keys, ...past });
+      const expiredIntermediate = await createTestCertificate('Intermediate CA', {
+        ca: true,
+        issuer: root,
+        keys: intermediate.keys,
+        ...past
+      });
+      const expiredLeaf = await createTestCertificate('server', { issuer: intermediate, ...past });
+      const roleOf = (chain: Array<TestCertificate>, trusted: TestCertificate) => {
+        const { trusted: isTrusted, outOfValidity } = validateChain(
+          chain.map(({ der }) => der),
+          trusted.certificate
+        );
+        return [isTrusted, outOfValidity?.role ?? null];
+      };
+
+      assert.deepStrictEqual(roleOf([leaf, intermediate], root), [true, null]);
+      assert.deepStrictEqual(roleOf([leaf, intermediate], expiredRoot), [false, 'trusted']);
+      assert.deepStrictEqual(roleOf([leaf, expiredIntermediate], root), [false, 'intermediate']);
+      assert.deepStrictEqual(roleOf([expiredLeaf, intermediate], root), [false, 'server']);
+      // the trusted one first, as it is the one to renew in OIBus
+      assert.deepStrictEqual(roleOf([expiredLeaf, intermediate], expiredRoot), [false, 'trusted']);
+      // trusted as is
+      assert.deepStrictEqual(roleOf([expiredLeaf], expiredLeaf), [true, 'server']);
+      // another server: its validity is not the reason
+      assert.deepStrictEqual(roleOf([other], expiredRoot), [false, null]);
+      assert.deepStrictEqual(roleOf([expiredLeaf], other), [false, null]);
+    });
+
+    it('should describe a certificate out of its validity period, and where to renew it', () => {
+      const certificate = new crypto.X509Certificate(leaf.certificate);
+      const later = new Date(certificate.validToDate.getTime() + day);
+      const expired = `(CN=server) expired on ${certificate.validToDate.toISOString()}`;
+
+      assert.strictEqual(
+        describeOutOfValidity({ role: 'trusted', certificate }, later),
+        `The trusted certification authority ${expired}: import its renewed certificate in the certificate store and select it`
+      );
+      assert.strictEqual(
+        describeOutOfValidity({ role: 'server', certificate }, later),
+        `The certificate of the server ${expired}: renew it on the server`
+      );
+      assert.strictEqual(
+        describeOutOfValidity({ role: 'intermediate', certificate }, new Date(certificate.validFromDate.getTime() - day)),
+        `The certification authority presented by the server (CN=server) is not valid before ${certificate.validFromDate.toISOString()}: renew it on the server`
+      );
     });
   });
 

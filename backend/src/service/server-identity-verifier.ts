@@ -32,9 +32,15 @@ export default class ServerIdentityVerifier {
     return false;
   }
 
-  /** Accepts the identity a server presented, validated by the connector itself: nothing is pending anymore */
-  accept(): void {
+  /**
+   * Accepts the identity a server presented, validated by the connector itself: nothing is pending anymore. With a warning
+   * when the user has something to do about it nevertheless (an expired certificate, trusted as is).
+   */
+  accept(warning: string | null = null): void {
     this.pending = null;
+    if (warning) {
+      this.getLogger().warn(warning);
+    }
   }
 
   /**
@@ -44,6 +50,16 @@ export default class ServerIdentityVerifier {
   refuseRevoked(revoked: Error): void {
     this.pending = null;
     this.getLogger().error(`${revoked.message}: connection refused`);
+  }
+
+  /**
+   * Refuses a server whose certificate would be trusted, were it (or the authority trusted) within its validity period: it is
+   * not kept as pending, as there is no new identity to review. The connector goes on retrying: it connects by itself once the
+   * server renewed its certificate.
+   */
+  refuseOutOfValidity(reason: string): void {
+    this.pending = null;
+    this.getLogger().error(`Connection refused: ${reason}`);
   }
 
   /**

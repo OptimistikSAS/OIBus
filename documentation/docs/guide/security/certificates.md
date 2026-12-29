@@ -127,7 +127,13 @@ A host key does not expire. The store holds each key only once.
 | **Expired**   | The expiry date is past      |
 | **No expiry** | An SSH host key              |
 
-The home page and the store show the certificates that are in use and expiring or expired. Renew them in time: OIBus does not trust an expired certificate, and a server does not accept one from OIBus.
+The home page and the store show the certificates that are in use and expiring or expired. OIBus also logs a warning for each of them when it starts, then every day. Renew them in time: a server does not accept an expired certificate from OIBus, and OIBus refuses a server whose certificate, or the authority that issued it, has expired. The connections already open continue: the first failure can come long after the expiry, at the next reconnection.
+
+A connector that refuses its server for this reason logs which certificate to renew, and keeps retrying: it connects by itself once the server presents a valid certificate.
+
+:::note[Exception: OPC UA]
+An OPC UA connector that trusts the **certificate of the server** itself still accepts it once expired, and logs a warning at each connection. Many OPC UA servers keep the self-signed certificate they generated at their installation. To refuse the expired certificates, trust a certification authority instead.
+:::
 
 - **Generated certificate**: regenerate it. What presents it (connectors, history queries, syslog export, web server, proxy server) restarts at once with the new one. The servers that trusted the previous one must trust the new one.
 - **Imported certificate**: import the new one, then select it where the previous one was used.

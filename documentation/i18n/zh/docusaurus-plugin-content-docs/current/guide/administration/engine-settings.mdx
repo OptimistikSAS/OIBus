@@ -57,9 +57,10 @@ OIBus 也会在启动时记录这些信息。如需不再信任其中之一，�
 ### Strict-Transport-Security {#strict-transport-security}
 
 **发送 Strict-Transport-Security（HSTS）**默认关闭。启用后，Web 服务器在通过 HTTPS 提供服务时发送 `Strict-Transport-Security`
-头（`max-age=31536000`，不含 `includeSubDomains`）。收到该头的浏览器在一年内只能通过 HTTPS 访问 OIBus 的主机名（即使用户输入
+头（不含 `includeSubDomains`）。收到该头的浏览器在一年内（如果 Web 服务器的证书或其证书链中的证书更早过期，则直到其过期）只能通过 HTTPS 访问 OIBus 的主机名（即使用户输入
 `http://` 地址），并且不再允许用户在无法验证证书时继续访问。仅在证书不是自签名时发送：否则浏览器将完全拒绝打开页面。如果已启用该设置但
-Web 服务器使用的是自签名证书，OIBus 会在 Web 服务器每次启动时记录一条警告。浏览器会忽略 IP 地址上的该头。
+Web 服务器使用的是自签名证书，OIBus 会在 Web 服务器每次启动时记录一条警告。浏览器会忽略 IP 地址上的该头：如果证书过期后浏览器仍拒绝打开页面，请通过 IP
+地址访问 OIBus，例如在其所在机器上使用 `https://127.0.0.1:2223`。
 
 :::warning
 浏览器按主机名保存该设置，并作用于所有端口：同一主机名上通过 HTTP 提供的其他服务在一年内将无法从这些浏览器访问。请在 OIBus

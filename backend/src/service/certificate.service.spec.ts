@@ -806,6 +806,45 @@ describe('Certificate Service', () => {
     });
   });
 
+  it('should log the certificates in use which expired or will soon', () => {
+    const now = new Date(testData.constants.dates.FAKE_NOW).getTime();
+    const inDays = (days: number) => new Date(now + days * 86_400_000).toISOString();
+    const certificate = (id: string, expiry: string | null, status: 'active' | 'revoked' = 'active') => ({
+      ...testData.certificates.list[0],
+      id,
+      name: id,
+      expiry,
+      status
+    });
+    certificateRepository.list.mock.mockImplementation(() => [
+      certificate('expired', inDays(-1)),
+      certificate('expiring', inDays(29)),
+      certificate('valid', inDays(31)),
+      certificate('host-key', null),
+      certificate('revoked', inDays(-1), 'revoked'),
+      certificate('unused', inDays(-1))
+    ]);
+    const usage = { type: 'south', id: 'southId', name: 'My South', purpose: 'trust' } as const;
+    const webServer = { type: 'web-server', id: null, name: 'OIBus', purpose: 'server-authentication' } as const;
+    certificateRepository.findAllUsages.mock.mockImplementation(
+      () =>
+        new Map([
+          ['expired', [usage, webServer]],
+          ...['expiring', 'valid', 'host-key', 'revoked'].map(id => [id, [usage]] as [string, Array<typeof usage>])
+        ])
+    );
+
+    service.logCertificatesToRenew();
+
+    assert.deepStrictEqual(
+      logger.warn.mock.calls.map(call => call.arguments[0]),
+      [
+        `Certificate "expired" (expired) expired on ${inDays(-1)}: renew it, or select another one, for the South connector "My South", the web server (HTTPS)`,
+        `Certificate "expiring" (expiring) expires on ${inDays(29)}: renew it, or select another one, for the South connector "My South"`
+      ]
+    );
+  });
+
   describe('SSH host keys', () => {
     const ED25519_KEY = crypto.generateKeyPairSync('ed25519').publicKey;
     // the OpenSSH wire format of an Ed25519 key: the algorithm, then the 32 bytes of the key

@@ -219,6 +219,12 @@ export const purposesFromExtendedKeyUsages = (pem: string): Array<CertificatePur
   return purposes.length > 0 ? purposes : [...KEY_PAIR_CERTIFICATE_PURPOSES];
 };
 
+/** When the first of the certificates of a PEM (a certificate followed by its chain) to expire does, `null` without any */
+export const getFirstExpiry = (pem: string): DateTime | null => {
+  const certificates = pem.match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) ?? [];
+  return DateTime.min(...certificates.map(certificate => DateTime.fromJSDate(new X509Certificate(certificate).validToDate))) ?? null;
+};
+
 /**
  * The validity of a certificate of the store at this time, from its expiry (`null` for a host key, which does not expire)
  */

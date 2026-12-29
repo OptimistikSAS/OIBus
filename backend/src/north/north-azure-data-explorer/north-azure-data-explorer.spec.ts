@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { ReadStream } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, before, beforeEach, describe, it, type Mock, mock } from 'node:test';
 
@@ -381,6 +384,33 @@ describe('NorthAzureDataExplorer', () => {
     assert.strictEqual(ingestClient.ingestFromFile.mock.calls.length, 1);
     assert.strictEqual(ingestClient.ingestFromFile.mock.calls[0].arguments[0], '/cache/content/file.csv');
     assertContains(ingestClient.ingestFromFile.mock.calls[0].arguments[1], { database: 'mydatabase', table: 'mytable', format: 'csv' });
+  });
+
+  it('should keep a content which could not be queued, unless its file can never be sent', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'oibus-adx-'));
+    try {
+      const [file, emptyFile] = [path.join(folder, 'file.csv'), path.join(folder, 'empty.csv')];
+      await fs.writeFile(file, 'a,b');
+      await fs.writeFile(emptyFile, '');
+      ingestClient.ingestFromFile.mock.mockImplementation(async () => {
+        throw new Error('AADSTS700027: the certificate has expired');
+      });
+      north['ingestClient'] = ingestClient;
+
+      for (const [filePath, forceRetry] of [
+        [file, true],
+        [emptyFile, false],
+        [path.join(folder, 'missing.csv'), false]
+      ] as const) {
+        const stream: ReadStream = Object.assign(Object.create(ReadStream.prototype) as ReadStream, { path: filePath });
+        await assert.rejects(north.handleContent(stream, cacheMetadata), {
+          message: 'AADSTS700027: the certificate has expired',
+          forceRetry
+        });
+      }
+    } finally {
+      await fs.rm(folder, { recursive: true, force: true });
+    }
   });
 
   it('should refuse a content that is not a file', async () => {

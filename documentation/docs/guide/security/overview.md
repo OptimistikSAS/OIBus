@@ -374,6 +374,8 @@ Until then, a connection test stops after this check. You can also save or start
 
 **When the identity changes.** The certificate or the key of the server was renewed, or another machine impersonates it. The connector refuses to connect and stops retrying. The home page lists it, and its page shows the new identity: **Review and trust** accepts it and restarts the connector. OIBus never accepts a new identity by itself.
 
+**When a certificate expires.** When the certificate of the server, or the certification authority you trust, has expired, there is no new identity to review: the connector logs which certificate to renew, and keeps retrying. See [Validity](./certificates.md#validity).
+
 **Revocation.** OIBus refuses a certificate or a key [revoked](./certificates.md#revoking-a-certificate) in the store, whatever the validation, until it is reinstated.
 
 **Traceability.** The page of the connector shows the trusted entry, who added it and when. OIBus logs each identity it is told to trust. The trusted entries are part of the [exported configuration](../administration/config-export-import.mdx).

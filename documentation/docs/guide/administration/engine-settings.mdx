@@ -73,7 +73,7 @@ proxy serves OIBus over HTTPS, ignore this warning from the home page.
 ### Strict-Transport-Security {#strict-transport-security}
 
 :::concept[What is HSTS?]
-HTTP Strict Transport Security (HSTS) is a header a web server sends to the browsers. For a year, a browser which received it only
+HTTP Strict Transport Security (HSTS) is a header a web server sends to the browsers. For up to a year, a browser which received it only
 reaches this host name with HTTPS, even when the user types an `http://` address. It also refuses the certificates it cannot validate,
 without letting the user continue.
 :::
@@ -82,7 +82,11 @@ without letting the user continue.
 longer open the page. The **Engine** page tells when it is not sent. The change applies without restarting the web server. The browsers ignore the
 header when you reach OIBus by its IP address.
 
-:::warning[The browsers remember it for a year]
+The browsers remember the header for a year, or until the certificate of the web server (or one of its chain) expires when it is sooner. When
+it expires, they warn about it but let the users continue, to renew it. If a browser still refuses to open the page, reach OIBus by its IP
+address, such as `https://127.0.0.1:2223` from its machine.
+
+:::warning[The browsers remember it for up to a year]
 The header applies to a host name on every port: the other services of the same host name which only serve HTTP become unreachable from
 these browsers. Disabling the setting does not clear the browsers which received it. Enable it once OIBus has a certificate the browsers
 trust, and a host name of its own.
