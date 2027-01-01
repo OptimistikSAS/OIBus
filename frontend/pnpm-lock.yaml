@@ -59,11 +59,11 @@ importers:
         specifier: 6.44.4
         version: 6.44.4
       '@fontsource/roboto':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       '@fontsource/roboto-mono':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       '@fortawesome/fontawesome-free':
         specifier: 7.3.1
         version: 7.3.1
@@ -695,11 +695,11 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource/roboto-mono@5.3.1':
-    resolution: {integrity: sha512-yjxz2b7hK2UgC+cL2GTslEH5lQwSiG9kjryGvUek1lySCq/3Z04k4CqDeho0CAEo/v9zGDXK7HFZ/F3tt47HsA==}
+  '@fontsource/roboto-mono@6.0.1':
+    resolution: {integrity: sha512-l18dybjEyAeyqQWxbzVDiC6Don80ZxyZhTY3uS3bxXjuRKnMII9YLbyfRpkxMl5z+ErXh7l3seqCtZHn4It6cA==}
 
-  '@fontsource/roboto@5.3.1':
-    resolution: {integrity: sha512-tkzW42hwQnrcWdr3yjZldgTslD3z9l8z93BE478r/hAWTDKoq4fZR6tgAaGVheYH8j+M/ffa8R8iaDPsau2fyw==}
+  '@fontsource/roboto@6.0.1':
+    resolution: {integrity: sha512-vdcvuq21Y9QqxGDDIbS/vMvTO/XtuaTmDawxeHVno6xX2gTKclNu6JFJZchD+PIgaja1Gh+LUezJVy9A0xLAZA==}
 
   '@fortawesome/fontawesome-free@7.3.1':
     resolution: {integrity: sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg==}
@@ -3700,9 +3700,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource/roboto-mono@5.3.1': {}
+  '@fontsource/roboto-mono@6.0.1': {}
 
-  '@fontsource/roboto@5.3.1': {}
+  '@fontsource/roboto@6.0.1': {}
 
   '@fortawesome/fontawesome-free@7.3.1': {}
 

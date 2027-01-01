@@ -26,11 +26,11 @@ importers:
         specifier: 0.55.3
         version: 0.55.3(@docusaurus/theme-common@3.10.2(@docusaurus/plugin-content-docs@3.10.2(@mdx-js/react@3.1.1(@types/react@19.3.4)(react@19.3.1))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(debug@4.4.3(supports-color@9.4.0))(html-minifier-terser@7.2.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@9.4.0)(svgo@3.3.5))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(html-minifier-terser@7.2.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@9.4.0)(svgo@3.3.5))(@mdx-js/react@3.1.1(@types/react@19.3.4)(react@19.3.1))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(html-minifier-terser@7.2.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@9.4.0)(svgo@3.3.5)
       '@fontsource-variable/roboto':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       '@fontsource-variable/roboto-mono':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       '@mdx-js/react':
         specifier: 3.1.1
         version: 3.1.1(@types/react@19.3.4)(react@19.3.1)
@@ -1353,11 +1353,11 @@ packages:
   '@exodus/schemasafe@1.3.0':
     resolution: {integrity: sha512-5Aap/GaRupgNx/feGBwLLTVv8OQFfv3pq2lPRzPg9R+IOBnDgghTGW7l7EuVXOvg5cc/xSAlRW8rBrjIC3Nvqw==}
 
-  '@fontsource-variable/roboto-mono@5.3.1':
-    resolution: {integrity: sha512-i+PJzeOpP5jZz02xSLYSW/plI1G7AVal17ar4w4JIjVb7QupvZx4sU4UWThE+7JhvmVYlYfb25SJgKLyHuR7HA==}
+  '@fontsource-variable/roboto-mono@6.0.1':
+    resolution: {integrity: sha512-ktEzOiEFiFe6TYyp+bP3UKnhDXew+Mva7FS5lHfmyE3ZTFuHlwd9/0pkolUoRBdYS1Nd3y9NmVJNa6QP7FV8fg==}
 
-  '@fontsource-variable/roboto@5.3.1':
-    resolution: {integrity: sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==}
+  '@fontsource-variable/roboto@6.0.1':
+    resolution: {integrity: sha512-WGlSZKgDzoDUWBGtNLfuSSK3o9/cnVaMZpemDB54dbIzfTWCsD2br4nfwMK5SsiQBgwb8JolusfxA/GWCN+iIw==}
 
   '@gar/promise-retry@1.0.3':
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
@@ -8905,9 +8905,9 @@ snapshots:
 
   '@exodus/schemasafe@1.3.0': {}
 
-  '@fontsource-variable/roboto-mono@5.3.1': {}
+  '@fontsource-variable/roboto-mono@6.0.1': {}
 
-  '@fontsource-variable/roboto@5.3.1': {}
+  '@fontsource-variable/roboto@6.0.1': {}
 
   '@gar/promise-retry@1.0.3': {}
 
